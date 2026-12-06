@@ -1,0 +1,37 @@
+local A={}
+assert(loadfile("Skycoat/Live.lua"))("Skycoat",A)
+Enum={WeatherType={Clear=0,Rain=1,Snow=2,Sandstorm=3,Miscellaneous=4}}
+local w
+C_Weather={GetCurrentWeather=function() return w end}
+local db={}
+local function check(id,raw,kind,severity)
+    w={type=id,intensity=raw}
+    local k,n,i,r=A.readWeather(db)
+    assert(k==kind and n==severity and i==id and r==raw)
+end
+check(0,90,"clear",nil)
+check(4,90,"misc",1)
+check(99,90,"unknown",nil)
+check(1,.95,"rain",1)
+assert(A.measure(db,"rain",1,14))
+assert(A.measure(db,"rain",2,23))
+assert(not A.measure(db,"rain",3,20))
+assert(A.measure(db,"rain",3,41))
+check(1,18,"rain",1); check(1,19,"rain",2); check(1,33,"rain",3)
+check(1,nil,"rain",1); check(2,33,"snow",1)
+assert(A.measure(db,"snow",3,1) and A.measure(db,"snow",1,9) and A.measure(db,"snow",2,4))
+check(2,8,"snow",1); check(2,5,"snow",2); check(2,2,"snow",3)
+local marker={}
+issecretvalue=function(v) return v==marker end
+w={type=marker,intensity=marker}
+assert(A.readWeather(db)=="unknown")
+C_Weather.GetCurrentWeather=function() error("unavailable") end
+assert(A.readWeather(db)=="unknown")
+GetGameTime=function() return 19,30 end
+C_DateAndTime={IsDayTime=function() return false end}
+local minute,day=A.readTime()
+assert(minute==1170 and day==false)
+GetGameTime=nil
+minute,day=A.readTime()
+assert(minute==nil and day==false)
+print("Forever-Enums, sichere Ausfälle, beide Zeitsignale und messwertbasierte Einstufung geprüft.")

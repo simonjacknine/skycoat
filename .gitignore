@@ -1,0 +1,12 @@
+# Lokale Entwicklungsumgebung und Referenzgrafiken
+/.venv/
+/.cache/
+__pycache__/
+*.pyc
+
+# Installationspakete und gerenderte Vorschauen
+/Skycoat*.zip
+/Skycoat*.gif
+/Skycoat*.png
+/Skycoat*.mp4
+/*-sichten.jpg

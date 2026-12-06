@@ -1,0 +1,604 @@
+local _, A = ...
+local min,max,exp,abs=math.min,math.max,math.exp,math.abs
+local known,enabled={},{}
+for _,key in ipairs(A.moduleKeys) do
+    if not A.optionalModules[key] then known[#known+1]=key; enabled[key]=true end
+end
+local empty={}
+local capacity=9
+local epsilon=.00015
+A.poolRingLife=.88
+local pendantCapacity=.27
+
+-- Only travel times come from the layout. Wetness, frozen volume and trips
+-- belong to the weather state, so hiding a frame or testing a demo cannot
+-- recreate a rain puddle or discard a live one.
+A.runoffTimes={}
+function A.recordRunoffTimes(key,times)
+    -- A segmented rail can receive rain, snow and dust on its measured lips.
+    -- Start its corner simulation only if a real downhill route is found.
+    if A.optionalModules[key] and not enabled[key] and (times[1] or times[2]) then
+        known[#known+1]=key
+        enabled[key]=true
+    end
+    A.runoffTimes[key]=times
+end
+local function newCorner(seed,key,id)
+    local site=A.hash(seed,A.moduleSalts[key]+id*73)
+    local round=key=="minimap" or key=="player" and id==1 or key=="target" and id==2
+    return {side=id==1 and -1 or 1,round=round,site=site,grain=A.unit(site,19),
+        bank=0,loose=0,feed=0,headIce=0,footSnow=0,pool=0,glaze=0,drift=0,driftSeed=site,
+        sandToe=0,slipMass=0,slipP=1,slipScar=0,slipLoad=0,
+        sandWet={0,0},sandRim={0,0},poolSediment=0,
+        bankSeed=site,poolSeed=site,serial=0,outlet=0,icicle=0,tipWater=0,spill=0,drop=0,dropP=1,solidDrop=false,packets={}}
+end
+local function addPair(s,key)
+    local pair={newCorner(s.seed,key,1),newCorner(s.seed,key,2)}
+    s.runoff[key]=pair
+    return pair
+end
+local function allocate(s,data)
+    s.runoff={}
+    for _,key in ipairs(A.moduleKeys) do
+        if enabled[key] or type(data)=="table" and type(data[key])=="table" then addPair(s,key) end
+    end
+    return s.runoff
+end
+local function startPair(s,key)
+    -- A newly visible optional frame can appear after the model was primed.
+    -- Its catchment starts with the shared film already on that surface.
+    local pair=addPair(s,key)
+    for id,c in ipairs(pair) do
+        local wet=s.sites.wet[id]
+        c.pool,c.glaze,c.poolSeed=wet.mass*.48,(wet.ice or 0)*.48,wet.shape
+    end
+    return pair
+end
+function A.wakeRunoff(s,key)
+    if s and s.runoff then
+        if not s.runoff[key] then startPair(s,key) end
+        -- A dormant restored reservoir may be the last remaining material.
+        -- Let the next solver step recompute its activity in the current air.
+        s.runoffActive=max(s.runoffActive or 0,epsilon)
+    end
+end
+function A.maxRunoffDrift(s)
+    local peak=0
+    for _,key in ipairs(known) do
+        local pair=s.runoff[key]
+        if pair then peak=max(peak,pair[1].drift,pair[2].drift) end
+    end
+    return peak
+end
+local function exchange(liquid,ice,step,room)
+    local melted=ice*step.thaw
+    local change=min(liquid*step.chill,room or liquid)-melted
+    local vapor=melted*step.vaporShare
+    return liquid-change-vapor,ice+change,vapor
+end
+local function send(c,s,snow,water)
+    if #c.packets>=capacity then return false end
+    c.serial=c.serial+1
+    local shape=A.hash(s.pattern or s.seed,c.site%7919+c.serial*37)
+    local b={p=0,snow=snow,water=water,ice=0,serial=c.serial,shape=shape}
+    c.packets[#c.packets+1]=b
+    return b
+end
+local function receive(c,water,ice,shape)
+    if c.pool+c.glaze<epsilon and water+ice>0 then c.poolSeed=shape end
+    c.pool=c.pool+water; c.glaze=c.glaze+ice
+end
+-- Atlas U beyond the furthest frozen tooth (including its antialias fringe)
+-- in each FlowFreeze plate. The drop strikes both pooled shapes at U=.5.
+local iceFront={{0,49/128,81/128,107/128,1},{0,41/128,58/128,75/128,1}}
+function A.poolRippleSurface(c)
+    if c.pool<.004 then return end
+    if c.glaze==0 then return 0,0,0,1 end
+    local phase=4*c.glaze/(c.pool+c.glaze)
+    local stage=min(3,math.floor(phase))
+    local front=iceFront[1+math.floor(A.unit(c.poolSeed,613)*2)]
+    local left,right,mix=front[stage+1],front[stage+2],phase-stage
+    if left>=.5 then return end
+    return left,right,mix,right>=.5 and 1-mix or 1
+end
+local function impactStrength(c,b)
+    if b.water<.003 or b.snow+b.ice>b.water then return end
+    return min(1,math.sqrt(b.water/.13))*min(1,math.sqrt(c.pool/.1))*b.water/(b.water+b.ice+b.snow)
+end
+local function addRipple(c,b)
+    local age=b.landingAge
+    if not age or age>=A.poolRingLife then return end
+    local strength=impactStrength(c,b)
+    if not strength then return end
+    local waves=c.ripples or {}
+    local last=waves[#waves]
+    -- Nearly simultaneous beads enter at the same point. Feed the first
+    -- crest, retaining its age and the serial of the bead that started it.
+    if last and last.age-age<.10 then
+        last.strength=max(last.strength,strength)
+        return
+    end
+    if #waves==2 then table.remove(waves,1) end
+    waves[#waves+1]={age=age,strength=strength,serial=b.serial}
+    c.ripples=waves
+end
+local function ageRipples(c,dt)
+    local waves=c.ripples
+    if not waves then return end
+    for i=#waves,1,-1 do
+        local event=waves[i]
+        event.age=event.age+dt
+        if event.age>=A.poolRingLife then table.remove(waves,i) end
+    end
+    if #waves==0 or not A.poolRippleSurface(c) then c.ripples=nil end
+end
+local function land(c,b,wet)
+    if wet then addRipple(c,b) end
+    c.footSnow=c.footSnow+b.snow
+    receive(c,b.water,b.ice,b.shape)
+    c.poolSediment=c.poolSediment+(b.sediment or 0)
+    if b.steam then c.footSteam=max(c.footSteam or 0,b.steam) end
+end
+local function earlier(a,b)
+    local left,right=a.landingAge or 0,b.landingAge or 0
+    if left==right then return a.serial<b.serial end
+    return left>right
+end
+local function downhill(c,seconds,step)
+    local dt,peak=step.dt,0
+    ageRipples(c,dt)
+    local first,group
+    for i=#c.packets,1,-1 do
+        local b=c.packets[i]
+        local melted=b.snow*step.melt
+        local snowVapor=melted*step.vaporShare
+        b.snow=b.snow-melted
+        local iceVapor
+        b.water,b.ice,iceVapor=exchange(b.water+melted-snowVapor,b.ice,step)
+        local filmVapor=b.water*step.packetEvap
+        b.water=b.water-filmVapor
+        b.steam=A.steamLevel(b.steam,snowVapor+iceVapor+filmVapor,dt)
+        local mass=b.snow+b.water+b.ice
+        -- A frozen bead adheres at its current position. It resumes the same
+        -- downhill path as liquid on thaw. Snow clumps creep more slowly.
+        local mobility=(b.water+.69*b.snow)/max(epsilon,mass)
+        local before=b.p
+        if mobility>.017 then b.p=b.p+dt*mobility/seconds end
+        if b.p>=1 then
+            if before<1 then b.landingAge=dt*(b.p-1)/(b.p-before) end
+            if first then
+                group=group or {first}
+                group[#group+1]=b
+            else first=b end
+            table.remove(c.packets,i)
+        elseif mass<epsilon and step.visible>0 and not b.steam then
+            table.remove(c.packets,i)
+        else
+            peak=max(peak,b.steam or 0)
+        end
+    end
+    -- Only a preceding arrival can wet bare metal for a later impact. Most
+    -- steps deliver at most one bead and need no scratch list or sorting.
+    if group then
+        table.sort(group,earlier)
+        local previous,wet
+        for _,b in ipairs(group) do
+            local age=b.landingAge or 0
+            if not previous or previous-age>.000001 then previous,wet=age,A.poolRippleSurface(c) end
+            land(c,b,wet)
+        end
+    elseif first then land(c,first,A.poolRippleSurface(c)) end
+    return peak
+end
+
+-- drift is the whole corner inventory. The travelling grains, deposited
+-- apron and two bonded spots are disjoint shares. The rest is loose dune.
+-- The scar records missing relief and the load records fresh lee-side
+-- loading since the previous slip. A drying rim records recent evaporation.
+function A.scaleSand(c,keep,bondKeep)
+    bondKeep=bondKeep or keep
+    for i=1,2 do
+        c.sandWet[i]=c.sandWet[i]*bondKeep
+        c.sandRim[i]=c.sandRim[i]*keep
+    end
+    if c.furrow then A.scaleFurrow(c.furrow,keep) end
+    c.sandToe=c.sandToe*keep
+    c.slipMass=c.slipMass*keep
+    c.slipScar=c.slipScar*keep
+    c.slipLoad=c.slipLoad*keep
+    if c.slipMass==0 then c.slipP=1 end
+end
+-- Both damp spots live in the stationary footprint. These fractions also
+-- size the alpha of their two separately painted patches.
+A.sandPatchShare={.26,.22}
+local function dampenSand(c,contact,step)
+    if c.drift==0 or contact==0 and c.sandWet[1]+c.sandWet[2]+c.sandRim[1]+c.sandRim[2]==0 then return contact end
+    local body=max(0,c.drift-c.sandToe-c.slipMass)
+    local first=A.unit(c.driftSeed,193)<.5 and 1 or 2
+    local cap=body*A.sandPatchShare[first]
+    local before=c.sandWet[first]/max(.000001,cap)
+    local available=contact
+    for n=1,2 do
+        local i=n==1 and first or 3-first
+        local mass=c.sandWet[i]
+        -- The exposed flank catches the first drops. Its neighbour wets
+        -- more slowly as the first patch begins to saturate.
+        local wetted=body*A.sandPatchShare[i]-mass
+        local rate=n==1 and 23 or 16*A.smooth((before-.21)/.62)
+        local added=min(available/.08,max(0,wetted)*(1-exp(-rate*contact)))
+        local dried=mass*step.sandDry
+        c.sandWet[i]=mass+added-dried
+        c.sandRim[i]=max(0,c.sandRim[i]*step.rimKeep+dried-added)
+        if c.sandWet[i]<.000002 then c.sandWet[i]=0 end
+        if c.sandRim[i]<.000002 then c.sandRim[i]=0 end
+        available=available-.08*added
+    end
+    -- A small free edge sloughs around the first clinging spot. The wet
+    -- grains remain in that spot through the entire descent.
+    if c.slipMass==0 and c.drift>.32 and cap>epsilon and before<.22 and c.sandWet[first]>=.22*cap then
+        local loose=max(0,body-c.sandWet[1]-c.sandWet[2])
+        c.slipMass=.095*loose
+        c.slipP,c.slipScar=0,min(body,c.slipScar+c.slipMass)
+        c.slipLoad=max(0,c.slipLoad-c.slipMass)
+    end
+    c.slipLoad=min(c.slipLoad,max(0,c.drift-c.sandToe-c.slipMass-c.sandWet[1]-c.sandWet[2]))
+    return available
+end
+local function scourSand(c,b,rain)
+    local bonded=c.sandWet[1]+c.sandWet[2]
+    if bonded<=0 then return end
+    local body=c.drift-c.sandToe-c.slipMass
+    local saturation=min(1,bonded/max(.000001,.15*body))
+    -- Shear acts only when water actually leaves the catchment. A small
+    -- discharge carries loose fines first; a sustained flow can scour a
+    -- bonded patch. The parcel receives exactly the debited inventory.
+    local shear=b.water*(.36+6.6*min(1,rain)^1.55)*saturation
+    local keep,bondKeep=exp(-shear),exp(-.67*shear)
+    local before=c.drift
+    c.drift=(before-bonded)*keep+bonded*bondKeep
+    A.scaleSand(c,keep,bondKeep)
+    b.sediment=before-c.drift
+end
+local function avalanche(c,step,sheltered,incoming)
+    if c.slipMass>0 then
+        c.slipP=min(1,c.slipP+step.dt/(1.05+.31*c.grain))
+        if c.slipP==1 then
+            c.sandToe=c.sandToe+c.slipMass
+            c.slipMass=0
+        end
+    end
+    c.slipScar=max(0,c.slipScar-.38*incoming)
+    if not (step.drySand and sheltered and c.headIce+c.bank<.055) then return end
+    local crest=max(0,c.drift-c.sandToe-c.slipMass-c.sandWet[1]-c.sandWet[2])
+    c.slipLoad=min(crest,c.slipLoad+incoming)
+    if c.slipMass>0 or c.drift<.42+.035*c.grain or crest<.31+.045*c.grain
+        or c.slipLoad<step.breakLoad+.045*c.grain then return end
+    c.slipMass=crest*(.16+.045*c.grain)
+    c.slipP,c.slipScar,c.slipLoad=0,c.slipMass,0
+end
+local function settleSand(c,s,step)
+    if step.groundGrains+step.flyingGrains==0 and c.drift==0 then return end
+    local sheltered=c.side==step.sandSide
+    local grain=.84+.30*c.grain
+    local rate=step.sandLoss+(sheltered and 0 or .060*s.sandImpact)
+    local supply=0
+    -- Grains carried past the upwind lip settle in its wake. Strong winds
+    -- deliver more sand and can build a deeper slip face before grains spill.
+    local capacity=step.carryDepth*(sheltered and 1 or .22)
+    if c.drift<capacity then
+        local capture=step.flyingGrains*grain*(sheltered and 1 or .4)
+        supply=capture*capacity
+        rate=rate+capture
+    end
+    local flying=supply
+    -- Quiet desert air feeds only a shallow pocket. Once the storm has built
+    -- past that depth, ground sand stops arriving and the existing dune rests.
+    local ground=step.groundGrains*grain*(sheltered and 1 or .24)
+    local packing=ground+.023
+    if ground>packing*c.drift then
+        supply=supply+ground
+        rate=rate+packing
+    end
+    if c.drift==0 and supply>0 then
+        local origin=s.sandImpact>0 and s.blowSeed or s.pattern
+        c.driftSeed=A.hash(origin or s.seed,c.site%7919)
+    end
+    local before=c.drift
+    c.drift=A.approach(before,supply/rate,rate,step.dt)
+    if supply==0 and c.drift<epsilon then c.drift=0 end
+    -- Integrate the same old-grain loss as the existing inventory equation.
+    -- New capture fills the crest. It can therefore refill the actual notch
+    -- even when incoming sand and erosion leave the total mass unchanged.
+    local keep=before>0 and min(c.drift/before,exp(-rate*step.dt)) or 0
+    local bonded=c.sandWet[1]+c.sandWet[2]
+    local bondKeep=bonded>0 and exp(-.18*rate*step.dt) or keep
+    local retained=(before-bonded)*keep+bonded*bondKeep
+    c.drift=min(1,c.drift+bonded*(bondKeep-keep))
+    A.scaleSand(c,keep,bondKeep)
+    local incoming=max(0,c.drift-retained)
+    if c.furrow then incoming=A.refillFurrow(c,incoming,supply>0 and flying/supply or 0,step) end
+    avalanche(c,step,sheltered,incoming)
+end
+
+-- Only liquid suspended beyond the basin can freeze onto the underside.
+-- Melt gathers at the existing tip before a hot surface can give off vapor.
+local function pendant(c,step)
+    if c.icicle+c.tipWater==0 and (step.chill==0 or c.outlet==0) and not c.tipSteam then return end
+    local frozen=min(c.outlet*step.chill,max(0,pendantCapacity-c.icicle))
+    c.outlet=c.outlet-frozen
+    local refrozen=min(c.tipWater*step.chill,max(0,pendantCapacity-c.icicle-frozen))
+    local melt=c.icicle*step.tipThaw
+    if melt>0 and c.icicle-melt<.00008 then melt=c.icicle end
+    local vapor=0
+    if c.tipWater>0 then
+        vapor=melt*step.vaporShare
+    end
+    local evaporation=(c.tipWater-refrozen)*(1-step.filmDry)
+    c.icicle=c.icicle+frozen+refrozen-melt
+    c.tipWater=c.tipWater-refrozen-evaporation+melt-vapor
+    -- The tip has a much smaller exposed area than a whole collecting basin.
+    c.tipSteam=A.steamLevel(c.tipSteam,(vapor+evaporation*step.visible)*4,step.dt)
+end
+
+local function advanceCorner(c,s,step,seconds,round)
+    local dt=step.dt; local grain=c.grain
+    local lee=.5+.5*c.side*s.windX/max(.18,s.wind,abs(s.windX))
+    settleSand(c,s,step)
+    local incoming=min(max(0,1.15-c.bank),s.fall*(.050+.089*lee)*(.91+.17*grain)*dt)
+    local intake=incoming*step.sticking
+    local contactMelt=incoming-intake
+    if c.bank<epsilon and intake>0 then c.bankSeed=A.hash(s.fallSeed or s.pattern or s.seed,c.site%7919) end
+    local melted=c.bank*step.melt
+    local headVapor=(melted+contactMelt)*step.vaporShare
+    c.bank=c.bank-melted+intake
+    -- Once a rim is plugged by ice, the local film can retain only its
+    -- surface capacity. Additional precipitation leaves the supported edge.
+    -- Sheltered shoulders collect a thin film. A smaller exposed area on the
+    -- underside of the lip feeds the hanging drop from the same humid air.
+    local condensed=step.condense*dt
+    local contact=melted+contactMelt-headVapor+s.rain*(.115+.043*grain+.032*lee)*dt
+    c.feed=min(.82,c.feed+dampenSand(c,contact,step)+condensed*(.006+.006*grain))
+    if c.furrow then A.fitFurrow(c) end
+    c.outlet=c.outlet+condensed*(.0025+.006*grain)
+    local iceVapor
+    c.feed,c.headIce,iceVapor=exchange(c.feed,c.headIce,step,max(0,.69+.16*grain-c.headIce))
+    headVapor=headVapor+iceVapor
+    -- On a curved shoulder there is continuous granular runoff even below
+    -- the breakaway load. It comes out of the bank that the player sees.
+    if round and c.bank>.075 then
+        local creep=min(c.bank-.075,(.018+.056*c.bank)*dt)
+        c.bank=c.bank-creep; c.loose=c.loose+creep
+    end
+    local crust=(round and .26 or .35)+.12*grain+.095*lee+.09*(s.cold or 0)
+    if c.bank>crust then
+        local slab=c.bank*(.33+.14*grain)
+        if send(c,s,slab,0) then c.bank=c.bank-slab end
+    end
+    if c.loose>.043+.020*grain and send(c,s,c.loose,0) then c.loose=0 end
+    if c.feed>.095+.073*grain then
+        local bead=min(c.feed,.135+.063*grain)
+        local packet=send(c,s,0,bead)
+        if packet then
+            c.feed=c.feed-bead
+            scourSand(c,packet,s.rain)
+        end
+    end
+    local oldFeed=c.feed
+    c.feed=c.feed*step.filmDry
+    headVapor=headVapor+(oldFeed-c.feed)*step.visible
+    local movingSteam=downhill(c,seconds,step)
+    local bottomMelt=c.footSnow*step.melt
+    local footVapor=bottomMelt*step.vaporShare
+    c.footSnow=c.footSnow-bottomMelt
+    receive(c,bottomMelt-footVapor,0,c.bankSeed)
+    local oldIce=c.glaze
+    c.pool,c.glaze,iceVapor=exchange(c.pool,c.glaze,step,max(0,.87+.18*grain-c.glaze))
+    footVapor=footVapor+iceVapor
+    -- The outer skin of the frozen meniscus overhangs its basin. On thaw
+    -- that fraction drains off the lip; the sheltered part stays pooled.
+    local thawDrip=max(0,oldIce-c.glaze-iceVapor)*(.38+.17*grain)
+    c.pool=c.pool-thawDrip; c.outlet=c.outlet+thawDrip
+    local oldPool=c.pool
+    c.pool=c.pool*step.poolDry
+    footVapor=footVapor+(oldPool-c.pool)*step.visible
+    -- Surface tension retains a shallow basin at the receiving lip. Only
+    -- overflow contributes to the hanging drop. A snow pocket can spill too.
+    local escape=max(0,c.pool-(.44+.24*grain))*step.drain
+    if escape>0 then c.poolSediment=c.poolSediment*(1-escape/(c.pool+c.glaze)) end
+    if c.pool+c.glaze<epsilon then
+        c.poolSediment=c.poolSediment*exp(-dt*(.20+.28*s.sandImpact))
+        if c.poolSediment<epsilon then c.poolSediment=0 end
+    end
+    c.pool=c.pool-escape; c.outlet=c.outlet+escape
+    pendant(c,step)
+    local spill=max(0,c.footSnow-(.42+.18*lee))*step.drain
+    c.footSnow=c.footSnow-spill; c.spill=c.spill+spill
+    local oldOutlet=c.outlet
+    c.outlet=c.outlet*step.filmDry
+    footVapor=footVapor+(oldOutlet-c.outlet)*step.visible
+    if c.dropP<1 then
+        c.dropP=min(1,c.dropP+dt/(.43+.23*grain))
+        if c.dropP>=1 then c.drop,c.tipOrigin=0,nil end
+    end
+    if c.drop==0 then
+        if c.tipWater>.0035+.001*c.grain or c.icicle==0 and c.tipWater>.00008 then
+            c.drop=c.tipWater*(c.icicle>0 and .75 or 1)
+            c.tipWater=c.tipWater-c.drop
+            c.tipOrigin,c.solidDrop,c.dropP=c.icicle,false,0
+        elseif c.spill>.085 then
+            c.drop=min(.21,c.spill); c.spill=c.spill-c.drop; c.solidDrop=true; c.dropP=0
+        elseif c.outlet>.075+.025*grain then
+            c.drop=min(.16,c.outlet); c.outlet=c.outlet-c.drop; c.solidDrop=false; c.dropP=0
+        end
+    end
+    -- Sub-threshold remnants at the lip still dry or melt between episodes.
+    local powderMelt=(c.loose+c.spill)*step.melt
+    headVapor=headVapor+c.loose*step.melt*step.vaporShare
+    footVapor=footVapor+c.spill*step.melt*step.vaporShare
+    c.loose=c.loose*(1-step.melt); c.spill=c.spill*(1-step.melt)
+    c.outlet=c.outlet+powderMelt*(1-step.vaporShare)
+    c.headSteam=A.steamLevel(c.headSteam,headVapor,dt)
+    c.footSteam=A.steamLevel(c.footSteam,footVapor,dt)
+    if c.bank<epsilon and intake==0 then c.bank=0 end
+    if c.pool+c.glaze<epsilon then c.pool,c.glaze=0,0 end
+    local steam=max(movingSteam,c.headSteam or 0,c.footSteam or 0,c.tipSteam or 0)
+    return c.bank+c.loose+c.footSnow+c.feed+c.headIce+c.pool+c.glaze+c.outlet+c.icicle+c.tipWater+c.spill+c.drop+#c.packets+steam+c.poolSediment,steam
+end
+
+function A.advanceRunoff(s,dt,sun,visible,vaporShare)
+    if dt<=0 then return end
+    s.steam=s.siteSteam or 0
+    local cold=s.cold or 0
+    local condense=s.condenseRate or 0
+    local impact,ground=s.sandImpact,s.groundSand or 0
+    if (s.runoffActive or 0)<epsilon and s.drift==0 and s.fall+s.rain+cold+condense+impact+ground<epsilon then return end
+    local net=s.runoff or allocate(s)
+    -- A suspended client can return hours in one update. Settling the last
+    -- minute at the reported conditions bounds both work and transient mass.
+    local span=min(dt,60)
+    local n=min(16,math.ceil(span/.3))
+    local d=span/n
+    local freeze=max(0,(cold-.34)/.66)
+    local warmth=max(0,(.58-cold)/.58)
+    local heat,dryingHeat,sticking=0,0,1
+    if s.surfaceC then
+        freeze,warmth,heat,dryingHeat,sticking=A.surfaceFactors(s.surfaceC,s.climateMemory,freeze,warmth)
+    end
+    local rainShield=1-.85*s.rain
+    local humidity=s.humidShield or 0
+    if not visible then
+        visible,vaporShare=A.forgeVapor(s.surfaceC)
+        visible,vaporShare=visible*(1-humidity),vaporShare*(1-humidity)
+    end
+    local dryness=1-.93*humidity
+    local bearing=s.windBearing or 1
+    if impact>0 and abs(s.windX)>.001 then bearing=s.windX end
+    local step={dt=d,sticking=sticking,condense=condense,
+        groundGrains=.0085*ground*(1-min(1,s.rain))^2,flyingGrains=.215*impact,
+        carryDepth=.20+.80*s.blow,sandLoss=.012,
+        sandDry=1-exp(-d*(.20+.30*sun+.13*dryingHeat)*dryness*max(0,1-s.rain/.18)),
+        rimKeep=exp(-d*(.31+.12*sun+1.6*s.rain)),
+        sandSide=bearing<0 and -1 or 1,sandMoving=impact>.0001 and abs(s.windX)>.001,
+        drySand=s.kind=="sand" and impact>.075 and s.rain+s.fall<.035,breakLoad=.29+.14*s.blow,
+        visible=visible,vaporShare=vaporShare,packetEvap=1-exp(-d*.11*visible),
+        chill=1-exp(-d*.34*freeze),
+        tipThaw=1-exp(-d*((.055+.065*sun+.045*s.rain)*warmth+.066*heat)),
+        thaw=1-exp(-d*(.105+.25*sun+.06*s.rain)*warmth-d*.13*heat),
+        melt=1-exp(-d*(.012+.145*sun+.066*s.rain)*warmth-d*.070*heat),
+        poolDry=exp((-d*(.008+.040*sun)*warmth*rainShield-d*.032*dryingHeat*rainShield)*dryness),
+        filmDry=exp((-d*(.027+.066*sun)*warmth-d*.046*dryingHeat)*dryness),
+        drain=1-exp(-1.6*d)}
+    local peak,drift
+    for i=1,n do
+        local total=0
+        peak,drift=0,0
+        for _,key in ipairs(known) do
+            local times=A.runoffTimes[key]
+            for id,c in ipairs(net[key] or startPair(s,key)) do
+                local round=c.round
+                if times and times.uiShape then round=times.uiShape=="round" end
+                local seconds=times and times[id] or (round and 5.3 or 3.1)
+                local active,steam=advanceCorner(c,s,step,seconds,round)
+                total=total+active
+                peak=max(peak,steam)
+                drift=max(drift,c.drift)
+            end
+        end
+        s.runoffActive=total
+    end
+    s.steam=max(s.steam,peak)
+    s.drift=drift
+end
+
+local scalars={"bank","loose","feed","headIce","footSnow","pool","glaze","outlet","spill","drop","dropP",
+    "bankSeed","poolSeed","serial","headSteam","footSteam","drift","driftSeed","sandToe","slipMass","slipP","slipScar","slipLoad","poolSediment","icicle","tipWater","tipSteam","tipOrigin"}
+local fractions={tipSteam=true,dropP=true,headSteam=true,footSteam=true,drift=true,sandToe=true,slipMass=true,slipP=true,slipScar=true,slipLoad=true}
+local identifiers={serial=true,bankSeed=true,poolSeed=true,driftSeed=true}
+local parcelFields={"p","snow","water","ice","serial","shape","steam","sediment"}
+function A.saveRunoff(s)
+    if not s.runoff then return end
+    local data={}
+    for key,pair in pairs(s.runoff) do
+        data[key]={}
+        for id,c in ipairs(pair) do
+            local saved={packets={},solidDrop=c.solidDrop,sandWet={c.sandWet[1],c.sandWet[2]},sandRim={c.sandRim[1],c.sandRim[2]}}
+            for _,k in ipairs(scalars) do saved[k]=c[k] end
+            if c.furrow then saved.furrow=A.copyFurrow(c.furrow) end
+            for i,b in ipairs(c.packets) do
+                local packet={}
+                for _,k in ipairs(parcelFields) do packet[k]=b[k] end
+                saved.packets[i]=packet
+            end
+            data[key][id]=saved
+        end
+    end
+    return data
+end
+local function bounded(v,ceiling)
+    return A.finite(v) and v>=0 and v<=ceiling
+end
+function A.restoreRunoff(s,data)
+    local net=allocate(s,data)
+    s.runoffActive=0
+    s.steam=s.siteSteam or 0
+    s.drift=0
+    for _,key in ipairs(A.moduleKeys) do
+        local pair=type(data)=="table" and data[key]
+        for id,c in ipairs(net[key] or empty) do
+            local v=type(pair)=="table" and pair[id]
+            if type(v)=="table" then
+                for _,k in ipairs(scalars) do
+                    local limit=identifiers[k] and 2147483647 or (fractions[k] and 1 or 12)
+                    if k=="icicle" or k=="tipOrigin" or k=="tipWater" then limit=pendantCapacity end
+                    if bounded(v[k],limit) then c[k]=v[k] end
+                end
+                c.sandToe=min(c.drift,c.sandToe)
+                c.slipMass=min(c.drift-c.sandToe,c.slipMass)
+                c.slipScar=min(c.drift,c.slipScar)
+                c.slipLoad=min(c.drift-c.sandToe-c.slipMass,c.slipLoad)
+                if c.slipMass==0 then c.slipP=1
+                elseif c.slipP==1 then c.sandToe,c.slipMass=c.sandToe+c.slipMass,0 end
+                local body=max(0,c.drift-c.sandToe-c.slipMass)
+                local loose=body
+                for i=1,2 do
+                    local bond=type(v.sandWet)=="table" and v.sandWet[i]
+                    local rim=type(v.sandRim)=="table" and v.sandRim[i]
+                    if bounded(bond,1) then c.sandWet[i]=min(bond,loose); loose=loose-c.sandWet[i] end
+                    if bounded(rim,1) then c.sandRim[i]=min(rim,body) end
+                end
+                c.slipLoad=min(c.slipLoad,loose)
+                if v.furrow then A.loadFurrow(c,v.furrow) end
+                c.solidDrop=v.solidDrop==true
+                if c.drop==0 or c.dropP>=1 or c.solidDrop then c.tipOrigin=nil end
+                if type(v.packets)=="table" then
+                    for i=1,capacity do
+                        local b=v.packets[i]
+                        if type(b)=="table" and bounded(b.p,1) and bounded(b.water,4) and bounded(b.ice,4)
+                            and bounded(b.snow,4) and bounded(b.serial,2147483647) and bounded(b.shape,2147483647) then
+                            local packet={}
+                            for _,k in ipairs(parcelFields) do packet[k]=b[k] end
+                            if not bounded(packet.steam,1) then packet.steam=nil end
+                            if not bounded(packet.sediment,1) or packet.water+packet.ice==0 then packet.sediment=nil end
+                            if enabled[key] then s.steam=max(s.steam,packet.steam or 0) end
+                            c.packets[#c.packets+1]=packet
+                        end
+                    end
+                end
+            else
+                -- Version 0.4 stored only global sites. Carry their real
+                -- residue onto the matching bank without inventing motion.
+                local snow,wet=s.sites.snow[id],s.sites.wet[id]
+                c.bank,c.pool=snow.mass*.48,wet.mass*.48
+                c.glaze=(wet.ice or 0)*.48
+                if snow.mass>0 then c.bankSeed=snow.shape end
+                if c.pool+c.glaze>0 then c.poolSeed=wet.shape end
+            end
+            if enabled[key] then
+                local lingering=max(c.headSteam or 0,c.footSteam or 0,c.tipSteam or 0)
+                s.steam=max(s.steam,lingering)
+                s.drift=max(s.drift,c.drift)
+                s.runoffActive=s.runoffActive+c.bank+c.loose+c.feed+c.footSnow+c.pool+c.glaze+c.headIce+c.spill+c.outlet+c.icicle+c.tipWater+c.drop+#c.packets+lingering+c.poolSediment
+            end
+        end
+    end
+end

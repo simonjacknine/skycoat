@@ -1,0 +1,192 @@
+local _, A = ...
+local rad,cos,sin = math.rad,math.cos,math.sin
+local fixed = "ui-hud-minimap-frame"
+local circle = fixed.."-circle"
+local pointer = fixed.."-pointer"
+A.ownedFrames=setmetatable({},{__mode="k"})
+local secondary = "ui-questtracker-secondary-objective-header"
+local primary = "ui-questtracker-primary-objective-header"
+
+local function usable(obj)
+    return obj and (not obj.IsForbidden or not obj:IsForbidden())
+end
+local function visible(obj)
+    return usable(obj) and obj:IsVisible() and (not obj.GetAlpha or obj:GetAlpha()>.001)
+end
+local function artName(obj)
+    local name=obj:GetAtlas()
+    if type(name)=="string" then return name:lower() end
+end
+local function scale(obj)
+    if obj.GetEffectiveScale then return obj:GetEffectiveScale() end
+    return obj:GetParent():GetEffectiveScale()
+end
+local function rect(obj)
+    local x,y,w,h=obj:GetRect()
+    if not (A.finite(x) and A.finite(y) and A.finite(w) and A.finite(h)) then return end
+    local k=scale(obj)
+    return x*k,y*k,w*k,h*k
+end
+local function knownSize(art,name)
+    local info=C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
+    if not info or not A.finite(info.width) or not A.finite(info.height) then return false end
+    return math.abs(art:GetWidth()-info.width)<=1 and math.abs(art:GetHeight()-info.height)<=1
+end
+local function centered(a,b)
+    local x,y,w,h=rect(a)
+    local bx,by,bw,bh=rect(b)
+    return x and bx and math.abs(x+.5*w-bx-.5*bw)<1 and math.abs(y+.5*h-by-.5*bh)<1
+end
+
+-- Bounds sample only the four permitted arcs in MapMask. The extra margin is
+-- larger than the distance between two consecutive samples and the band width.
+local ringSamples={}
+for index,arc in ipairs({{11,77},{104,163},{200,257},{280,293}}) do
+    local samples={}
+    for degree=arc[1],arc[2],3 do
+        table.insert(samples,{.5+.452*cos(rad(degree)),.488+.452*215/226*sin(rad(degree))})
+    end
+    ringSamples[index]=samples
+end
+local function freeArcs(mask,obj,art)
+    if not obj or mask==0 then return mask end
+    if not usable(obj) then return 0 end
+    if not visible(obj) then return mask end
+    local x,y,w,h=rect(art)
+    local bx,by,bw,bh=rect(obj)
+    if not x or not bx then return 0 end
+    local pad=.026*w
+    for index,samples in ipairs(ringSamples) do
+        local bit=2^(index-1)
+        if math.floor(mask/bit)%2==1 then
+            for _,p in ipairs(samples) do
+                local px,py=x+p[1]*w,y+p[2]*h
+                if px>bx-pad and px<bx+bw+pad and py>by-pad and py<by+bh+pad then
+                    mask=mask-bit
+                    break
+                end
+            end
+        end
+    end
+    return mask
+end
+
+local function freeChildren(mask,art,host,...)
+    for i=1,select("#",...) do
+        local child=select(i,...)
+        if not usable(child) then return 0 end
+        if child~=host and not A.ownedFrames[child] and child:IsVisible()
+            and (child:GetObjectType()=="Button" or child:IsMouseEnabled()) then
+            mask=freeArcs(mask,child,art)
+        end
+    end
+    return mask
+end
+
+local function freeRegions(mask,host,art,...)
+    for i=1,select("#",...) do
+        local obj=select(i,...)
+        if obj~=MinimapCompassTexture and obj~=MinimapCompassTextureUnderlay
+            and obj~=host.StaticOverlayTexture then mask=freeArcs(mask,obj,art) end
+    end
+    return mask
+end
+
+local function mapTarget()
+    local map,host,art=Minimap,MinimapBackdrop,MinimapCompassTexture
+    local container=MinimapCluster and MinimapCluster.MinimapContainer
+    if not (usable(container) and visible(map) and visible(host) and visible(art)
+        and container.Minimap==map and map:GetParent()==container and host:GetParent()==map
+        and art:GetParent()==host and map:GetObjectType()=="Minimap") then return end
+    if GetMinimapShape and GetMinimapShape()~="ROUND" then return end
+    if math.abs(map:GetWidth()-map:GetHeight())>1 then return end
+    local name=artName(art)
+    if name==pointer then
+        if not GetPlayerFacing or not A.finite(GetPlayerFacing()) then return end
+        art=MinimapCompassTextureUnderlay
+        if not (visible(art) and art:GetParent()==host and artName(art)==circle) then return end
+    elseif name~=fixed then return end
+    if not knownSize(art,MinimapCompassTexture:GetAtlas()) or not centered(map,art) then return end
+    if host.StaticOverlayTexture and visible(host.StaticOverlayTexture) then return end
+    local mask=15
+    if host.GetRegions then mask=freeRegions(mask,host,art,host:GetRegions()) end
+    if map.GetRegions then mask=freeRegions(mask,host,art,map:GetRegions()) end
+    mask=freeChildren(mask,art,host,map:GetChildren())
+    mask=freeChildren(mask,art,host,host:GetChildren())
+    mask=freeArcs(mask,MinimapCluster.ZoneTextButton,art)
+    mask=freeArcs(mask,GameTimeFrame,art)
+    mask=freeArcs(mask,MinimapCluster.Tracking,art)
+    local landing=ExpansionLandingPageMinimapButton
+    if visible(landing) then
+        mask=freeArcs(mask,landing.AlertText,art)
+        mask=freeArcs(mask,landing.AlertBG,art)
+    end
+    if mask>0 then return host,art,mask end
+end
+
+local function overlapsBand(obj,art)
+    if not visible(obj) then return false end
+    local x,y,w,h=rect(art)
+    local bx,by,bw,bh=rect(obj)
+    if not bx or not x then return true end
+    local pad=.55*scale(art)
+    if bx>x+.775*w+pad or bx+bw<x+.057*w-pad then return false end
+    -- GetRect uses bottom-up Y. Media mask uses top-down texture coordinates.
+    return (by<y+.977*h+pad and by+bh>y+.825*h-pad)
+        or (by<y+.182*h+pad and by+bh>y+.033*h-pad)
+end
+
+local function otherHeaderArt(hdr,art,...)
+    for i=1,select("#",...) do
+        local obj=select(i,...)
+        if not usable(obj) then return true end
+        if not A.ownedFrames[obj] and obj~=art and obj~=hdr.Text and obj~=hdr.Glow and obj~=hdr.Shine
+            and obj~=hdr.MinimizeButton and obj~=hdr.FilterButton and overlapsBand(obj,art) then return true end
+    end
+    return false
+end
+
+local function trackerTarget()
+    local module=QuestObjectiveTracker
+    if not (usable(module) and visible(module.Header)) then module=ObjectiveTrackerFrame end
+    local hdr=usable(module) and module.Header
+    if not visible(hdr) or hdr:GetParent()~=module then return end
+    local art=hdr.Background
+    if not (visible(art) and art:GetParent()==hdr and usable(hdr.Text) and usable(hdr.MinimizeButton)) then return end
+    if hdr.Text:GetParent()~=hdr or hdr.MinimizeButton:GetParent()~=hdr then return end
+    local name=artName(art)
+    if name~=(module==QuestObjectiveTracker and secondary or primary) then return end
+    if not knownSize(art,art:GetAtlas()) or not centered(hdr,art) then return end
+    if hdr.AddAnim and hdr.AddAnim:IsPlaying() then return end
+    if visible(hdr.Shine) or visible(hdr.Glow) then return end
+    if overlapsBand(hdr.Text,art) or overlapsBand(hdr.MinimizeButton,art) or overlapsBand(hdr.FilterButton,art) then return end
+    if hdr.GetRegions and otherHeaderArt(hdr,art,hdr:GetRegions()) then return end
+    if otherHeaderArt(hdr,art,hdr:GetChildren()) then return end
+    return hdr,art
+end
+
+local adapters={minimap=mapTarget,tracker=trackerTarget}
+local function nativeSurface(key,ui)
+    if ui[key] then return end
+    local host,art,arcs=adapters[key]()
+    if not art then return end
+    for _,other in ipairs(A.moduleKeys) do
+        if ui[other] then
+            for _,obj in ipairs(ui[other].obstacles) do
+                if obj~=host and obj~=art and not (key=="minimap" and obj==Minimap) then
+                    if key=="minimap" then
+                        arcs=freeArcs(arcs,obj,art)
+                        if arcs==0 then return end
+                    elseif not usable(obj) or overlapsBand(obj,art) then return end
+                end
+            end
+        end
+    end
+    return host,art,arcs
+end
+function A.findSurface(key,ui)
+    -- A restricted/secret coordinate or an inaccessible third-party frame
+    -- invalidates this binding. No method is installed on a Blizzard frame.
+    local ok,host,art,arcs=pcall(nativeSurface,key,ui or A.inspectUI())
+    if ok then return host,art,arcs end
+end

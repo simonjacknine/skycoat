@@ -1,0 +1,460 @@
+local _, A = ...
+local exp, max, min = math.exp, math.max, math.min
+A.moduleKeys={"minimap","tracker","player","target","actionbar","next","nextbar"}
+A.moduleSalts={minimap=593,tracker=943,player=1493,target=2251,actionbar=3491,next=4253,nextbar=4937}
+A.optionalModules={next=true,nextbar=true}
+local modulus = 2147483647
+-- A private Park–Miller sequence. Products stay exact in Lua 5.1 doubles.
+function A.hash(seed, salt)
+    local n = ((seed + salt*69621) % (modulus-1))+1
+    n=(n*48271)%modulus
+    return (n*48271)%modulus
+end
+function A.unit(seed, salt) return A.hash(seed,salt)/modulus end
+
+local materials = { "snow", "frost", "dust", "wet" }
+local strength = { .32, .62, 1 }
+local blowRate,sandPeriod=1.12,4096
+local function approach(value, target, rate, dt)
+    local v=target+(value-target)*exp(-rate*dt)
+    if math.abs(target-v)<.00025 then return target end
+    return v
+end
+A.approach=approach
+
+function A.newState(seed)
+    local s={seed=seed, episode=0, sites={}, kind=false, flow=0, melt=0, wind=0, windX=0, mist=0,
+        rain=0, fall=0, blow=0, charge=0, dew=0, cold=0, ice=0, glow=0, steam=0,
+        condensation=0, sandImpact=0, sandGust=0, sandTravel=0, drift=0}
+    for _,name in ipairs(materials) do
+        s[name]=0
+        local bank={}
+        for i=1,A.slots do
+            bank[i]={mass=0, shape=0}
+            if name=="wet" then bank[i].ice=0; bank[i].zone="edges" end
+        end
+        s.sites[name]=bank
+    end
+    return s
+end
+
+local function episode(s,kind)
+    if s.kind==kind then return end
+    s.kind=kind
+    s.episode=s.episode+1
+    s.pattern=A.hash(s.seed,s.episode)
+    s.windBearing=2*A.unit(s.pattern,603)-1
+    for k,name in ipairs(materials) do
+        for i,site in ipairs(s.sites[name]) do
+            local key=A.hash(s.pattern,k*100+i)
+            site.nextShape=key
+            site.weight=.64+.36*A.unit(key,13)
+            -- One dependable sheltered site, the rest arrive in an episode-specific order.
+            site.threshold=i==1 and 0 or .06+.80*A.unit(key,31)
+            site.delay=2.3*A.unit(key,55)
+        end
+    end
+    s.age=0
+end
+
+-- Once a site is brushed, each touched frame receives the same physical
+-- inputs as the shared site. Its smaller local mass leaves room to collect
+-- new material even while the unbrushed site is already at equilibrium.
+local function updateCells(cells,operation,...)
+    for id,mass in pairs(cells) do cells[id]=operation(mass,...) end
+end
+local function growMass(mass,target,speed,dt,sticking)
+    if not target or mass>=target then return mass,0 end
+    local grown=approach(mass,target,speed,dt)
+    local melted=sticking and (grown-mass)*(1-sticking) or 0
+    return grown-melted,melted
+end
+local function grow(site, incoming, age, dt, rate, cells, sticking)
+    if incoming<=site.threshold or age<site.delay then return 0 end
+    local glaze=site.ice or 0
+    if site.mass==0 and glaze==0 then site.shape=site.nextShape end
+    local load=site.weight*(.45+.55*incoming)
+    local target=load-glaze
+    local speed=rate*incoming
+    local melted
+    site.mass,melted=growMass(site.mass,target,speed,dt,sticking)
+    if cells then updateCells(cells,growMass,target,speed,dt,sticking) end
+    return melted,load
+end
+
+local function remainder(mass,multiplier)
+    if multiplier==1 then return mass end
+    local left=mass*multiplier
+    return left<.001 and 0 or left
+end
+
+local function decay(site, multiplier, cells)
+    local before=site.mass
+    site.mass=remainder(before,multiplier)
+    if cells then updateCells(cells,remainder,multiplier) end
+    return before-site.mass
+end
+local function addLiquid(mass,amount,capacity)
+    return min(capacity,mass+amount)
+end
+local function changeWaterPhase(mass,ice,keepLiquid,keepGlaze,vaporShare)
+    local retained=remainder(mass,keepLiquid)
+    local frozen=mass-retained
+    local glaze=remainder(ice,keepGlaze)
+    local melted=ice-glaze
+    local vapor=melted*vaporShare
+    melted=melted-vapor
+    return retained+melted,glaze+frozen,melted,vapor
+end
+local function condenseFilm(mass,target,drying,dt)
+    return approach(mass,target,target>mass and .16 or drying,dt)
+end
+
+-- Both the thin films and the larger runoff pools change phase at 0 °C.
+-- Evaporation rises more sharply with heat than contact melting does.
+function A.surfaceFactors(celsius,memory,weatherFreeze,weatherWarmth)
+    local drive=celsius/(5+math.abs(celsius))
+    local above=max(0,celsius)
+    local heat=above/20
+    local sticking=exp(-above*above/36)
+    if memory then
+        -- Blend the signed phase rate so one patch cannot freeze and thaw
+        -- simultaneously while its last temperature loses influence.
+        local blended=drive*memory+(weatherWarmth-weatherFreeze)*(1-memory)
+        local remaining=drive>0 and min(memory,max(0,blended)/drive) or 0
+        heat=heat*remaining
+        sticking=1-(1-sticking)*remaining
+        drive=blended
+    end
+    return max(0,-drive),max(0,drive),heat,heat*(.4+.6*heat),sticking
+end
+
+local function updateSurfaceTemperature(s,air,kind,sun,dt)
+    if type(air)=="number" and math.abs(air)<math.huge then
+        -- The surface takes time to reach the new air temperature. A legacy
+        -- cold cue can carry residual chill into the first modeled zone.
+        local retain=exp(-.21*dt)
+        local previous=s.surfaceC or -12*s.cold
+        s.surfaceC=previous*retain+air*(1-retain)
+        s.climateMemory=nil
+        return true
+    end
+    local coldAir=air=="cold" or (air~="mild" and (kind=="snow" or kind=="frost"))
+    s.cold=approach(s.cold,coldAir and 1 or 0,coldAir and .21 or .18+.13*sun,dt)
+    if air=="unlocated" and s.surfaceC then
+        -- A loading screen removes the air input. Stored heat relaxes
+        -- toward the weather-only cue while the map is unavailable.
+        local retain=exp(-dt/15)
+        s.climateMemory=(s.climateMemory or 1)*retain
+        s.surfaceC=s.surfaceC*retain-12*s.cold*(1-retain)
+        if s.climateMemory<.001 then s.surfaceC,s.climateMemory=nil,nil end
+    else
+        s.surfaceC,s.climateMemory=nil,nil
+    end
+    return false,coldAir
+end
+
+local function surfaceGlow(celsius)
+    return celsius and A.smooth((celsius-32)/12) or 0
+end
+
+function A.forgeVapor(celsius)
+    local visible=celsius and A.smooth((celsius-23)/10) or 0
+    return visible,.55*visible
+end
+
+-- A small volume of vapor lingers above the source. Its optical strength
+-- follows the rate of mass actually lost during this step.
+function A.steamLevel(previous,escaped,dt)
+    if escaped<=0 and not previous then return end
+    local target=1-exp(-24*escaped/dt)
+    if target<.001 then target=0 end
+    local level=approach(previous or 0,target,2.5,dt)
+    if level>0 then return level end
+end
+
+local function siteSteam(site,escaped,dt,shape,zone)
+    if escaped>0 then
+        if site.steamShape~=shape or site.steamZone~=zone then site.steam=nil end
+        site.steamShape,site.steamZone=shape,zone
+    end
+    site.steam=A.steamLevel(site.steam,escaped,dt)
+    if not site.steam then site.steamShape,site.steamZone=nil,nil end
+    return site.steam or 0
+end
+
+local function profileFraction(ambient,key)
+    local v=type(ambient)=="table" and ambient[key]
+    return type(v)=="number" and v>=0 and v<=1 and v or 0
+end
+
+local function humidEdge(s,air,modeled,ambient)
+    local humidity=profileFraction(ambient,"humidity")
+    if humidity<=.68 or air=="cold" or air=="unlocated" then return 0,0 end
+    -- An explicit humidity probe without Celsius uses a temperate reference.
+    -- Sheltered thin edges can be cooler than the bulk frame by four degrees.
+    local airC=modeled and air or 20
+    local metal=s.surfaceC or (18-23*s.cold)
+    local dewPoint=airC-20*(1-humidity)
+    local excess=dewPoint-(metal-4)
+    local moist=A.smooth((humidity-.68)/.22)*A.smooth((airC-10)/10)
+    local film=moist*A.smooth(excess/3.5)*A.smooth((metal+2)/6)
+    local saturated=moist*A.smooth((excess+.4)/1.4)
+    return film,saturated
+end
+
+-- The model belongs to the world, not a frame. A hidden/reopened surface samples
+-- these very same sites. Geometry is derived from each site's latched shape.
+function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride, ambient)
+    if s.loopRefill~=nil then
+        if s.loopRefill then A.leaveBrushLoop(s.loopRefill) end
+        s.loopRefill=nil
+    end
+    episode(s,kind)
+    if dt<=0 then return end
+    s.age=s.age+dt
+    local power=(strength[level] or 0)*(gain or 1)
+    local rain=(kind=="rain" or kind=="storm") and power or 0
+    local snow=kind=="snow" and power or 0
+    local sand=kind=="sand" and min(1,max(0,power)) or 0
+    local storm=kind=="storm" and power or 0
+    local sun=A.sun(minute,nativeDay)
+    local dawn=A.light(minute,nativeDay)
+    local modeled,coldAir=updateSurfaceTemperature(s,thermalOverride,kind,sun,dt)
+    s.glow=surfaceGlow(s.surfaceC)
+    local visible,vaporShare=A.forgeVapor(s.surfaceC)
+    local freezing=max(0,(s.cold-.42)/.58)
+    local warmth=max(0,1-s.cold/.42)
+    local heat,dryingHeat,sticking=0,0,1
+    if s.surfaceC then
+        freezing,warmth,heat,dryingHeat,sticking=A.surfaceFactors(s.surfaceC,s.climateMemory,freezing,warmth)
+        coldAir=freezing>0
+        if modeled then s.cold=freezing end
+    end
+    local filmTarget,shield=humidEdge(s,thermalOverride,modeled,ambient)
+    local filmDrying=.055+.055*heat
+    s.condensation=condenseFilm(s.condensation,filmTarget,filmDrying,dt)
+    local brush=s.brush
+    if brush and brush.condensation then
+        for _,cells in pairs(brush.condensation) do updateCells(cells,condenseFilm,filmTarget,filmDrying,dt) end
+    end
+    local condense=filmTarget*s.condensation
+    s.condenseRate=condense>0 and condense or nil
+    s.humidShield=shield>0 and shield or nil
+    local ground=profileFraction(ambient,"sand")
+    s.groundSand=ground>0 and ground or nil
+    visible,vaporShare=visible*(1-shield),vaporShare*(1-shield)
+    local dew=(kind=="dew" and power or (kind=="clear" and dawn*.40 or 0))*(coldAir and 0 or warmth)
+    if s.surfaceC and kind=="clear" and dew>0 then dew=dew*exp(-heat*heat)*(1-visible) end
+    -- Vapour can nucleate rime on a dry edge. Rain favours a liquid film or glaze.
+    local airRime=(modeled or thermalOverride=="cold") and .84 or 0
+    local rimeSource=max(airRime,kind=="frost" and power or snow*(1-.18*sun))
+    local frost=coldAir and rimeSource*freezing*(1-.85*rain) or 0
+    local wind=max(.55*rain, .60*snow, .95*sand, storm, kind=="wind" and power or 0)
+    local mist=max(.13*rain,.16*snow,.65*sand,.23*storm,kind=="fog" and power or 0)
+    if rain>0 and s.rain==0 then s.rainSeed=s.pattern end
+    if snow>0 and s.fall==0 then s.fallSeed=s.pattern end
+    if sand>0 and s.blow==0 then s.blowSeed=s.pattern end
+    if mist>0 and s.mist==0 then s.mistSeed=s.pattern end
+    s.wind=approach(s.wind,wind,.74,dt)
+    s.windX=approach(s.windX,wind*s.windBearing,.46,dt)
+    s.mist=approach(s.mist,mist,.43,dt)
+    s.rain=approach(s.rain,rain,1.30,dt)
+    s.fall=approach(s.fall,snow,1.05,dt)
+    if sand>0 or s.blow>0 then
+        local before=s.blow
+        s.blow=approach(before,sand,blowRate,dt)
+        -- Integrate the airborne load over the step, including the tail as
+        -- the wind subsides. Changing reports never restarts a grain's flight.
+        local airborne=max(0,sand*dt+(before-s.blow)/blowRate)
+        s.sandTravel=(s.sandTravel+.33*airborne)%sandPeriod
+    end
+    local impact=0
+    if sand>0 then
+        local phase=2*math.pi*A.unit(s.pattern,347)+1.55*s.age+.62*math.sin(.63*s.age)
+        impact=sand*(.79+.21*math.sin(phase))
+    end
+    s.sandImpact=approach(s.sandImpact,min(1,impact),2.6,dt)
+    s.sandGust=s.sandImpact
+    s.dew=approach(s.dew,dew,.20,dt)
+    s.charge=approach(s.charge,storm,.61,dt)
+    s.flow=(s.flow+dt*(.24+.78*s.wind))%10000
+
+    local weatherShare=1-(modeled and 1 or s.climateMemory or 0)
+    local insulation=1-.98*snow*weatherShare
+    local snowWarmth=max(warmth,coldAir and 0 or .45*sun*weatherShare)
+    local thaw=exp(-dt*(.004+.103*sun+.037*rain)*insulation*snowWarmth-dt*.070*heat)
+    local defrost=exp(-dt*(.006+.087*sun+.041*rain)*warmth-dt*.075*heat)
+    local scour=exp(-dt*(.004+.22*rain+.025*snow))
+    local rainShield=1-.94*rain
+    local dry=exp((-dt*(.015+.054*sun+.012*s.wind)*rainShield*warmth-dt*.046*dryingHeat*rainShield)*(1-.93*shield))
+    local keepLiquid=exp(-dt*.29*freezing)
+    local keepGlaze=exp(-dt*(.075+.16*sun+.08*rain)*warmth-dt*.13*heat)
+    local wetIncoming=max(rain,.82*dew,.68*condense)
+    local peakSteam=0
+    local snowSum,frostSum,dustSum,wetSum,iceSum,melted=0,0,0,0,0,0
+    for i=1,A.slots do
+        local rime=s.sites.frost[i]
+        local cap=s.sites.snow[i]
+        local grit=s.sites.dust[i]
+        local water=s.sites.wet[i]
+        local dustCells=brush and brush.dust and brush.dust[i]
+        local phases=brush and brush.phases and brush.phases[i]
+        local snowMelt=decay(cap,thaw)
+        local snowShape=cap.shape
+        -- New flakes land at their snow site. The portion that cannot stick
+        -- to warm metal feeds that site's film immediately.
+        local contactMelt,snowTarget=grow(cap,snow,s.age,dt,.16,nil,sticking)
+        if contactMelt>snowMelt then snowShape=cap.shape end
+        snowMelt=snowMelt+contactMelt
+        local snowVapor=snowMelt*vaporShare
+        snowMelt=snowMelt-snowVapor
+        local frostLoss=decay(rime,defrost)
+        local frostVapor=frostLoss*vaporShare
+        local frostMelt=.68*(frostLoss-frostVapor)
+        local melt=snowMelt+frostMelt
+        decay(grit,scour,dustCells)
+        local filmShape,filmZone=water.shape,water.zone
+        local filmVapor=decay(water,dry)*visible
+        if water.mass==0 and water.ice==0 then
+            water.zone="edges"
+            if melt>0 then
+                local fromSnow=snowMelt>=frostMelt
+                water.shape=fromSnow and snowShape or rime.shape
+                water.zone=fromSnow and "top" or "edges"
+            end
+        end
+        water.mass=addLiquid(water.mass,melt*.94,1-water.ice)
+        local bare=max(0,1-water.mass-water.ice)
+        grow(rime,frost*bare,s.age,dt,.078)
+        grow(grit,sand,s.age,dt,.12,dustCells)
+        local _,wetTarget=grow(water,wetIncoming,s.age,dt,.28)
+        -- Both phases occupy one deposit. Moving mass keeps its original footprint.
+        local glazeMelt,glazeVapor
+        water.mass,water.ice,glazeMelt,glazeVapor=changeWaterPhase(water.mass,water.ice,keepLiquid,keepGlaze,vaporShare)
+        -- A brushed site's snow, film and bonded ice travel through the
+        -- same phase changes together. Only snow still here can feed this film.
+        if phases then
+            for _,cell in pairs(phases) do
+                local left=remainder(cell.snow,thaw)
+                local oldMelt=cell.snow-left
+                local contact
+                cell.snow,contact=growMass(left,snowTarget,.16*snow,dt,sticking)
+                local melt=oldMelt+contact
+                melt=melt-melt*vaporShare+frostMelt
+                local film=addLiquid(remainder(cell.wet,dry),melt*.94,1-cell.glaze)
+                film=growMass(film,wetTarget and wetTarget-cell.glaze,.28*wetIncoming,dt)
+                cell.wet,cell.glaze=changeWaterPhase(film,cell.glaze,keepLiquid,keepGlaze,vaporShare)
+            end
+        end
+        if visible>0 or s.steam>0 then
+            peakSteam=max(peakSteam,siteSteam(cap,snowVapor,dt,snowShape,"top"),
+                siteSteam(rime,frostVapor,dt,rime.shape,"edges"),
+                siteSteam(water,filmVapor+glazeVapor,dt,filmShape,filmZone))
+        end
+        snowSum=snowSum+cap.mass
+        frostSum=frostSum+rime.mass
+        dustSum=dustSum+grit.mass
+        wetSum=wetSum+water.mass
+        iceSum=iceSum+water.ice
+        melted=melted+melt+glazeMelt
+    end
+    s.snow,s.frost,s.dust,s.wet=snowSum/A.slots,frostSum/A.slots,dustSum/A.slots,wetSum/A.slots
+    s.ice=iceSum/A.slots
+    s.melt=approach(s.melt,min(1,16*melted/(dt*A.slots)),.75,dt)
+    s.siteSteam=peakSteam>0 and peakSteam or nil
+    s.steam=peakSteam
+    if brush then A.cleanBrushedSites(s) end
+    if A.advanceRunoff then A.advanceRunoff(s,dt,sun,visible,vaporShare) end
+end
+
+-- The capture has a saturated, repeatable rain film. Deposit positions come
+-- from the same material model. Analytic periodic inputs close every layer,
+-- including the lag of the wet sheen and the phase of each animated bead.
+function A.primeLoop(seed)
+    local s=A.newState(seed)
+    for i=1,130 do A.advance(s,1170,"rain",2,1,.5) end
+    s.loopRefill=false
+    return s
+end
+
+function A.sampleLoop(s,t,dt)
+    local minute,kind,level,rain=A.loopScene(t)
+    local phase=2*math.pi*(t%5)/5
+    s.rain=.62*rain
+    s.wind=.06+.32*rain
+    s.windX=s.wind*s.windBearing
+    s.mist=.018+.075*rain
+    s.flow=(t%5)/5
+    s.film=.89+.11*math.cos(phase-.9)
+    if s.loopRefill then A.refillBrushLoop(s,t,dt) end
+    return minute,kind,level
+end
+
+local savedNumbers={"age","wind","windX","mist","rain","fall","blow","melt","dew","charge","flow","cold","surfaceC","climateMemory",
+    "rainSeed","fallSeed","blowSeed","mistSeed"}
+local ambientFractions={"condensation","condenseRate","humidShield","groundSand","sandImpact"}
+function A.saveState(s)
+    local data={seed=s.seed,episode=s.episode,kind=s.kind,sandTravel=s.sandTravel,sites={}}
+    for _,key in ipairs(savedNumbers) do data[key]=s[key] end
+    for _,key in ipairs(ambientFractions) do data[key]=s[key] end
+    for _,name in ipairs(materials) do
+        local bank={}
+        for i,site in ipairs(s.sites[name]) do
+            bank[i]={site.mass,site.shape,site.zone,site.ice,site.steam,site.steamShape,site.steamZone}
+        end
+        data.sites[name]=bank
+    end
+    if s.brush then data.brush=A.copyBrushedSites(s,s.brush) end
+    if A.saveRunoff then data.runoff=A.saveRunoff(s) end
+    return data
+end
+
+function A.restoreState(data,seed)
+    if type(data)~="table" or not A.finite(data.seed) or not A.weatherNames[data.kind]
+        or not A.finite(data.episode) or data.episode<1 or type(data.sites)~="table" then return A.newState(seed) end
+    local s=A.newState(data.seed)
+    s.episode=data.episode-1
+    episode(s,data.kind)
+    for _,key in ipairs(savedNumbers) do
+        if A.finite(data[key]) then s[key]=data[key] end
+    end
+    for _,key in ipairs(ambientFractions) do
+        local v=data[key]
+        if A.finite(v) and v>=0 and v<=1 then s[key]=v end
+    end
+    if A.finite(data.sandTravel) and data.sandTravel>=0 and data.sandTravel<sandPeriod then
+        s.sandTravel=data.sandTravel
+    end
+    s.sandGust=s.sandImpact
+    s.blow=min(1,max(0,s.blow))
+    s.cold=min(1,max(0,s.cold))
+    s.glow=surfaceGlow(s.surfaceC)
+    if s.climateMemory then s.climateMemory=min(1,max(0,s.climateMemory)) end
+    local iceSum=0
+    for _,name in ipairs(materials) do
+        local bank,sum=data.sites[name],0
+        if type(bank)~="table" then return A.newState(seed) end
+        for i,site in ipairs(s.sites[name]) do
+            local old=bank[i]
+            if type(old)~="table" or not A.finite(old[1]) or not A.finite(old[2]) then return A.newState(seed) end
+            site.mass=min(1,max(0,old[1])); site.shape=old[2]; sum=sum+site.mass
+            if name~="dust" and A.finite(old[5]) and old[5]>0 and old[5]<=1 and A.finite(old[6])
+                and (old[7]=="top" or old[7]=="edges") then
+                site.steam,site.steamShape,site.steamZone=old[5],old[6],old[7]
+                s.steam=max(s.steam,site.steam)
+            end
+            if name=="wet" then
+                site.zone=old[3]=="top" and "top" or "edges"
+                if A.finite(old[4]) then site.ice=min(1-site.mass,max(0,old[4])) end
+                iceSum=iceSum+site.ice
+            end
+        end
+        s[name]=sum/A.slots
+    end
+    s.ice=iceSum/A.slots
+    s.siteSteam=s.steam>0 and s.steam or nil
+    if data.brush and A.copyBrushedSites then s.brush=A.copyBrushedSites(s,data.brush) end
+    if A.restoreRunoff then A.restoreRunoff(s,data.runoff) end
+    return s
+end

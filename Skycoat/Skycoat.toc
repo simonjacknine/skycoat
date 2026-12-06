@@ -1,0 +1,34 @@
+## Interface: 16001
+## Title: Skycoat
+## Notes: Licht und Wetter an UI-Rahmen. Sand, Schmelzwasser und Eis folgen der Rahmenkontur. /skycoat
+## Version: 0.16.0
+## SavedVariables: SkycoatDB
+## SavedVariablesPerCharacter: SkycoatSurface
+
+Scene.lua
+Live.lua
+ClimateCatalog.lua
+ZoneClimate.lua
+Model.lua
+Furrows.lua
+Runoff.lua
+BrushMaterial.lua
+Light.lua
+EdgeLayout.lua
+Adapters.lua
+UnitEdges.lua
+ActionEdges.lua
+UIAdapters.lua
+FlareUI.lua
+DaylightUI.lua
+Next.lua
+RunoffPaths.lua
+RimMaterial.lua
+Surface.lua
+SandWind.lua
+Overhang.lua
+BrushView.lua
+BrushInput.lua
+Options.lua
+MinimapButton.lua
+Skycoat.lua
