@@ -4,7 +4,7 @@ dofile("tests/action_fixture.lua")(C)
 SkycoatDB = {effectSetupComplete = true}
 local A = C.load()
 local R = A.runtime
-local function refresh() C.event("EDIT_MODE_LAYOUTS_UPDATED") end
+local function refresh() C.layout("EDIT_MODE_LAYOUTS_UPDATED") end
 local function current(key)
     local edge = R.edges[key]
     return edge.active and edge.geom or nil
@@ -22,6 +22,7 @@ for _, frame in ipairs(C.frames) do
     if frame.events.PLAYER_LOGIN then driver = frame end
 end
 for _, key in ipairs(nativeKeys) do C.command("modul "..key.." aus") end
+C.command("module xp off")
 assert(not driver.scripts.OnUpdate, "missing optional addon permits idle Skycoat to sleep")
 C.event("ADDON_LOADED", "QuestTargets")
 assert(driver.scripts.OnUpdate, "Next may create its window after ADDON_LOADED")
@@ -148,7 +149,7 @@ C.command("modul next an")
 assert(SkycoatDB.next and current("next") and current("tracker").provider == "FlareUI")
 
 C.combat = true; C.event("PLAYER_REGEN_DISABLED")
-assert(not current("next"))
+assert(current("next"))
 C.combat = false; C.event("PLAYER_REGEN_ENABLED")
 assert(current("next") and close:IsVisible())
 assert(row:GetAttribute("type1") == "macro" and row:GetScript("PreClick") == click)

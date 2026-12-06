@@ -22,8 +22,8 @@ assert(R.live.ambient and R.live.ambient.humidity>=.9,"a jungle's ambient profil
 C.run(36)
 assert(world.condensation>.05 and world.kind=="clear" and world.rain==0 and world.fall==0)
 local start=#C.messages+1
-C.command("klima")
-assert(said("Luftfeuchte 95 %",start) and said("Modell",start))
+C.command("climate")
+assert(said("Humidity 95%",start) and said("model",start))
 local retained=world.condensation
 current=1446; C.event("ZONE_CHANGED_NEW_AREA")
 assert(R.live.ambient.humidity<.3 and R.live.ambient.sand>.7 and world==R.real
@@ -35,23 +35,23 @@ assert(R.live.level==1 and world.sandImpact>0 and world.kind=="sand")
 C.weather={type=861}; C.event("WEATHER_CHANGED"); C.run(10)
 assert(R.live.kind=="unknown" and (world.sandImpact or 0)<.004 and world.drift>0)
 
-C.command("klima Stranglethorn")
+C.command("climate Stranglethorn")
 local individual=R.sim
 assert(R.mode=="test" and R.manual.ambient.humidity>=.9 and R.manual.kind=="unknown")
-C.command("wetter klar"); C.command("zeit 15:00"); C.command("feuchte 37%")
+C.command("weather clear"); C.command("time 15:00"); C.command("humidity 37%")
 assert(R.sim==individual and R.manual.ambient.humidity==.37 and R.manual.minute==900
     and R.manual.thermal==32 and R.manual.kind=="clear")
-C.command("effekt leicht"); C.command("wetter regen"); C.command("stärke stark")
+C.command("effect subtle"); C.command("weather rain"); C.command("STÄRKE STARK")
 assert(R.manual.level==3 and R.manual.ambient.humidity==.37 and R.manual.ambient.sand==0)
-C.command("feuchte 101"); assert(R.manual.ambient.humidity==.37)
-C.command("feuchte 0"); assert(R.manual.ambient.humidity==0)
-C.command("feuchte auto")
+C.command("humidity 101"); assert(R.manual.ambient.humidity==.37)
+C.command("humidity 0"); assert(R.manual.ambient.humidity==0)
+C.command("humidity auto")
 assert(R.manual.ambient.humidity==.95 and R.live.ambient.humidity<.3,"humidity overrides must never alter catalog or live data")
-C.command("feuchte 88"); C.command("klima Tanaris")
+C.command("humidity 88"); C.command("climate Tanaris")
 assert(R.manual.ambient.humidity<.3 and R.manual.ambient.sand>.7 and R.manual.kind=="rain")
 C.command("live"); assert(R.real==world and R.mode=="live" and R.live.kind=="unknown")
 
-C.command("seed 1729"); C.command("klimawechsel")
+C.command("seed 1729"); C.command("climate-tour")
 assert(R.mode=="klimawechsel" and A.period.klimawechsel==104,"the repeatable climate study must be available anywhere")
 local study=R.sim
 for _,t in ipairs({1,32,55,72,81,97}) do

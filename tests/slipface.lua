@@ -168,7 +168,7 @@ end
 
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.facing=0; C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.facing=0; C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 local map=edges.minimap
 draw(map)
 local base=assert(shown(map,"sandDrift",1))

@@ -24,6 +24,6 @@ local n=#map.frame.textures
 C.command("modul tracker aus"); assert(not tracker.frame:IsVisible())
 C.command("modul tracker an"); assert(tracker.frame:IsVisible())
 C.command("aus"); assert(not map.frame:IsVisible() and not tracker.frame:IsVisible())
-C.command("an"); C.event("UI_SCALE_CHANGED"); assert(#map.frame.textures==n)
-C.combat=true; C.event("PLAYER_REGEN_DISABLED"); assert(not map.frame:IsVisible() and not tracker.frame:IsVisible())
+C.command("an"); C.layout("UI_SCALE_CHANGED"); assert(#map.frame.textures==n)
+C.combat=true; C.event("PLAYER_REGEN_DISABLED"); assert(map.frame:IsVisible() and tracker.frame:IsVisible())
 print("Außenkanten, Schneehöhe, Schmelze, Klickdurchlass und Aufräumen geprüft.")

@@ -30,7 +30,7 @@ end
 
 local pg,tg=edges("player"),edges("target")
 assert(pg.owner==p and pg.anchor==pa and tg.owner==t and tg.anchor==ta)
-for _,obj in ipairs({PlayerName,p.PlayerFrameContainer.PlayerPortrait,pm.HealthBarsContainer.HealthBar,
+for _,obj in ipairs({PlayerName,pm.HealthBarsContainer.HealthBar,
     pm.ManaBarArea.ManaBar,PlayerLevelText,pm.LevelBackgroundCircle}) do assert(guards(pg,obj)) end
 for _,obj in ipairs({tm.Name,t.TargetFrameContainer.Portrait,tm.HealthBarsContainer.HealthBar,
     tm.ManaBar,tm.LevelText,tm.ReputationColor,tc.Auras}) do assert(guards(tg,obj)) end
@@ -39,7 +39,55 @@ for _,obj in ipairs({tm.Name,t.TargetFrameContainer.Portrait,tm.HealthBarsContai
 assert(A.edgeClear(pg,34,27,0,1,7,3) and A.edgeClear(pg,34,-26,0,-1,7,3))
 assert(A.edgeClear(tg,-32,28,0,1,7,3) and A.edgeClear(tg,-32,-25.5,0,-1,7,3))
 assert(not A.edgeClear(pg,34,13,0,1,4,3) and not A.edgeClear(tg,61,2,0,1,4,3))
+assert(not A.edgeClear(pg,-85,18,0,1,2,2) and A.edgeClear(pg,-84,26,-.66,.751,3,1))
 assert(A.resolveEdges("player").groups.top.length>100 and A.resolveEdges("target").groups.bottom.length>100)
+local lightSnow,light=A.newState(1729),{}
+A.mixLight(light,720,true)
+local bank,fall=false,false
+for step=1,200 do
+    A.advance(lightSnow,720,"snow",1,1,.1,true,-8)
+    if step>=190 then
+        local edge=A.runtime.edges.target
+        edge:draw(lightSnow,light,{effekt=1,reduced=false,blitz=false},step*.1,false)
+        for _,q in pairs(edge.pool.bank or {}) do if q.shown and q.h>=2 then bank=true end end
+        for _,q in pairs(edge.pool.flakes or {}) do if q.shown then fall=true end end
+    end
+end
+assert(bank and fall,"light snow must be visible on a selected target")
+local ps=A.newState(831)
+A.advance(ps,720,"snow",3,1,.1,true,-10)
+local pe=A.runtime.edges.player
+local previous=0
+for _,mass in ipairs({.06,.22,.48,.82}) do
+    for _,site in ipairs(ps.sites.snow) do site.mass=mass end
+    pe:draw(ps,light,{effekt=2,reduced=false,blitz=false},1,false)
+    local area,lo,hi=0,math.huge,0
+    for _,patch in pairs(pe.pool.bank) do
+        if patch.shown then
+            area=area+patch.w*patch.h
+            lo,hi=math.min(lo,patch.w),math.max(hi,patch.w)
+        end
+    end
+    assert(area>previous and hi>lo*1.2,"the player needs gradual buildup with unequal patch widths")
+    previous=area
+end
+local function snowAt(progress)
+    for id,c in ipairs(ps.runoff.player) do
+        c.bank,c.footSnow=.62,.38
+        c.packets={{serial=id,shape=183,p=progress,snow=.19,water=0,ice=0}}
+    end
+    pe:draw(ps,light,{effekt=2,reduced=false,blitz=false},1,false)
+    local left,right=pe.pool.sliding[1],pe.pool.sliding[11]
+    assert(left and left.shown and right and right.shown,"snow should slide down both portrait shoulders")
+    return left.x,left.y,right.x,right.y
+end
+local lx,ly,rx,ry=snowAt(.18)
+local xx,yy,xx2,yy2=snowAt(.30)
+assert(xx<lx and yy<ly and xx2>rx and yy2<ry and xx2< -34 and rx> -62,
+    "the two clumps should separate downhill on the portrait")
+local pocket=assert(pe.pool.toe[2])
+assert(pocket.shown and math.abs(pocket.x+34)<1 and math.abs(pocket.y-pocket.h*.5-24)<1,
+    "the inward clump should pile up at the frame junction")
 C.command("test nacht schnee stark")
 C.run(19)
 for _,key in ipairs({"player","target"}) do
@@ -124,14 +172,23 @@ auras.x=auras.x+20
 assert(not A.unitEdges("target"))
 auras.x,auras.y,auras.w,auras.h=t.x-91.5,t.y-25.5,1,1
 auras.forbidden=true
-assert(not A.unitEdges("target") and edges("player"))
+auras.IsVisible=function() error("forbidden aura visibility") end
+local protected=edges("target")
+assert(A.edgeClear(protected,-50,29,0,1,4,3) and not A.edgeClear(protected,-50,-30,0,-1,4,4))
+t.buffsOnTop=true
+assert(not A.edgeClear(edges("target"),-50,29,0,1,4,3))
+t.buffsOnTop=nil
+auras.IsVisible=nil
 auras.forbidden=nil
 
 local dragon=t.TargetFrameContainer.BossPortraitFrameTexture
+local regular=ta.atlas
+ta.atlas="UI-HUD-UnitFrame-Target-PortraitOn-C60"
+assert(#A.runoffPaths("target",A.resolveEdges("target"))==2 and A.targetStandbyEdges())
+ta.atlas=regular
 dragon.visible=true
 tg=edges("target")
 assert(guards(tg,dragon) and not A.edgeClear(tg,59,-32,0,-1,3,2) and A.edgeClear(tg,-58,28,0,1,5,3))
-local regular=ta.atlas
 ta.atlas="UI-HUD-UnitFrame-Target-Rare-PortraitOn"
 dragon.atlas="UI-HUD-UnitFrame-Target-PortraitOn-Boss-Rare-Silver-Winged"
 assert(guards(edges("target"),dragon))
@@ -148,8 +205,16 @@ ta.atlas=regular
 ta.w,ta.h=194,68
 auras.x,auras.y=t.x-91.5,t.y-25.5
 tc.NumericalThreat.visible=true
-assert(not A.unitEdges("target"))
+assert(guards(edges("target"),tc.NumericalThreat))
+auras.point={"BOTTOMLEFT",ta,"TOPLEFT",5,12}
+auras.x,auras.y=t.x-91.5,t.y+46.5
+assert(guards(edges("target"),auras))
 tc.NumericalThreat.visible=false
+auras.point={"TOPLEFT",ta,"BOTTOMLEFT",5,9}
+auras.x,auras.y=t.x-91.5,t.y-25.5
+tm.ManaBar.visible=false
+assert(edges("target"),"hidden power contents must leave the target bezel available")
+tm.ManaBar.visible=true
 t.TargetFrameContainer.Flash.visible=true
 assert(not A.unitEdges("target"))
 t.TargetFrameContainer.Flash.visible=false

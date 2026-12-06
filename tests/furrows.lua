@@ -158,12 +158,12 @@ for id=1,2 do
         local y=heap.y+heap.ny*heap.h*v-heap.nx*heap.w*u-part.cy
         local angle=math.atan2(y,x)%(2*math.pi)
         local clear=false
-        for _,seg in ipairs(e.geom.segments) do if angle>=seg.a and angle<=seg.b then clear=true end end
+        for _,seg in ipairs(e.geom.segments) do if seg.r and angle>=seg.a and angle<=seg.b then clear=true end end
         assert(clear,"the whole endwall must fit between the fixed compass markers")
     end end
 end
 bar.layout{count=1,horizontal=false,endcaps=false,paging=false}
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 for id=1,2 do
     local world,corner,e,q=pose("actionbar",id)
     assert(stroke(world,e,q,.5,id==1 and .96 or .04,.32))
@@ -175,7 +175,7 @@ for id=1,2 do
 end
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.facing=0; C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.facing=0; C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 local world,corner,map,q=pose("minimap",1)
 settings.reduced=false
 corner.sandToe,corner.slipScar,corner.slipMass,corner.slipP=.107,.11,.11,.53

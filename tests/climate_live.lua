@@ -38,7 +38,7 @@ local function said(word,from)
 end
 local first=#C.messages+1
 C.command("klima")
-assert(A.runtime.mode=="live" and said("Eisenschmiede",first) and said("°C",first) and said("Fassung",first),
+assert(A.runtime.mode=="live" and said("Eisenschmiede",first) and said("°C",first) and said("Frame",first),
     "readout must identify the live place, the air target and the temperature reached by the metal")
 first=#C.messages+1
 C.command("status")

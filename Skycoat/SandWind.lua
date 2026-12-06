@@ -2,7 +2,9 @@ local _, A = ...
 local abs, min, max = math.abs, math.min, math.max
 local sin, cos, sqrt, pi = math.sin, math.cos, math.sqrt, math.pi
 local floor = math.floor
-local eddyOrder={minimap=0,tracker=3,player=1,target=4,actionbar=2,next=.5,nextbar=2.5}
+local eddyOrder={minimap=0,tracker=3,player=1,target=4,actionbar=2,next=.5,nextbar=2.5,xp=3.5}
+for i=2,8 do eddyOrder["actionbar"..i]=(2+i*.7)%5 end
+eddyOrder.actioncapleft,eddyOrder.actioncapright=1.25,3.75
 local gustOffset={0,.40,.73}
 local grainOffset={0,.26,.56,.81}
 

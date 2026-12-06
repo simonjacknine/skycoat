@@ -1,21 +1,17 @@
 # Skycoat
 
-Skycoat bringt Tageslicht, Regen, Schnee und Sand an die Rahmen von WoW Forever. Die Optionen findest du über das Symbol am Minimaprand oder mit `/skycoat optionen`.
+Skycoat adds daylight, rain, snow, and sand to UI frames in WoW Forever. Extract the `Skycoat` folder into `Interface/AddOns`, then use `/skycoat options` to open settings, `/skycoat demo` to start the preview, or `/skycoat live` to return to live weather. [Addon guide and command reference](Skycoat/README.md)
 
-## Installation
+## Development
 
-Kopiere den Ordner `Skycoat` nach `Interface/AddOns` deiner Forever-Installation. Danach liegt die Addon-Datei unter `Interface/AddOns/Skycoat/Skycoat.toc`. Die Vorführung startet mit `/skycoat demo`. Mit `/skycoat live` kehrst du zu den Spieldaten zurück. [Addon-Dokumentation und Testbefehle](Skycoat/README.md)
-
-## Entwicklung
-
-Unter `Skycoat/` liegen die Lua-Module und die vom Client geladenen TGA-Texturen. Die Offline-Tests in `tests/` laden das Addon aus seiner TOC-Datei. Du kannst sie mit Python und Lupa ausführen.
+The Lua modules and TGA textures live in `Skycoat/`. The offline tests load the addon from its TOC file and run with Python and Lupa.
 
 ```sh
 python -m pip install lupa
 python tests/run.py
 ```
 
-Die Skripte in `dev/` erzeugen Wettertexturen und Offline-Vorschauen. Die Bildverarbeitung benötigt NumPy und Pillow. Die Filmrenderer verwenden zusätzlich Lupa, FFmpeg sowie die Linux-Schriften DejaVu und Open Sans. Für eine Vorschau lege ein eigenes Geländebild unter `.cache/terrain.png` ab. Die UI-Referenztexturen lassen sich lokal abrufen.
+The `dev/` scripts generate weather textures and previews. They use NumPy and Pillow. The video renderers also use Lupa, FFmpeg, and the DejaVu and Open Sans fonts. Save your own terrain image to `.cache/terrain.png` before rendering.
 
 ```sh
 python -m pip install numpy Pillow lupa
@@ -23,4 +19,4 @@ python dev/preview_art.py .cache/native
 python dev/render_preview.py still
 ```
 
-Mit `SKYCOAT_ART` und `SKYCOAT_TERRAIN` kannst du andere Speicherorte für Referenztexturen und Geländebild wählen.
+Set `SKYCOAT_ART` and `SKYCOAT_TERRAIN` to override the reference-art and terrain paths.

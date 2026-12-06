@@ -89,7 +89,7 @@ assert(snapshot(toe)==toePose and snapshot(crest)==crestPose,
 
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.facing=0; C.event("EDIT_MODE_LAYOUTS_UPDATED"); draw("minimap")
+C.facing=0; C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("minimap")
 local map=edges.minimap
 assert(shown(map,"sandCrest",1))
 C.facing=math.rad(7); map:guardCompass()
@@ -97,26 +97,26 @@ assert(not shown(map,"sandDrift",1) and not shown(map,"sandCrest",1),
     "a turning compass must hide the attached crest as soon as its toe is occluded")
 
 bar.layout{x=500,y=60,rows=1,count=12,horizontal=true,size=45,padding=2,endcaps=true,paging=true,bagsRight=790}
-C.event("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
 for _,route in ipairs(action.routes) do
     assert(fitted(action,route),"an exposed ledge beside the gryphon should hold the dune")
 end
 local ax,ay=action.geom.anchor:GetCenter()
 local x,y=A.runoffPoint(action.routes[1],0)
 MainStatusTrackingBarContainer=C.native(UIParent,"Frame",ax+x,ay+y+5,37,17)
-C.event("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
 assert(A.runoffPoint(action.routes[1],0)>x+18.5 and fitted(action,action.routes[1]),
     "the gryphon route must relocate the whole dune to the next exposed metal ledge")
 local rim=action.geom.rim
 local mid=(rim.left+rim.right)/2
 MainStatusTrackingBarContainer.x=ax+(rim.left+mid)/2
 MainStatusTrackingBarContainer.w=mid-rim.left
-C.event("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
 assert(not shown(action,"sandDrift",1) and not shown(action,"sandCrest",1) and shown(action,"sandCrest",2),
     "a fully covered half of the bar cannot leave a disconnected crest")
 MainStatusTrackingBarContainer.visible=false
 bar.layout{count=1,horizontal=false,endcaps=false,paging=false}
-C.event("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
 mid=(action.geom.rim.left+action.geom.rim.right)/2
 for _,r in ipairs(action.routes) do
     assert(fitted(action,r))

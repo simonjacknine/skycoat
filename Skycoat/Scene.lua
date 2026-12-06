@@ -1,10 +1,10 @@
 local _, A = ...
 
 A.weatherNames = {
-    clear="Klar", rain="Regen", snow="Schnee", sand="Sandsturm", misc="Sonstiges",
-    unknown="Unbekannt", storm="Gewitter", fog="Nebel", frost="Frost", dew="Tau", wind="Wind",
+    clear="Clear", rain="Rain", snow="Snow", sand="Sandstorm", misc="Other",
+    unknown="Unknown", storm="Storm", fog="Fog", frost="Frost", dew="Dew", wind="Wind",
 }
-A.levelNames = { "Leicht", "Mittel", "Stark" }
+A.levelNames = { "Light", "Moderate", "Heavy" }
 A.effectGain = { .30, .68, 1 }
 A.period = { demo=28, loop=5, schmelze=48 }
 A.slots = 10
@@ -101,8 +101,8 @@ end
 -- Noon stays fixed so the transition from snow to glowing metal is visible
 -- under the same light. The carried deposits advance continuously on each lap.
 A.period.schmiede=84
-local studyPlaces={[1426]="Dun Morogh",[1429]="Wald von Elwynn",[1455]="Eisenschmiede",[1452]="Winterquell",
-    [1434]="Schlingendorntal",[1449]="Krater von Un'Goro",[1446]="Tanaris"}
+local studyPlaces={[1426]="Dun Morogh",[1429]="Elwynn Forest",[1455]="Ironforge",[1452]="Winterspring",
+    [1434]="Stranglethorn Vale",[1449]="Un'Goro Crater",[1446]="Tanaris"}
 local function midday(zone,kind,level)
     local catalog=A.climateCatalog
     return 720,kind,level,1,true,catalog.maps[zone],studyPlaces[zone],catalog.ambientByMap and catalog.ambientByMap[zone]

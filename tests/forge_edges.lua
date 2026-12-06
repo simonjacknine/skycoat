@@ -93,6 +93,8 @@ for _,row in ipairs(sources) do
     draw("minimap")
     local deposit=assert(shown(map,row[2],1))
     local plume=assert(shown(map,row[3],1),"missing local evaporation from "..row[1])
+    assert(plume.w<plume.h*.70 and plume.alpha<=.32 and plume.t.blend=="BLEND",
+        "even the highest effect level keeps evaporation thin and translucent")
     local x,y=root(deposit)
     overlapsSource(plume,x,y,deposit.nx,deposit.ny,deposit.w,deposit.h)
     assert(count(map,"^HeatVapor")==1)
@@ -157,11 +159,11 @@ settings.reduced=true; draw("actionbar"); assert(not shown(action,"passSteam",1)
 c.packets[1]=nil; c.footSteam=.92
 local ax,ay=action.geom.anchor:GetCenter()
 MainStatusTrackingBarContainer=C.native(UIParent,"Frame",ax+x,ay+y-5,28,13)
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 draw("actionbar")
 assert(not shown(action,"footSteam",1),"a neighbouring HUD frame must occlude the emitting pocket")
 MainStatusTrackingBarContainer.visible=false
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 c.footSteam=0; s.glow=0
 for _,key in ipairs(C.nativeModuleKeys) do
     draw(key); assert(count(edges[key],"^Heat")==0,"residual heat sprites on "..key)
@@ -171,7 +173,7 @@ end
 -- over a dry, settled glow. The guard hides that previously safe quad now.
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.facing=0; C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.facing=0; C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 s.glow=1; draw("minimap")
 assert(map.geom.rotating)
 local spoke
@@ -189,6 +191,6 @@ end
 C.combat=true; C.event("PLAYER_REGEN_DISABLED")
 for _,key in ipairs(C.nativeModuleKeys) do
     local e=edges[key]
-    assert(not e.frame:IsVisible() and not (e.contactFrame and e.contactFrame:IsVisible()))
+    assert(e.active and e.frame:IsVisible())
 end
 print("Five native heated contours, source-local rising vapour, pocket clearance, effect levels and reduced motion verified")

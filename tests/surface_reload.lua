@@ -17,7 +17,7 @@ assert(restored.episode==count)
 local old={seed=21,episode=1,kind="snow",sites={snow={[1]={math.huge,2}}}}
 assert(A.restoreState(old,33).seed==33)
 C.combat=true; C.event("PLAYER_REGEN_DISABLED")
-assert(not C.frames[1].scripts.OnUpdate)
+assert(C.frames[1].scripts.OnUpdate)
 C.event("ZONE_CHANGED_INDOORS"); C.advance(2)
 C.combat=false; C.event("PLAYER_REGEN_ENABLED")
 local surf=A.runtime.surfaces.minimap

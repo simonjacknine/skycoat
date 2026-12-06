@@ -58,6 +58,10 @@ end
 assert(blocked(g,bar.EndCaps.LeftEndCap.Texture))
 assert(blocked(g,bar.ActionBarPageNumber.Text) and blocked(g,bar.ActionBarPageNumber.UpButton))
 local middle=fixture.buttons[6]
+local pending=C.native(middle,"Texture",middle.x,middle.y,36,36)
+pending.GetRect=function() return nil end
+pending.GetNumPoints=function() return 0 end
+geometry()
 assert(clearAt(g,middle,"top") and clearAt(g,middle,"bottom"))
 
 -- A blank spacer can be invisible while its native container still participates

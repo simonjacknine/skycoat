@@ -15,7 +15,7 @@ assert(db.effekt==2 and profile.displayed==2 and db.effectSetupComplete)
 C.command("test tag schnee mittel")
 local simulation=R.sim
 local options=profile.options()
-for i,name in ipairs({"Gering","Balanced","Immersiv"}) do
+for i,name in ipairs({"Subtle","Balanced","Immersive"}) do
     assert(options[i].value==i and options[i].name==name)
     C.settings.select("effekt",i)
     assert(db.effekt==i and profile.displayed==i and R.sim==simulation and R.manual.level==2)
@@ -29,7 +29,7 @@ end
 C.settings.current=nil -- Closed through Blizzard's Settings window.
 C.event("PLAYER_LOGIN"); C.event("PLAYER_ENTERING_WORLD")
 assert(#history==1 and not C.settings.current)
-C.command("optionen"); C.command("effekt")
+C.command("options"); C.command("effect")
 local button=assert(C.minimapButton)
 assert(button:IsVisible()); button.scripts.OnClick(button,"LeftButton")
 assert(#history==4 and history[2]==root and history[3]==root and history[4]==root)

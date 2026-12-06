@@ -3,6 +3,7 @@ dofile("tests/unit_fixture.lua")(C)
 local bar=dofile("tests/action_fixture.lua")(C)
 bar.layout{x=540,y=90,rows=2,endcaps=false,paging=false}
 local A=C.load()
+C.command("symbol aus") -- This fixture measures the bare compass from its own centre.
 local state=A.newState(1701)
 local settings={effekt=3,reduced=false,blitz=false}
 local light={}
@@ -53,7 +54,14 @@ end
 local function rimDistance(x,y,edge)
     local best=math.huge
     for _,seg in ipairs(edge.geom.segments) do
-        best=math.min(best,segmentDistance(x,y,seg.x1,seg.y1,seg.x2,seg.y2))
+        if seg.r then
+            local dx,dy=x-seg.cx,y-seg.cy
+            local a=math.atan2(dy,dx)%(2*math.pi)
+            if a>=seg.a and a<=seg.b then best=math.min(best,(math.sqrt(dx*dx+dy*dy)-seg.r)^2) end
+            for _,endAngle in ipairs({seg.a,seg.b}) do
+                best=math.min(best,(dx-seg.r*math.cos(endAngle))^2+(dy-seg.r*math.sin(endAngle))^2)
+            end
+        else best=math.min(best,segmentDistance(x,y,seg.x1,seg.y1,seg.x2,seg.y2)) end
     end
     for _,route in ipairs(edge.routes) do
         for _,p in ipairs(route.parts) do
@@ -231,7 +239,7 @@ end
 state.kind,state.windX="sand",1
 
 bar.layout{horizontal=false,count=6,rows=1,scale=.8}
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 local vertical=false
 for i=0,150 do
     state.sandTravel=i/25; draw("actionbar")
@@ -246,10 +254,10 @@ local ax,ay=map.geom.anchor:GetCenter()
 for i,seg in ipairs(map.geom.segments) do
     if i~=1 then
         local a=(seg.a+seg.b)*.5
-        blockers[#blockers+1]=C.native(Minimap,"Button",ax+seg.cx+seg.r*math.cos(a),ay+seg.cy+seg.r*math.sin(a),6,6)
+        blockers[#blockers+1]=C.native(Minimap,"Texture",ax+seg.cx+seg.r*math.cos(a),ay+seg.cy+seg.r*math.sin(a),6,6)
     end
 end
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 assert(#map.geom.segments==1 and #map.routes==0,"fixture must leave a single unconnected map sector")
 local inSector=0
 for i=0,120 do
@@ -260,7 +268,7 @@ assert(inSector>5,"the remaining free sector must still carry a travelling curl"
 for _,obj in ipairs(blockers) do obj.visible=false end
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 local g=edges.minimap.geom
 for i=0,120 do
     state.sandTravel=i/30; C.facing=i*.06; draw("minimap")

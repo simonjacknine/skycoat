@@ -179,9 +179,12 @@ end
 
 local barButtons = {"QuestTargetsMaster", "QuestTargetsItemTree", "QuestTargetsRareScannerMark", "QuestTargetsMyTargets"}
 local barMedia = "interface\\addons\\questtargets\\textures\\"
-local function barArt(region, name)
+local function barArt(region, name, knownPart)
     local file = region.GetTextureFilePath and region:GetTextureFilePath() or region.GetTexture and region:GetTexture()
-    if issecretvalue and issecretvalue(file) or type(file) ~= "string" then return false end
+    if issecretvalue and issecretvalue(file) then return false end
+    -- Some clients expose only a file ID for addon textures. In that case
+    -- verify the region's identity on the named widget as well as its UVs.
+    if type(file) ~= "string" then return knownPart and type(file)=="number" end
     file = file:lower():gsub("/", "\\"):gsub("%.tga$", "")
     return file == barMedia .. name
 end
@@ -203,8 +206,8 @@ local function barUV(part, left, right, top, bottom, vertical)
 end
 
 local function barBoxMatches(box, x, y, w, h)
-    return box and barNear(box.left, x-w/2, .2) and barNear(box.right, x+w/2, .2)
-        and barNear(box.bottom, y-h/2, .2) and barNear(box.top, y+h/2, .2)
+    return box and barNear(box.left, x-w/2, 1) and barNear(box.right, x+w/2, 1)
+        and barNear(box.bottom, y-h/2, 1) and barNear(box.top, y+h/2, 1)
 end
 
 local barTexEdges = {0, .25, .75, 1}
@@ -222,7 +225,7 @@ local function barGeometry(border)
         local length = i == 2 and span or diameter/2
         if length > 0 then
             local offset = (i-2) * (span/2+diameter/4)
-            if not (A.edgeVisible(part) and part:GetParent() == border and barArt(part, "targetbarplate")
+            if not (A.edgeVisible(part) and part:GetParent() == border and barArt(part, "targetbarplate", true)
                 and barUV(part, barTexEdges[i], barTexEdges[i+1], band/4, (band+1)/4, vertical)
                 and barBoxMatches(A.edgeBox(part, border), vertical and 0 or offset, vertical and -offset or 0,
                     vertical and diameter or length, vertical and length or diameter)) then return end
@@ -254,16 +257,51 @@ local function barGeometry(border)
     return g
 end
 
+local function compassArt(region, button)
+    local normal=button.GetNormalTexture and button:GetNormalTexture()==region
+    local pushed=button.GetPushedTexture and button:GetPushedTexture()==region
+    return (barArt(region, "questcompassup", normal) or barArt(region, "questcompassdown", pushed))
+        and barUV(region, -.5/256, 255.5/256, -6.5/256, 249.5/256, false)
+end
+
 local function barCompass(region, button, border)
-    if not ((barArt(region, "questcompassup") or barArt(region, "questcompassdown"))
-        and barUV(region, -.5/256, 255.5/256, -6.5/256, 249.5/256, false)) then return false end
+    if not compassArt(region, button) then return false end
     local box = A.edgeBox(region, border)
     if not box or region:GetParent() ~= button then return false end
     local x, y = (box.left+box.right)/2, (box.bottom+box.top)/2
     local across, along = x, y
     if not border.plateVertical then across, along = y, x end
-    return math.abs(across) <= .2 and math.abs(along) <= border.plateSpan/2+.2
+    return math.abs(across) <= 1 and math.abs(along) <= border.plateSpan/2+1
         and barBoxMatches(box, x, y, border.plateDiameter, border.plateDiameter)
+end
+
+local function bareCompasses(master)
+    local g, faces
+    for _,name in ipairs(barButtons) do
+        local button=_G[name]
+        if A.edgeVisible(button) and (button==master or button.inBar) and button:GetParent()==UIParent then
+            local normal=button.GetNormalTexture and button:GetNormalTexture()
+            local w,h=button:GetSize()
+            if normal and compassArt(normal,button) and barNear(w,h,.5) and w>=12
+                and barBoxMatches(A.edgeBox(normal,button),0,0,w,h) then
+                if not g then
+                    g={owner=button,anchor=button,uiShape="segments",segments={},blocks={},disks={}}
+                    faces={}
+                end
+                local b=A.edgeBox(button,g.anchor)
+                if b then
+                    local x,y=(b.left+b.right)/2,(b.top+b.bottom)/2
+                    local r=(b.right-b.left)*114/256
+                    faces[button]=true
+                    g.disks[#g.disks+1]={x=x,y=y,r=r-.1}
+                    for _,a in ipairs({{14,75,"top"},{105,161,"top"},{201,256,"bottom"},{280,343,"bottom"}}) do
+                        g.segments[#g.segments+1]={cx=x,cy=y,r=r,a=math.rad(a[1]),b=math.rad(a[2]),face=a[3]}
+                    end
+                end
+            end
+        end
+    end
+    return g,faces
 end
 
 -- Master.lua anchors the anonymous 22 x 26 lock at (-3,+3) on the first
@@ -292,6 +330,10 @@ local function inspectNextBar()
     if not master then return nil, false end
     local border = not (master.IsForbidden and master:IsForbidden()) and master.barBorder or nil
     local g = barGeometry(border)
+    local bare
+    if not g and (not A.edgeVisible(border) or border.plateBand==nil) then
+        g,bare=bareCompasses(master)
+    end
     local occupied, first = {}, nil
     local function protect(obj)
         if not obj then return end
@@ -309,7 +351,8 @@ local function inspectNextBar()
                 -- The reserved click rectangle is square, but its normal/pushed
                 -- art is round. Verify the art itself, and mask every other region.
                 for _, region in ipairs({button:GetRegions()}) do
-                    if not g or region.IsForbidden and region:IsForbidden() or not barCompass(region, button, border) then protect(region) end
+                    if not g or forbidden(region) or not (bare and bare[button] and compassArt(region,button)
+                        or not bare and barCompass(region,button,border)) then protect(region) end
                 end
                 for _, child in ipairs({button:GetChildren()}) do
                     if not A.ownedFrames[child] then protect(child) end
@@ -317,9 +360,9 @@ local function inspectNextBar()
             end
         end
     end
-    protect(barLockFootprint(g and border.barAnchor or first))
+    protect(barLockFootprint(border and border.barAnchor or first))
     protect(_G.QuestTargetsMasterMove)
-    if g then
+    if g and border and A.edgeVisible(border) then
         for _, region in ipairs({border:GetRegions()}) do
             if region ~= border.plate[1] and region ~= border.plate[2] and region ~= border.plate[3] then
                 protect(region)

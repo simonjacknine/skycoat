@@ -6,7 +6,10 @@ local owners={
     outer={minimap=1,tracker=2,player=3,target=4,actionbar=5,next=11,nextbar=13},
     inner={minimap=6,tracker=7,player=8,target=9,actionbar=10,next=12,nextbar=14},
 }
-local lastOwner=14
+owners.outer.xp=15
+for i=2,8 do owners.outer["actionbar"..i]=14+i end
+owners.outer.actioncapleft,owners.outer.actioncapright=23,24
+local lastOwner=24
 local banks={"phases","dust","condensation"}
 local family={snow="snow",dust="sand",wet="water",condensation="water"}
 local phases={snow=true,wet=true,glaze=true}
@@ -108,7 +111,7 @@ local function displaceCorner(s,c,kind,force,token)
             end
         end
     elseif kind=="drop" then
-        if c.dropP>=1 then return end
+        if c.dropP>=1 or c.iceDrop then return end
         local material=c.solidDrop and "snow" or "water"
         local removed=removeFrom(c,"drop",force)
         if removed then

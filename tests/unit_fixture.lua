@@ -37,7 +37,8 @@ return function(C)
         function art:GetRotation() return self.rotation or 0 end
         local px,py,ps=player and -62 or 61,player and 1 or 2,player and 60 or 58
         put(container,player and "PlayerPortrait" or "Portrait","Texture",px,py,ps,ps)
-        put(container,player and "PlayerPortraitMask" or "PortraitMask","MaskTexture",px,py,ps,ps)
+        put(container,player and "PlayerPortraitMask" or "PortraitMask","MaskTexture",px,py,ps,ps,
+            player and "UI-HUD-UnitFrame-Player-Portrait-Mask" or "CircleMask")
         put(container,player and "FrameFlash" or "Flash","Texture",0,0,aw,ah,base.."-InCombat",true)
         local levelX=player and -83.5 or 83.5
         put(main,"LevelBackgroundCircle","Texture",levelX,-23.5,39,39,"UI-HUD-UnitFrame-SmallCircle")

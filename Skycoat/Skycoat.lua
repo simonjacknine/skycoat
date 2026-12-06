@@ -69,7 +69,7 @@ local function simulation(now)
 end
 
 local function hidden()
-    if not db.enabled or R.combat or (InCombatLockdown and InCombatLockdown()) then return true end
+    if not db.enabled then return true end
     for _,key in ipairs(A.moduleKeys) do
         if db[key] and (not A.optionalModules[key] or nextLoaded) then return false end
     end
@@ -84,34 +84,69 @@ local function clearBrush()
     end
 end
 
+local function layerVisible(layer,locked)
+    if locked and layer.retryInCombat then layer.active=true end
+    layer.retryInCombat=nil
+    if not layer.active then return false end
+    if db[A.moduleSettingKey(layer.key)] and layer:sourceVisible() then return true end
+    layer:hide()
+    layer.retryInCombat=locked or nil
+    return false
+end
+
 local function paint(now,force,touched)
+    local locked=R.combat or (InCombatLockdown and InCombatLockdown())
     if hidden() then
         clearBrush()
-        for _,surface in pairs(R.surfaces) do surface:hide() end
-        for _,edge in pairs(R.edges) do edge:hide() end
+        for _,layers in ipairs({R.surfaces,R.edges}) do
+            for _,layer in pairs(layers) do
+                layer.retryInCombat=locked and (layer.active or layer.retryInCombat) or nil
+                layer:hide()
+            end
+        end
         R.playAt=now
         R.paused=true
         return
     end
-    if not force and now<R.nextBind then
+    local editing=EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive()
+    if editing then
+        R.layoutPending=true
+        return
+    end
+    if not locked and not force and now<R.nextBind and now>=(R.nextLayoutCheck or 0) then
+        R.nextLayoutCheck=now+.20
         for _,edge in pairs(R.edges) do
             if edge:needsLayout() then R.nextBind=0; break end
         end
     end
-    if force or now>=R.nextBind then
+    -- Existing addon-owned layers keep following their anchors during combat.
+    -- Rebuild layouts only outside lockdown; unit and bar geometry may be secret.
+    if locked and R.targetStandby and db.target then
+        R.edges.target:useTargetStandby(R.targetStandby)
+    elseif not locked and (force or now>=R.nextBind) then
+        A.syncMinimapButtonSize()
         local ui=A.inspectUI()
-        for _,key in ipairs(A.moduleKeys) do
+        R.targetStandby=not ui.target and A.resolveEdges("target",nil,nil,nil,ui,true) or nil
+        for _,key in ipairs(A.edgeKeys) do
             local surface,edge=R.surfaces[key],R.edges[key]
-            local host,art,arcs
+            local host,art,arcs,clip
             if surface then
-                if db[key] and not ui[key] then host,art,arcs=A.findSurface(key,ui) end
+                if db[key] and not ui[key] then host,art,arcs,clip=A.findSurface(key,ui) end
                 local changed=not surface.active or art~=surface.art or arcs~=surface.openArcs or (art and
                     (surface.w~=art:GetWidth() or surface.h~=art:GetHeight() or art:GetAtlas()~=surface.atlas))
-                if surface:bind(host,art,arcs) and changed then force=true end
+                if surface:bind(host,art,arcs,clip) and changed then force=true end
             end
-            local geometry=db[key] and A.resolveEdges(key,host,art,arcs,ui) or nil
+            local geometry=db[A.moduleSettingKey(key)] and A.resolveEdges(key,host,art,clip and clip.open or arcs,ui) or nil
+            if key=="target" and not geometry and R.targetStandby then
+                local ok,visible=pcall(A.targetStandbyVisible)
+                if db.target and ok and visible then
+                    geometry=R.targetStandby
+                elseif not A.sameEdges(edge.geom,R.targetStandby) then
+                    edge:bind(R.targetStandby)
+                end
+            end
             if edge:bind(geometry) then
-                if A.optionalModules[key] and #edge.routes>0 then
+                if A.lazyRunoff[key] and #edge.routes>0 then
                     A.wakeRunoff(R.real,key)
                     A.wakeRunoff(R.sim,key)
                 end
@@ -124,14 +159,10 @@ local function paint(now,force,touched)
     end
     local any=false
     for _,surface in pairs(R.surfaces) do
-        if surface.active then
-            if surface:sourceVisible() then any=true else surface:hide() end
-        end
+        if layerVisible(surface,locked) then any=true; force=force or not surface.drawnState end
     end
     for _,edge in pairs(R.edges) do
-        if edge.active then
-            if edge:sourceVisible() then any=true else edge:hide() end
-        end
+        if layerVisible(edge,locked) then any=true; force=force or not edge.drawnState end
     end
     if not any then clearBrush(); R.paused=true; R.playAt=now; R.nextDraw=now+.25; return end
     if R.paused then R.playAt=now; R.paused=false end
@@ -157,23 +188,40 @@ local function paint(now,force,touched)
     end
     local dynamic=R.mode~="live" or s.snow+s.wet+s.dust+s.frost+s.mist+s.wind+s.dew+s.rain+s.fall+s.blow+(s.ice or 0)+(s.runoffActive or 0)>.0005
         or steaming or heatChanged or coating~=R.drawnCoating or drift~=R.drawnDrift
-        or (s.sandImpact or 0)>.0005 or (not db.reduced and l.moon>.001) or brushDraw
+        or (s.sandImpact or 0)>.0005 or brushDraw
     if dynamic or force or (R.edges.minimap.active and R.edges.minimap.compassDirty)
         or l.power~=oldPower or l.x~=oldX or l.y~=oldY or l.r~=oldR or l.g~=oldG then
         for _,surface in pairs(R.surfaces) do
-            if surface.active then surface:draw(s,l,db,clock,R.mode=="loop") end
+            if surface.active then surface:draw(s,l,db,clock,R.mode=="loop",true) end
         end
         for _,edge in pairs(R.edges) do
-            if edge.active then edge:draw(s,l,db,clock,R.mode=="loop") end
+            if edge.active then edge:draw(s,l,db,clock,R.mode=="loop",true) end
         end
         R.drawnGlow,R.drawnSteam=glowStep,steaming
         R.drawnCoating,R.drawnDrift=coating,drift
     end
-    R.nextDraw=now+(dynamic and (db.reduced and .16 or .049) or .24)
+    local interval=.24
+    if dynamic then
+        interval=db.reduced and .16 or (R.mode=="live" and .10 or .049)
+    end
+    R.nextDraw=now+interval
 end
 
+local refresh,requestOptions,openRequestedOptions
 local function onUpdate()
     local now=GetTime()
+    if EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive() then
+        R.layoutPending=true
+        R.pointer=nil
+        return
+    end
+    if R.layoutPending then
+        R.layoutPending=nil
+        if not (InCombatLockdown and InCombatLockdown()) then A.updateMinimapButton(db,requestOptions) end
+        refresh()
+        openRequestedOptions()
+        return
+    end
     R.edges.minimap:guardCompass()
     local touched=db.wischen and A.pollBrush(R,db,now)
     if not touched and now+.000001<R.nextDraw then
@@ -184,10 +232,14 @@ local function onUpdate()
     if now>=R.nextRead then readLive(now) end
     paint(now,false,touched)
 end
-local function refresh()
+function A.deferLayoutRefresh()
+    R.layoutPending=true
+    driver:SetScript("OnUpdate",onUpdate)
+end
+refresh=function()
     local now=GetTime()
     R.pointer=nil
-    if hidden() then
+    if hidden() and not R.layoutPending then
         driver:SetScript("OnUpdate",nil)
     else
         driver:SetScript("OnUpdate",onUpdate)
@@ -196,15 +248,19 @@ local function refresh()
 end
 
 local optionsRequested=false
-local function openRequestedOptions()
+openRequestedOptions=function()
     if not optionsRequested or R.combat or (InCombatLockdown and InCombatLockdown()) then return end
+    if EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive() then
+        A.deferLayoutRefresh()
+        return
+    end
     if A.registerOptions(db) and A.openOptions() then
         optionsRequested=false
         db.effectSetupComplete=true
     end
 end
 
-local function requestOptions()
+requestOptions=function()
     optionsRequested=true
     openRequestedOptions()
 end
@@ -214,7 +270,7 @@ local function chooseEffect(level)
     db.effectSetupComplete=true
     optionsRequested=false
     refresh()
-    say("Effektstärke "..A.effectProfileNames[level]..".")
+    say("Effect intensity "..A.effectProfileNames[level]..".")
 end
 
 local function activate(mode)
@@ -247,8 +303,8 @@ local function initialize()
     R.real=A.restoreState(SkycoatSurface.world,newSeed())
     for _,key in ipairs(A.moduleKeys) do
         if type(db[key])~="boolean" then db[key]=true end
-        R.edges[key]=A.newOverhang(key)
     end
+    for _,key in ipairs(A.edgeKeys) do R.edges[key]=A.newOverhang(key) end
     R.surfaces.minimap=A.newSurface("minimap")
     R.surfaces.tracker=A.newSurface("tracker")
     nextLoaded=nextLoaded or type(QuestTargets_ToggleTargetTracker)=="function"
@@ -307,9 +363,10 @@ driver:SetScript("OnEvent",function(_,event,arg)
         end
     elseif event=="QUEST_LOG_UPDATE" then
         R.nextBind=0
-    elseif event=="UI_SCALE_CHANGED" or event=="DISPLAY_SIZE_CHANGED" or event=="EDIT_MODE_LAYOUTS_UPDATED" then
-        A.updateMinimapButton(db,requestOptions)
-        refresh()
+    elseif event=="EDIT_MODE_LAYOUTS_UPDATED" or event=="UI_SCALE_CHANGED" or event=="DISPLAY_SIZE_CHANGED" then
+        -- Blizzard may still be setting up protected party frames on this stack.
+        -- Run our placement and geometry work on the addon's next frame instead.
+        A.deferLayoutRefresh()
     else
         if event=="PLAYER_LOGIN" or event=="PLAYER_ENTERING_WORLD" then
             A.updateMinimapButton(db,requestOptions)
@@ -323,7 +380,7 @@ driver:SetScript("OnEvent",function(_,event,arg)
 end)
 
 local modes=A.modeNames
-local airNames={cold="kalt",mild="mild"}
+local airNames={cold="cold",mild="mild"}
 local levels={leicht=1,mittel=2,stark=3}
 local effectLevels={gering=1,balanced=2,immersiv=3,["1"]=1,["2"]=2,["3"]=3}
 local kinds={klar="clear",regen="rain",schnee="snow",sandsturm="sand",sonstiges="misc",unbekannt="unknown",
@@ -335,29 +392,29 @@ local function timeArgument(w)
     h,m=tonumber(h),tonumber(m)
     if h and h<24 and m<60 then return h*60+m end
 end
-local function timeText(m) return m and ("%02d:%02d"):format(math.floor(m/60)%24,math.floor(m)%60) or "Uhrzeit unbekannt" end
+local function timeText(m) return m and ("%02d:%02d"):format(math.floor(m/60)%24,math.floor(m)%60) or "Time unknown" end
 local function hasLevel(k) return k~="clear" and k~="unknown" end
 local function label(k,n) return A.weatherNames[k]..(n and " · "..A.levelNames[n] or "") end
 local function airText(thermal,place)
-    local air=type(thermal)=="number" and ("%+d °C"):format(thermal) or (airNames[thermal] or "automatisch")
+    local air=type(thermal)=="number" and ("%+d °C"):format(thermal) or (airNames[thermal] or "automatic")
     return place and (place.." · "..air) or air
 end
 local function metalText(celsius)
-    if celsius then return (" · Fassung %+.1f °C"):format(celsius):gsub("%.",",") end
+    if celsius then return (" · Frame %+.1f °C"):format(celsius) end
     return ""
 end
 local function ambientText(profile)
     if not profile then return "" end
-    local sand=(profile.sand or 0)>=.5 and " · sandiger Boden" or ""
-    return (" · Luftfeuchte %d %%"):format(math.floor(profile.humidity*100+.5))..sand
+    local sand=(profile.sand or 0)>=.5 and " · sandy ground" or ""
+    return (" · Humidity %d%%"):format(math.floor(profile.humidity*100+.5))..sand
 end
 local function describeClimate()
     local l=R.live
     if l.thermal==nil then
-        say("Spielerzone · "..(l.place or "Ort offen").." · Klimaprofil offen")
+        say("Player zone · "..(l.place or "Unknown location").." · Climate profile unavailable")
     else
-        say("Spielerzone · "..airText(l.thermal,l.place).." · Zonenklima (Modell)"..
-            (l.climateSource=="parent" and " · vom übergeordneten Gebiet" or "")..ambientText(l.ambient)
+        say("Player zone · "..airText(l.thermal,l.place).." · Zone climate (model)"..
+            (l.climateSource=="parent" and " · inherited from parent zone" or "")..ambientText(l.ambient)
             ..metalText(R.mode=="live" and R.real.surfaceC))
     end
 end
@@ -381,7 +438,7 @@ local function manual(m,k,n,thermal,copyWeather,place,base,humidity)
     t.ambient=humidity and {humidity=humidity,sand=base and base.sand or 0} or base
     A.advance(R.sim,m,k,n,1,0,nil,thermal,t.ambient)
     refresh()
-    say("Einzeltest · "..timeText(m).." · "..label(k,n).." · Simulierte Luft "..airText(thermal,place)..ambientText(t.ambient))
+    say("Manual test · "..timeText(m).." · "..label(k,n).." · Simulated air "..airText(thermal,place)..ambientText(t.ambient))
 end
 local function currentSelection()
     if R.mode=="live" then
@@ -394,8 +451,10 @@ local function currentSelection()
     return sceneAt(R.play)
 end
 local function nameKey(text)
-    return (text:lower():gsub("’","'"):gsub("Ä","ae"):gsub("ä","ae"):gsub("Ö","oe"):gsub("ö","oe")
-        :gsub("Ü","ue"):gsub("ü","ue"):gsub("ß","ss"):gsub("%s+"," "):match("^%s*(.-)%s*$"))
+    -- Lua 5.1 lowercases bytes using the host locale. Keep UTF-8 bytes intact.
+    return (text:gsub("’","'"):gsub("Ä","ae"):gsub("ä","ae"):gsub("Ö","oe"):gsub("ö","oe")
+        :gsub("Ü","ue"):gsub("ü","ue"):gsub("ß","ss"):gsub("[A-Z]",string.lower)
+        :gsub("%s+"," "):match("^%s*(.-)%s*$"))
 end
 local function probeZone(name)
     local wanted=nameKey(name)
@@ -406,72 +465,98 @@ local function probeZone(name)
             return
         end
     end
-    say("Für diesen Namen ist kein Zonenprofil hinterlegt. Die Schreibweisen stehen in Zonenklima.md.")
+    say("No climate profile found for that name. See Zonenklima.md for supported names.")
 end
 local function signal()
     local l=R.live
-    return timeText(l.minute).." · natives Tag/Nacht-Signal "..(l.day==nil and "offen" or (l.day and "Tag" or "Nacht"))
+    return timeText(l.minute).." · native day/night signal "..(l.day==nil and "unknown" or (l.day and "Day" or "Night"))
 end
 local function measurements()
     local l=R.live
     local ref=db.calibration[l.kind] or {}
-    say("Client · "..label(l.kind,l.level).." · Typ "..tostring(l.id or "–").." · Rohstärke "..tostring(l.raw or "–"))
+    say("Client · "..label(l.kind,l.level).." · Type "..tostring(l.id or "–").." · Raw intensity "..tostring(l.raw or "–"))
     if hasLevel(l.kind) then
-        say(("Gemessene Referenzen für %s · Leicht %s · Mittel %s · Stark %s"):format(A.weatherNames[l.kind],
+        say(("Measured references for %s · Light %s · Moderate %s · Heavy %s"):format(A.weatherNames[l.kind],
             tostring(ref[1] or "–"),tostring(ref[2] or "–"),tostring(ref[3] or "–")))
-        if not (ref[1] and ref[2] and ref[3]) then say("Bis zur vollständigen Messreihe gilt Leicht.") end
+        if not (ref[1] and ref[2] and ref[3]) then say("Light is used until all three references are measured.") end
     end
 end
 local function status()
     readLive(GetTime())
     local m,k,n,_,_,thermal,place,ambient=sceneAt(R.play)
-    say(modes[R.mode].." · "..timeText(m).." · "..label(k,n).." · Effekt "..A.effectProfileNames[db.effekt]
-        ..(R.mode~="live" and (" · Seed "..R.sim.seed.." · Luft "..airText(thermal,place)..ambientText(ambient)..metalText(R.sim.surfaceC)) or ""))
-    say("Client · "..signal().." · WEATHER_CHANGED "..(weatherEvent and (R.events.." empfangen") or "nicht verfügbar"))
+    say(modes[R.mode].." · "..timeText(m).." · "..label(k,n).." · Effect "..A.effectProfileNames[db.effekt]
+        ..(R.mode~="live" and (" · Seed "..R.sim.seed.." · Air "..airText(thermal,place)..ambientText(ambient)..metalText(R.sim.surfaceC)) or ""))
+    say("Client · "..signal().." · WEATHER_CHANGED "..(weatherEvent and (R.events.." received") or "unavailable"))
     describeClimate()
     local parts={}
     for _,k in ipairs(A.moduleKeys) do
         local active=R.edges[k].active or (R.surfaces[k] and R.surfaces[k].active)
-        local state=not db[k] and "aus" or (active and "aktiv" or "ruht")
+        local bars
+        if k=="actionbar" then
+            bars={}
+            for i=1,8 do
+                local edge=R.edges[i==1 and k or k..i]
+                if edge.active then bars[#bars+1]=tostring(i) end
+            end
+            active=#bars>0
+        end
+        local state=not db[k] and "off" or (active and "active" or "idle")
         if R.edges[k].active and R.edges[k].geom.provider then state=state.." ("..R.edges[k].geom.provider..")" end
+        if bars and active then state=state.." ["..table.concat(bars,", ").."]" end
         parts[#parts+1]=A.moduleNames[k].." "..state
     end
     say(table.concat(parts," · "))
-    say("Gesamt "..(db.enabled and "an" or "aus").." · Bewegung "..(db.reduced and "weniger" or "normal")
-        .." · Wischen "..(db.wischen and "an" or "aus"))
+    say("Skycoat "..(db.enabled and "on" or "off").." · Motion "..(db.reduced and "reduced" or "normal")
+        .." · Brush "..(db.wischen and "on" or "off"))
     measurements()
 end
 local function help()
-    say("/skycoat demo · lang · kanten · loop · schmelze · schmiede · klimawechsel · sandsturm · material · live · status · an · aus")
-    say("/skycoat test <HH:MM|morgen|tag|dämmerung|nacht> <Wetter> [leicht|mittel|stark]")
-    say("/skycoat zeit <Zeit> · wetter <Wetter> · stärke <Stufe>")
-    say("/skycoat optionen · Einstellungen öffnen. /skycoat effekt gering|balanced|immersiv · Profil direkt wählen.")
-    say("/skycoat symbol an|aus · Minimap-Symbol anzeigen oder ausblenden.")
-    say("/skycoat temperatur <kalt|mild|auto> · Luft im Einzeltest")
-    say("/skycoat feuchte <0–100|auto> · relative Luftfeuchte im Einzeltest")
-    say("/skycoat wischen an|aus · mit freiem Mauszeiger über Schnee, Wasser oder Sand streichen")
-    say("/skycoat klima · Spielerzone und Modelltemperatur anzeigen. klima <Zonenname> · Zonenklima im Einzeltest ausprobieren.")
-    say("Wetter · klar, regen, schnee, sandsturm, sonstiges, unbekannt, gewitter, nebel, frost, tau, wind")
-    say("/skycoat seed <Zahl|fest|zufall> · modul <minimap|tracker|spieler|ziel|aktionsleiste|next|nextleiste> an|aus · bewegung weniger|normal · blitz an|aus")
-    say("/skycoat messen [leicht|mittel|stark] · Referenz aus dem Live-Client übernehmen")
+    say("/skycoat options · Open settings. /skycoat effect <subtle|balanced|immersive> · Select a profile.")
+    say("/skycoat live · demo · extended · edges · loop · thaw · forge · climate-tour · sandstorm · material")
+    say("/skycoat test <HH:MM|morning|day|dusk|night> <weather> [light|moderate|heavy]")
+    say("/skycoat time <time> · weather <weather> · intensity <level>")
+    say("Weather · clear, rain, snow, sandstorm, other, unknown, storm, fog, frost, dew, wind")
+    say("/skycoat temperature <cold|mild|auto> · humidity <0–100|auto>")
+    say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
+    say("/skycoat on · off · icon <on|off> · brush <on|off> · motion <reduced|normal> · lightning <on|off>")
+    say("/skycoat module <minimap|tracker|player|target|actionbar|xp|next|nextbar> <on|off>")
+    say("/skycoat seed <number|fixed|random> · measure [light|moderate|heavy] · Capture a live weather reference.")
 end
+
+local commandAliases={
+    options="optionen", effect="effekt", time="zeit", weather="wetter", intensity="staerke",
+    temperature="temperatur", humidity="feuchte", climate="klima", icon="symbol",
+    brush="wischen", module="modul", motion="bewegung", lightning="blitz", measure="messen",
+    on="an", off="aus",
+}
+for mode, command in pairs(A.modeCommands) do commandAliases[command]=mode end
+
+local argumentAliases={
+    morning="morgen", day="tag", dusk="daemmerung", night="nacht",
+    clear="klar", rain="regen", snow="schnee", sandstorm="sandsturm", sand="sandsturm", other="sonstiges", misc="sonstiges",
+    unknown="unbekannt", storm="gewitter", fog="nebel", dew="tau",
+    light="leicht", moderate="mittel", heavy="stark", subtle="gering", immersive="immersiv",
+    cold="kalt", on="an", off="aus", reduced="weniger", random="zufall", fixed="fest",
+}
 SLASH_SKYCOAT1="/skycoat"
 local function command(input)
     if not ready then return end
     local words={}
-    for w in (input or ""):lower():gsub("ä","ae"):gsub("Ä","ae"):gmatch("%S+") do words[#words+1]=w end
-    local cmd,arg,third=words[1],words[2],words[3]
+    for w in nameKey(input or ""):gmatch("%S+") do words[#words+1]=w end
+    local cmd=commandAliases[words[1]] or words[1]
+    local arg=argumentAliases[words[2]] or words[2]
+    local third=argumentAliases[words[3]] or words[3]
     if cmd=="modul" then
         local aliases={spieler="player",ziel="target",aktionsleiste="actionbar",nextleiste="nextbar"}
         arg=aliases[arg] or arg
     end
     if modes[cmd] and cmd~="test" and #words==1 then
-        activate(cmd); say(modes[cmd]..(cmd=="live" and " · aktuelle Clientdaten." or (" · Simulation · Seed "..R.sim.seed)))
+        activate(cmd); say(modes[cmd]..(cmd=="live" and " · current game data." or (" · Simulation · Seed "..R.sim.seed)))
     elseif cmd=="klima" then
         if arg then probeZone(input:match("^%s*%S+%s+(.+)$"))
         else readLive(GetTime()); describeClimate() end
     elseif cmd=="test" and (#words==3 or #words==4) then
-        local m,k,n=timeArgument(arg),kinds[third],levels[words[4] or "leicht"]
+        local m,k,n=timeArgument(arg),kinds[third],levels[argumentAliases[words[4]] or words[4] or "leicht"]
         if not m or not k or not n or (not hasLevel(k) and words[4]) then help(); return end
         local selection=R.mode=="test" and R.manual or nil
         manual(m,k,hasLevel(k) and n or nil,selection and selection.thermal,false,selection and selection.place,
@@ -484,7 +569,7 @@ local function command(input)
             if arg=="auto" then humidity=nil
             else
                 local percent=tonumber(arg:match("^(%d+)%%?$"))
-                if not percent or percent>100 then say("Luftfeuchte · eine ganze Prozentzahl von 0 bis 100 oder auto."); return end
+                if not percent or percent>100 then say("Humidity must be a whole percentage from 0 to 100, or auto."); return end
                 humidity=percent/100
             end
         elseif cmd=="temperatur" then
@@ -493,14 +578,14 @@ local function command(input)
             elseif arg=="auto" or arg=="automatisch" then thermal=nil
             else help(); return end
         else
-            if not hasLevel(k) then say(label(k).." hat keine Wetterstärke."); return end
+            if not hasLevel(k) then say(label(k).." has no intensity level."); return end
             n=levels[arg]
         end
         if not m or not k or (hasLevel(k) and not n) then help(); return end
         manual(m,k,n,thermal,cmd=="temperatur" or cmd=="feuchte",cmd~="temperatur" and place or nil,base,humidity)
     elseif (cmd=="effekt" or cmd=="optionen") and #words==1 then
         requestOptions()
-        if R.combat or (InCombatLockdown and InCombatLockdown()) then say("Die Optionen öffnen sich nach dem Kampf.") end
+        if R.combat or (InCombatLockdown and InCombatLockdown()) then say("Settings will open after combat.") end
     elseif cmd=="symbol" and #words==2 and (arg=="an" or arg=="aus") then
         db.minimapIcon=arg=="an"
         A.updateMinimapButton(db,requestOptions)
@@ -508,35 +593,35 @@ local function command(input)
     elseif cmd=="effekt" and #words==2 and (effectLevels[arg] or levels[arg]) then
         chooseEffect(effectLevels[arg] or levels[arg])
     elseif (cmd=="aus" or cmd=="an") and #words==1 then
-        db.enabled=cmd=="an"; refresh(); say("Skycoat "..cmd..".")
-    elseif cmd=="modul" and #words==3 and R.edges[arg] and (third=="an" or third=="aus") then
+        db.enabled=cmd=="an"; refresh(); say("Skycoat "..(db.enabled and "on" or "off")..".")
+    elseif cmd=="modul" and #words==3 and A.moduleNames[arg] and (third=="an" or third=="aus") then
         db[arg]=third=="an"
         if arg=="next" then db.nextbar=db.next end
-        refresh(); say(arg.." "..third..".")
+        refresh(); say(A.moduleNames[arg].." "..(db[arg] and "on" or "off")..".")
     elseif cmd=="wischen" and (#words==1 or (#words==2 and (arg=="an" or arg=="aus"))) then
         if arg then
             db.wischen=arg=="an"; clearBrush(); refresh()
         end
-        say("Wischen "..(db.wischen and "an · mit freiem Mauszeiger über die Ablagerung streichen." or "aus."))
-        if db.wischen and type(GetCursorPosition)~="function" then say("Cursorposition derzeit nicht verfügbar.") end
+        say("Brush "..(db.wischen and "on. Move the cursor across deposits without pressing a mouse button." or "off."))
+        if db.wischen and type(GetCursorPosition)~="function" then say("Cursor position is currently unavailable.") end
     elseif cmd=="bewegung" and #words==2 and (arg=="weniger" or arg=="normal") then
-        db.reduced=arg=="weniger"; clearBrush(); refresh(); say("Bewegung "..arg..".")
+        db.reduced=arg=="weniger"; clearBrush(); refresh(); say("Motion "..(db.reduced and "reduced" or "normal")..".")
     elseif cmd=="blitz" and #words==2 and (arg=="an" or arg=="aus") then
-        db.blitz=arg=="an"; refresh(); say("Lokaler Gewitterreflex "..arg..".")
+        db.blitz=arg=="an"; refresh(); say("Lightning reflections "..(db.blitz and "on" or "off")..".")
     elseif cmd=="seed" and #words==2 then
         local n=tonumber(arg)
         if arg=="zufall" then db.seedRandom=true
         elseif arg=="fest" then db.seedRandom=false
         elseif n and A.finite(n) and n==math.floor(n) and n>=1 and n<=2147483646 then db.seed=n; db.seedRandom=false
-        else say("Seed · ganze Zahl zwischen 1 und 2147483646, fest oder zufall."); return end
+        else say("Seed must be an integer from 1 to 2147483646, fixed, or random."); return end
         if R.mode~="live" then activate(R.mode) end
-        say(db.seedRandom and "Neuer Seed bei jedem Demostart." or ("Fester Seed "..db.seed.."."))
+        say(db.seedRandom and "A new seed is chosen each time a demo starts." or ("Fixed seed "..db.seed.."."))
     elseif cmd=="messen" and (not arg or (levels[arg] and #words==2)) then
         readLive(GetTime())
         if arg then
-            if R.mode~="live" then say("Für eine Wetterreferenz zuerst /skycoat live wählen."); return end
+            if R.mode~="live" then say("Switch to /skycoat live before capturing a weather reference."); return end
             if not A.measure(db.calibration,R.live.kind,levels[arg],R.live.raw) then
-                say("Messung nicht übernommen. Ein lesbarer Rohwert und eindeutig geordnete Referenzen sind erforderlich."); return
+                say("Could not save the measurement. Raw intensity must be readable and references must be strictly ordered."); return
             end
             readLive(GetTime()); refresh()
         end

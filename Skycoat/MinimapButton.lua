@@ -1,9 +1,13 @@
 local _, A = ...
 local button, settings, openOptions, homeMap, lastEnabled
 local dragging, wasDragged
-local hookedMaps = setmetatable({}, {__mode = "k"})
+local mapWidth, mapHeight
 -- Leave room for the day/night dial above and the zoom controls below.
 local defaultAngle = 354
+
+local function locked()
+    return InCombatLockdown() or (EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive())
+end
 
 -- GetMinimapShape describes the rounded quadrants, in this order:
 -- bottom right, bottom left, top right, top left. Unknown shapes use a circle.
@@ -24,12 +28,14 @@ local rounded = {
 }
 
 local function radii(map)
-    return map:GetWidth() / 2 + 3, map:GetHeight() / 2 + 3
+    local w,h=map:GetSize()
+    if A.finite(w) and A.finite(h) and w>0 and h>0 then return w/2+3,h/2+3 end
 end
 
 local function place(self)
     local map = self:GetParent()
     local rx, ry = radii(map)
+    if not rx then return end
     local degrees = settings.minimapIconAngle
     local angle = math.rad(A.finite(degrees) and degrees % 360 or defaultAngle)
     local x, y = math.cos(angle), math.sin(angle)
@@ -45,7 +51,7 @@ end
 
 local function followCursor(self)
     -- A collector can move a visible button while a drag is in progress.
-    if self:GetParent() ~= homeMap then
+    if locked() or self:GetParent() ~= homeMap then
         self:SetScript("OnUpdate", nil)
         dragging = false
         return
@@ -57,6 +63,7 @@ local function followCursor(self)
     local x, y = GetCursorPosition()
     if not (A.finite(x) and A.finite(y)) then return end
     local rx, ry = radii(map)
+    if not rx then return end
     local dx, dy = (x / scale - cx) / rx, (y / scale - cy) / ry
     if dx == 0 and dy == 0 then return end
     settings.minimapIconAngle = math.deg(math.atan2(dy, dx)) % 360
@@ -70,8 +77,13 @@ local function stopDragging(self)
     dragging = false
 end
 
-local function onMapSizeChanged(map)
-    if button and settings.minimapIcon and button:GetParent() == homeMap and map == homeMap then
+function A.syncMinimapButtonSize()
+    local map = homeMap
+    if button and settings.minimapIcon and button:GetParent() == map then
+        local width, height = map:GetSize()
+        if not A.finite(width) or not A.finite(height) then return end
+        if width == mapWidth and height == mapHeight then return end
+        mapWidth, mapHeight = width, height
         place(button)
     end
 end
@@ -106,9 +118,9 @@ local function createButton(map)
         if dragging or not GameTooltip then return end
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
         GameTooltip:SetText("Skycoat")
-        GameTooltip:AddLine("Linksklick öffnet die Einstellungen.", 1, 1, 1)
+        GameTooltip:AddLine("Left-click to open settings.", 1, 1, 1)
         if self:GetParent() == homeMap then
-            GameTooltip:AddLine("Zum Verschieben am Kartenrand ziehen.", 1, 1, 1)
+            GameTooltip:AddLine("Drag along the minimap edge to reposition.", 1, 1, 1)
         end
         GameTooltip:Show()
     end)
@@ -120,7 +132,7 @@ local function createButton(map)
         if mouseButton == "LeftButton" and (not wasDragged or self:GetParent() ~= homeMap) then openOptions() end
     end)
     iconButton:SetScript("OnDragStart", function(self)
-        if self:GetParent() ~= homeMap then return end
+        if locked() or self:GetParent() ~= homeMap then return end
         dragging, wasDragged = true, true
         hideTooltip(self)
         followCursor(self)
@@ -139,6 +151,11 @@ end
 
 function A.updateMinimapButton(db, openCallback)
     settings, openOptions = db, openCallback
+    if InCombatLockdown() then return end
+    if EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive() then
+        A.deferLayoutRefresh()
+        return
+    end
     local visibilityChanged = lastEnabled ~= db.minimapIcon
     lastEnabled = db.minimapIcon
     if button and button:GetParent() ~= homeMap and button:GetParent() ~= Minimap then
@@ -155,19 +172,16 @@ function A.updateMinimapButton(db, openCallback)
         return button
     end
     if not button then
-        -- The client restricts SetPassThroughButtons during combat. The login
-        -- driver retries creation on PLAYER_REGEN_ENABLED.
-        if InCombatLockdown() then return end
         button = createButton(Minimap)
     elseif button:GetParent() ~= Minimap then
         button:SetParent(Minimap)
     end
     homeMap = Minimap
-    if not hookedMaps[homeMap] and homeMap.HookScript then
-        homeMap:HookScript("OnSizeChanged", onMapSizeChanged)
-        hookedMaps[homeMap] = true
-    end
-    button:SetFrameLevel(Minimap:GetFrameLevel() + 8)
+    local w,h=homeMap:GetSize()
+    mapWidth=A.finite(w) and w or nil
+    mapHeight=A.finite(h) and h or nil
+    local level=homeMap:GetFrameLevel()
+    if A.finite(level) and button:GetFrameLevel()~=level+8 then button:SetFrameLevel(level+8) end
     place(button)
     button:Show()
     return button

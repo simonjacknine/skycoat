@@ -5,19 +5,19 @@ local function visible(parent)
     for _,f in ipairs(C.frames) do if f.parent==parent and f:IsVisible() and #f.textures>0 then return f end end
 end
 local map=assert(visible(MinimapBackdrop))
-local tracker=assert(visible(QuestObjectiveTracker.Header))
+local tracker=assert(visible(ObjectiveTrackerFrame.Header))
 assert(map.mouse==false and tracker.mouse==false and map.wheel==false)
-assert(map:GetFrameLevel()==MinimapBackdrop:GetFrameLevel()+1 and tracker:GetFrameLevel()==QuestObjectiveTracker.Header:GetFrameLevel()+1)
-assert(map.anchor==MinimapCompassTexture and tracker.anchor==QuestObjectiveTracker.Header.Background)
+assert(map:GetFrameLevel()==MinimapBackdrop:GetFrameLevel()+1 and tracker:GetFrameLevel()==ObjectiveTrackerFrame.Header:GetFrameLevel()+1)
+assert(map.anchor==MinimapCompassTexture and tracker.anchor==ObjectiveTrackerFrame.Header.Background)
 for _,f in ipairs({map,tracker}) do
     for _,r in ipairs(f.textures) do assert(#r.masks==2 and r.masks[1].owner==f and r.masks[2].owner==f) end
 end
 local count=#C.frames
 C.playing=true; C.run(1)
-assert(not visible(QuestObjectiveTracker.Header))
-C.playing=false; C.run(1); assert(visible(QuestObjectiveTracker.Header))
-C.command("modul tracker aus"); assert(not visible(QuestObjectiveTracker.Header))
-C.command("modul tracker an"); assert(visible(QuestObjectiveTracker.Header))
+assert(visible(ObjectiveTrackerFrame.Header),"a quest section animation must leave the main header alone")
+C.playing=false; C.run(1); assert(visible(ObjectiveTrackerFrame.Header))
+C.command("modul tracker aus"); assert(not visible(ObjectiveTrackerFrame.Header))
+C.command("modul tracker an"); assert(visible(ObjectiveTrackerFrame.Header))
 MinimapCompassTexture.atlas="OtherAddon-Square"; C.run(1); assert(not visible(MinimapBackdrop))
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"; MinimapCompassTextureUnderlay.visible=true
 C.run(1); assert(visible(MinimapBackdrop).anchor==MinimapCompassTextureUnderlay)
@@ -26,9 +26,9 @@ C.run(1); assert(visible(MinimapBackdrop) and A.runtime.surfaces.minimap.openArc
 local cover=C.native(Minimap,"Button",250,250,230,240); cover.level=4
 C.run(1); assert(not visible(MinimapBackdrop))
 cover.visible=false; button.visible=false; C.run(1); assert(visible(MinimapBackdrop))
-C.combat=true; C.event("PLAYER_REGEN_DISABLED"); assert(not map:IsVisible() and not tracker:IsVisible())
+C.combat=true; C.event("PLAYER_REGEN_DISABLED"); assert(map:IsVisible() and tracker:IsVisible())
 C.combat=false; C.event("PLAYER_REGEN_ENABLED"); assert(map:IsVisible() and tracker:IsVisible())
-C.event("UI_SCALE_CHANGED"); C.run(.2); assert(#C.frames==count)
+C.layout("UI_SCALE_CHANGED"); C.run(.2); assert(#C.frames==count)
 C.command("aus"); assert(not map:IsVisible() and not tracker:IsVisible())
 C.command("an"); assert(map:IsVisible() and tracker:IsVisible())
 -- The settings button is also an obstacle on the minimap. Drag it to the

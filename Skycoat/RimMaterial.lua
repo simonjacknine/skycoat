@@ -85,6 +85,15 @@ end
 
 local function measurePendant(r,g)
     local x,y,nx,ny,open,room=A.runoffPoint(r,1)
+    -- A button covering this outlet catches the runoff on its own lower rim.
+    -- Its protected rectangle remains in the final quad check.
+    for _,lip in ipairs(g.mapLips or {}) do
+        if x>=lip.left and x<=lip.right and y>=lip.bottom and y<=lip.top then
+            x,y=(lip.left+lip.right)*.5,lip.bottom-.05
+            nx,ny,open,room=0,-1,true,(lip.right-lip.left)*.23
+            break
+        end
+    end
     if not open or ny>=0 then return end
     x,y=x+3.5*nx,y+.45*ny
     -- Reserve a vertical column for the entire bead, tip and falling drop.
@@ -128,6 +137,10 @@ function A.measureRunoff(key,routes,g)
         r.travel=clock; r.travelEnd=elapsed
         times[r.id]=min(15,max(1.05,elapsed))
         r.headShelf,r.footShelf=depositShelf(r,g,true),depositShelf(r,g,false)
+        if r.snowRoute then
+            r.snowRoute.headShelf=depositShelf(r.snowRoute,g,true)
+            r.snowRoute.footShelf=depositShelf(r.snowRoute,g,false)
+        end
         measureBasin(r,g)
         measurePendant(r,g)
     end
@@ -285,6 +298,14 @@ local function snowSize(self,r,head,amount)
     local w,h
     if head then w,h=bankSize(amount) else w,h=toeSize(amount) end
     local tier=self.effectTier
+    if self.geom.portraitRim then
+        -- A 60-unit medallion holds a shallow cap. Even heavy snow must
+        -- retain the two slopes and the narrow receiver beside the bars.
+        local gain=tier==1 and .78 or tier==3 and 1.12 or 1
+        w=min(head and 13.5 or 15,w*.70)*gain
+        h=min(head and 6.8 or 6,h*.56)*gain
+        return fittedDeposit(head and r.headShelf or r.footShelf,w,h,.65)
+    end
     if tier==1 then w,h=w*.68,h*.49
     elseif tier==3 then w,h=w*1.32,h*1.70
     else return w,h end
@@ -377,9 +398,9 @@ local function basinVapor(self,r,c,head,fx)
     local amount=head and c.feed+c.headIce or c.pool+c.glaze
     local w,h=poolSize(self,r,head,amount)
     local sw,sh
-    if head and c.bank>.003 then sw,sh=snowSize(self,r,true,min(1,c.bank))
-    elseif not head and c.footSnow>.005 then sw,sh=snowSize(self,r,false,min(1,c.footSnow)) end
-    if sh and sh>h then w,h=sw,sh end
+    if head and c.bank>.003 then sw,sh=snowSize(self,r.snowRoute or r,true,min(1,c.bank))
+    elseif not head and c.footSnow>.005 then sw,sh=snowSize(self,r.snowRoute or r,false,min(1,c.footSnow)) end
+    if sh and sh>h then w,h,r=sw,sh,r.snowRoute or r end
     vaporAt(self,r,head and 0 or 1,head and "headSteam" or "footSteam",r.id,c.site,w,h,rate,fx)
 end
 
@@ -617,20 +638,22 @@ local function sandDrift(self,put,r,c,fx,reduced)
 end
 local function deposits(self,put,r,c,s,l,fx,reduced,loop)
     local id=r.id
+    local snowRoute=r.snowRoute or r
     sandDrift(self,put,r,c,fx,reduced)
     local v=1+math.floor(A.unit(c.bankSeed,77)*3)
     local m=min(1,c.bank)
     if m>.003 then
-        local w,h=snowSize(self,r,true,m)
-        onEdge(self,put,r,0,"cornice",id,0,"FlowDrift"..v,w,h,0,fx*min(1,.11+1.43*sqrt(m)),
+        local w,h=snowSize(self,snowRoute,true,m)
+        onEdge(self,put,snowRoute,0,"cornice",id,0,"FlowDrift"..v,w,h,0,fx*min(1,.11+1.43*sqrt(m)),
             .85+.15*l.sun,.91+.08*l.sun,1)
-        onEdge(self,put,r,0,"driftGlint",id,2,"OverGlint",w*.36,h*.34,h*.38,
-            fx*m*l.sun*.72,1,.95,.78,true)
+        onEdge(self,put,snowRoute,0,"driftGlint",id,2,"OverGlint",w*.36,h*.34,h*.38,
+            fx*m*l.sun*.32,1,.95,.78)
     end
     if c.footSnow>.005 then
         local snow=min(1,c.footSnow)
-        local w,h=snowSize(self,r,false,snow)
-        onEdge(self,put,r,1,"toe",id,-2,"FlowSlip"..(1+v%2),w,h,0,
+        local w,h=snowSize(self,snowRoute,false,snow)
+        local toeVariant=1+math.floor(A.unit(c.site,77)*2)
+        onEdge(self,put,snowRoute,1,"toe",id,-2,"FlowSlip"..toeVariant,w,h,0,
             fx*min(.92,1.3*sqrt(snow)),.88,.93,1)
     end
     basin(self,put,r,c,0,true,fx)
@@ -645,8 +668,10 @@ local function deposits(self,put,r,c,s,l,fx,reduced,loop)
         local variant=1+math.floor(A.unit(c.site,681)*2)
         onEdge(self,put,r,.025,"hoar",id,1,"FlowHoar"..variant,8+21*reach,6+14*reach,0,
             fx*dry*min(1,1.27*reach),.87,.96,1)
-        onEdge(self,put,r,.94,"lipRime",id,1,"FlowHoar"..(3-variant),7+16*reach,5+12*reach,0,
-            fx*max(0,reach-.09)*(1-.67*min(1,c.pool+c.glaze)),.83,.93,1)
+        -- Frost branches occupy the flank, leaving the hanging tip at the
+        -- outlet distinct even when both have accumulated on a short route.
+        onEdge(self,put,r,.80,"lipRime",id,1,"FlowHoar"..(3-variant),6+12*reach,3+7*reach,0,
+            fx*.71*max(0,reach-.09)*(1-.67*min(1,c.pool+c.glaze)),.83,.93,1)
     end
 end
 
@@ -691,16 +716,22 @@ local function parcel(self,put,r,b,slot,progress,fx)
     if b.snow>.007 then
         local m=sqrt(min(.6,b.snow))
         local w,h=4+30*m,2+13*m
+        local snowRoute=r.snowRoute or r
+        local snowP=p
+        if self.geom.portraitRim then
+            w,h=w*.58,h*.58
+            if r.snowRoute then snowP=progress*(.62+.38*progress) end
+        end
         steamW,steamH=w,h
         -- Space crumbs by distance along the route, not around screen Y.
         -- Each takes its own local tangent through a rounded corner.
-        if p>0 then
-            local tail=max(0,p-min(.08,10/r.length))
-            local trail=onEdge(self,put,r,tail,"snowTrail",slot,0,"FlowSlip"..(3-variant),w*.63,h*.61,0,
+        if snowP>0 then
+            local tail=max(0,snowP-min(.08,10/snowRoute.length))
+            local trail=onEdge(self,put,snowRoute,tail,"snowTrail",slot,0,"FlowSlip"..(3-variant),w*.63,h*.61,0,
                 fx*m*.95,.83,.92,1)
             if trail then trail.routeID,trail.parcelSerial=r.id,b.serial end
         end
-        local quad=onEdge(self,put,r,p,"sliding",slot,1,"FlowSlip"..variant,w,h,0,
+        local quad=onEdge(self,put,snowRoute,snowP,"sliding",slot,1,"FlowSlip"..variant,w,h,0,
             fx*min(1,.19+2.55*m),.91,.96,1)
         if quad then quad.token,quad.routeID,quad.parcelSerial=token,r.id,b.serial end
     end
@@ -740,7 +771,7 @@ end
 -- The atlas base sits at V=.94 and the point at V=.035. Keep the
 -- painted base on the measured metal as the point extends straight down.
 local function pendantLength(mass)
-    return 17.4*sqrt(mass/(.028+mass))
+    return 17.4*(mass/.27)^.42
 end
 local function hangingIce(self,put,r,c,fx)
     local scale=r.pendantScale
@@ -748,7 +779,7 @@ local function hangingIce(self,put,r,c,fx)
     local x,y,nx,ny,room=r.pendantX,r.pendantY,r.pendantNX,r.pendantNY,r.pendantRoom
     local h=scale*pendantLength(c.icicle)
     local w=1.3*scale+.38*h
-    if c.outlet>.0001 then
+    if c.outlet>.0001 and h<3 then
         local size=min(1,sqrt(c.outlet/.082))
         local bw,bh=scale*(2+5.1*size),scale*(1.9+5.3*size)
         local wet=put(self,"lipWater",r.id,0,"OverBead",x,y-.45*bh,0,-1,bw,bh,
@@ -781,6 +812,18 @@ end
 
 local function outlet(self,put,r,c,fx)
     if c.drop<=0 or c.dropP>=1 then return end
+    if c.iceDrop then
+        if not r.pendantScale then return end
+        local h=pendantLength(c.drop)*r.pendantScale
+        local w=1.3*r.pendantScale+.38*h
+        local p=c.dropP
+        local travel=21.4*r.pendantScale-h
+        local y=r.pendantY-h*.44-travel*p*p
+        local variant=1+math.floor(A.unit(c.site,311)*2)
+        put(self,"fallingIce",r.id,1,"Icicle"..variant,r.pendantX,y,0,-1,w,h,
+            fx*.99*min(1,(1-p)/.30),.90,.97,1)
+        return
+    end
     if c.tipOrigin then
         local scale=r.pendantScale
         if not scale then return end

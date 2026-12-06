@@ -71,8 +71,8 @@ ATLAS = {
     "minimap": ("map.png", (2, 35, 432, 487)),
     "zoom-in": ("map.png", (485, 140, 502, 157)),
     "zoom-out": ("map.png", (1, 498, 18, 507)),
-    "tracker": ("quest.png", (10, 166, 290, 196)),
-    "collapse": ("quest.png", (458, 104, 474, 120)),
+    "tracker": ("quest.png", (1, 123, 301, 163)),
+    "collapse": ("quest.png", (480, 31, 498, 50)),
 }
 
 
@@ -348,12 +348,12 @@ def draw_tracker_body(width, height, data=None):
 def _tracker(im, protected, directory, data):
     header = data.get("header", (0, 0, im.width, im.height))
     left, top, right, bottom = header
-    sx, sy = (right - left)/280, (bottom - top)/30
+    sx, sy = (right - left)/300, (bottom - top)/40
     cy = (top+bottom)/2
     _over(im, _art(directory, "tracker"), header)
-    _text(im, protected, (left + 17*sx, cy+.35*sy), data.get("name", "Quests"), 14*sy,
+    _text(im, protected, (left + 27*sx, cy+.35*sy), data.get("name", "All Objectives"), 14*sy,
           (255, 217, 141), anchor="lm")
-    control = _centered(right - 18*sx, cy, 16*sx, 16*sy)
+    control = _centered(right - 30*sx, cy, 18*sx, 19*sy)
     _over(im, _art(directory, "collapse"), control)
     protected.paste(255, _pixels(control))
     if "header" in data and bottom < im.height and data.get("quests", QUESTS):

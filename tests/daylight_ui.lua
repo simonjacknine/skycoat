@@ -17,7 +17,7 @@ local function shell(parent,x,y,w,h)
     return s
 end
 local A=C.load()
-local function refresh() C.event("EDIT_MODE_LAYOUTS_UPDATED") end
+local function refresh() C.layout("EDIT_MODE_LAYOUTS_UPDATED") end
 local function geometry(key)
     local e=A.runtime.edges[key]
     return e.active and e.geom or nil
@@ -139,6 +139,15 @@ local round=bound("minimap",ring)
 assert(round.uiShape=="round" and blocked(round,0,94))
 bound("tracker",t.box)
 assert(blocked(bound("actionbar",bars.backs.main),42,40),"macro across the panel edge")
+DaylightUIBar2=bars.holders.bar2
+local secondary=DaylightUIBar2
+bars.backs.bar2=frame(secondary,secondary.x,secondary.y,secondary.w,secondary.h)
+bars.backs.bar2.shell=shell(bars.backs.bar2,secondary.x,secondary.y,secondary.w,secondary.h)
+refresh()
+bound("actionbar2",bars.backs.bar2)
+secondary.visible=false
+refresh()
+assert(not geometry("actionbar2") and geometry("actionbar"))
 C.run(1)
 assert(A.runtime.edges.minimap.frame.mouse==false and A.runtime.edges.minimap.frame.wheel==false)
 

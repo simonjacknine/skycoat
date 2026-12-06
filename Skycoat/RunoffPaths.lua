@@ -69,7 +69,14 @@ local function map(g,key,side)
     local upper,lower
     for _,s in ipairs(g.segments) do
         if s.r and s.r>0 and s.b>s.a and cos((s.a+s.b)*.5)*side>0 then
-            if s.face=="top" then upper=s elseif s.face=="bottom" then lower=s end
+            -- On a bar of independent compasses, use the outermost painted
+            -- rim on each side. Spread the outlets over a vertical bar too.
+            local function farther(old)
+                return not old or side*s.cx>side*old.cx+.025
+                    or abs(s.cx-old.cx)<=.025 and side*s.cy<side*old.cy
+            end
+            if s.face=="top" and farther(upper) then upper=s
+            elseif s.face=="bottom" and farther(lower) then lower=s end
         end
     end
     if not upper or not lower or abs(upper.r-lower.r)>.025 or abs(upper.cx-lower.cx)>.025
@@ -85,7 +92,7 @@ local function map(g,key,side)
     -- still occupy the neighbouring supported metal. The right outlet has
     -- particularly little room between the lower compass tip and zoom buttons.
     local upperEnd,lowerStart=upper.b,lo
-    if left and not g.uiShape and not g.rotating and g.anchorAtlas=="ui-hud-minimap-frame"
+    if left and not g.uiShape and not g.rotating and g.anchorAtlas=="ui-hud-minimap-frame" and abs(g.width-g.height)>1
         and abs(upper.b-math.rad(161))<.001 and abs(lo-math.rad(201))<.001 then
         -- On the fixed 430 x 452 atlas the west gilded tip protrudes from
         -- about 174 to 186 degrees. The outer metal remains continuous to
@@ -104,7 +111,7 @@ local function header(g,key,side)
     -- and 24. The 300 x 40 primary has gold at rows 6 and 33. At the ends
     -- the painted backing feathers from roughly |x|=125 to 130. Trace that
     -- narrow shoulder between the two rails at either end of the header.
-    local primary=g.anchorAtlas=="ui-questtracker-primary-objective-header"
+    local primary=g.anchorAtlas=="ui-questtracker-primary-objective-header" or g.anchorAtlas=="ui-questtracker-primary-objective-header-c60"
     local top=g.height*(primary and .33 or .40)
     local bottom=-g.height*(primary and .35 or .34)
     local edge=min(130,g.width*.47)
@@ -131,7 +138,7 @@ local function portrait(g,key,side)
         or abs(cy-(player and 1 or 2))>1 then return end
     local radius=(w+h)*.25+2
     local r=route(key,side,true)
-    arc(r,cx,cy,radius,math.rad(player and 95 or 85),player and 3*quarter or -quarter)
+    arc(r,cx,cy,radius,math.rad(player and 100 or 85),player and 3*quarter or -quarter)
     -- The player atlas flattens below the portrait before turning up into
     -- the square corner embellishment. The target's medallion stays round.
     if player then line(r,cx,cy-radius,cx+12,cy-radius) end
@@ -151,9 +158,20 @@ local function unit(g,key,side)
     -- mana bezel. On the target, its painted top is just below the margin
     -- reserved by UnitEdges for the overhanging faction backing.
     if key=="target" then plateTop=plateTop-1.5 end
-    return outline(route(key,side,false),{
+    local plate=outline(route(key,side,false),{
         {x-side*32,plateTop},{x,plateTop,5.5},{x,plateBottom,5},{x-side*20,plateBottom},
     })
+    if g.portraitRim then
+        -- Powder on the inner shoulder stops where the raised nameplate
+        -- meets the portrait. The plate itself still carries liquid around
+        -- its outer end and under the power bar.
+        local snow=route(key,side,true)
+        local join=asin((plateTop-1)/32)
+        arc(snow,-62,1,32,math.rad(70),join)
+        line(snow,-62+32*cos(join),plateTop,-34,plateTop)
+        plate.snowRoute=snow
+    end
+    return plate
 end
 local function capBounds(g,side)
     local caps=g.owner and g.owner.EndCaps
@@ -295,25 +313,29 @@ local function capsule(g,key,side)
 end
 
 local layouts={
-    minimap={build=map,["ui-hud-minimap-frame"]=true,["ui-hud-minimap-frame-circle"]=true},
-    tracker={build=header,["ui-questtracker-primary-objective-header"]=true,["ui-questtracker-secondary-objective-header"]=true},
+    minimap={build=map,["ui-hud-minimap-frame"]=true,["ui-hud-minimap-frame-circle"]=true,
+        ["ui-hud-minimap-frame-c60"]=true,["ui-hud-minimap-frame-circle-c60"]=true},
+    tracker={build=header,["ui-questtracker-primary-objective-header"]=true,["ui-questtracker-primary-objective-header-c60"]=true,["ui-questtracker-secondary-objective-header"]=true},
     player={build=unit,["ui-hud-unitframe-player-portraiton"]=true},
-    target={build=unit,["ui-hud-unitframe-target-portraiton"]=true,["ui-hud-unitframe-target-rare-portraiton"]=true},
-    actionbar={build=action,["ui-hud-actionbar-frame"]=true},
+    target={build=unit,["ui-hud-unitframe-target-portraiton"]=true,["ui-hud-unitframe-target-portraiton-c60"]=true,["ui-hud-unitframe-target-rare-portraiton"]=true},
+    actionbar={build=action,["ui-hud-actionbar-frame"]=true,["ui-hud-actionbar-frame-2x"]=true,
+        ["ui-hud-actionbar-frame-c60"]=true,["ui-hud-actionbar-frame-c60-2x"]=true},
 }
 local outerLayouts={rect=rectangle,round=map}
 local function buildSide(build,g,key,side)
     local r=build(g,key,side)
+    if r and r.snowRoute then clip(r.snowRoute,g.blocks) end
     if r and A.finite(r.length) and r.length>1 and clip(r,g.blocks) then return r end
 end
 function A.runoffPaths(key,g)
     local out={}
-    if not g or g.unsafe or type(g.blocks)~="table"
+    if not g or g.standby or g.unsafe or type(g.blocks)~="table"
         or type(g.segments)~="table" or not A.finite(g.width) or g.width<=0
         or not A.finite(g.height) or g.height<=0 then return out end
     local layout=layouts[key]
     local build
-    if g.capsule then build=capsule
+    if g.disks and not g.portraitRim then build=map
+    elseif g.capsule then build=capsule
     elseif g.uiShape then build=outerLayouts[g.uiShape]
     elseif layout and layout[g.anchorAtlas] then build=layout.build end
     if not build then return out end

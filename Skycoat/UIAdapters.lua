@@ -11,7 +11,7 @@ end
 -- replacement frames still occupy space next to other weather effects.
 function A.inspectUI()
     local snapshot = {}
-    for _, key in ipairs(A.moduleKeys) do
+    for _, key in ipairs(A.edgeKeys) do
         for _, provider in ipairs(providers) do
             local ok, geometry, claimed, occupied, attachments = pcall(provider.inspect, key)
             if not ok or geometry or claimed then
@@ -51,10 +51,10 @@ end
 
 -- The anchor must be an identified piece of this UI's decoration. Distances
 -- are in the anchor's own units and follow it at any effective UI scale.
-function A.uiOuterEdge(owner, anchor, shape)
+function A.uiOuterEdge(owner, anchor, shape, minHeight)
     if not (A.edgeVisible(owner) and A.edgeVisible(anchor)) then return end
     local w, h = anchor:GetSize()
-    if not (A.finite(w) and A.finite(h) and w >= 12 and h >= 12) then return end
+    if not (A.finite(w) and A.finite(h) and w >= 12 and h >= (minHeight or 12)) then return end
     local g = {owner = owner, anchor = anchor, uiShape = shape, segments = {}, blocks = {}}
     local x, y = w / 2, h / 2
     if shape == "round" then

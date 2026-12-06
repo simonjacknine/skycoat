@@ -1,8 +1,8 @@
 local _, A = ...
 local min,max,exp,abs=math.min,math.max,math.exp,math.abs
 local known,enabled={},{}
-for _,key in ipairs(A.moduleKeys) do
-    if not A.optionalModules[key] then known[#known+1]=key; enabled[key]=true end
+for _,key in ipairs(A.edgeKeys) do
+    if not A.lazyRunoff[key] then known[#known+1]=key; enabled[key]=true end
 end
 local empty={}
 local capacity=9
@@ -17,7 +17,7 @@ A.runoffTimes={}
 function A.recordRunoffTimes(key,times)
     -- A segmented rail can receive rain, snow and dust on its measured lips.
     -- Start its corner simulation only if a real downhill route is found.
-    if A.optionalModules[key] and not enabled[key] and (times[1] or times[2]) then
+    if A.lazyRunoff[key] and not enabled[key] and (times[1] or times[2]) then
         known[#known+1]=key
         enabled[key]=true
     end
@@ -27,6 +27,7 @@ local function newCorner(seed,key,id)
     local site=A.hash(seed,A.moduleSalts[key]+id*73)
     local round=key=="minimap" or key=="player" and id==1 or key=="target" and id==2
     return {side=id==1 and -1 or 1,round=round,site=site,grain=A.unit(site,19),
+        fractureMass=.11+.10*A.unit(A.hash(site,113),505),
         bank=0,loose=0,feed=0,headIce=0,footSnow=0,pool=0,glaze=0,drift=0,driftSeed=site,
         sandToe=0,slipMass=0,slipP=1,slipScar=0,slipLoad=0,
         sandWet={0,0},sandRim={0,0},poolSediment=0,
@@ -39,7 +40,7 @@ local function addPair(s,key)
 end
 local function allocate(s,data)
     s.runoff={}
-    for _,key in ipairs(A.moduleKeys) do
+    for _,key in ipairs(A.edgeKeys) do
         if enabled[key] or type(data)=="table" and type(data[key])=="table" then addPair(s,key) end
     end
     return s.runoff
@@ -320,9 +321,14 @@ local function settleSand(c,s,step)
     avalanche(c,step,sheltered,incoming)
 end
 
--- Only liquid suspended beyond the basin can freeze onto the underside.
--- Melt gathers at the existing tip before a hot surface can give off vapor.
+-- Frozen droplets accrete at the exposed lip, and suspended runoff freezes
+-- there too. On warming, melt gathers at the existing tip before steaming.
 local function pendant(c,step)
+    if c.iceDrop then return end
+    -- A cold exposed lip also collects frozen cloud droplets. Its small
+    -- catchment varies per corner and stops growing when the air dries.
+    local accreted=step.rime*(.009+.012*c.grain)
+    c.icicle=min(pendantCapacity,c.icicle+accreted)
     if c.icicle+c.tipWater==0 and (step.chill==0 or c.outlet==0) and not c.tipSteam then return end
     local frozen=min(c.outlet*step.chill,max(0,pendantCapacity-c.icicle))
     c.outlet=c.outlet-frozen
@@ -347,7 +353,7 @@ local function advanceCorner(c,s,step,seconds,round)
     local incoming=min(max(0,1.15-c.bank),s.fall*(.050+.089*lee)*(.91+.17*grain)*dt)
     local intake=incoming*step.sticking
     local contactMelt=incoming-intake
-    if c.bank<epsilon and intake>0 then c.bankSeed=A.hash(s.fallSeed or s.pattern or s.seed,c.site%7919) end
+    if c.bank==0 and intake>0 then c.bankSeed=A.hash(s.fallSeed or s.pattern or s.seed,c.site%7919+37*c.serial) end
     local melted=c.bank*step.melt
     local headVapor=(melted+contactMelt)*step.vaporShare
     c.bank=c.bank-melted+intake
@@ -356,23 +362,25 @@ local function advanceCorner(c,s,step,seconds,round)
     -- Sheltered shoulders collect a thin film. A smaller exposed area on the
     -- underside of the lip feeds the hanging drop from the same humid air.
     local condensed=step.condense*dt
-    local contact=melted+contactMelt-headVapor+s.rain*(.115+.043*grain+.032*lee)*dt
+    local rainfall=s.rain*(.115+.043*grain+.032*lee)*dt
+    local lipRain=step.chill>0 and rainfall*(.05+.03*grain) or 0
+    local contact=melted+contactMelt-headVapor+rainfall-lipRain
     c.feed=min(.82,c.feed+dampenSand(c,contact,step)+condensed*(.006+.006*grain))
     if c.furrow then A.fitFurrow(c) end
-    c.outlet=c.outlet+condensed*(.0025+.006*grain)
+    c.outlet=c.outlet+condensed*(.0025+.006*grain)+lipRain
     local iceVapor
     c.feed,c.headIce,iceVapor=exchange(c.feed,c.headIce,step,max(0,.69+.16*grain-c.headIce))
     headVapor=headVapor+iceVapor
     -- On a curved shoulder there is continuous granular runoff even below
     -- the breakaway load. It comes out of the bank that the player sees.
     if round and c.bank>.075 then
-        local creep=min(c.bank-.075,(.018+.056*c.bank)*dt)
+        local creep=min(c.bank-.075,c.bank*(.019+.038*c.bank)*dt)
         c.bank=c.bank-creep; c.loose=c.loose+creep
     end
-    local crust=(round and .26 or .35)+.12*grain+.095*lee+.09*(s.cold or 0)
+    local crust=(round and .21 or .30)+.14*A.unit(c.bankSeed,139)+.095*lee+.09*(s.cold or 0)
     if c.bank>crust then
-        local slab=c.bank*(.33+.14*grain)
-        if send(c,s,slab,0) then c.bank=c.bank-slab end
+        local slab=send(c,s,c.bank,0)
+        if slab then slab.shape=c.bankSeed; c.bank=0 end
     end
     if c.loose>.043+.020*grain and send(c,s,c.loose,0) then c.loose=0 end
     if c.feed>.095+.073*grain then
@@ -418,10 +426,13 @@ local function advanceCorner(c,s,step,seconds,round)
     footVapor=footVapor+(oldOutlet-c.outlet)*step.visible
     if c.dropP<1 then
         c.dropP=min(1,c.dropP+dt/(.43+.23*grain))
-        if c.dropP>=1 then c.drop,c.tipOrigin=0,nil end
+        if c.dropP>=1 then c.drop,c.tipOrigin,c.iceDrop=0,nil,nil end
     end
     if c.drop==0 then
-        if c.tipWater>.0035+.001*c.grain or c.icicle==0 and c.tipWater>.00008 then
+        if c.icicle>=c.fractureMass then
+            c.drop,c.icicle=c.icicle,0
+            c.iceDrop,c.solidDrop,c.dropP=true,true,0
+        elseif c.tipWater>.0035+.001*c.grain or c.icicle==0 and c.tipWater>.00008 then
             c.drop=c.tipWater*(c.icicle>0 and .75 or 1)
             c.tipWater=c.tipWater-c.drop
             c.tipOrigin,c.solidDrop,c.dropP=c.icicle,false,0
@@ -445,7 +456,7 @@ local function advanceCorner(c,s,step,seconds,round)
     return c.bank+c.loose+c.footSnow+c.feed+c.headIce+c.pool+c.glaze+c.outlet+c.icicle+c.tipWater+c.spill+c.drop+#c.packets+steam+c.poolSediment,steam
 end
 
-function A.advanceRunoff(s,dt,sun,visible,vaporShare)
+function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime)
     if dt<=0 then return end
     s.steam=s.siteSteam or 0
     local cold=s.cold or 0
@@ -473,7 +484,7 @@ function A.advanceRunoff(s,dt,sun,visible,vaporShare)
     local dryness=1-.93*humidity
     local bearing=s.windBearing or 1
     if impact>0 and abs(s.windX)>.001 then bearing=s.windX end
-    local step={dt=d,sticking=sticking,condense=condense,
+    local step={dt=d,sticking=sticking,condense=condense,rime=d*(rime or 0),
         groundGrains=.0085*ground*(1-min(1,s.rain))^2,flyingGrains=.215*impact,
         carryDepth=.20+.80*s.blow,sandLoss=.012,
         sandDry=1-exp(-d*(.20+.30*sun+.13*dryingHeat)*dryness*max(0,1-s.rain/.18)),
@@ -521,7 +532,7 @@ function A.saveRunoff(s)
     for key,pair in pairs(s.runoff) do
         data[key]={}
         for id,c in ipairs(pair) do
-            local saved={packets={},solidDrop=c.solidDrop,sandWet={c.sandWet[1],c.sandWet[2]},sandRim={c.sandRim[1],c.sandRim[2]}}
+            local saved={packets={},solidDrop=c.solidDrop,iceDrop=c.iceDrop,sandWet={c.sandWet[1],c.sandWet[2]},sandRim={c.sandRim[1],c.sandRim[2]}}
             for _,k in ipairs(scalars) do saved[k]=c[k] end
             if c.furrow then saved.furrow=A.copyFurrow(c.furrow) end
             for i,b in ipairs(c.packets) do
@@ -542,7 +553,7 @@ function A.restoreRunoff(s,data)
     s.runoffActive=0
     s.steam=s.siteSteam or 0
     s.drift=0
-    for _,key in ipairs(A.moduleKeys) do
+    for _,key in ipairs(A.edgeKeys) do
         local pair=type(data)=="table" and data[key]
         for id,c in ipairs(net[key] or empty) do
             local v=type(pair)=="table" and pair[id]
@@ -569,6 +580,7 @@ function A.restoreRunoff(s,data)
                 c.slipLoad=min(c.slipLoad,loose)
                 if v.furrow then A.loadFurrow(c,v.furrow) end
                 c.solidDrop=v.solidDrop==true
+                if c.solidDrop and c.drop>0 and c.drop<=pendantCapacity and c.dropP<1 and v.iceDrop==true then c.iceDrop=true end
                 if c.drop==0 or c.dropP>=1 or c.solidDrop then c.tipOrigin=nil end
                 if type(v.packets)=="table" then
                     for i=1,capacity do

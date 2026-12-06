@@ -66,7 +66,7 @@ assert(#C.settings.opened == 2)
 local rx, ry = map.w/2+3, map.h/2+3
 local function shape(name)
     GetMinimapShape = function() return name end
-    C.event("EDIT_MODE_LAYOUTS_UPDATED")
+    C.layout("EDIT_MODE_LAYOUTS_UPDATED")
     return button.x, button.y
 end
 local x, y = shape("SQUARE")
@@ -79,7 +79,7 @@ x, y = shape("UNKNOWN")
 assert(close(x,-rx/math.sqrt(2)) and close(y,-ry/math.sqrt(2)))
 map.w, map.h = 240, 180
 rx, ry = map.w/2+3, map.h/2+3
-sizeHook(map, map.w, map.h)
+A.syncMinimapButtonSize()
 assert(close(button.x,-rx/math.sqrt(2)) and close(button.y,-ry/math.sqrt(2)))
 cursor(rx, ry)
 fire("OnDragStart"); fire("OnDragStop")
@@ -92,9 +92,9 @@ C.command("modul minimap aus")
 C.command("symbol an")
 assert(db.minimapIcon and not db.minimap and C.minimapButton == button and button:IsVisible())
 local savedX, savedY = button.x, button.y
-C.event("PLAYER_LOGIN"); C.event("PLAYER_ENTERING_WORLD"); C.event("UI_SCALE_CHANGED")
+C.event("PLAYER_LOGIN"); C.event("PLAYER_ENTERING_WORLD"); C.layout("UI_SCALE_CHANGED")
 assert(C.minimapButton == button and close(button.x,savedX) and close(button.y,savedY))
-assert(hookCount == 1)
+assert(hookCount == 0, "Skycoat must not hook native minimap layout scripts")
 
 -- A drawer can reparent, re-anchor, lift, hide, or replace a button's scripts.
 -- Repeated login, layout and combat events must respect its ownership.
@@ -103,8 +103,8 @@ button:SetParent(drawer)
 button:SetPoint("CENTER", drawer, "CENTER", -12, 4)
 button:SetFrameLevel(40)
 button:Hide()
-C.event("PLAYER_REGEN_ENABLED"); C.event("EDIT_MODE_LAYOUTS_UPDATED")
-sizeHook(map, map.w, map.h)
+C.event("PLAYER_REGEN_ENABLED"); C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+A.syncMinimapButtonSize()
 assert(button:GetParent() == drawer and button.anchor == drawer and button.x == -12 and button.y == 4)
 assert(button:GetFrameLevel() == 40 and not button:IsShown())
 button:Show()
@@ -119,13 +119,13 @@ C.command("symbol an")
 assert(button:IsShown() and button:GetParent() == drawer and button:GetFrameLevel() == 40)
 button:SetScript("OnUpdate", nil)
 button:SetParent(map)
-C.event("UI_SCALE_CHANGED")
+C.layout("UI_SCALE_CHANGED")
 assert(button.anchor == map and close(button.x,savedX) and close(button.y,savedY))
 -- A replaced minimap, unlike a collector, really should acquire the button.
 Minimap = C.native(map:GetParent(), "Minimap", 300, 300, 180, 180)
 A.updateMinimapButton(db, function() end)
 assert(button:GetParent() == Minimap and button.anchor == Minimap and close(button.x,93/math.sqrt(2)))
-sizeHook(map, map.w, map.h)
+A.syncMinimapButtonSize()
 assert(close(button.x,93/math.sqrt(2)))
 
 -- Reconstruct the client while keeping the saved account settings.
@@ -135,6 +135,6 @@ button = assert(C.minimapButton)
 assert(button:IsVisible() and close(db.minimapIconAngle,45))
 assert(close(button.x,(Minimap.w/2+3)/math.sqrt(2)) and not button.scripts.OnUpdate)
 db.minimapIconAngle = "corrupt"
-C.event("UI_SCALE_CHANGED")
+C.layout("UI_SCALE_CHANGED")
 assert(button.x > 0 and button.y < 0 and button:IsVisible())
 print("Minimap-Symbol, Optionen, Tooltip, Eingaben, Kartenformen, Skalierung und gespeicherter Winkel geprüft.")

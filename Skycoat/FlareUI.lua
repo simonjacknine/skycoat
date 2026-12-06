@@ -41,7 +41,9 @@ local function blockMapControls(g, mm)
         "FlareUIFinderEye", "FlareUIVehicleExit", "FlareUIDurability", "FlareUI_DrawerButton",
         "FlareUI_MinimapBag", "FlareUI_MinimapMenu", "FlareUIMinimapButton", "ExpansionLandingPageMinimapButton")
     block(g, mm.Header, 2)
-    blockChildren(g, mm.ButtonHolder)
+    if mm.ButtonHolder then
+        for _, button in ipairs({mm.ButtonHolder:GetChildren()}) do A.mapControl(g, button) end
+    end
     -- The Info Bar is an anonymous frame on the square art or the round
     -- cluster. Its cell plates distinguish it from the full-size click surface.
     for _, child in ipairs({(mm.Frame or MinimapCluster):GetChildren()}) do
@@ -59,7 +61,7 @@ local function blockMapControls(g, mm)
                 if child.IsForbidden and child:IsForbidden() then g.unsafe = true; return end
                 local kind = child:GetObjectType()
                 if kind == "Button" or kind == "CheckButton" or child:IsMouseEnabled() and not mapInputPlane(child) then
-                    block(g, child, 2)
+                    A.mapControl(g, child)
                 end
             end
         end
@@ -85,14 +87,15 @@ local function minimap(ui)
     else
         local host, compass = MinimapBackdrop, MinimapCompassTexture
         local atlas = A.edgeAtlas(compass)
-        local rotating = atlas == "ui-hud-minimap-frame-pointer"
+        local rotating = atlas == "ui-hud-minimap-frame-pointer" or atlas == "ui-hud-minimap-frame-pointer-c60"
         if rotating then
             compass = MinimapCompassTextureUnderlay
             atlas = A.edgeAtlas(compass)
-            if atlas ~= "ui-hud-minimap-frame-circle" or not GetPlayerFacing or not A.finite(GetPlayerFacing()) then
+            if (atlas ~= "ui-hud-minimap-frame-circle" and atlas ~= "ui-hud-minimap-frame-circle-c60")
+                or not GetPlayerFacing or not A.finite(GetPlayerFacing()) then
                 return nil, true, footprint
             end
-        elseif atlas ~= "ui-hud-minimap-frame" then return nil, true, footprint end
+        elseif atlas ~= "ui-hud-minimap-frame" and atlas ~= "ui-hud-minimap-frame-c60" then return nil, true, footprint end
         if not (host and host:GetParent() == Minimap and A.edgeVisible(compass)
             and compass:GetParent() == host) or A.edgeVisible(host.StaticOverlayTexture)
             or GetMinimapShape and GetMinimapShape() ~= "ROUND" then return nil, true, footprint end
@@ -103,7 +106,17 @@ local function minimap(ui)
         -- The terrain stays stationary even when the pointer rotates. Only
         -- its outside is used; the control and calendar frames remain clear.
         g = A.uiOuterEdge(host, Minimap, "round")
-        if g then g.rotating = rotating end
+        if g then
+            g.rotating = rotating
+            -- The compass can have a different scale from the terrain.
+            -- edgeBox already expresses its dimensions in Minimap units.
+            local w,h=box.right-box.left,box.top-box.bottom
+            if math.abs(w-h)<=1 then
+                local radius=A.mapRim(w,h)
+                for _,seg in ipairs(g.segments) do seg.r=radius end
+                g.innerRadius=radius-1
+            end
+        end
     end
     if g then blockMapControls(g, mm) end
     return g, true, footprint
@@ -206,8 +219,29 @@ A.registerUIAdapter("FlareUI", function(key)
     if key == "minimap" then return minimap(ui) end
     if key == "tracker" then return tracker(ui) end
     if unitNames[key] then return unit(key) end
-    if key == "actionbar" and ActionButton1 and ActionButton1.FlareUI_ButtonHooked then
-        return A.actionEdges(actionButton), true, MainActionBar
+    local name=A.actionBarNames[key]
+    if name then
+        local button=_G[key=="actionbar" and "ActionButton1" or name.."Button1"]
+        if button and button.FlareUI_ButtonHooked then
+            return A.actionEdges(actionButton,key), true, _G[name]
+        end
+    end
+    if key=="xp" and FlareUI_XPBar then
+        local bar=FlareUI_XPBar
+        local section=bar.Left
+        if A.edgeVisible(bar) and section and A.edgeVisible(section) and section.info and section.info.kind=="xp"
+            and bar.Border and bar.Border:GetParent()==bar then
+            local anchor=hasEdge(bar.Border) and bar.Border or section
+            local g=A.uiOuterEdge(section,anchor,"rect",4)
+            if g then
+                blockFields(g,section,"Text")
+                blockFields(g,bar.Right,"Text")
+                block(g,bar.Pip,1)
+                if anchor==section then block(g,bar.Right,1) end
+                return g,true,bar
+            end
+        end
+        return nil,true,A.edgeVisible(bar) and bar or nil
     end
     return nil, false
 end)

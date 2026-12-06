@@ -1,7 +1,7 @@
 local C=dofile("tests/client.lua")
 local A=C.load()
 C.command("seed 1729")
-C.command("schmiede")
+C.command("forge")
 local runtime=A.runtime
 assert(runtime.mode=="schmiede","the portable forge study must be available as a slash command")
 local live=runtime.real
@@ -23,8 +23,8 @@ assert(firstSteam and firstGlow and firstSteam<firstGlow and peak>.09,
 assert(s.glow>.65 and s.snow<.03 and s.ice<.03 and s.kind=="clear")
 local statusLine=#C.messages+1
 C.command("status")
-local metal=("Fassung %+.1f °C"):format(s.surfaceC):gsub("%.",",")
-assert(C.messages[statusLine]:find("Eisenschmiede · +42 °C",1,true)
+local metal=("Frame %+.1f °C"):format(s.surfaceC)
+assert(C.messages[statusLine]:find("Ironforge · +42 °C",1,true)
     and C.messages[statusLine]:find(metal,1,true),
     "the forge study must identify its simulated air and the lagged metal temperature together")
 C.run(22)
@@ -36,11 +36,11 @@ local function cue(t)
     return table.concat({m,k,n or "",tostring(day),air,place},"/")
 end
 for _,t in ipairs({1,17,26,32,63,80}) do assert(cue(t)==cue(t+A.period.schmiede)) end
-assert(cue(32):find("Eisenschmiede",1,true))
-C.command("schmiede"); C.run(28.15,40)
+assert(cue(32):find("Ironforge",1,true))
+C.command("forge"); C.run(28.15,40)
 assert(runtime.sim.seed==s.seed and runtime.sim.snow>.1 and runtime.sim.ice>.1)
-C.command("wetter regen")
-assert(runtime.mode=="test" and runtime.manual.place=="Eisenschmiede" and runtime.manual.thermal==42
+C.command("weather rain")
+assert(runtime.mode=="test" and runtime.manual.place=="Ironforge" and runtime.manual.thermal==42
     and runtime.sim.ice>.1 and runtime.sim.kind=="rain","changing one input must preserve the sampled zone and residue")
 C.command("live")
 assert(runtime.mode=="live" and runtime.real==live and live.kind=="clear" and (live.glow or 0)==0)

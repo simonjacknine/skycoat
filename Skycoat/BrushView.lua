@@ -292,11 +292,11 @@ local families={"bank","silt","water","condensate","rimCondensate","cornice","to
     "sliding","snowTrail","runnel","rill","lipWater","icicleTip","overflow","flakes","incoming","drips","rainOutlets","sand","sandStrike","sandBounce",
     "sandRibbon","sandCurl","sandHop","sandEddy"}
 local function currentLayout(self,check)
-    local host,art,arcs
+    local host,art,arcs,clip
     local ui=check and check.ui or A.inspectUI()
     if check then check.ui=ui end
-    if not ui[self.key] and (self.key=="minimap" or self.key=="tracker") then host,art,arcs=A.findSurface(self.key,ui) end
-    return A.sameEdges(self.geom,A.resolveEdges(self.key,host,art,arcs,ui))
+    if not ui[self.key] and (self.key=="minimap" or self.key=="tracker") then host,art,arcs,clip=A.findSurface(self.key,ui) end
+    return A.sameEdges(self.geom,A.resolveEdges(self.key,host,art,clip and clip.open or arcs,ui))
 end
 function Overhang:brush(s,surface,x0,y0,x1,y1,force,reduced,clock,check)
     if not self.active or self.drawnState~=s or not self.frame:IsShown() or not A.finite(force)

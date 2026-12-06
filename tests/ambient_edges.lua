@@ -157,7 +157,7 @@ assert(not next(visible(edge,"sandStrike")) and visible(edge,"sandDrift")[2].ass
 local ax,ay=edge.geom.anchor:GetCenter()
 local x,y=A.runoffPoint(edge.routes[1],0)
 MainStatusTrackingBarContainer=C.native(UIParent,"Frame",ax+x,ay+y+5,37,17)
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 state.sandImpact,state.windX,state.condensation=1,1,.85
 draw("actionbar")
 assert(not visible(edge,"sandDrift")[1] and visible(edge,"sandDrift")[2])
@@ -165,11 +165,11 @@ assert(not visible(edge,"sandStrike")[1] and not visible(edge,"sandBounce")[1])
 assert(next(visible(edge,"condensate")))
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.event("EDIT_MODE_LAYOUTS_UPDATED"); draw("minimap")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("minimap")
 assert(surfaces.minimap.rotating and surfaces.minimap.guarded and film("minimap")>0)
 for _,r in ipairs(surfaces.minimap.condensate) do
     assert(r.texture.masks[3]==surfaces.minimap.guard)
 end
 C.combat=true; C.event("PLAYER_REGEN_DISABLED")
-for _,e in pairs(edges) do assert(not (e.frame and e.frame:IsVisible()) and not (e.contactFrame and e.contactFrame:IsVisible())) end
+for _,key in ipairs(C.nativeModuleKeys) do assert(edges[key].active and edges[key].frame:IsVisible()) end
 print("Five masked humid rims, fixed leeward dunes, directed impact and rebound, graded movement and combat verified")
