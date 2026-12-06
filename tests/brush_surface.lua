@@ -102,7 +102,7 @@ assert(not brush("minimap",s,ax,ay,bx,by),"a newly visible native pin owns this 
 pin.visible=false
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 draw("minimap",s)
 C.facing=angle
 assert(map.rotating and not brush("minimap",s,ax,ay,bx,by),"rotating compass notch")
@@ -178,10 +178,10 @@ for _,source in ipairs({{"rain","drops","water"},{"fall","flakes","snow"},{"blow
 end
 options.reduced=false
 
-local header=QuestObjectiveTracker.Header
+local header=ObjectiveTrackerFrame.Header
 local art=header.Background
 art.scale=1.12; art.x,art.y=header.x/art.scale,header.y/art.scale
-C.event("UI_SCALE_CHANGED")
+C.layout("UI_SCALE_CHANGED")
 s=state(); s.sites.wet[1].shape,s.sites.wet[1].mass=793,.94
 draw("tracker",s)
 row=tracker.wet[1]

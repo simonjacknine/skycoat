@@ -144,7 +144,7 @@ assert(math.abs(targetWater.x-tx-tnx*targetWater.h*.5)<.00001
 -- receiving basin while a shorter, still-liquid arc is individually clear.
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.facing=0; C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.facing=0; C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 local map=A.runtime.edges.minimap
 local rotating=basin(0)
 local west=rotating.runoff.minimap[1]

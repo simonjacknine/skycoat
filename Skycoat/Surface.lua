@@ -16,6 +16,10 @@ local function region(self,sub,blend)
 end
 
 local function paint(r,asset,alpha,red,green,blue,x,y,size,angle,height)
+    local clip=r.surface and r.surface.clip
+    if clip and alpha>=.004 and x and not A.edgeClear(clip,x,y,-sin(angle),cos(angle),size*.5,(height or size)*.5) then
+        alpha=0
+    end
     alpha=math.floor(min(1,max(0,alpha))*4096+.5)/4096
     if alpha<.004 then
         if r.alpha>0 then r.texture:Hide(); r.alpha=0 end
@@ -68,13 +72,14 @@ function Surface:allocate(host)
     end
     self.heatPatina=region(self,-5)
     self.heatPatina.texture:SetAllPoints(f)
-    self.heatHighlight=region(self,-5,"ADD")
+    self.heatHighlight=region(self,-5)
     self.heatHighlight.texture:SetAllPoints(f)
+    self.wideCount=#self.textures
     local function group(n,sub,blend)
         local rows={}
         for i=1,n do
             local r=region(self,sub,blend)
-            r.owner=f; rows[i]=r
+            r.owner=f; r.surface=self.map and self or nil; rows[i]=r
         end
         return rows
     end
@@ -89,12 +94,20 @@ function Surface:allocate(host)
     self.drops=group(10,1)
     self.flakes=group(8,1)
     self.grains=group(6,1)
-    self.glints=group(5,2,"ADD")
-    self.stars=group(5,2,"ADD")
+    self.glints=group(5,2)
+    self.stars=group(5,2)
     self.flash=group(1,3,"ADD")[1]
 end
-function Surface:bind(host,art,arcs)
-    if not host or not art then self:hide(); return false end
+-- The cutout and compass guard share one normalized drawing. Fit both to
+-- the painted rim, while the Blizzard alpha mask stays on the full atlas.
+local function fitRingMask(self,mask)
+    mask:ClearAllPoints()
+    mask:SetSize(self.ringWidth,self.ringHeight)
+    mask:SetPoint("CENTER",self.frame,"CENTER",0,self.ringY+.012*self.ringHeight)
+end
+function Surface:bind(host,art,arcs,clip)
+    local localArcs=clip and clip.open or arcs
+    if not host or not art or localArcs==0 then self:hide(); return false end
     if not self.frame then self:allocate(host) end
     local f=self.frame
     local atlas=art:GetAtlas()
@@ -105,20 +118,42 @@ function Surface:bind(host,art,arcs)
     if f:GetParent()~=host then f:Hide(); f:SetParent(host) end
     if self.art~=art then f:ClearAllPoints(); f:SetAllPoints(art); self.art=art end
     if self.atlas~=atlas then self.nativeMask:SetAtlas(atlas,false); self.atlas=atlas end
+    if self.map and (width~=self.w or height~=self.h) then
+        local radius,cy=A.mapRim(width,height)
+        self.ringWidth,self.ringY=radius/.456,cy
+        self.ringHeight=self.ringWidth*226/215
+        fitRingMask(self,self.cutout)
+        if self.guard then fitRingMask(self,self.guard) end
+        if self.wideGuard then fitRingMask(self,self.wideGuard) end
+    end
     local level=host:GetFrameLevel()+1
     if f:GetFrameLevel()~=level then f:SetFrameLevel(level) end
     local rotating=self.map and art==MinimapCompassTextureUnderlay
     local needsGuard=self.map and (rotating or arcs~=15)
-    if needsGuard and not self.guarded then
-        if not self.guard then
-            self.guard=f:CreateMaskTexture()
-            self.guard:SetTexture(media.."CompassGuard.tga","CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
-            self.guard:SetAllPoints(f)
+    self.clip=clip and #clip.blocks>0 and clip or nil
+    -- Only the frame-wide light and patina need to lose a complete sector
+    -- around a small button. Located particles use its live rectangle.
+    local wide=self.map and arcs~=localArcs
+    if needsGuard~=self.guarded or wide~=self.wideMasked then
+        local function guard()
+            local mask=f:CreateMaskTexture()
+            mask:SetTexture(media.."CompassGuard.tga","CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
+            fitRingMask(self,mask)
+            return mask
         end
-        for _,texture in ipairs(self.textures) do texture:AddMaskTexture(self.guard) end
-    elseif self.guarded and not needsGuard then
-        for _,texture in ipairs(self.textures) do texture:RemoveMaskTexture(self.guard) end
+        if needsGuard and not self.guard then self.guard=guard() end
+        if wide and not self.wideGuard then self.wideGuard=guard() end
+        for i,texture in ipairs(self.textures) do
+            local prev=self.guarded and (i<=self.wideCount and self.wideMasked and self.wideGuard or self.guard)
+            local nextMask=needsGuard and (i<=self.wideCount and wide and self.wideGuard or self.guard)
+            if prev~=nextMask then
+                if prev then texture:RemoveMaskTexture(prev) end
+                if nextMask then texture:AddMaskTexture(nextMask) end
+            end
+        end
+        self.wideMasked=wide
     end
+    self.localArcs=localArcs
     self.rotating,self.guarded,self.openArcs=rotating,needsGuard,arcs
     self.w,self.h=width,height
     self.active=true
@@ -133,11 +168,19 @@ function Surface:guardCompass()
         local folded=math.abs((angle*180/pi+45)%90-45)
         row=1+math.floor(folded/7.5+.5)
     end
-    local column=self.openArcs
+    local column=self.localArcs
     local tile=row*16+column
     if tile~=self.guardTile then
         self.guard:SetTexCoord(column/16,(column+1)/16,row/8,(row+1)/8)
         self.guardTile=tile
+    end
+    if self.wideMasked then
+        column=self.openArcs
+        tile=row*16+column
+        if self.wideTile~=tile then
+            self.wideGuard:SetTexCoord(column/16,(column+1)/16,row/8,(row+1)/8)
+            self.wideTile=tile
+        end
     end
     return true
 end
@@ -188,8 +231,8 @@ local function point(self,r,travel,inset)
     inset=inset or 0
     if self.map then
         local angle=r.theta+travel
-        local radius=self.w*(.452+inset)
-        return radius*cos(angle),radius*sin(angle)-.012*self.h,angle+pi*.5
+        local radius=self.ringWidth*(.452+inset)
+        return radius*cos(angle),radius*sin(angle)+self.ringY,angle+pi*.5
     end
     return self.w*(r.u-.5+travel*.22),self.h*((r.top and .399 or -.39)+inset),0
 end
@@ -215,7 +258,12 @@ local function condensation(self,s,fx)
     end
 end
 
-local function deposits(self,s,rows,name,prefix,zone,fx,l)
+local function snowTravel(self,site,reduced)
+    if not reduced and site and site.shedRemaining then
+        return A.snowSlide(site)/(self.map and self.ringWidth*.452 or self.w*.22)
+    end
+end
+local function deposits(self,s,rows,name,prefix,zone,fx,l,reduced)
     for i,site in ipairs(s.sites[name]) do
         local r=rows[i]
         local mass,ice=site.mass,site.ice or 0
@@ -227,7 +275,7 @@ local function deposits(self,s,rows,name,prefix,zone,fx,l)
         local m=ice>0 and site.mass+ice or mass
         if m>0 then
             locate(self,r,site.shape,i,site.zone or zone)
-            local x,y,angle=point(self,r)
+            local x,y,angle=point(self,r,snowTravel(self,site,reduced))
             local size=self.w*(.024+.166*m^.72)*r.variation*self.depositScale
             local red,green,blue=1,1,1
             local opacity=.93*m^.56
@@ -295,8 +343,8 @@ end
 local directions={"LightEast","LightWest","LightNorth","LightSouth"}
 local depositScale={.73,1,1.42}
 local motionDensity={.54,1,1.55}
-function Surface:draw(s,l,options,clock,loop)
-    if not self:sourceVisible() then self:hide(); return end
+function Surface:draw(s,l,options,clock,loop,visibilityChecked)
+    if not visibilityChecked and not self:sourceVisible() then self:hide(); return end
     self.brushEnabled=options.wischen
     if self.drawnState~=s or not self.brushEnabled or (self.drawnClock and clock<self.drawnClock) then self.swats=nil end
     local fx=A.effectGain[options.effekt]
@@ -312,11 +360,11 @@ function Surface:draw(s,l,options,clock,loop)
     end
     local glow=s.glow or 0
     paint(self.heatPatina,"LightSouth",fx*glow*.52,.79+.13*glow,.16+.15*glow,.048+.045*glow)
-    paint(self.heatHighlight,"LightNorth",fx*glow*.55,1,.25+.20*glow,.06+.06*glow)
+    paint(self.heatHighlight,"LightNorth",fx*glow*.38,1,.25+.20*glow,.06+.06*glow)
     condensation(self,s,fx)
     deposits(self,s,self.dust,"dust","Silt","edges",fx,l)
     deposits(self,s,self.wet,"wet","Beads","edges",fx,l)
-    deposits(self,s,self.snow,"snow","Powder","top",fx,l)
+    deposits(self,s,self.snow,"snow","Powder","top",fx,l,reduced)
     deposits(self,s,self.frost,"frost","Ice","edges",fx,l)
     -- Thin bridges between powder islands disappear first during thaw. Each pair
     -- shares the same position, orientation and design throughout the episode.
@@ -324,7 +372,7 @@ function Surface:draw(s,l,options,clock,loop)
         local cap=self.snow[i]
         local mass=s.brush and A.brushedSite(s,self.key,"inner","snow",i) or s.sites.snow[i].mass
         if mass>0 then
-            local x,y,angle=point(self,cap)
+            local x,y,angle=point(self,cap,snowTravel(self,s.sites.snow[i],reduced))
             local size=self.w*(.024+.166*mass^.72)*cap.variation*.84*self.depositScale
             local intact=A.smooth((mass-.16)/.60)*(1-.86*s.melt)
             paint(r,"Crust"..cap.variant,fx*.57*intact,1,.95,.94,x,y,size,angle)
@@ -350,20 +398,18 @@ function Surface:draw(s,l,options,clock,loop)
         local amount=max(wet,snow)
         local material=onSnow and cap or site
         locate(self,r,material.shape~=0 and material.shape or s.seed,i*2-1,onSnow and "top" or (site.zone or "edges"))
-        local x,y,angle=point(self,r)
-        local wave=reduced and .50 or (.5+.5*cos((loop and 2*pi*s.flow or .83*s.flow)+2*pi*r.phase))^3
+        local x,y,angle=point(self,r,snowTravel(self,material,reduced))
+        local sheen=.5+.5*cos(r.phase*2*pi+2*l.x-l.y)
         local reflective=amount*(.10+.84*l.sun+.34*l.dusk+.26*l.moon)*film
         if amount==0 and site.mass==0 and cap.mass==0 then
-            wave=.5+.5*cos(r.phase*2*pi+2*l.x-l.y)
             reflective=i<=2 and .135*l.sun or 0
         end
-        paint(r,"Gleam",fx*reflective*(.35+.65*wave),1,.86+.13*l.moon,.63+.37*l.moon,x,y,self.w*(.041+.043*wave),angle)
+        paint(r,"Gleam",fx*reflective*(.22+.23*sheen),1,.86+.13*l.moon,.63+.37*l.moon,x,y,self.w*(.039+.022*sheen),angle)
     end
     for i,r in ipairs(self.stars) do
         locate(self,r,s.seed+17,i*2,"top")
         local x,y=point(self,r)
-        local wave=reduced and .8 or .74+.26*cos((loop and 2*pi*s.flow or .47*s.flow)+2*pi*r.phase)
-        paint(r,"Star",fx*l.moon*wave*(1-.90*s.fall)*(1-.55*s.mist),.74,.84,1,x,y,self.w*(.019+.013*r.variation),0)
+        paint(r,"Star",fx*l.moon*(.26+.15*r.phase)*(1-.90*s.fall)*(1-.55*s.mist),.74,.84,1,x,y,self.w*(.019+.013*r.variation),0)
     end
     local flash=0
     if options.blitz and not reduced and s.kind=="storm" then
@@ -414,19 +460,19 @@ local function nativeNormal(self,x,y)
         if v>=.837 and v<=.893 then return 0,-1 end
         return
     end
-    local dx,dy=x/self.w,(y/self.h+.012)*226/215
+    local dx,dy=x/self.ringWidth,(y-self.ringY)/self.ringWidth
     local radius2=dx*dx+dy*dy
     if radius2<.4548^2 or radius2>.4583^2 then return end
     local degree=math.deg(math.atan2(dy,dx))%360
     local quadrant=floor(degree/90)
     local arc=arcs[quadrant+1]
-    if degree<arc[1] or degree>arc[2] or floor(self.openArcs/2^quadrant)%2==0 then return end
+    if degree<arc[1] or degree>arc[2] or floor(self.localArcs/2^quadrant)%2==0 then return end
     if self.rotating then
         local bearing=(floor(self.guardTile/16)-1)*7.5
         local clearance=min(abs((degree-bearing+45)%90-45),abs((degree+bearing+45)%90-45))
         if clearance<16 then return end
     end
-    dy=y+.012*self.h
+    dy=y-self.ringY
     local radius=math.sqrt(x*x+dy*dy)
     return x/radius,dy/radius
 end

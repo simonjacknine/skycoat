@@ -49,7 +49,7 @@ for _,module in ipairs({QuestObjectiveTracker,ObjectiveTrackerFrame}) do
     local y=primary and 290 or 250
     local header=C.native(module,"Frame",710,y,260,primary and 32 or 26)
     module.Header=header
-    header.Background=C.native(header,"Texture",710,y,280,primary and 35 or 30,
+    header.Background=C.native(header,"Texture",710,y,primary and 300 or 280,primary and 40 or 30,
         primary and "ui-questtracker-primary-objective-header" or "UI-QuestTracker-Secondary-Objective-Header")
     header.Text=C.native(header,"FontString",685,y,200,14)
     header.MinimizeButton=C.native(header,"Button",832,y,16,16)
@@ -57,7 +57,8 @@ for _,module in ipairs({QuestObjectiveTracker,ObjectiveTrackerFrame}) do
 end
 C_Texture={GetAtlasInfo=function(name)
     if name:lower():find("minimap") then return {width=215,height=226} end
-    return {width=280,height=name:lower():find("secondary") and 30 or 35}
+    if name:lower():find("secondary") then return {width=280,height=30} end
+    return {width=300,height=40}
 end}
 
 local Region={}
@@ -184,6 +185,10 @@ end
 function C.advance(dt)
     C.clock=C.clock+dt
     for _,f in ipairs(C.frames) do if f.scripts.OnUpdate and f:IsVisible() then f.scripts.OnUpdate(f,dt) end end
+end
+function C.layout(event)
+    C.event(event)
+    C.advance(0)
 end
 function C.run(seconds,rate)
     rate=rate or 20

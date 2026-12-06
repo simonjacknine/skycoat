@@ -2,7 +2,7 @@
 
 **Dun Morogh bleibt bei −12 °C und Winterquell bei −18 °C. In Eisenschmiede gelten +42 °C.** Vor dem Stadttor bleibt die Luft kalt. Erwärmt sich die Fassung in der Stadt, dampfen mitgebrachter Schnee, Eis und Schmelzwasser. Das heiße Metall glüht anschließend auch an trockenen Stellen. In Kharanos gilt das Klima von Dun Morogh, in Everlook das von Winterquell.
 
-Mit `/skycoat klima` siehst du am aktuellen Standort die Modelltemperatur und die modellierte relative Luftfeuchte. Die Werte gelten bei Tag und Nacht. Mit `/skycoat klima Stranglethorn`, `/skycoat klima Un'Goro` oder `/skycoat klima Eisenschmiede` kannst du das jeweilige Zonenprofil im Einzeltest aufrufen.
+Mit `/skycoat climate` siehst du am aktuellen Standort die Modelltemperatur und die modellierte relative Luftfeuchte. Die Werte gelten bei Tag und Nacht. Mit `/skycoat climate Stranglethorn`, `/skycoat climate Un'Goro` oder `/skycoat climate Eisenschmiede` kannst du das jeweilige Zonenprofil im Einzeltest aufrufen.
 
 ## Luftfeuchte und Bodensand
 

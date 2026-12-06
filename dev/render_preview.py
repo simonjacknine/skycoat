@@ -70,7 +70,7 @@ def module_info(p,key):
     if result is None:return
     bounds,values=result
     b=list(rect(bounds)); a=rect(values.art)
-    if key=="tracker":b[3]+=48*(a[2]-a[0])/280
+    if key=="tracker":b[3]+=48*(a[2]-a[0])/300
     border=integer(b)
     def local(q):return tuple(round(v-border[i%2],2) for i,v in enumerate(q))
     data={}

@@ -1,8 +1,30 @@
 local _, A = ...
 local exp, max, min = math.exp, math.max, math.min
-A.moduleKeys={"minimap","tracker","player","target","actionbar","next","nextbar"}
-A.moduleSalts={minimap=593,tracker=943,player=1493,target=2251,actionbar=3491,next=4253,nextbar=4937}
+A.moduleKeys={"minimap","tracker","player","target","actionbar","xp","next","nextbar"}
+A.moduleSalts={minimap=593,tracker=943,player=1493,target=2251,actionbar=3491,next=4253,nextbar=4937,xp=5741}
 A.optionalModules={next=true,nextbar=true}
+-- One settings switch controls the eight numbered bars. Each renderer keeps
+-- its own attachment, brush deposits and runoff state across layout changes.
+A.edgeKeys={unpack(A.moduleKeys)}
+A.edgeSettings={}
+A.actionBarNames={actionbar="MainActionBar"}
+A.lazyRunoff={next=true,nextbar=true,xp=true}
+function A.moduleSettingKey(key) return A.edgeSettings[key] or key end
+for i,name in ipairs({"MultiBarBottomLeft","MultiBarBottomRight","MultiBarRight","MultiBarLeft","MultiBar5","MultiBar6","MultiBar7"}) do
+    local key="actionbar"..(i+1)
+    A.edgeKeys[#A.edgeKeys+1]=key
+    A.actionBarNames[key]=name
+    A.edgeSettings[key]="actionbar"
+    A.lazyRunoff[key]=true
+    A.moduleSalts[key]=6203+307*i
+end
+A.actionCaps={actioncapleft="LeftEndCap",actioncapright="RightEndCap"}
+for i,key in ipairs({"actioncapleft","actioncapright"}) do
+    A.edgeKeys[#A.edgeKeys+1]=key
+    A.edgeSettings[key]="actionbar"
+    A.lazyRunoff[key]=true
+    A.moduleSalts[key]=8849+331*i
+end
 local modulus = 2147483647
 -- A private Park–Miller sequence. Products stay exact in Lua 5.1 doubles.
 function A.hash(seed, salt)
@@ -50,7 +72,8 @@ local function episode(s,kind)
             site.nextShape=key
             site.weight=.64+.36*A.unit(key,13)
             -- One dependable sheltered site, the rest arrive in an episode-specific order.
-            site.threshold=i==1 and 0 or .06+.80*A.unit(key,31)
+            local spread=name=="snow" and .48 or .80
+            site.threshold=i==1 and 0 or .06+spread*A.unit(key,31)
             site.delay=2.3*A.unit(key,55)
         end
     end
@@ -80,6 +103,36 @@ local function grow(site, incoming, age, dt, rate, cells, sticking)
     site.mass,melted=growMass(site.mass,target,speed,dt,sticking)
     if cells then updateCells(cells,growMass,target,speed,dt,sticking) end
     return melted,load
+end
+
+-- Once a powder patch is loaded, continued snowfall loosens it. Drain the
+-- old footprint over several seconds before choosing the next landing spot.
+local function shedDuration(shape)
+    return 2.4+1.8*A.unit(shape,171)
+end
+function A.snowSlide(cap)
+    if not cap.shedRemaining then return 0 end
+    local phase=1-cap.shedRemaining/shedDuration(cap.shape)
+    return (A.unit(cap.shape,852)<.5 and -8 or 8)*phase^2
+end
+local function settleSnow(cap,snow,age,dt,sticking)
+    if cap.shedRemaining then
+        local remaining=max(0,cap.shedRemaining-dt)
+        local retained=remaining/cap.shedRemaining
+        cap.mass=cap.mass*retained
+        cap.shedRemaining=remaining>0 and remaining or nil
+        if remaining==0 then cap.nextShape=A.hash(cap.shape,437) end
+        return 0,nil,retained
+    end
+    local melt,load=grow(cap,snow,age,dt,.16,nil,sticking)
+    if load and cap.mass>=.65*load then
+        cap.loadedFor=(cap.loadedFor or 0)+dt
+        if cap.loadedFor>=18+34*A.unit(cap.shape,538) then
+            cap.shedRemaining=shedDuration(cap.shape)
+            cap.loadedFor=nil
+        end
+    else cap.loadedFor=nil end
+    return melt,load,1
 end
 
 local function remainder(mass,multiplier)
@@ -304,7 +357,7 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
         local snowShape=cap.shape
         -- New flakes land at their snow site. The portion that cannot stick
         -- to warm metal feeds that site's film immediately.
-        local contactMelt,snowTarget=grow(cap,snow,s.age,dt,.16,nil,sticking)
+        local contactMelt,snowTarget,snowRetained=settleSnow(cap,snow,s.age,dt,sticking)
         if contactMelt>snowMelt then snowShape=cap.shape end
         snowMelt=snowMelt+contactMelt
         local snowVapor=snowMelt*vaporShare
@@ -340,6 +393,7 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
                 local oldMelt=cell.snow-left
                 local contact
                 cell.snow,contact=growMass(left,snowTarget,.16*snow,dt,sticking)
+                cell.snow=cell.snow*snowRetained
                 local melt=oldMelt+contact
                 melt=melt-melt*vaporShare+frostMelt
                 local film=addLiquid(remainder(cell.wet,dry),melt*.94,1-cell.glaze)
@@ -365,7 +419,10 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
     s.siteSteam=peakSteam>0 and peakSteam or nil
     s.steam=peakSteam
     if brush then A.cleanBrushedSites(s) end
-    if A.advanceRunoff then A.advanceRunoff(s,dt,sun,visible,vaporShare) end
+    if A.advanceRunoff then
+        local moisture=max(snow,profileFraction(ambient,"humidity"),kind=="frost" and power or 0)
+        A.advanceRunoff(s,dt,sun,visible,vaporShare,frost*moisture)
+    end
 end
 
 -- The capture has a saturated, repeatable rain film. Deposit positions come
@@ -401,7 +458,11 @@ function A.saveState(s)
     for _,name in ipairs(materials) do
         local bank={}
         for i,site in ipairs(s.sites[name]) do
-            bank[i]={site.mass,site.shape,site.zone,site.ice,site.steam,site.steamShape,site.steamZone}
+            local entry={site.mass,site.shape,site.zone,site.ice,site.steam,site.steamShape,site.steamZone}
+            if name=="snow" then
+                entry.loadedFor,entry.shedRemaining,entry.nextShape=site.loadedFor,site.shedRemaining,site.nextShape
+            end
+            bank[i]=entry
         end
         data.sites[name]=bank
     end
@@ -439,6 +500,16 @@ function A.restoreState(data,seed)
             local old=bank[i]
             if type(old)~="table" or not A.finite(old[1]) or not A.finite(old[2]) then return A.newState(seed) end
             site.mass=min(1,max(0,old[1])); site.shape=old[2]; sum=sum+site.mass
+            if name=="snow" then
+                if A.finite(old.shedRemaining) and old.shedRemaining>0 and old.shedRemaining<=4.2 then
+                    site.shedRemaining=old.shedRemaining
+                elseif A.finite(old.loadedFor) and old.loadedFor>=0 and old.loadedFor<=52 then
+                    site.loadedFor=old.loadedFor
+                end
+                if A.finite(old.nextShape) and old.nextShape>0 and old.nextShape<modulus then
+                    site.nextShape=math.floor(old.nextShape)
+                end
+            end
             if name~="dust" and A.finite(old[5]) and old[5]>0 and old[5]<=1 and A.finite(old[6])
                 and (old[7]=="top" or old[7]=="edges") then
                 site.steam,site.steamShape,site.steamZone=old[5],old[6],old[7]

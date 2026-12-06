@@ -23,9 +23,9 @@ assert(A.runtime.real.cold==0 and A.runtime.live.kind=="clear")
 C.weather={type=1}; C.event("WEATHER_CHANGED"); C.run(19)
 local real=A.runtime.real
 assert(real.wet>.02)
-local wetBefore=real.wet
 C.command("temperatur kalt")
-assert(A.runtime.sim~=real and math.abs(A.runtime.sim.wet-wetBefore)<.00001,"cooling the live view for a test must copy its existing water")
+-- The command advances live material to the command timestamp before copying it.
+assert(A.runtime.sim~=real and math.abs(A.runtime.sim.wet-real.wet)<.00001,"cooling the live view for a test must copy its existing water")
 C.command("wetter klar"); C.run(12)
 assert(A.runtime.sim.ice>0 and real.ice==0)
 print("Recorded contour cycle and independent cold/mild manual air verified")

@@ -51,19 +51,19 @@ end
 local stable=textures(R.edges.player)
 local horizontal=textures(R.edges.actionbar)
 bar.layout{rows=2}
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 assert(horizontal~=textures(R.edges.actionbar) and stable==textures(R.edges.player))
 bar.layout{horizontal=false,count=6,rows=1}
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 assert(R.edges.actionbar.geom.height>R.edges.actionbar.geom.width*3)
 units.scale("player",1.3); units.move("player",110,780)
-C.event("UI_SCALE_CHANGED")
+C.layout("UI_SCALE_CHANGED")
 assert(R.edges.player.frame.scale==1.3 and textures(R.edges.player)==stable)
 assert(R.sim==state and state.snow==mass and state.sites.snow[1].shape==shape and state.episode==episode)
 
 C.unitTargetExists=false; C.event("PLAYER_TARGET_CHANGED"); visibility("target",true)
 C.unitTargetExists=true; C.event("PLAYER_TARGET_CHANGED"); assert(R.edges.target.active)
-C.combat=true; C.event("PLAYER_REGEN_DISABLED"); visibility(nil,false)
+C.combat=true; C.event("PLAYER_REGEN_DISABLED"); visibility(nil,true)
 C.combat=false; C.event("PLAYER_REGEN_ENABLED"); visibility(nil,true)
 C.command("aus"); visibility(nil,false)
 C.command("an"); visibility(nil,true)

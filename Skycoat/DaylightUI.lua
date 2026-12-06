@@ -35,7 +35,7 @@ local function mapControls(g, ...)
         local obj = select(i, ...)
         if not A.ownedFrames[obj] then
             if obj:IsForbidden() then g.unsafe = true; return end
-            if obj:GetObjectType() == "Button" or obj:IsMouseEnabled() then block(g, obj, 2) end
+            if obj:GetObjectType() == "Button" or obj:IsMouseEnabled() then A.mapControl(g, obj) end
         end
     end
 end
@@ -183,14 +183,14 @@ local function unit(key)
     return g, true
 end
 
-local function bareBar(ns, bars, holder)
+local function bareBar(ns, bars, holder, barKey)
     local g = A.uiOuterEdge(holder, holder, "rect")
     if not g then return end
     local bounds = g.rim
     g.rim, g.uiShape, g.segments = nil, "segments", {}
     -- Each visible square backing contributes only where it touches the outer
     -- grid. Empty slots fade their backing to zero; rows can end mid-column.
-    for _, btn in ipairs(bars.buttons.main or {}) do
+    for _, btn in ipairs(bars.buttons[barKey] or {}) do
         if A.edgeVisible(btn) then
             if btn:GetParent() ~= holder then return end
             local p = ns.Skin.GetParts(btn)
@@ -214,26 +214,32 @@ local function bareBar(ns, bars, holder)
     if #g.segments > 0 then return g end
 end
 
-local function actionbar()
+local function actionbar(key)
     local mod = module("ActionBars")
     local ns = mod and mod.ns
     local bars = ns and ns.Bars
     if not (bars and bars.built) then return nil, false end
-    local holder = bars.holders.main
-    if not (mod.enabled and holder and holder == DaylightUIBar1 and A.edgeVisible(holder)) then return nil, true end
+    local number = key=="actionbar" and 1 or tonumber(key:match("%d+$"))
+    local holder = _G["DaylightUIBar"..number]
+    if not (mod.enabled and holder and A.edgeVisible(holder)) then return nil, true end
+    local barKey
+    for _,def in ipairs(bars.DEFS) do
+        if bars.holders[def.key]==holder then barKey=def.key; break end
+    end
+    if not barKey then return nil,true end
     if A.specialActionMode() or DaylightUI.Movers and DaylightUI.Movers.unlocked then return nil, true end
-    local back = bars.backs.main
+    local back = bars.backs[barKey]
     local g
     if A.edgeVisible(back) then
         if back:GetParent() == holder and hasBorder(back.shell) then
             g = A.uiOuterEdge(holder, back, "rect")
         end
     else
-        g = bareBar(ns, bars, holder)
+        g = bareBar(ns, bars, holder, barKey)
     end
     if g then
         for _, def in ipairs(bars.DEFS) do
-            if def.key ~= "main" then
+            if def.key ~= barKey then
                 block(g, bars.holders[def.key], 2)
                 block(g, bars.backs[def.key], 1)
             end
@@ -254,6 +260,6 @@ A.registerUIAdapter("DaylightUI", function(key)
     if not (type(DaylightUI) == "table" and type(DaylightUI.GetModule) == "function") then return nil, false end
     if key == "minimap" then return minimap() end
     if key == "tracker" then return tracker() end
-    if key == "actionbar" then return actionbar() end
+    if A.actionBarNames[key] then return actionbar(key) end
     if key=="player" or key=="target" then return unit(key) end
 end)

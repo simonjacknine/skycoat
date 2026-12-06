@@ -3,6 +3,8 @@ local abs = math.abs
 local playerAtlas = "ui-hud-unitframe-player-portraiton"
 local targetAtlas = "ui-hud-unitframe-target-portraiton"
 local rareAtlas = "ui-hud-unitframe-target-rare-portraiton"
+local nativeTargetAtlas={[targetAtlas]=true,[targetAtlas.."-c60"]=true,[rareAtlas]=true}
+A.nativeTargetAtlas=nativeTargetAtlas
 local bossArt = {
     [targetAtlas.."-boss-gold"] = true,
     [targetAtlas.."-boss-gold-winged"] = true,
@@ -23,9 +25,8 @@ local function segment(x1,y1,x2,y2,nx,ny,face)
 end
 local function playerSegments()
     return {
-        segment(-22,24,88,24,0,1,"top"),
+        segment(-39,24,88,24,0,1,"top"),
         segment(-24,-23,89,-23,0,-1,"bottom"),
-        segment(-69,33,-57,33,0,1,"top"),
         segment(-67,-31,-53,-31,0,-1,"bottom"),
         segment(95,-16,95,5,1,0,"side"),
     }
@@ -105,6 +106,21 @@ end
 local function obstacles(g,seen,...)
     for i=1,select("#",...) do obstacle(g,seen,(select(i,...))) end
 end
+local function portraitRim(g,seen,portrait,mask)
+    local b=A.edgeBox(portrait,g.anchor)
+    if not b or A.edgeAtlas(mask)~="ui-hud-unitframe-player-portrait-mask"
+        or not (close(b.left,-92,1) and close(b.right,-32,1)
+        and close(b.bottom,-29,1) and close(b.top,31,1)) then
+        obstacle(g,seen,portrait,1)
+        return
+    end
+    skip(seen,portrait)
+    -- The 60-unit portrait is masked. Its transparent square corners
+    -- leave the outside of the gilded circle free for sliding powder.
+    g.portraitRim=true
+    g.disks={{x=-62,y=1,r=30.5}}
+    g.segments[#g.segments+1]={cx=-62,cy=1,r=32,a=math.rad(46),b=math.rad(165),face="top"}
+end
 local function contents(g,seen,frame)
     if not shown(frame) then return end
     obstacles(g,seen,frame:GetRegions())
@@ -132,7 +148,7 @@ local function player(g,seen,container,main,ctx)
     -- Camelot/PlayerFrame.lua:9-18,50-54,75-101 supplies the effective
     -- name, level, health and power geometry in this client.
     skip(seen,container.PlayerPortraitMask,main.HitIndicator,manaArea,ctx.PlayerRestLoop)
-    obstacle(g,seen,portrait,1)
+    portraitRim(g,seen,portrait,container.PlayerPortraitMask)
     obstacles(g,seen,name,health,health.HealthBar,manaArea.ManaBar,main.LevelBackgroundCircle,PlayerLevelText)
     contents(g,seen,manaArea)
     contents(g,seen,main.HitIndicator)
@@ -151,17 +167,35 @@ local function player(g,seen,container,main,ctx)
 end
 
 local function targetAuras(g,seen,auras,ctx)
-    if not auras then return false end
+    skip(seen,auras)
+    -- Shared/TargetFrameAuraContainer.xml wraps the native container in
+    -- useForbiddenObjectTable. Its identity, visibility and anchors need
+    -- not be available to addons. Reserve the whole stock flow on its
+    -- configured side, even if it currently has zero auras.
+    if not auras or auras.IsForbidden and auras:IsForbidden() then
+        local w,h=g.anchor:GetSize()
+        local left=-w*.5+5
+        local above=g.owner.buffsOnTop
+        if issecretvalue and issecretvalue(above) then
+            g.blocks[#g.blocks+1]={left=left-16,right=left+126,bottom=-2048,top=2048}
+        elseif above then
+            g.blocks[#g.blocks+1]={left=left-16,right=left+126,bottom=h*.5-10,top=2048}
+        else
+            g.blocks[#g.blocks+1]={left=left-16,right=left+126,bottom=-2048,top=-h*.5+13}
+        end
+        return true
+    end
     local visible=shown(auras)
     if auras:GetParent()~=ctx then return false end
-    skip(seen,auras)
     if not visible then return true end
     -- Mainline/TargetFrame.lua:5-7,535-558 anchors the only two native
     -- flows to the art itself. A moved or inaccessible anchor is ambiguous.
     if auras:GetNumPoints()~=1 then return false end
     local point,relative,other,x,y=auras:GetPoint(1)
     if relative~=g.anchor or not close(x,5,.05) then return false end
-    local above=point=="BOTTOMLEFT" and other=="TOPLEFT" and close(y,-6,.05)
+    local aboveOffset=-6
+    if shown(ctx.NumericalThreat) then aboveOffset=aboveOffset+ctx.NumericalThreat:GetHeight() end
+    local above=point=="BOTTOMLEFT" and other=="TOPLEFT" and close(y,aboveOffset,.05)
     local below=point=="TOPLEFT" and other=="BOTTOMLEFT" and close(y,9,.05)
     if not (above or below) then return false end
     local scale = auras:GetEffectiveScale()/g.anchor:GetEffectiveScale()
@@ -189,8 +223,9 @@ end
 local function target(g,seen,container,main,ctx)
     local portrait,health,mana=container.Portrait,main.HealthBarsContainer,main.ManaBar
     if not (child(portrait,container) and child(main.Name,main) and child(health,main)
-        and child(health.HealthBar,health) and child(mana,main)) then return end
-    if shown(container.Flash) or shown(ctx.NumericalThreat) then return end
+        and child(health.HealthBar,health) and mana and mana:GetParent()==main) then return end
+    if shown(container.Flash) then return end
+    obstacle(g,seen,ctx.NumericalThreat,2)
     local dragon=container.BossPortraitFrameTexture
     -- Camelot/TargetFrameUtils.lua:9-18 chooses these three ornaments.
     -- Guard the entire shown ornament, leaving the bar-side rim usable.
@@ -231,7 +266,7 @@ local function resolve(key)
     if not (child(main,content) and child(ctx,content) and child(art,container)
         and art:GetObjectType()=="Texture" and ordinarySize(key,art,owner)) then return end
     local atlas=A.edgeAtlas(art)
-    if isPlayer and atlas~=playerAtlas or not isPlayer and atlas~=targetAtlas and atlas~=rareAtlas then return end
+    if isPlayer and atlas~=playerAtlas or not isPlayer and not nativeTargetAtlas[atlas] then return end
     local g={owner=owner,anchor=art,blocks={},segments=isPlayer and playerSegments() or targetSegments()}
     local seen={}
     skip(seen,art,container,content,main,ctx)
@@ -253,4 +288,34 @@ end
 function A.unitEdges(key)
     local ok,g=pcall(resolve,key)
     if ok then return g end
+end
+
+-- Bind a small outdoor weather ledge before lockdown, including when the
+-- target button is hidden. Only public visibility/atlas changes are needed
+-- when a different unit appears. The bars, numeric threat, dragon, portrait
+-- badges and target-of-target stay outside this conservative footprint.
+function A.targetStandbyEdges()
+    local owner=TargetFrame
+    local container=owner and owner.TargetFrameContainer
+    local art=container and container.FrameTexture
+    if not art or owner:IsForbidden() or art:IsForbidden() or owner.unit~="target"
+        or container:GetParent()~=owner or art:GetParent()~=container then return end
+    local atlas=A.edgeAtlas(art)
+    if not nativeTargetAtlas[atlas] then return end
+    if not ordinarySize("target",art,owner) then return end
+    local g={owner=owner,anchor=art,standby=true,blocks={},segments={
+        segment(-89,27,-61,27,0,1,"top"),
+        segment(-88,-23,-62,-23,0,-1,"bottom"),
+        segment(-101,-15,-101,5,-1,0,"side"),
+    }}
+    targetAuras(g,{},nil)
+    return g
+end
+
+function A.targetStandbyVisible()
+    if not A.edgeVisible(TargetFrame) then return false end
+    local exists=UnitExists("target")
+    -- The native button itself follows unit visibility. A private return
+    -- value is never compared or used to select a different footprint.
+    return issecretvalue and issecretvalue(exists) or exists
 end

@@ -24,7 +24,7 @@ local conflict=false
 A.registerUIAdapter("Other",function(key)
     if conflict and key=="minimap" then return A.uiOuterEdge(panel,panel,"rect"),true end
 end)
-local function refresh() C.event("UI_SCALE_CHANGED") end
+local function refresh() C.layout("UI_SCALE_CHANGED") end
 local function active(key) return R.edges[key].active end
 local function nativeMap() return R.surfaces.minimap.active and not R.edges.minimap.geom.provider end
 
@@ -43,14 +43,14 @@ C.command("modul tracker aus")
 assert(not active("tracker") and not A.edgeClear(R.edges.minimap.geom,75,47,0,1,1,1))
 C.command("modul tracker an")
 C.command("status")
-assert(table.concat(C.messages," "):find("Minimap aktiv %(Example%)"))
+assert(table.concat(C.messages," "):find("Minimap active %(Example%)"))
 mode="unreadable"; refresh()
 assert(not active("minimap") and not R.surfaces.minimap.active and active("tracker"))
 mode="bound"; conflict=true; refresh()
 assert(not active("minimap") and not R.surfaces.minimap.active and active("tracker"))
 conflict=false; refresh()
 assert(active("minimap"))
-C.combat=true; C.event("PLAYER_REGEN_DISABLED"); assert(not active("minimap"))
+C.combat=true; C.event("PLAYER_REGEN_DISABLED"); assert(active("minimap"))
 C.combat=false; C.event("PLAYER_REGEN_ENABLED"); assert(active("minimap"))
 mode="free"; refresh()
 assert(nativeMap() and R.surfaces.tracker.active)

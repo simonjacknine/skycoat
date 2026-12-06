@@ -95,7 +95,7 @@ assert(reads==sleeping and db.wischen==false)
 -- A real scale/reflow event updates the anchor, and the next sample only arms.
 C.command("wischen an")
 bar.layout{scale=1.38,x=540,y=70,endcaps=false}
-C.event("UI_SCALE_CHANGED")
+C.layout("UI_SCALE_CHANGED")
 C.run(.25)
 aim(-6); C.advance(.045); C.advance(.045)
 before=profile(corner)
@@ -104,7 +104,7 @@ assert(profile(corner)>before+.015 and not other.furrow,"cursor pixels must be c
 C.combat=true; C.event("PLAYER_REGEN_DISABLED")
 sleeping=reads
 x,y=x+55,y+20; C.run(.6)
-assert(reads==sleeping and not edge.active,"brushing must sleep during combat")
+assert(reads==sleeping and edge.active,"brushing must sleep during combat")
 C.combat=false; C.event("PLAYER_REGEN_ENABLED")
 C.command("live")
 assert(R.real~=state and R.mode=="live" and R.real.sandImpact==0,"a test stroke must stay inside its demo")

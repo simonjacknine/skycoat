@@ -1,11 +1,13 @@
 local _, A = ...
 
-A.effectProfileNames = {"Gering", "Balanced", "Immersiv"}
+A.effectProfileNames = {"Subtle", "Balanced", "Immersive"}
+A.modeCommands = {lang="extended", kanten="edges", schmelze="thaw", schmiede="forge",
+    klimawechsel="climate-tour", sandsturm="sandstorm"}
 A.modeNames = {
-    live = "Live", demo = "Präsentation", lang = "Lange Wetterstudie", loop = "GIF-Loop",
-    schmelze = "Schnee → Sonne", kanten = "Kantenwetter", schmiede = "Schmiedeprobe",
-    klimawechsel = "Dschungel und Wüste", sandsturm = "Sandsturm in Tanaris",
-    material = "Materialspuren", test = "Einzeltest",
+    live = "Live", demo = "Demo", lang = "Extended weather study", loop = "Five-second loop",
+    schmelze = "Snow to sunshine", kanten = "Weathered edges", schmiede = "Forge heat",
+    klimawechsel = "Jungle and desert", sandsturm = "Tanaris sandstorm",
+    material = "Surface deposits", test = "Manual test",
 }
 
 local root
@@ -45,9 +47,9 @@ end
 
 local function profileOptions()
     local options = Settings.CreateControlTextContainer()
-    local tips = {"Einzelne Tropfen, flache Pfützen und dünne Ablagerungen.",
-        "Mäßige Pfützen und Ablagerungen. Dies ist die Voreinstellung.",
-        "Mehr Tropfen, größere Pfützen, dickere Schneeschichten und höhere Sandwehen."}
+    local tips = {"Scattered drops, shallow puddles, and thin deposits.",
+        "Moderate puddles and deposits. This is the default.",
+        "More drops, larger puddles, thicker snow, and taller sand drifts."}
     for level, name in ipairs(A.effectProfileNames) do options:Add(level, name, tips[level]) end
     return options:GetData()
 end
@@ -70,7 +72,7 @@ local function testTime() return math.floor(A.runtime.manual.minute) % 1440 end
 local function timeOptions()
     local options = Settings.CreateControlTextContainer()
     local current, preset = testTime(), false
-    for _, entry in ipairs({{390, "Morgen"}, {780, "Tag"}, {1170, "Dämmerung"}, {1380, "Nacht"}}) do
+    for _, entry in ipairs({{390, "Morning"}, {780, "Day"}, {1170, "Dusk"}, {1380, "Night"}}) do
         options:Add(entry[1], entry[2] .. " · " .. timeText(entry[1]))
         if entry[1] == current then preset = true end
     end
@@ -91,18 +93,18 @@ local function levelOptions()
     if A.runtime.manual.level then
         for level, name in ipairs(A.levelNames) do options:Add(level, name) end
     else
-        options:Add(0, "Entfällt")
+        options:Add(0, "None")
     end
     return options:GetData()
 end
 
 local function addPresentations(category, db)
-    local mode = proxy(category, "mode", Settings.VarType.String, "Betriebsart", "live",
+    local mode = proxy(category, "mode", Settings.VarType.String, "Mode", "live",
         function() return A.runtime.mode end, function(value)
-            A.runOptionCommand(value == "test" and "test daemmerung regen mittel" or value)
+            A.runOptionCommand(value == "test" and "test dusk rain moderate" or A.modeCommands[value] or value)
         end)
     local modeControl = Settings.CreateDropdown(category, mode, modeOptions,
-        "Live verwendet die aktuelle Spielerzone, Uhrzeit und Wetterlage. Im Einzeltest wählst du Zeit und Wetter selbst.")
+        "Live uses your current zone, time, and weather. Manual test lets you choose the time and weather.")
 
     local function inTest() return A.runtime.mode == "test" end
     local function testDropdown(key, kind, label, tip, options, get, set)
@@ -114,17 +116,17 @@ local function addPresentations(category, db)
         local control = Settings.CreateDropdown(category, setting, options, tip)
         control:SetParentInitializer(modeControl, inTest)
     end
-    testDropdown("testTime", Settings.VarType.Number, "Tageszeit", "Eine genaue Uhrzeit kannst du mit /skycoat zeit 06:45 setzen.",
-        timeOptions, testTime, function(value) A.runOptionCommand("zeit " .. timeText(value)) end)
-    testDropdown("testWeather", Settings.VarType.String, "Wetter", "Wechselt das Wetter im laufenden Einzeltest.",
+    testDropdown("testTime", Settings.VarType.Number, "Time of day", "Use /skycoat time 06:45 to set an exact time.",
+        timeOptions, testTime, function(value) A.runOptionCommand("time " .. timeText(value)) end)
+    testDropdown("testWeather", Settings.VarType.String, "Weather", "Changes the weather in the current manual test.",
         weatherOptions, function() return A.runtime.manual.kind end,
-        function(value) A.runOptionCommand("wetter " .. A.weatherNames[value]:lower()) end)
-    testDropdown("testLevel", Settings.VarType.Number, "Wetterstärke", "Bestimmt, wie schnell sich Material im Einzeltest ansammelt.",
+        function(value) A.runOptionCommand("weather " .. value) end)
+    testDropdown("testLevel", Settings.VarType.Number, "Weather intensity", "Controls how quickly deposits build up in the manual test.",
         levelOptions, function() return A.runtime.manual.level or 0 end,
-        function(value) if A.levelNames[value] then A.runOptionCommand("staerke " .. A.levelNames[value]:lower()) end end)
-    checkbox(category, db, "seedRandom", "Zufall bei jedem Demostart",
-        "Ausgeschaltet verwendet jede Vorführung denselben Startwert. Mit /skycoat seed 1729 setzt du einen festen Wert. Ein Wechsel startet die laufende Vorführung neu.",
-        false, "seed zufall", "seed fest")
+        function(value) if A.levelNames[value] then A.runOptionCommand("intensity " .. A.levelNames[value]:lower()) end end)
+    checkbox(category, db, "seedRandom", "Randomize demo seed",
+        "When off, demos use a fixed seed. Use /skycoat seed 1729 to set it. Changing the seed restarts the current demo.",
+        false, "seed random", "seed fixed")
 end
 
 function A.registerOptions(db)
@@ -134,31 +136,35 @@ function A.registerOptions(db)
         and Settings.CreateCheckbox and Settings.CreateDropdown and Settings.CreateControlTextContainer) then return false end
 
     local category = Settings.RegisterVerticalLayoutCategory("Skycoat")
-    local surfaces = Settings.RegisterVerticalLayoutSubcategory(category, "Rahmen")
-    local demos = Settings.RegisterVerticalLayoutSubcategory(category, "Vorführungen")
-    checkbox(category, db, "enabled", "Rahmenwetter aktivieren", "Zeigt Licht und Wetter auf den ausgewählten Rahmen.",
-        true, "an", "aus")
-    local profile = proxy(category, "effekt", Settings.VarType.Number, "Effektstärke", 2,
-        function() return db.effekt end, function(value) A.runOptionCommand("effekt " .. value) end)
-    Settings.CreateDropdown(category, profile, profileOptions, "Bestimmt, wie deutlich Licht, Tropfen und Ablagerungen auf den Rahmen erscheinen.")
-    checkbox(category, db, "reduced", "Weniger Bewegung", "Beruhigt Tropfen, Flocken und Dampf und unterdrückt Blitzreflexe.",
-        false, "bewegung weniger", "bewegung normal")
-    checkbox(category, db, "blitz", "Lokaler Blitzreflex", "Erlaubt bei Gewitter einen kurzen Lichtreflex auf dem Rahmen.",
-        false, "blitz an", "blitz aus")
-    checkbox(category, db, "wischen", "Ablagerungen wegwischen", "Streiche mit dem freien Mauszeiger über Schnee, Sand oder Wasser.",
-        false, "wischen an", "wischen aus")
-    checkbox(category, db, "minimapIcon", "Minimap-Symbol anzeigen", "Öffnet diese Einstellungen über ein Symbol an der Minimap.",
-        true, "symbol an", "symbol aus")
+    local surfaces = Settings.RegisterVerticalLayoutSubcategory(category, "Frames")
+    local demos = Settings.RegisterVerticalLayoutSubcategory(category, "Demos")
+    checkbox(category, db, "enabled", "Enable frame weather", "Shows lighting and weather on selected frames.",
+        true, "on", "off")
+    local profile = proxy(category, "effekt", Settings.VarType.Number, "Effect intensity", 2,
+        function() return db.effekt end, function(value) A.runOptionCommand("effect " .. value) end)
+    Settings.CreateDropdown(category, profile, profileOptions, "Controls how visible lighting, drops, and deposits are on frames.")
+    checkbox(category, db, "reduced", "Reduce motion", "Reduces the motion of drops, flakes, and vapor and disables lightning reflections.",
+        false, "motion reduced", "motion normal")
+    checkbox(category, db, "blitz", "Lightning reflections", "Shows a brief reflection on frames during thunderstorms.",
+        false, "lightning on", "lightning off")
+    checkbox(category, db, "wischen", "Brush away deposits", "Move the cursor across snow, sand, or water without pressing a mouse button.",
+        false, "brush on", "brush off")
+    checkbox(category, db, "minimapIcon", "Show minimap button", "Adds a minimap button that opens these settings.",
+        true, "icon on", "icon off")
 
     for _, key in ipairs(A.moduleKeys) do
-        local name, tip = A.moduleNames[key], "Zeigt Wetter an diesem Rahmen."
-        if key == "next" then
-            name, tip = "Next! Questfenster", "Schaltet das Wetter für Questfenster und Zielleiste von Next! gemeinsam um."
+        local name, tip = A.moduleNames[key], "Shows weather on this frame."
+        if key == "actionbar" then
+            tip = "Shows weather along the visible numbered action bars."
+        elseif key == "xp" then
+            tip = "Shows weather along the visible experience bar."
+        elseif key == "next" then
+            name, tip = "Next! Quest Window", "Toggles weather on the Next! quest window and objective bar together."
         elseif key == "nextbar" then
-            tip = "Schaltet das Wetter an der Zielleiste von Next! einzeln um."
+            tip = "Toggles weather on the Next! objective bar independently."
         end
-        local command = "modul " .. key
-        checkbox(surfaces, db, key, name, tip, true, command .. " an", command .. " aus")
+        local command = "module " .. key
+        checkbox(surfaces, db, key, name, tip, true, command .. " on", command .. " off")
     end
     addPresentations(demos, db)
     Settings.RegisterAddOnCategory(category)

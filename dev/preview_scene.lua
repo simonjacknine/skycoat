@@ -28,7 +28,7 @@ local function movable(root,anchor)
     end
 end
 local moveMap=movable(MinimapCluster,MinimapCompassTexture)
-local moveQuest=movable(ObjectiveTrackerFrame,module.Header.Background)
+local moveQuest=movable(ObjectiveTrackerFrame,ObjectiveTrackerFrame.Header.Background)
 local A=C.load()
 P.A=A; P.C=C
 local function unitAt(key,x,y,k)

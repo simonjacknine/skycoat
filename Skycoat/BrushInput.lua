@@ -79,9 +79,9 @@ function A.pollBrush(r,options,now)
     local changed,checked,focus=false,false,nil
     local blocked,exposed=false,false
     local layoutCheck={}
-    for _,key in ipairs(A.moduleKeys) do
+    for _,key in ipairs(A.edgeKeys) do
         local edge=r.edges[key]
-        if options[key] and edge.active then
+        if options[A.moduleSettingKey(key)] and edge.active then
             local valid,ax,ay,bx,by=pcall(localSegment,edge,fromX,fromY,x,y)
             if valid and ax then
                 if not checked then

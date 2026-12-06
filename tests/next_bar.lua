@@ -26,7 +26,9 @@ border.plate, border.dividers = {}, {}
 for i=1,3 do border.plate[i] = texture(border,"TargetBarPlate",{}) end
 for _, button in ipairs({master,item}) do
     button.face = texture(button,"QuestCompassUp",uv(-.5/256,255.5/256,-6.5/256,249.5/256,false))
+    button.GetNormalTexture=function(self) return self.face end
 end
+item.inBar=true
 local chevron = widget(master,"Button",cx,cy,20,10)
 local function geometry(diameter,span,vertical,band)
     border.plateDiameter,border.plateSpan,border.plateVertical,border.plateBand = diameter,span,vertical,band
@@ -52,7 +54,7 @@ local function geometry(diameter,span,vertical,band)
 end
 
 local function refresh()
-    C.event("EDIT_MODE_LAYOUTS_UPDATED")
+    C.layout("EDIT_MODE_LAYOUTS_UPDATED")
     return A.runtime.edges.nextbar
 end
 local function close(a,b) return math.abs(a-b)<.002 end
@@ -67,6 +69,19 @@ end
 
 local state, light = A.newState(1729), {}
 A.mixLight(light,720,true)
+local function lightSnow(edge)
+    local snow=A.newState(1729)
+    local bank,flake=false,false
+    for tick=1,200 do
+        A.advance(snow,720,"snow",1,1,.1,true,-8)
+        if tick>=190 then
+            edge:draw(snow,light,{effekt=1,reduced=false,blitz=false},tick*.1,false)
+            for _,q in pairs(edge.pool.bank or {}) do if q.shown and q.h>=2 then bank=true end end
+            for _,q in pairs(edge.pool.flakes or {}) do if q.shown then flake=true end end
+        end
+    end
+    assert(bank and flake,"light snow must settle and fall on visible Next! geometry")
+end
 for i=1,180 do A.advance(state,720,"snow",3,1,.1,true,-10) end
 for _,spec in ipairs({{60,0,false,2},{40,52,true,1},{60,72,false,0},{18,21,false,2}}) do
     local d,span,vertical = unpack(spec)
@@ -120,17 +135,28 @@ for _,spec in ipairs({{60,0,false,2},{40,52,true,1},{60,72,false,0},{18,21,false
         end
     end
     assert(drawn>0,"visible decorated compass must receive weather")
+    if d==60 and span>0 then lightSnow(edge) end
 end
 
 geometry(60,0,false,2)
 master.alpha, item.alpha = 0,1
 assert(refresh().active,"a hidden master can still anchor a visible module compass")
 geometry(60,72,false,nil)
-assert(not refresh().active,"dividers alone are not a plate")
+master.alpha=1
+local bare=refresh()
+assert(bare.active and #bare.geom.disks==2 and #bare.routes==2)
+assert(not bare:clearQuad(72,0,0,1,3,3),"secondary compass face must remain readable")
+lightSnow(bare)
 local obstacles=A.inspectUI().nextbar.obstacles
 assert(contains(obstacles,item))
 geometry(60,72,false,0)
 master.alpha=1
+local platePath,facePath=border.plate[1].path,master.face.path
+for _,part in ipairs(border.plate) do part.path=12345 end
+master.face.path=12346
+assert(refresh().active,"known plate slices and button faces can expose numeric texture IDs")
+for _,part in ipairs(border.plate) do part.path=platePath end
+master.face.path=facePath
 border.plate[1].uv[2]=.102
 assert(not refresh().active,"unsupported texture crop")
 geometry(60,72,false,0)
@@ -145,6 +171,8 @@ QuestTargetsMasterMove=widget(UIParent,"Frame",cx,cy,400,200)
 local moved=refresh()
 assert(not moved:clearQuad(0,32,0,1,1,1),"edit controls covered")
 border.visible=false
-assert(not refresh().active and contains(A.inspectUI().nextbar.obstacles,chevron))
+assert(refresh().active and contains(A.inspectUI().nextbar.obstacles,chevron))
+master.barBorder=nil
+assert(refresh().active,"Next! does not create a border when all decorations are disabled")
 
 print("Next! capsule atlas lanes, runoff, controls, hidden master and guarded rendering checked")

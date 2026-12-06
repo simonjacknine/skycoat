@@ -116,7 +116,7 @@ assert(visible(action,"rainOutlets")[id],"swat must expire")
 
 local old=action.rainStations
 bar.layout{x=540,y=200,horizontal=false,count=6,rows=1,endcaps=false,paging=false}
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 draw(action,wet,22,false)
 local wall=0
 for _,drop in pairs(visible(action,"rainOutlets")) do
@@ -128,7 +128,7 @@ local one,first=next(visible(action,"rainOutlets"))
 local ax,ay=action.geom.anchor:GetCenter()
 local control=C.native(UIParent,"Frame",ax+first.x,ay+first.y,12,22)
 MainStatusTrackingBarContainer=control
-C.event("EDIT_MODE_LAYOUTS_UPDATED")
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 draw(action,wet,22,false)
 assert(not visible(action,"rainOutlets")[one],"a newly overlapping native control must occlude the drop")
 control.visible=false

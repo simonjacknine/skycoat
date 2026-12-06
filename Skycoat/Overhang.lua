@@ -63,6 +63,20 @@ function Overhang:bind(g)
     self.active=true
     return changed
 end
+
+function Overhang:useTargetStandby(g)
+    -- The normal binding pass already attached this addon-owned frame to
+    -- the secure button's decorative texture at the measured scale.
+    local old=self.geom
+    if not self.frame or not old or old.anchor~=g.anchor or old.scale~=g.scale then return end
+    if old~=g then
+        self:clearBrush()
+        self.geom,self.routes=g,{}
+        self.sectionBounds,self.rainStations,self.drawnState=nil,nil,nil
+        self.heatStrokes,self.contactStrokes,self.contactGeometry=nil,nil,nil
+    end
+    self.retryInCombat=true
+end
 -- A clipped replacement rail can be just a single underline or a short arc.
 -- Project all four vertices on its end planes and its outward band. This
 -- applies to moving debris, mist and drops as well as stationary material.
@@ -93,7 +107,10 @@ local function insideSection(bounds,x,y,nx,ny,hw,hh)
 end
 local function visible(g)
     if not (A.edgeVisible(g.owner) and A.edgeVisible(g.anchor)) then return false end
-    if g.anchorAtlas and A.edgeAtlas(g.anchor)~=g.anchorAtlas then return false end
+    local atlas=A.edgeAtlas(g.anchor)
+    if g.standby then
+        if not A.nativeTargetAtlas[atlas] or not A.targetStandbyVisible() then return false end
+    elseif g.anchorAtlas and atlas~=g.anchorAtlas then return false end
     if not g.uiShape then
         local host=g.owner
         if host.AddAnim and host.AddAnim:IsPlaying() then return false end
@@ -162,6 +179,12 @@ local function setQuad(r,x,y,nx,ny,w,h)
     local hw,hh=w*.5,h*.5
     local bx,by=abs(ny)*hw+abs(nx)*hh,abs(nx)*hw+abs(ny)*hh
     t:SetSize(2*bx,2*by)
+    -- An upward-facing deposit uses the texture's native quad. Resizing it
+    -- needs no vertex writes unless the same pooled sprite was rotated before.
+    if nx==0 and ny==1 and (not r.nx or r.nx==0 and r.ny==1) then
+        r.nx,r.ny,r.w,r.h=nx,ny,w,h
+        return
+    end
     -- Vertex indices and order correspond to Blizzard_FrameXMLBase/Constants.lua.
     -- The four corners form an actual oriented quad. Thin snow deposits retain
     -- their aspect ratio on a sloping bezel without rotating a square UV crop.
@@ -253,6 +276,11 @@ end
 local function contactLayer(self)
     local g=self.geom
     local f=self.contactFrame
+    -- Keep using an existing mask in combat. A newly hot or humid frame
+    -- can draw its outer rim until it is safe to anchor a new contact layer.
+    if InCombatLockdown and InCombatLockdown() then
+        return self.contactGeometry==g and f or nil
+    end
     if not f then
         f=CreateFrame("Frame",nil,UIParent)
         f:Hide(); f:EnableMouse(false); f:EnableMouseWheel(false)
@@ -324,16 +352,17 @@ local function surfaceMetal(self,s,fx)
             local nx,ny=stroke.nx,stroke.ny
             local offset=h*.5-(outer and 0 or hasContact and .78 or .40)
             quad(self,"heatRim",i,-5,"HeatRim",stroke.x+nx*offset,stroke.y+ny*offset,
-                nx,ny,stroke.w,h,fx*glow*stroke.shade*(hasContact and .65 or 1),1,green,blue,true)
+                nx,ny,stroke.w,h,fx*glow*stroke.shade*(hasContact and .48 or .68),1,green*.89,blue*.78)
         end
     end
     if hasContact then
         local f=contactLayer(self)
+        if not f then return end
         local seen=false
         if glow>=.006 then
             for i,stroke in ipairs(self.contactStrokes) do
                 if quad(self,"heatContact",i,0,"HeatContact",stroke.x,stroke.y,stroke.nx,stroke.ny,
-                    stroke.w,stroke.h,fx*glow*.98,1,.69-.365*glow,.39-.315*glow,false,false,f) then
+                    stroke.w,stroke.h,fx*glow*.75,1,.64-.32*glow,.33-.25*glow,false,false,f) then
                     seen=true
                 end
             end
@@ -360,7 +389,7 @@ function Overhang:vapor(family,i,seed,x,y,nx,ny,width,depth,room,side,rate,fx)
     local wave=phase and sin(phase) or 0
     local billow=phase and .5-.5*cos(phase) or .40
     local amount=sqrt(rate)
-    local w=(4.8+8.9*amount)*(.78+.18*q+.20*billow)
+    local w=(3.0+4.3*amount)*(.80+.14*q+.12*billow)
     local h=(8+11*amount)*(.78+.12*q+.22*billow)
     if not phase then w=w*.79; h=h*.66 end
     local under=ny<-.35
@@ -387,7 +416,7 @@ function Overhang:vapor(family,i,seed,x,y,nx,ny,width,depth,room,side,rate,fx)
     if h<1.8 or w<1.35 or room and abs(rootT)+abs(normal)*w*.5>room then return end
     x=x+nx*rootN+ny*rootT
     y=y+ny*rootN-nx*rootT
-    local alpha=fx*rate^.70*(phase and (.53+.38*billow) or .51)
+    local alpha=fx*rate^.70*(phase and (.36+.055*billow) or .35)
     return quad(self,family,i,3,"HeatVapor"..variant,x+dx*h*.5,y+dy*h*.5,dx,dy,w,h,alpha,
         .97,.97,1,false,q<.5)
 end
@@ -485,19 +514,23 @@ local function sandstorm(self,s,fx,reduced)
     end
 end
 
-local function siteVapor(self,family,i,site,face,count,width,depth,fx)
+local function siteVapor(self,family,i,site,face,count,width,depth,fx,slide)
     if not site.steam or i>count then return end
     local seed=site.steamShape or site.shape
     local u=placement(self,seed,i,count)
-    local x,y,nx,ny,w=A.edgePoint(self.geom,face,u,width)
+    local x,y,nx,ny,w,room=A.edgePoint(self.geom,face,u,width,slide)
     if not x then return end
+    if room then
+        height=min(height,room)
+        lift=min(lift,room-height)
+    end
     local room=sectorRoom(self.geom,x,y)
     self:vapor(family,i,seed,x,y,nx,ny,w,depth,room,nil,site.steam,fx*.88)
 end
 
-local function sprite(self,family,i,layer,asset,face,u,width,height,lift,alpha,red,green,blue,add,flight,seed)
+local function sprite(self,family,i,layer,asset,face,u,width,height,lift,alpha,red,green,blue,add,flight,seed,slide)
     if alpha<.0068 then return end
-    local x,y,nx,ny,w=A.edgePoint(self.geom,face,u,width)
+    local x,y,nx,ny,w=A.edgePoint(self.geom,face,u,width,slide)
     if not x then return end
     local distance=min(max(0,lift),A.maxOverhang-height)+height*.5
     if self.geom.uiShape=="round" then
@@ -525,32 +558,54 @@ local function light(self,s,l,fx)
     end
 end
 
-local function deposits(self,s,l,fx)
+local function deposits(self,s,l,fx,reduced)
     local g=self.geom
     local top=slots(g,"top",24,A.slots)
-    for i=1,top do
+    local snowFace=g.groups.snow and "snow" or "top"
+    local snowCount=slots(g,snowFace,18,A.slots)
+    if snowFace=="top" then snowCount=top end
+    for i=1,snowCount do
         local site=s.sites.snow[i]
+        local slide=not reduced and site.shedRemaining and A.snowSlide(site) or nil
         local snow=s.brush and A.brushedSite(s,self.key,"outer","snow",i) or site.mass
         local width,depth=7,.8
         if snow>0 then
-            local u,v,q=placement(self,site.shape,i,top)
+            local u,v,q=placement(self,site.shape,i,snowCount)
             -- The center of a ledge holds a thin broken dusting. Its large
             -- load-bearing cornices live at the measured shoulders.
-            local _,_,_,ny=A.edgePoint(g,"top",u,1)
-            local m=snow*(.16+.30*max(0,ny)^2)
-            local w=(7+45*m^.71)*(.83+.31*q)
-            local h=(.8+8*m^.88)*(.8+.34*q)
+            local _,_,nx,ny=A.edgePoint(g,snowFace,u,1)
+            local m=snow*(.32+.46*max(0,ny)^2)
+            local w=min(g.groups.top.length/top*.94,(7+45*m^.71)*(.83+.31*q))
+            local h=(1.2+11*m^.76)*(.8+.34*q)
+            if g.portraitRim then
+                -- Each site starts as a few grains. Changes in load widen
+                -- the patch before raising it, leaving gaps even in heavy
+                -- snow. On the arc the release follows its downhill side.
+                if slide and math.abs(nx)>.05 then slide=nx<0 and abs(slide) or -abs(slide) end
+                local footprint=(.37+.57*q)*g.groups.top.length/top
+                w=2+footprint*(1-math.exp(-3.2*m))
+                h=.65+(3.4+4*q)*m^.83
+            end
+            if snowFace=="snow" then
+                -- Extend loaded patches along the metal and let light loads
+                -- reveal the individual sites. Each site's growth and shed
+                -- cycle remains independent of the length of the bar.
+                local span=g.groups.snow.length/snowCount
+                w=min(span*(.78+.35*q),7+span*1.48*m^.64)
+                h=(1.3+13*m^.76)*(.65+.70*q)
+            end
             if not site.steamShape or site.steamShape==site.shape then width,depth=w,h end
             local r=.78+.20*l.sun+.15*l.dusk
             local gr=.84+.14*l.sun+.025*l.moon
-            local patch=sprite(self,"bank",i,-2,"OverBank"..v,"top",u,w,h,0,fx*(.19+.83*m^.50),r,gr,.97)
+            local cover=fx*min(1,12*m)*(.19+.83*m^.50)
+            local patch=sprite(self,"bank",i,-2,"OverBank"..v,snowFace,u,w,h,0,cover,r,gr,.97,nil,nil,nil,slide)
             if patch then patch.brushShape=site.shape end
-            sprite(self,"bridges",i,-1,"OverBridge"..v,"top",u,w,h,0,
-                fx*A.smooth((m-.18)/.56)*(1-.96*s.melt),r,gr,.97)
-            local shine=fx*m*l.sun*(.24+.36*s.melt)
-            sprite(self,"snowlight",i,2,"OverGlint","top",u,7+7*q,2.2+h*.25,h*.43,shine,1,.92,.72,true)
+            sprite(self,"bridges",i,-1,"OverBridge"..v,snowFace,u,w,h,0,
+                fx*A.smooth((m-.18)/.56)*(1-.96*s.melt),r,gr,.97,nil,nil,nil,slide)
+            local shine=fx*m*l.sun*(.18+.18*s.melt)
+            sprite(self,"snowlight",i,2,"OverGlint",snowFace,u,7+7*q,2.2+h*.25,h*.43,shine,1,.92,.72,nil,nil,nil,slide)
         end
-        siteVapor(self,"snowSteam",i,site,"top",top,width,depth,fx)
+        siteVapor(self,"snowSteam",i,site,snowFace,snowCount,width,depth,fx,slide)
     end
     local all=slots(g,"all",33,A.slots)
     for i=1,all do
@@ -591,7 +646,7 @@ local function deposits(self,s,l,fx)
                 sprite(self,"frozenBead",i,1,"FlowLens"..(i%2+1),face,u,w,h,0,
                     fx*frozen*m^.48,.85,.96,1)
                 sprite(self,"waterlight",i,2,"OverGlint",face,u,5+(7+6*q)*m,2+3.1*m,.6,
-                    fx*m^.6*(1-.72*frozen)*(.14+.79*l.sun+.30*l.dusk+.26*l.moon),1,.86+.13*l.moon,.66+.34*l.moon,true)
+                    fx*m^.6*(1-.72*frozen)*(.09+.42*l.sun+.21*l.dusk+.16*l.moon),1,.86+.13*l.moon,.66+.34*l.moon)
             end
         end
         if wet.steam then
@@ -674,18 +729,33 @@ end
 local function precipitation(self,s,l,fx,reduced,loop)
     local g=self.geom
     local n=slots(g,"top",19,12)
+    local snowFace=g.groups.snow and "snow" or "top"
+    local count=slots(g,snowFace,19,12)
     local rainCount=self.effectTier==1 and min(3,n) or n
-    for i=1,n do
-        local amount=A.smooth(s.fall*(n+1)-(i-1)*.86)
-        if amount>0 then
-            local u,v,q=placement(self,s.fallSeed or s.seed,i,n)
-            local flight=s.flow*(loop and (1+i%2) or (.47+.51*q))+q
-            local phase=reduced and q or flight%1
-            local envelope=reduced and .70 or sin(pi*phase)^.72
-            local size=2.2+3.6*q+s.fall
+    for i=1,max(n,count) do
+        local amount=A.smooth(s.fall*(count+1)-(i-1)*.86)
+        if i<=count and amount>0 then
+            -- In light snow the first active flakes span both halves of
+            -- the ledge, with separate arrival times along the same edge.
+            local station=i%2==1 and (i+1)/2 or math.ceil(count/2)+i/2
+            local u,v,q=placement(self,s.fallSeed or s.seed,station,count)
+            local stagger=(q+.382*i)%1
+            local flight=s.flow*(loop and (1+i%2) or (.57+.41*q))+stagger
+            local phase=reduced and stagger or flight%1
+            local envelope=reduced and .70 or min(1,phase/.17,(1-phase)/.17)
+            local size=3.3+3.3*q+s.fall
             local drift=reduced and 0 or (.018*s.windX+.007*sin(2*pi*phase+q))*(1-phase)
-            sprite(self,"flakes",i,1,"OverFlake"..v,"top",u+drift,size,size,(1-phase)*(12+3*q),
-                fx*amount*envelope*.98,.87,.94,1,nil,math.floor(flight),s.fallSeed or s.seed)
+            if snowFace=="snow" then
+                local x,y,nx,ny,w,room=A.edgePoint(g,snowFace,u+drift,size)
+                local side=ny==0
+                local extent=min(w,side and A.maxOverhang or room)
+                local rise=(1-phase)*min(12+3*q,side and 12 or room-extent)
+                quad(self,"flakes",i,1,"OverFlake"..v,x+nx*(extent*.5+.08),y+ny*extent*.5+rise,
+                    0,1,extent,extent,fx*amount*envelope*.98,.87,.94,1,nil,nil,nil,math.floor(flight),s.fallSeed or s.seed)
+            else
+                sprite(self,"flakes",i,1,"OverFlake"..v,"top",u+drift,size,size,(1-phase)*(12+3*q),
+                    fx*amount*envelope*.98,.87,.94,1,nil,math.floor(flight),s.fallSeed or s.seed)
+            end
         end
         local fresh=A.smooth(s.rain*(rainCount+1)-(i-1)*.90)
         if i<=rainCount and fresh>0 then
@@ -747,9 +817,8 @@ local function sky(self,s,l,fx,reduced,loop,clock,blitz)
     local top=slots(self.geom,"top",40,4)
     for i=1,top do
         local u,_,q=placement(self,s.seed+17,i,top)
-        local wave=reduced and .7 or .70+.30*cos((loop and 2*pi*s.flow or .44*s.flow)+2*pi*q)
         sprite(self,"stars",i,2,"OverGlint","top",u,3+3*q,3+q,1.8+3.2*q,
-            fx*l.moon*wave*(1-.94*s.fall)*(1-.72*s.mist),.70,.83,1,true)
+            fx*l.moon*(.25+.16*q)*(1-.94*s.fall)*(1-.72*s.mist),.70,.83,1)
     end
     if blitz and not reduced and s.kind=="storm" then
         local p=(clock+A.unit(s.seed,17)*13)%11.3
@@ -759,8 +828,8 @@ local function sky(self,s,l,fx,reduced,loop,clock,blitz)
     end
 end
 
-function Overhang:draw(s,l,db,clock,loop)
-    if not self:sourceVisible() then self:hide(); return end
+function Overhang:draw(s,l,db,clock,loop,visibilityChecked)
+    if not visibilityChecked and not self:sourceVisible() then self:hide(); return end
     if self.drawnState~=s or db.reduced and self.brushSpraying then self:clearBrush() end
     self.brushClock,self.drawnState=clock,s
     self.pass=self.pass+1
@@ -774,7 +843,7 @@ function Overhang:draw(s,l,db,clock,loop)
     self.effectTier=db.effekt or 2
     local fx=A.effectGain[self.effectTier]
     self.vaporFlow=not db.reduced and s.flow or nil
-    light(self,s,l,fx); surfaceMetal(self,s,fx); deposits(self,s,l,fx)
+    light(self,s,l,fx); surfaceMetal(self,s,fx); deposits(self,s,l,fx,db.reduced)
     A.drawRunoff(self,s,l,fx,db.reduced,loop,quad)
     sandstorm(self,s,fx,db.reduced)
     if A.drawSandWind then A.drawSandWind(self,s,fx,db.reduced,quad) end

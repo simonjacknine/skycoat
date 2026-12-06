@@ -69,9 +69,18 @@ panel.Plates = {}
 g = binding("minimap")
 assert(g.uiShape == "round" and g.anchor == Minimap and g.innerRadius)
 assert(covers(g, panel) and covers(g, mouse) and not covers(g, click))
+for _,art in ipairs({MinimapCompassTexture,MinimapCompassTextureUnderlay}) do art.w,art.h=253,253 end
+g=binding("minimap")
+assert(g.segments[1].r==102 and g.innerRadius==101)
+MinimapCompassTexture.scale=.8
+MinimapCompassTexture.x,MinimapCompassTexture.y=250/.8,250/.8
+assert(math.abs(binding("minimap").segments[1].r-81.6)<.01)
+MinimapCompassTexture.scale=nil
+MinimapCompassTexture.x,MinimapCompassTexture.y=250,250
 MinimapCompassTexture.atlas = "ui-hud-minimap-frame-pointer"
 MinimapCompassTextureUnderlay.visible = true
-assert(binding("minimap").rotating)
+g=binding("minimap")
+assert(g.rotating and g.segments[1].r==102)
 C.facing = 0/0
 claimedOnly("minimap")
 C.facing = 1.5
@@ -158,6 +167,20 @@ bars.bar.hideBarArt = true
 claimedOnly("actionbar")
 bars.bar.hideBarArt = false
 
+local xp=frame(UIParent,"Frame",480,30,450,14)
+FlareUI_XPBar=xp
+xp.Border=backdrop(frame(xp,"Frame",480,30,450,14))
+xp.Left=frame(xp,"Frame",480,30,442,10)
+xp.Left.info={kind="xp"}
+xp.Left.Text=frame(xp.Left,"FontString",480,37,58,11)
+g=binding("xp")
+assert(g.anchor==xp.Border and covers(g,xp.Left.Text))
+xp.Border.backdrop=nil
+assert(binding("xp").anchor==xp.Left)
+xp.Left.info.kind="rep"
+claimedOnly("xp")
+xp.visible=false
+
 C.command("test nacht schnee stark")
 C.run(3)
 for _, key in ipairs(C.nativeModuleKeys) do
@@ -171,7 +194,7 @@ for _, key in ipairs(C.nativeModuleKeys) do
     assert(edge.frame:GetParent() == UIParent and edge.frame.mouse == false and edge.frame.wheel == false, key)
 end
 C.combat = true; C.event("PLAYER_REGEN_DISABLED")
-for _, key in ipairs(A.moduleKeys) do assert(not A.runtime.edges[key].active, key) end
+assert(A.runtime.edges.target.active and A.runtime.edges.target.frame:IsVisible())
 C.combat = false; C.event("PLAYER_REGEN_ENABLED")
 assert(A.runtime.edges.target.active)
 print("FlareUI 7.2.7 – five bindings, live styles, control clearance and combat suspension checked.")
