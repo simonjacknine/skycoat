@@ -1,0 +1,26 @@
+local C=dofile("tests/client.lua")
+local A=C.load()
+local function close(a,b) return math.abs(a-b)<.00001 end
+for minute=0,1439 do
+    local a,b,c,d=A.light(minute)
+    local x,y,z,q=A.light(minute+.01)
+    assert(close(a+b+c+d,1))
+    assert(math.max(math.abs(a-x),math.abs(b-y),math.abs(c-z),math.abs(d-q))<.0002)
+end
+local _,onlyDay=A.light(nil,true)
+local _,_,_,onlyMoon=A.light(nil,false)
+assert(onlyDay==1 and onlyMoon==1)
+local dawn,day,dusk,night=A.light(nil); assert(dawn+day+dusk+night==0)
+local m,k,n=A.demoScene(0); assert(m==390 and k=="clear" and n==nil)
+m,k=A.demoScene(7); assert(m==780 and k=="clear")
+m,k,n=A.demoScene(14); assert(m==1170 and k=="rain" and n==2)
+m,k,n=A.demoScene(21); assert(m==1380 and k=="snow" and n==3)
+local l={}
+A.mixLight(l,1170,nil); assert(l.r>l.b*3 and l.dusk==1)
+A.mixLight(l,1380,nil); assert(l.b>l.r*2 and l.moon==1)
+C.command("schmelze")
+C.run(11.9); local s=A.runtime.sim; local peak=s.snow; assert(peak>.4)
+C.run(2); assert(s.snow>peak*.80 and s.wet>0)
+C.run(6); assert(s.snow>.1 and s.wet>.12 and A.runtime.light.sun>.55 and s.melt>.03)
+C.run(24); assert(s.snow==0 and s.wet<.03)
+print("Tageslichtkurve, vier Szenen und sichtbare Phasen der 48-Sekunden-Schmelze geprüft.")

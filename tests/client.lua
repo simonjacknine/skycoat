@@ -1,0 +1,205 @@
+-- Simulate only the client API. All source selection, material updates, commands
+-- and texture calls come from the packaged TOC. Native regions have no setters.
+local C={clock=0,frames={},messages={},reads=0,weather={type=0,intensity=0}}
+dofile("tests/settings_fixture.lua")(C)
+C.nativeModuleKeys={"minimap","tracker","player","target","actionbar"}
+local Native={}
+Native.__index=Native
+function Native:GetParent() return self.parent end
+function Native:GetObjectType() return self.objectType or "Frame" end
+function Native:IsVisible() return self.visible~=false and (not self.parent or self.parent:IsVisible()) end
+function Native:IsShown() return self.visible~=false end
+function Native:GetAlpha() return self.alpha or 1 end
+function Native:GetEffectiveScale() return self.scale or (self.parent and self.parent:GetEffectiveScale()) or 1 end
+function Native:GetFrameLevel() return self.level or 5 end
+function Native:GetFrameStrata() return self.strata or "LOW" end
+function Native:GetWidth() return self.w end
+function Native:GetHeight() return self.h end
+function Native:GetSize() return self.w,self.h end
+function Native:GetRect() return self.x-self.w/2,self.y-self.h/2,self.w,self.h end
+function Native:GetCenter() return self.x,self.y end
+function Native:GetAtlas() return self.atlas end
+function Native:GetRegions() return unpack(self.regions or {}) end
+function Native:GetChildren() return unpack(self.children or {}) end
+function Native:IsMouseEnabled() return self.objectType=="Button" end
+function Native:IsForbidden() return self.forbidden or false end
+function Native:GetEffectiveAlpha() return self:GetAlpha()*(self.parent and self.parent:GetEffectiveAlpha() or 1) end
+function C.native(parent,objectType,x,y,w,h,atlas)
+    local n=setmetatable({parent=parent,objectType=objectType,x=x,y=y,w=w,h=h,atlas=atlas,children={},regions={}},Native)
+    if parent and (objectType=="Frame" or objectType=="Button" or objectType=="Minimap") then table.insert(parent.children,n)
+    elseif parent then table.insert(parent.regions,n) end
+    return n
+end
+UIParent=C.native(nil,"Frame",500,500,1000,1000)
+MinimapCluster=C.native(UIParent,"Frame",250,250,256,256)
+local container=C.native(MinimapCluster,"Frame",250,250,215,226)
+MinimapCluster.MinimapContainer=container
+Minimap=C.native(container,"Minimap",250,250,198,198)
+container.Minimap=Minimap
+MinimapBackdrop=C.native(Minimap,"Frame",250,250,215,226)
+MinimapCompassTexture=C.native(MinimapBackdrop,"Texture",250,250,215,226,"UI-HUD-Minimap-Frame")
+MinimapCompassTextureUnderlay=C.native(MinimapBackdrop,"Texture",250,250,215,226,"UI-HUD-Minimap-Frame-Circle")
+MinimapCompassTextureUnderlay.visible=false
+Minimap.ZoomIn=C.native(Minimap,"Button",338,182,17,17)
+Minimap.ZoomOut=C.native(Minimap,"Button",326,167,17,9)
+ObjectiveTrackerFrame=C.native(UIParent,"Frame",710,145,260,220)
+QuestObjectiveTracker=C.native(ObjectiveTrackerFrame,"Frame",710,135,260,190)
+for _,module in ipairs({QuestObjectiveTracker,ObjectiveTrackerFrame}) do
+    local primary=module==ObjectiveTrackerFrame
+    local y=primary and 290 or 250
+    local header=C.native(module,"Frame",710,y,260,primary and 32 or 26)
+    module.Header=header
+    header.Background=C.native(header,"Texture",710,y,280,primary and 35 or 30,
+        primary and "ui-questtracker-primary-objective-header" or "UI-QuestTracker-Secondary-Objective-Header")
+    header.Text=C.native(header,"FontString",685,y,200,14)
+    header.MinimizeButton=C.native(header,"Button",832,y,16,16)
+    if not primary then header.AddAnim={IsPlaying=function() return C.playing or false end} end
+end
+C_Texture={GetAtlasInfo=function(name)
+    if name:lower():find("minimap") then return {width=215,height=226} end
+    return {width=280,height=name:lower():find("secondary") and 30 or 35}
+end}
+
+local Region={}
+Region.__index=Region
+function Region:SetTexture(path)
+    if self.owner==C.minimapButton and path:match("^Interface\\") then
+        self.path=path
+    else
+        self.path=assert(path:match("Media\\([%w]+)%.tga$"))
+    end
+    self.atlas=nil
+end
+function Region:SetAtlas(atlas) self.atlas=atlas; self.path=nil end
+function Region:SetTexCoord(...) self.uv={...} end
+function Region:RemoveMaskTexture(mask) for i,m in ipairs(self.masks) do if m==mask then table.remove(self.masks,i); return end end end
+function Region:SetAllPoints(target) self.all=target or self.owner end
+function Region:SetPoint(a,target,b,x,y) self.x,self.y=x,y end
+function Region:SetSize(w,h) self.w,self.h=w,h end
+function Region:SetText(text) self.text=text end
+function Region:SetAlpha(a) assert(a>=0 and a<=1); self.alpha=a end
+function Region:SetVertexColor(r,g,b) self.r,self.g,self.b=r,g,b end
+function Region:SetBlendMode(b) self.blend=b end
+function Region:SetVertexOffset(i,x,y) self.vertices=self.vertices or {}; self.vertices[i]={x,y} end
+function Region:SetRotation(a) self.angle=a end
+function Region:ClearAllPoints() self.all=nil end
+function Region:AddMaskTexture(mask) assert(mask.owner==self.owner); table.insert(self.masks,mask) end
+function Region:Show() self.shown=true end
+function Region:Hide() self.shown=false end
+local Frame=setmetatable({},Native)
+Frame.__index=Frame
+function Frame:SetParent(p)
+    if self==C.minimapButton and self.parent~=p then
+        local siblings=self.parent and self.parent.children
+        for i,child in ipairs(siblings or {}) do
+            if child==self then table.remove(siblings,i); break end
+        end
+        if p then table.insert(p.children,self) end
+    end
+    self.parent=p
+end
+function Frame:RegisterEvent(k) self.events[k]=true; return true end
+function Frame:SetScript(k,v) self.scripts[k]=v end
+function Frame:GetScript(k) return self.scripts[k] end
+function Frame:Hide()
+    local shown=self:IsShown()
+    self.visible=false
+    if shown and self.scripts.OnHide then self.scripts.OnHide(self) end
+end
+function Frame:Show() self.visible=true end
+function Frame:EnableMouse(v) assert(not v or self==C.minimapButton); self.mouse=v end
+function Frame:EnableMouseWheel(v) assert(not v); self.wheel=v end
+function Frame:SetScale(v) self.scale=v end
+function Frame:SetFrameStrata(v) self.strata=v end
+function Frame:SetAlpha(v) self.alpha=v end
+function Frame:SetFrameLevel(v) self.level=v end
+function Frame:SetSize(w,h) self.w,self.h=w,h end
+function Frame:SetPoint(a,target,b,x,y) self.anchor=target; self.x,self.y=x,y end
+function Frame:SetBackdrop(data) self.backdrop=data end
+function Frame:SetBackdropColor(...) self.backdropColor={...} end
+function Frame:SetBackdropBorderColor(...) self.borderColor={...} end
+function Frame:SetText(text) self.text=text end
+function Frame:SetAllPoints(t) self.anchor=t; self.w,self.h=t:GetSize() end
+function Frame:ClearAllPoints() self.anchor=nil end
+function Frame:GetCenter()
+    if self==C.minimapButton and self.anchor then
+        local x,y=self.anchor:GetCenter()
+        return x+self.x,y+self.y
+    end
+    return Native.GetCenter(self)
+end
+function Frame:GetRect()
+    local x,y=self:GetCenter()
+    return x-self.w/2,y-self.h/2,self.w,self.h
+end
+function Frame:RegisterForClicks(...) assert(self==C.minimapButton); self.clicks={...} end
+function Frame:RegisterForDrag(...) assert(self==C.minimapButton); self.dragButtons={...} end
+function Frame:SetPassThroughButtons(...) assert(self==C.minimapButton); self.passThrough={...} end
+function Frame:CreateTexture(_,layer,_,sub)
+    local r=setmetatable({owner=self,layer=layer,sub=sub,shown=true,alpha=1,r=1,g=1,b=1,masks={}},Region)
+    table.insert(self.textures,r); return r
+end
+function Frame:CreateMaskTexture()
+    local r=setmetatable({owner=self},Region); table.insert(self.masks,r); return r
+end
+function Frame:CreateFontString(_,layer,font)
+    local r=setmetatable({owner=self,layer=layer,font=font},Region)
+    table.insert(self.fontStrings,r); return r
+end
+function CreateFrame(kind,name,p,template)
+    local isIcon=kind=="Button" and name=="SkycoatMinimapButton" and p==Minimap and not template
+    assert(isIcon or (kind=="Frame" and name==nil and template==nil))
+    local f=setmetatable({events={},scripts={},parent=p,objectType=kind,template=template,
+        textures={},masks={},children={},fontStrings={}},Frame)
+    if isIcon then
+        assert(not C.minimapButton)
+        C.minimapButton=f
+        _G[name]=f
+        table.insert(p.children,f)
+    end
+    table.insert(C.frames,f); return f
+end
+SkycoatMinimapButton=nil
+GameTooltip={}
+function GameTooltip:SetOwner(owner,anchor) self.owner,self.anchor=owner,anchor end
+function GameTooltip:IsOwned(owner) return self.owner==owner end
+function GameTooltip:SetText(text) self.lines={text} end
+function GameTooltip:AddLine(text) self.lines[#self.lines+1]=text end
+function GameTooltip:Show() self.shown=true end
+function GameTooltip:Hide() self.shown=false; self.owner=nil end
+function GetTime() return C.clock end
+function GetPlayerFacing() return C.facing or 0 end
+function GetServerTime() return 1800000000+math.floor(C.clock) end
+function GetGameTime() return C.hour or 12,C.minute or 0 end
+function InCombatLockdown() return C.combat end
+Enum={WeatherType={Clear=0,Rain=1,Snow=2,Sandstorm=3,Miscellaneous=4}}
+C_DateAndTime={IsDayTime=function() return C.day end}
+C_Weather={GetCurrentWeather=function() C.reads=C.reads+1; return C.weather end}
+C_EventUtils={IsEventValid=function() return true end}
+SlashCmdList={}
+DEFAULT_CHAT_FRAME={AddMessage=function(_,msg) table.insert(C.messages,msg) end}
+function C.event(k,...)
+    for _,f in ipairs(C.frames) do if f.events[k] then f.scripts.OnEvent(f,k,...) end end
+end
+function C.advance(dt)
+    C.clock=C.clock+dt
+    for _,f in ipairs(C.frames) do if f.scripts.OnUpdate and f:IsVisible() then f.scripts.OnUpdate(f,dt) end end
+end
+function C.run(seconds,rate)
+    rate=rate or 20
+    for i=1,math.floor(seconds*rate+.5) do C.advance(1/rate) end
+end
+function C.load()
+    local A={}
+    local toc=assert(io.open("Skycoat/Skycoat.toc"))
+    for line in toc:lines() do
+        local path=line:match("^([%w]+%.lua)%s*$")
+        if path then assert(loadfile("Skycoat/"..path))("Skycoat",A) end
+    end
+    toc:close()
+    C.event("ADDON_LOADED","Skycoat")
+    C.event("PLAYER_LOGIN")
+    return A
+end
+function C.command(msg) SlashCmdList.SKYCOAT(msg) end
+return C
