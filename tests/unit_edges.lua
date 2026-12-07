@@ -103,7 +103,7 @@ C.unitTargetExists=false
 C.event("PLAYER_TARGET_CHANGED")
 assert(not A.runtime.edges.target.active and A.runtime.edges.player.active)
 C.unitTargetExists=true
-C.event("PLAYER_TARGET_CHANGED")
+C.layout("PLAYER_TARGET_CHANGED")
 assert(A.runtime.edges.target.active)
 units.move("player",84,456)
 units.scale("player",.78)

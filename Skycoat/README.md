@@ -31,6 +31,10 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 | `/skycoat status` | Show the mode, climate, frames, and live readings. The numbers after **Action Bars** identify the bars currently carrying weather. |
 | `/skycoat measure [light\|moderate\|heavy]` | Show calibration values or record a weather reference in Live mode. |
 | `/skycoat seed <number\|fixed\|random>` | Set demo repeatability. A seed change restarts the running demo. |
+| `/skycoat snowfall [legacy\|lua\|native]` | Select or display the outer Blizzard quest tracker snowfall renderer. Legacy is the default. Native uses Lua for brushing and unsupported paths. |
+| `/skycoat benchmark [seconds]` | Measure Skycoat callback time and client frame intervals. Defaults to 30 seconds. Accepts whole numbers from 5 to 120. |
+| `/skycoat benchmark detail [seconds]` | Add inclusive timings and counters for effects, layout, and rendering. |
+| `/skycoat benchmark stop` or `/skycoat benchmark report` | End the current run or show the last result from this session. |
 | `/skycoat live` | Return to your current zone, time, and weather. |
 
 Run `/skycoat demo` for the short weather cycle. Other demos are `extended`, `edges`, `loop`, `thaw`, `forge`, `climate-tour`, `sandstorm`, and `material`. Earlier German commands still work in saved macros.

@@ -27,8 +27,12 @@ RimMaterial.lua
 Surface.lua
 SandWind.lua
 Overhang.lua
+EffectRegistry.lua
+SnowAnimation.lua
+EffectSnowfall.lua
 BrushView.lua
 BrushInput.lua
 Options.lua
 MinimapButton.lua
+Benchmark.lua
 Skycoat.lua

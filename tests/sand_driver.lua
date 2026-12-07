@@ -35,7 +35,13 @@ C.run(8,8)
 assert(R.sim==study and study.kind=="clear","wrapping the timeline must carry the same deposits forward")
 local read=C.reads
 C.command("live")
-assert(R.mode=="live" and C.reads>read and R.real.kind=="clear")
+assert(R.mode=="live" and C.reads>read and R.live.kind=="clear")
+-- Finish the preceding live interval before testing instantaneous zone reads.
+for i=1,100 do
+    if not A.liveWorkPending() then break end
+    C.advance(1/60)
+end
+assert(not A.liveWorkPending() and R.real.kind=="clear")
 
 -- A report from any zone, even while the world map is unlocated, drives
 -- the same storm. An arid climate by itself can only deposit ambient sand.

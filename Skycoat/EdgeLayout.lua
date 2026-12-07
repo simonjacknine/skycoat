@@ -1,17 +1,25 @@
 local _, A = ...
 local abs, min, max = math.abs, math.min, math.max
+local function readable(value) return not issecretvalue or not issecretvalue(value) end
+local function frame(value)
+    return readable(value) and (type(value)=="table" or type(value)=="userdata")
+end
+local function blockedFrame(obj)
+    local forbidden=obj.IsForbidden and obj:IsForbidden()
+    return not readable(forbidden) or forbidden
+end
 A.moduleNames={minimap="Minimap",tracker="Quest Tracker",player="Player Frame",target="Target Frame",actionbar="Action Bars",xp="Experience Bar",
     next="Next!",nextbar="Next! Objective Bar"}
 
 function A.edgeVisible(obj)
-    if not obj or (obj.IsForbidden and obj:IsForbidden()) then return false end
+    if not frame(obj) or blockedFrame(obj) then return false end
     local shown=obj:IsVisible()
     if (issecretvalue and issecretvalue(shown)) or not shown then return false end
     local alpha=obj.GetEffectiveAlpha and obj:GetEffectiveAlpha() or obj:GetAlpha()
     return A.finite(alpha) and alpha>.002
 end
 function A.edgeAtlas(obj)
-    if not obj or not obj.GetAtlas then return end
+    if not frame(obj) or blockedFrame(obj) or not obj.GetAtlas then return end
     local name=obj:GetAtlas()
     if (not issecretvalue or not issecretvalue(name)) and type(name)=="string" then return name:lower() end
 end
@@ -19,7 +27,7 @@ end
 -- Read positions in one coordinate system, including independently scaled button
 -- containers in Edit Mode. The resulting box is local to the decorative anchor.
 function A.edgeBox(obj,anchor,pad)
-    if not obj or not anchor or not obj.GetRect or (obj.IsForbidden and obj:IsForbidden()) then return end
+    if not frame(obj) or not frame(anchor) or blockedFrame(obj) or blockedFrame(anchor) or not obj.GetRect then return end
     local x,y,w,h=obj:GetRect()
     local ax,ay=anchor:GetCenter()
     local os,as=obj:GetEffectiveScale(),anchor:GetEffectiveScale()
@@ -31,8 +39,19 @@ function A.edgeBox(obj,anchor,pad)
 end
 
 local function block(geom,obj,pad)
+    if not readable(obj) then geom.unsafe=true; return end
     if not obj then return end
-    if obj.IsForbidden and obj:IsForbidden() then geom.unsafe=true; return end
+    if not frame(obj) or blockedFrame(obj) then geom.unsafe=true; return end
+    local guard
+    if geom.trackerGuard then
+        local candidates=geom.trackerGuard
+        if #candidates<32 then
+            guard={object=obj,pad=pad}
+            candidates[#candidates+1]=guard
+        else
+            geom.movingObstacles=true
+        end
+    end
     local shown=obj:IsVisible()
     if issecretvalue and issecretvalue(shown) then geom.unsafe=true; return end
     if not shown then return end
@@ -42,9 +61,11 @@ local function block(geom,obj,pad)
     local b=A.edgeBox(obj,geom.anchor,pad)
     if not b then geom.unsafe=true; return end
     local w,h=geom.anchor:GetSize()
+    if not (A.finite(w) and A.finite(h)) then geom.unsafe=true; return end
     -- Far-away known HUD modules need no per-sprite collision checks.
     if geom.disks and not geom.portraitRim or b.left<w*.5+44 and b.right>-w*.5-44 and b.bottom<h*.5+44 and b.top>-h*.5-44 then
         geom.blocks[#geom.blocks+1]=b
+        if guard then guard.box=b end
     end
 end
 -- Detached labels and controls that cross an adapter's bounds also occlude
@@ -131,7 +152,8 @@ local function mapLayout(host,anchor,arcs)
 end
 local function headerLayout(host,anchor)
     local w,h=anchor:GetSize()
-    local g={owner=host,anchor=anchor,blocks={},segments={
+    local trackerGuard=A.runtime and A.runtime.nativeTrackerRequested and {} or nil
+    local g={owner=host,anchor=anchor,blocks={},trackerGuard=trackerGuard,segments={
         {x1=-.425*w,y1=.35*h,x2=.265*w,y2=.35*h,nx=0,ny=1,face="top"},
         {x1=-.425*w,y1=-.35*h,x2=.265*w,y2=-.35*h,nx=0,ny=-1,face="bottom"},
     }}
@@ -170,10 +192,51 @@ local function trackerContents(g)
     modules(container:GetChildren())
 end
 
+local segmentFields={"x1","y1","x2","y2","nx","ny","r","a","b","cx","cy","face","room","len"}
+local boxFields={"left","bottom","right","top"}
+local diskFields={"x","y","r"}
+local capsuleFields={"vertical","radius","span"}
+local function copyRow(source,fields)
+    assert(readable(source) and type(source)=="table")
+    local result={}
+    for _,field in ipairs(fields) do
+        local value=source[field]
+        assert(readable(value) and (value==nil or A.finite(value)
+            or field=="face" and type(value)=="string" or field=="vertical" and type(value)=="boolean"))
+        result[field]=value
+    end
+    return result
+end
+local function copyRows(source,fields)
+    assert(readable(source) and type(source)=="table")
+    local result={}
+    for i,row in ipairs(source) do result[i]=copyRow(row,fields) end
+    return result
+end
+local function resolveDescription(source)
+    if not source then return end
+    local g={anchor=source.anchor,owner=source.owner,provider=source.provider,
+        segments=copyRows(source.segments,segmentFields),blocks=copyRows(source.blocks,boxFields)}
+    for _,field in ipairs({"uiShape","innerRadius","rotating","portraitRim","unsafe"}) do
+        local value=source[field]
+        assert(readable(value) and (value==nil or type(value)=="boolean" or type(value)=="string" or A.finite(value)))
+        g[field]=value
+    end
+    for _,shape in ipairs({{"disks",diskFields},{"mapLips",boxFields}}) do
+        local value=source[shape[1]]
+        assert(readable(value))
+        if value then g[shape[1]]=copyRows(value,shape[2]) end
+    end
+    assert(readable(source.rim) and readable(source.capsule))
+    if source.rim then g.rim=copyRow(source.rim,boxFields) end
+    if source.capsule then g.capsule=copyRow(source.capsule,capsuleFields) end
+    return g
+end
+
 local function resolve(key,host,art,arcs,ui,standby)
     local g
     if standby then g=A.targetStandbyEdges()
-    elseif ui[key] then g=ui[key].geometry
+    elseif ui[key] then g=resolveDescription(ui[key].geometry)
     elseif key=="minimap" then if art then g=mapLayout(host,art,arcs) end
     elseif key=="tracker" then if art then g=headerLayout(host,art) end
     elseif A.actionBarNames[key] then g=A.actionEdges(nil,key)
@@ -198,9 +261,14 @@ local function resolve(key,host,art,arcs,ui,standby)
     end
     if g.unsafe or #g.segments==0 then return end
     g.anchorAtlas=A.edgeAtlas(g.anchor)
-    g.scale=g.anchor:GetEffectiveScale()/UIParent:GetEffectiveScale()
+    local anchorScale,parentScale=g.anchor:GetEffectiveScale(),UIParent:GetEffectiveScale()
+    if not (A.finite(anchorScale) and anchorScale>0 and A.finite(parentScale) and parentScale>0) then return end
+    g.scale=anchorScale/parentScale
     g.width,g.height=g.anchor:GetSize()
     if not (A.finite(g.scale) and g.scale>0 and A.finite(g.width) and g.width>0 and A.finite(g.height) and g.height>0) then return end
+    local x,y=g.anchor:GetCenter()
+    if not (A.finite(x) and A.finite(y)) then return end
+    g.screenX,g.screenY=x*g.scale,y*g.scale
     g.groups={top={},bottom={},side={},all={}}
     for _,seg in ipairs(g.segments) do
         local len
@@ -227,15 +295,28 @@ function A.resolveEdges(key,host,art,arcs,ui,standby)
     if ok then return g end
 end
 
-local segmentFields={"x1","y1","x2","y2","nx","ny","r","a","b","cx","cy","face"}
-local boxFields={"left","bottom","right","top"}
+local function equalRow(a,b,fields)
+    if not a or not b then return a==b end
+    for _,k in ipairs(fields) do
+        local x,y=a[k],b[k]
+        if issecretvalue and (issecretvalue(x) or issecretvalue(y)) then return false end
+        if x~=y and (not A.finite(x) or not A.finite(y) or abs(x-y)>.025) then return false end
+    end
+    return true
+end
 local function equalList(a,b,fields)
+    if not a or not b then return a==b end
     if #a~=#b then return false end
     for i,row in ipairs(a) do
-        for _,k in ipairs(fields) do
-            local x,y=row[k],b[i][k]
-            if x~=y and (type(x)~="number" or type(y)~="number" or abs(x-y)>.025) then return false end
-        end
+        if not equalRow(row,b[i],fields) then return false end
+    end
+    return true
+end
+local function equalGuard(a,b)
+    if not a or not b then return a==b end
+    if #a~=#b then return false end
+    for i,entry in ipairs(a) do
+        if entry.object~=b[i].object or entry.pad~=b[i].pad then return false end
     end
     return true
 end
@@ -243,7 +324,12 @@ function A.sameEdges(a,b)
     return a and b and a.anchor==b.anchor and a.owner==b.owner and a.anchorAtlas==b.anchorAtlas
         and a.provider==b.provider and a.uiShape==b.uiShape and a.innerRadius==b.innerRadius
         and a.rotating==b.rotating and a.scale==b.scale and a.width==b.width and a.height==b.height
+        and a.standby==b.standby and a.portraitRim==b.portraitRim
+        and a.movingObstacles==b.movingObstacles and equalGuard(a.trackerGuard,b.trackerGuard)
+        and a.screenX==b.screenX and a.screenY==b.screenY
         and equalList(a.segments,b.segments,segmentFields) and equalList(a.blocks,b.blocks,boxFields)
+        and equalList(a.disks,b.disks,diskFields) and equalList(a.mapLips,b.mapLips,boxFields)
+        and equalRow(a.rim,b.rim,boxFields) and equalRow(a.capsule,b.capsule,capsuleFields)
 end
 
 -- Sample a position by length, keeping the complete sprite inside the segment's
