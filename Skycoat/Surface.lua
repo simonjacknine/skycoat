@@ -5,18 +5,46 @@ local max,min,abs,floor=math.max,math.min,math.abs,math.floor
 local Surface={}
 Surface.__index=Surface
 
-local function region(self,sub,blend)
-    local texture=self.frame:CreateTexture(nil,"ARTWORK",nil,sub)
-    texture:SetBlendMode(blend or "BLEND")
-    texture:AddMaskTexture(self.nativeMask)
-    texture:AddMaskTexture(self.cutout)
-    self.textures[#self.textures+1]=texture
-    texture:Hide()
-    return {texture=texture,alpha=0}
+local function region(self,sub,wide,blend)
+    local layer=self.layers[sub]
+    if not layer then
+        layer={sub=sub,allocated=0}
+        self.layers[sub]=layer
+    end
+    local row={surface=self,layer=layer,index=#layer+1,wide=wide,blend=blend,alpha=0}
+    layer[row.index]=row
+    return row
+end
+
+local function acquire(r)
+    local self,layer=r.surface,r.layer
+    local f=self.frame
+    -- Keep creation order within each sublevel when effects appear out of order.
+    for i=layer.allocated+1,r.index do
+        local row=layer[i]
+        local t=f:CreateTexture(nil,"ARTWORK",nil,layer.sub)
+        t:Hide()
+        t:SetBlendMode(row.blend or "BLEND")
+        t:AddMaskTexture(self.nativeMask)
+        t:AddMaskTexture(self.cutout)
+        if self.guarded then
+            t:AddMaskTexture(row.wide and self.wideMasked and self.wideGuard or self.guard)
+        end
+        if row.wide then
+            t:SetAllPoints(f)
+            self.wideTextures[t]=true
+        end
+        self.textures[#self.textures+1]=t
+        row.texture=t
+    end
+    if A.countBenchmark then A.countBenchmark("New textures",r.index-layer.allocated) end
+    layer.allocated=r.index
+    return r.texture
 end
 
 local function paint(r,asset,alpha,red,green,blue,x,y,size,angle,height)
-    local clip=r.surface and r.surface.clip
+    local self=r.surface
+    local clip=self.map and not r.wide and self.clip
     if clip and alpha>=.004 and x and not A.edgeClear(clip,x,y,-sin(angle),cos(angle),size*.5,(height or size)*.5) then
         alpha=0
     end
@@ -25,11 +53,17 @@ local function paint(r,asset,alpha,red,green,blue,x,y,size,angle,height)
         if r.alpha>0 then r.texture:Hide(); r.alpha=0 end
         return
     end
-    local t=r.texture
+    local t=r.texture or acquire(r)
     if r.asset~=asset then t:SetTexture(media..asset..".tga"); r.asset=asset end
     if x then
-        if x~=r.x or y~=r.y then t:SetPoint("CENTER",r.owner,"CENTER",x,y); r.x,r.y=x,y end
-        if size~=r.size or height~=r.height then t:SetSize(size,height or size); r.size,r.height=size,height end
+        if x~=r.x or y~=r.y then
+            t:SetPoint("CENTER",self.frame,"CENTER",x,y); r.x,r.y=x,y
+            if A.countBenchmark then A.countBenchmark("SetPoint") end
+        end
+        if size~=r.size or height~=r.height then
+            t:SetSize(size,height or size); r.size,r.height=size,height
+            if A.countBenchmark then A.countBenchmark("SetSize") end
+        end
         if angle~=r.angle then t:SetRotation(angle); r.angle=angle end
     end
     if r.r~=red or r.g~=green or r.b~=blue then
@@ -59,6 +93,8 @@ function Surface:allocate(host)
     self.frame=f
     A.ownedFrames[f]=true
     self.textures={}
+    self.wideTextures={}
+    self.layers={}
     self.nativeMask=f:CreateMaskTexture()
     self.nativeMask:SetAllPoints(f)
     self.cutout=f:CreateMaskTexture()
@@ -66,20 +102,14 @@ function Surface:allocate(host)
     self.cutout:SetAllPoints(f)
     self.lights={}
     for i=1,4 do
-        local r=region(self,-6)
-        r.texture:SetAllPoints(f)
-        self.lights[i]=r
+        self.lights[i]=region(self,-6,true)
     end
-    self.heatPatina=region(self,-5)
-    self.heatPatina.texture:SetAllPoints(f)
-    self.heatHighlight=region(self,-5)
-    self.heatHighlight.texture:SetAllPoints(f)
-    self.wideCount=#self.textures
+    self.heatPatina=region(self,-5,true)
+    self.heatHighlight=region(self,-5,true)
     local function group(n,sub,blend)
         local rows={}
         for i=1,n do
-            local r=region(self,sub,blend)
-            r.owner=f; r.surface=self.map and self or nil; rows[i]=r
+            rows[i]=region(self,sub,false,blend)
         end
         return rows
     end
@@ -105,6 +135,16 @@ local function fitRingMask(self,mask)
     mask:SetSize(self.ringWidth,self.ringHeight)
     mask:SetPoint("CENTER",self.frame,"CENTER",0,self.ringY+.012*self.ringHeight)
 end
+local function sameClip(a,b)
+    if not a or not b then return a==b end
+    if #a.blocks~=#b.blocks then return false end
+    for i,box in ipairs(a.blocks) do
+        local other=b.blocks[i]
+        if box.left~=other.left or box.right~=other.right
+            or box.bottom~=other.bottom or box.top~=other.top then return false end
+    end
+    return true
+end
 function Surface:bind(host,art,arcs,clip)
     local localArcs=clip and clip.open or arcs
     if not host or not art or localArcs==0 then self:hide(); return false end
@@ -112,10 +152,13 @@ function Surface:bind(host,art,arcs,clip)
     local f=self.frame
     local atlas=art:GetAtlas()
     local width,height=art:GetSize()
-    if self.art~=art or self.atlas~=atlas or self.openArcs~=arcs or self.w~=width or self.h~=height then
+    local reparent=f:GetParent()~=host
+    local localClip=self.map and clip and #clip.blocks>0 and clip or nil
+    if reparent or self.art~=art or self.atlas~=atlas or self.openArcs~=arcs or self.localArcs~=localArcs
+        or self.w~=width or self.h~=height or not sameClip(self.clip,localClip) then
         self.drawnState,self.swats=nil,nil
     end
-    if f:GetParent()~=host then f:Hide(); f:SetParent(host) end
+    if reparent then f:Hide(); f:SetParent(host) end
     if self.art~=art then f:ClearAllPoints(); f:SetAllPoints(art); self.art=art end
     if self.atlas~=atlas then self.nativeMask:SetAtlas(atlas,false); self.atlas=atlas end
     if self.map and (width~=self.w or height~=self.h) then
@@ -130,7 +173,7 @@ function Surface:bind(host,art,arcs,clip)
     if f:GetFrameLevel()~=level then f:SetFrameLevel(level) end
     local rotating=self.map and art==MinimapCompassTextureUnderlay
     local needsGuard=self.map and (rotating or arcs~=15)
-    self.clip=clip and #clip.blocks>0 and clip or nil
+    self.clip=localClip
     -- Only the frame-wide light and patina need to lose a complete sector
     -- around a small button. Located particles use its live rectangle.
     local wide=self.map and arcs~=localArcs
@@ -143,9 +186,10 @@ function Surface:bind(host,art,arcs,clip)
         end
         if needsGuard and not self.guard then self.guard=guard() end
         if wide and not self.wideGuard then self.wideGuard=guard() end
-        for i,texture in ipairs(self.textures) do
-            local prev=self.guarded and (i<=self.wideCount and self.wideMasked and self.wideGuard or self.guard)
-            local nextMask=needsGuard and (i<=self.wideCount and wide and self.wideGuard or self.guard)
+        for _,texture in ipairs(self.textures) do
+            local isWide=self.wideTextures[texture]
+            local prev=self.guarded and (isWide and self.wideMasked and self.wideGuard or self.guard)
+            local nextMask=needsGuard and (isWide and wide and self.wideGuard or self.guard)
             if prev~=nextMask then
                 if prev then texture:RemoveMaskTexture(prev) end
                 if nextMask then texture:AddMaskTexture(nextMask) end

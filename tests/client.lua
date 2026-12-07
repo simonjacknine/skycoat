@@ -100,6 +100,7 @@ function Frame:SetParent(p)
     self.parent=p
 end
 function Frame:RegisterEvent(k) self.events[k]=true; return true end
+function Frame:UnregisterEvent(k) self.events[k]=nil end
 function Frame:SetScript(k,v) self.scripts[k]=v end
 function Frame:GetScript(k) return self.scripts[k] end
 function Frame:Hide()
@@ -189,6 +190,11 @@ end
 function C.layout(event)
     C.event(event)
     C.advance(0)
+    for i=1,17 do
+        if not C.runtime.layoutBatch then return end
+        C.advance(0)
+    end
+    error("layout did not settle")
 end
 function C.run(seconds,rate)
     rate=rate or 20
@@ -204,6 +210,7 @@ function C.load()
     toc:close()
     C.event("ADDON_LOADED","Skycoat")
     C.event("PLAYER_LOGIN")
+    C.runtime=A.runtime
     return A
 end
 function C.command(msg) SlashCmdList.SKYCOAT(msg) end

@@ -11,6 +11,8 @@ function A.newOverhang(key)
     return setmetatable({key=key,salt=A.moduleSalts[key],pool={},pass=0},Overhang)
 end
 function Overhang:hide()
+    if self.effectBinding then A.releaseEdgeEffects(self) end
+    if self.snowfallInstance then A.releaseSnowfall(self) end
     if self.active then self:clearBrush() end
     self.drawnState=nil
     if self.frame and self.frame:IsShown() then self.frame:Hide() end
@@ -46,6 +48,8 @@ function Overhang:bind(g)
     local old=self.geom
     local changed=not self.active or not A.sameEdges(old,g)
     if changed then
+        if self.effectBinding then A.releaseEdgeEffects(self) end
+        if self.snowfallInstance then A.releaseSnowfall(self) end
         self:clearBrush()
         self.drawnState=nil
         if not old or old.scale~=g.scale then self.frame:SetScale(g.scale) end
@@ -54,6 +58,7 @@ function Overhang:bind(g)
             self.frame:SetAllPoints(g.anchor)
         end
         self.geom=g
+        self.geometryVersion=(self.geometryVersion or 0)+1
         self.sectionBounds=sectionBounds(g)
         self.rainStations=nil
         self.routes=A.runoffPaths(self.key,g)
@@ -70,8 +75,10 @@ function Overhang:useTargetStandby(g)
     local old=self.geom
     if not self.frame or not old or old.anchor~=g.anchor or old.scale~=g.scale then return end
     if old~=g then
+        if self.effectBinding then A.releaseEdgeEffects(self) end
         self:clearBrush()
         self.geom,self.routes=g,{}
+        self.geometryVersion=(self.geometryVersion or 0)+1
         self.sectionBounds,self.rainStations,self.drawnState=nil,nil,nil
         self.heatStrokes,self.contactStrokes,self.contactGeometry=nil,nil,nil
     end
@@ -158,6 +165,7 @@ local function getSprite(self,family,index,layer,add,owner)
     local r=group[index]
     if r then return r end
     local t=owner:CreateTexture(nil,"ARTWORK",nil,layer)
+    if A.countBenchmark then A.countBenchmark("New textures",1) end
     if owner==self.contactFrame then t:AddMaskTexture(self.contactMask) end
     t:SetBlendMode(add and "ADD" or "BLEND"); t:Hide()
     r={t=t,owner=owner}; group[index]=r
@@ -174,11 +182,16 @@ local function placement(self,seed,i,count)
 end
 local function setQuad(r,x,y,nx,ny,w,h)
     local t=r.t
-    if x~=r.x or y~=r.y then t:SetPoint("CENTER",r.owner,"CENTER",x,y); r.x,r.y=x,y end
+    if x~=r.x or y~=r.y then
+        t:SetPoint("CENTER",r.owner,"CENTER",x,y)
+        if A.countBenchmark then A.countBenchmark("SetPoint",1) end
+        r.x,r.y=x,y
+    end
     if r.nx==nx and r.ny==ny and r.w==w and r.h==h then return end
     local hw,hh=w*.5,h*.5
     local bx,by=abs(ny)*hw+abs(nx)*hh,abs(nx)*hw+abs(ny)*hh
     t:SetSize(2*bx,2*by)
+    if A.countBenchmark then A.countBenchmark("SetSize",1) end
     -- An upward-facing deposit uses the texture's native quad. Resizing it
     -- needs no vertex writes unless the same pooled sprite was rotated before.
     if nx==0 and ny==1 and (not r.nx or r.nx==0 and r.ny==1) then
@@ -249,9 +262,10 @@ Overhang.clearQuad=clearQuad
 
 -- Every path and surface uses this final quad check, including shadows and
 -- diagonally oriented rivulets. Only addon-owned textures are mutated.
-local function quad(self,family,i,layer,asset,x,y,nx,ny,w,height,alpha,red,green,blue,add,flip,owner,flight,seed,u0,u1)
+local function quad(self,family,i,layer,asset,x,y,nx,ny,w,height,alpha,red,green,blue,add,flip,owner,flight,seed,u0,u1,instance)
     alpha=math.floor(min(1,max(0,alpha))*2048+.5)/2048
     if alpha<.007 or w<.25 or height<.15 or not clearQuad(self,x,y,nx,ny,w,height) then return end
+    if instance and not A.admitEffectRegion(instance,i,layer,add) then return end
     local r=getSprite(self,family,i,layer,add,owner or self.frame)
     if flight then
         r.flight,r.flightSeed=flight,seed
@@ -726,37 +740,17 @@ local function rainOutlets(self,s,l,fx,reduced,loop)
     end
 end
 
+-- Expose the same placement and clipping primitives to both snowfall paths.
+Overhang.effectSlots=slots
+Overhang.effectPlacement=placement
+Overhang.effectSprite=sprite
+Overhang.effectQuad=quad
+
 local function precipitation(self,s,l,fx,reduced,loop)
     local g=self.geom
     local n=slots(g,"top",19,12)
-    local snowFace=g.groups.snow and "snow" or "top"
-    local count=slots(g,snowFace,19,12)
     local rainCount=self.effectTier==1 and min(3,n) or n
-    for i=1,max(n,count) do
-        local amount=A.smooth(s.fall*(count+1)-(i-1)*.86)
-        if i<=count and amount>0 then
-            -- In light snow the first active flakes span both halves of
-            -- the ledge, with separate arrival times along the same edge.
-            local station=i%2==1 and (i+1)/2 or math.ceil(count/2)+i/2
-            local u,v,q=placement(self,s.fallSeed or s.seed,station,count)
-            local stagger=(q+.382*i)%1
-            local flight=s.flow*(loop and (1+i%2) or (.57+.41*q))+stagger
-            local phase=reduced and stagger or flight%1
-            local envelope=reduced and .70 or min(1,phase/.17,(1-phase)/.17)
-            local size=3.3+3.3*q+s.fall
-            local drift=reduced and 0 or (.018*s.windX+.007*sin(2*pi*phase+q))*(1-phase)
-            if snowFace=="snow" then
-                local x,y,nx,ny,w,room=A.edgePoint(g,snowFace,u+drift,size)
-                local side=ny==0
-                local extent=min(w,side and A.maxOverhang or room)
-                local rise=(1-phase)*min(12+3*q,side and 12 or room-extent)
-                quad(self,"flakes",i,1,"OverFlake"..v,x+nx*(extent*.5+.08),y+ny*extent*.5+rise,
-                    0,1,extent,extent,fx*amount*envelope*.98,.87,.94,1,nil,nil,nil,math.floor(flight),s.fallSeed or s.seed)
-            else
-                sprite(self,"flakes",i,1,"OverFlake"..v,"top",u+drift,size,size,(1-phase)*(12+3*q),
-                    fx*amount*envelope*.98,.87,.94,1,nil,math.floor(flight),s.fallSeed or s.seed)
-            end
-        end
+    for i=1,rainCount do
         local fresh=A.smooth(s.rain*(rainCount+1)-(i-1)*.90)
         if i<=rainCount and fresh>0 then
             local u,_,q=placement(self,s.rainSeed or s.seed,i,rainCount)
@@ -847,11 +841,19 @@ function Overhang:draw(s,l,db,clock,loop,visibilityChecked)
     A.drawRunoff(self,s,l,fx,db.reduced,loop,quad)
     sandstorm(self,s,fx,db.reduced)
     if A.drawSandWind then A.drawSandWind(self,s,fx,db.reduced,quad) end
+    if self.key=="tracker" then
+        A.drawTrackerSnowfall(self,s,db,fx,loop,clock)
+    elseif s.fall>0 then
+        A.renderEdgeSnowfall(self,s,fx,db.reduced,loop)
+    end
     precipitation(self,s,l,fx,db.reduced,loop); sky(self,s,l,fx,db.reduced,loop,clock,db.blitz)
     if self.brushUntil then self:drawBrush(clock,fx,quad) end
-    for _,group in pairs(self.pool) do
-        for _,r in pairs(group) do
-            if r.shown and r.pass~=self.pass then r.t:Hide(); r.shown=false end
+    if A.hasRegisteredEdgeEffects then A.publishEdgeEffects(self,s,db,clock,loop,GetTime()) end
+    for family,group in pairs(self.pool) do
+        if (family~="flakes" or not self.snowfallInstance) and not (self.effectFamilies and self.effectFamilies[family]) then
+            for _,r in pairs(group) do
+                if r.shown and r.pass~=self.pass then r.t:Hide(); r.shown=false end
+            end
         end
     end
     if not self.frame:IsShown() then self.frame:Show() end

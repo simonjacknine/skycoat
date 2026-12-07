@@ -372,9 +372,17 @@ local function inspectNextBar()
     return g, true, border, occupied
 end
 
-A.registerUIAdapter("Next!", function(key)
+local function inspectNext(key)
     if key ~= "next" and key ~= "nextbar" then return end
     if not (QuestTargetsFrame or QuestTargetsMaster or QuestTargetsTargetPicker) then return end
     if key == "nextbar" then return inspectNextBar() end
     return inspectNextWindow()
-end)
+end
+
+A.registerUIAdapter({
+    id = "Next!",
+    addons = {"QuestTargets"},
+    keys = {"next", "nextbar"},
+    inspect = inspectNext,
+    detect = function() return QuestTargetsFrame or QuestTargetsMaster or QuestTargetsTargetPicker end,
+})

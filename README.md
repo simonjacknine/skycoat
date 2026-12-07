@@ -4,6 +4,8 @@ Skycoat adds daylight, rain, snow, and sand to UI frames in WoW Forever. Extract
 
 ## Development
 
+Use `/skycoat benchmark` to measure a scene in WoW Forever. See the [effect architecture and benchmark guide](docs/effect-architecture.md) for the comparison procedure.
+
 The Lua modules and TGA textures live in `Skycoat/`. The offline tests load the addon from its TOC file and run with Python and Lupa.
 
 ```sh

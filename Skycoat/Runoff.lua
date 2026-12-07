@@ -456,6 +456,16 @@ local function advanceCorner(c,s,step,seconds,round)
     return c.bank+c.loose+c.footSnow+c.feed+c.headIce+c.pool+c.glaze+c.outlet+c.icicle+c.tipWater+c.spill+c.drop+#c.packets+steam+c.poolSediment,steam
 end
 
+-- Only an exactly empty, motionless corner may skip the solver. Check the
+-- model's own inventory each outer step: restores, brushing and optional
+-- layouts can change a corner independently of the current weather.
+local function hasRouteWork(c)
+    return c.bank~=0 or c.loose~=0 or c.feed~=0 or c.headIce~=0 or c.footSnow~=0
+        or c.pool~=0 or c.glaze~=0 or c.outlet~=0 or c.icicle~=0 or c.tipWater~=0
+        or c.spill~=0 or c.drop~=0 or c.dropP<1 or #c.packets>0 or c.poolSediment~=0
+        or c.drift~=0 or c.furrow or c.ripples or c.headSteam or c.footSteam or c.tipSteam
+end
+
 function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime)
     if dt<=0 then return end
     s.steam=s.siteSteam or 0
@@ -468,6 +478,7 @@ function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime)
     -- minute at the reported conditions bounds both work and transient mass.
     local span=min(dt,60)
     local n=min(16,math.ceil(span/.3))
+    if A.countBenchmark then A.countBenchmark("Runoff substeps",n) end
     local d=span/n
     local freeze=max(0,(cold-.34)/.66)
     local warmth=max(0,(.58-cold)/.58)
@@ -499,24 +510,29 @@ function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime)
         poolDry=exp((-d*(.008+.040*sun)*warmth*rainShield-d*.032*dryingHeat*rainShield)*dryness),
         filmDry=exp((-d*(.027+.066*sun)*warmth-d*.046*dryingHeat)*dryness),
         drain=1-exp(-1.6*d)}
-    local peak,drift
-    for i=1,n do
-        local total=0
-        peak,drift=0,0
-        for _,key in ipairs(known) do
-            local times=A.runoffTimes[key]
-            for id,c in ipairs(net[key] or startPair(s,key)) do
+    local forced=s.fall>0 or s.rain>0 or condense>0 or step.rime>0
+        or step.flyingGrains>0 or step.groundGrains>0
+    local total,peak,drift,solved=0,0,0,0
+    -- Routes exchange no material with one another. Keep the original inner
+    -- step size and ordering within each corner, selecting active routes once.
+    for _,key in ipairs(known) do
+        local times=A.runoffTimes[key]
+        for id,c in ipairs(net[key] or startPair(s,key)) do
+            if forced or hasRouteWork(c) then
                 local round=c.round
                 if times and times.uiShape then round=times.uiShape=="round" end
                 local seconds=times and times[id] or (round and 5.3 or 3.1)
-                local active,steam=advanceCorner(c,s,step,seconds,round)
+                local active,steam
+                for i=1,n do active,steam=advanceCorner(c,s,step,seconds,round) end
                 total=total+active
                 peak=max(peak,steam)
                 drift=max(drift,c.drift)
+                solved=solved+n
             end
         end
-        s.runoffActive=total
     end
+    if A.countBenchmark then A.countBenchmark("Runoff corner steps",solved) end
+    s.runoffActive=total
     s.steam=max(s.steam,peak)
     s.drift=drift
 end
