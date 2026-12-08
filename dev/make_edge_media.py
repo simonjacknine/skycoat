@@ -23,27 +23,48 @@ def rgba(name,rgb,alpha,w,h):
 for v in range(1,4):
     rng=np.random.default_rng(815+v*331)
     x,y=grid(512,128)
-    profile=np.zeros(x.shape)
-    centers=([.16,.33,.52,.79],[.14,.36,.66,.82],[.14,.43,.70,.87])[v-1]
-    for j,c in enumerate(centers):
-        spread=rng.uniform(.09,.17)
-        summit=np.exp(-np.power(np.abs((x-c)/spread),rng.uniform(1.7,2.7)))
-        profile=np.maximum(profile,rng.uniform(.34,.77)*summit)
-    noise=(.029*np.sin(x*46+v)+.016*np.sin(x*121-v)+.014*np.cos(x*238))*np.minimum(1,profile*6)
-    top=.955-profile-noise
-    foot=.955+.015*np.sin(32*x+v)
-    fill=smooth((y-top)*75)*smooth((foot-y)*82)*smooth((x-.017)*24)*smooth((.984-x)*24)
-    seams=(.42,.68) if v!=2 else (.27,.56,.77)
-    ribs=np.zeros_like(x)
-    for k,c in enumerate(seams):
-        line=c+.016*np.sin(4*y+k)
-        ribs=np.maximum(ribs,np.exp(-((x-line)/(.018+.013*(1-y)))**2))
-    sky=smooth((foot-y)/np.maximum(.001,foot-top))
-    grains=rng.normal(0,5.1,x.shape)
-    rgb=np.stack((121+119*sky,158+90*sky,185+69*sky),axis=-1)
-    rgb+=(grains+8*np.exp(-((y-top-.014)/.016)**2))[...,None]
-    rgba("OverBank"+str(v),rgb,fill*(1-ribs),128,32)
-    rgba("OverBridge"+str(v),np.minimum(255,rgb+5),fill*ribs,128,32)
+    # Wind-packed snow has broad, overlapping lobes. Use correlated relief
+    # at three scales so soft blue hollows survive downsampling to HUD size.
+    def relief(cols,rows):
+        field=Image.fromarray(rng.normal(size=(rows,cols)).astype("float32"))
+        return np.asarray(field.resize((512,128),Image.Resampling.BICUBIC))
+
+    lobes=Image.fromarray(rng.uniform(.25,.55,(1,8)).astype("float32"))
+    ridge=np.asarray(lobes.resize((512,1),Image.Resampling.BICUBIC))[0].copy()
+    ridge+=.15*np.exp(-((x[0]-(.23+.14*v))/.23)**2)
+    feather=smooth(x/.15)*smooth((1-x)/.18)
+    hills=relief(14,5)
+    grains=relief(85,26)
+    top=.955-feather*(ridge+.045*hills[25]+.018*grains[24])
+    foot=.964+.016*hills[-12]
+    fill=smooth((y-top)*55)*smooth((foot-y)*62)*smooth(x*48)*smooth((1-x)*48)
+    depth=np.clip((y-top)/np.maximum(.025,foot-top),0,1)
+    shade=.73*smooth((depth+.16*hills+.065*grains-.10)/.92)
+    rgb=np.stack((241-107*shade,245-97*shade,254-64*shade),axis=-1)
+    rgb+=(5.2*hills+8.8*grains+4.5*(grains-np.roll(grains,3,axis=0))+rng.normal(0,3.8,x.shape))[...,None]
+    # The companion texture fills shallow seams as the powder consolidates.
+    seam=.50*np.exp(-((x-(.32+.09*v+.025*hills))/.068)**2)
+    rgba("OverBank"+str(v),rgb,fill*(1-seam),128,32)
+    rgba("OverBridge"+str(v),np.minimum(255,rgb+3),fill*seam,128,32)
+
+    # Front of the same cap: scattered loose grains and an uneven shadow
+    # beneath several rounded lobes, all following the upper bank's seed.
+    reach=feather*(.23+.40*smooth((ridge-.22)*3)+.09*hills[43])
+    for center,spread in zip(rng.uniform(.14,.86,3),rng.uniform(.035,.09,3)):
+        reach+=.25*np.exp(-((x[0]-center)/spread)**2)
+    reach=np.clip(reach+.026*grains,.03,.92)
+    edge=reach-y
+    fringe=smooth((y+.025*hills+.016*grains)/.22)
+    body=smooth(edge*32)*smooth(x*18)*smooth((1-x)*18)*fringe
+    roundness=smooth(edge*7+.06*hills)
+    shade=smooth(y/(reach+.03))*(1-.45*roundness)
+    join=smooth(y/.34)
+    lip=np.stack((177+51*join-82*shade,189+45*join-72*shade,211+37*join-49*shade),axis=-1)
+    lip+=(6*hills+7*grains)[...,None]
+    shadow=.28*smooth((edge+.095)*14)*(1-body)*feather*fringe
+    opacity=body+shadow
+    rgb=(lip*body[...,None]+np.array([49,59,80])*shadow[...,None])/np.maximum(.001,opacity[...,None])
+    rgba("SnowLip"+str(v),rgb,opacity,128,32)
 
     # Snow crystals grow from a contact point. Branch tips thin outwards and
     # alternate between blue shadow and silver so a crystal reads at icon scale.

@@ -47,7 +47,7 @@ A.approach=approach
 
 function A.newState(seed)
     local s={seed=seed, episode=0, sites={}, kind=false, flow=0, melt=0, wind=0, windX=0, mist=0,
-        rain=0, fall=0, blow=0, charge=0, dew=0, cold=0, ice=0, glow=0, steam=0,
+        rain=0, fall=0, blow=0, charge=0, dew=0, cold=0, snowPack=0, ice=0, glow=0, steam=0,
         condensation=0, sandImpact=0, sandGust=0, sandTravel=0, drift=0}
     for _,name in ipairs(materials) do
         s[name]=0
@@ -331,6 +331,15 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
         coldAir=freezing>0
         if modeled then s.cold=freezing end
     end
+    -- Integrate the age of an existing frozen cover in simulation seconds.
+    -- Rain alone, dry cold and a paused simulation cannot age a fresh bank.
+    if s.snow>.035 and freezing>0 then
+        s.snowPack=min(1,s.snowPack+dt*freezing/60)
+    elseif s.snow<=.001 then
+        s.snowPack=0
+    elseif warmth>0 then
+        s.snowPack=max(0,s.snowPack-dt*warmth/18)
+    end
     local filmTarget,shield=humidEdge(s,thermalOverride,modeled,ambient)
     local filmDrying=.055+.055*heat
     s.condensation=condenseFilm(s.condensation,filmTarget,filmDrying,dt)
@@ -511,7 +520,7 @@ end
 
 local savedNumbers={"age","wind","windX","mist","rain","fall","blow","melt","dew","charge","flow","cold","surfaceC","climateMemory",
     "rainSeed","fallSeed","blowSeed","mistSeed"}
-local ambientFractions={"condensation","condenseRate","humidShield","groundSand","sandImpact"}
+local ambientFractions={"snowPack","condensation","condenseRate","humidShield","groundSand","sandImpact"}
 function A.saveState(s)
     local data={seed=s.seed,episode=s.episode,kind=s.kind,sandTravel=s.sandTravel,sites={}}
     for _,key in ipairs(savedNumbers) do data[key]=s[key] end

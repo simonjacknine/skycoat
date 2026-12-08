@@ -76,6 +76,8 @@ def module_info(p,key):
     data={}
     if key in ("player","target"):
         data.update(art=local(a),native_size=(values.nativeWidth,values.nativeHeight))
+        if values.nameBox is not None:
+            data["name_box"]=local(rect(values.nameBox))
         if key=='target' and (values.atlas or '').lower()=='ui-hud-unitframe-target-rare-portraiton':
             data['frame_art']='target-rare'
     if key=="tracker":data.update(header=local(a),quests=[("Wölfe an der Grenze","3/8 Zähes Wolfsfleisch")])

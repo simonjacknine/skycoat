@@ -133,11 +133,18 @@ local function readClimate(now,canContinue)
     local thermal,place,source,ambient,pending=A.readZoneClimate(canContinue)
     local l=R.live
     if not pending then
-        if thermal~=l.thermal or ambient~=l.ambient then
-            advanceReal(now)
-            flushLiveRemainder(now)
-        end
-        l.thermal,l.place,l.climateSource,l.ambient=thermal,place,source,ambient
+        l.zoneThermal,l.zoneAmbient=thermal,ambient
+        l.place,l.climateSource=place,source
+    end
+    thermal,ambient=l.zoneThermal,l.zoneAmbient
+    if l.indoors then
+        thermal=math.max(20,thermal or 0)
+        ambient=nil
+    end
+    if thermal~=l.thermal or ambient~=l.ambient then
+        advanceReal(now)
+        flushLiveRemainder(now)
+        l.thermal,l.ambient=thermal,ambient
     end
     R.climatePending=pending
 end
@@ -146,6 +153,9 @@ local function readLive(now,canContinue)
     local l=R.live
     local minute,day=A.readTime()
     local kind,level,id,raw=A.readWeather(db.calibration)
+    l.clientKind,l.clientLevel=kind,level
+    l.indoors=A.readIndoors(l.indoors)
+    if l.indoors then kind,level="indoors",nil end
     if kind~=l.kind or level~=l.level or minute~=l.minute or day~=l.day then flushLiveRemainder(now) end
     l.minute,l.day=minute,day
     l.kind,l.level,l.id,l.raw=kind,level,id,raw
@@ -1160,7 +1170,7 @@ local function timeArgument(w)
     if h and h<24 and m<60 then return h*60+m end
 end
 local function timeText(m) return m and ("%02d:%02d"):format(math.floor(m/60)%24,math.floor(m)%60) or "Time unknown" end
-local function hasLevel(k) return k~="clear" and k~="unknown" end
+local function hasLevel(k) return k~="clear" and k~="unknown" and k~="indoors" end
 local function label(k,n) return A.weatherNames[k]..(n and " · "..A.levelNames[n] or "") end
 local function airText(thermal,place)
     local air=type(thermal)=="number" and ("%+d °C"):format(thermal) or (airNames[thermal] or "automatic")
@@ -1180,7 +1190,7 @@ local function describeClimate()
     if l.thermal==nil then
         say("Player zone · "..(l.place or "Unknown location").." · Climate profile unavailable")
     else
-        say("Player zone · "..airText(l.thermal,l.place).." · Zone climate (model)"..
+        say("Player zone · "..airText(l.thermal,l.place)..(l.indoors and " · Indoor climate (model)" or " · Zone climate (model)")..
             (l.climateSource=="parent" and " · inherited from parent zone" or "")..ambientText(l.ambient)
             ..metalText(R.mode=="live" and R.real.surfaceC))
     end
@@ -1210,7 +1220,7 @@ end
 local function currentSelection()
     if R.mode=="live" then
         local l=R.live
-        return l.minute or (l.day==false and 1380 or 780),l.kind,l.level,1,l.day,l.thermal,l.place,l.ambient
+        return l.minute or (l.day==false and 1380 or 780),l.indoors and "clear" or l.kind,l.level,1,l.day,l.thermal,l.place,l.ambient
     elseif R.mode=="test" then
         local t=R.manual
         return t.minute,t.kind,t.level,1,t.day,t.thermal,t.place,t.zoneAmbient,t.humidityOverride
@@ -1240,10 +1250,10 @@ local function signal()
 end
 local function measurements()
     local l=R.live
-    local ref=db.calibration[l.kind] or {}
-    say("Client · "..label(l.kind,l.level).." · Type "..tostring(l.id or "–").." · Raw intensity "..tostring(l.raw or "–"))
-    if hasLevel(l.kind) then
-        say(("Measured references for %s · Light %s · Moderate %s · Heavy %s"):format(A.weatherNames[l.kind],
+    local ref=db.calibration[l.clientKind] or {}
+    say("Client · "..label(l.clientKind,l.clientLevel).." · Type "..tostring(l.id or "–").." · Raw intensity "..tostring(l.raw or "–"))
+    if hasLevel(l.clientKind) then
+        say(("Measured references for %s · Light %s · Moderate %s · Heavy %s"):format(A.weatherNames[l.clientKind],
             tostring(ref[1] or "–"),tostring(ref[2] or "–"),tostring(ref[3] or "–")))
         if not (ref[1] and ref[2] and ref[3]) then say("Light is used until all three references are measured.") end
     end
@@ -1418,7 +1428,7 @@ local function command(input)
         readLive(GetTime())
         if arg then
             if R.mode~="live" then say("Switch to /skycoat live before capturing a weather reference."); return end
-            if not A.measure(db.calibration,R.live.kind,levels[arg],R.live.raw) then
+            if not A.measure(db.calibration,R.live.clientKind,levels[arg],R.live.raw) then
                 say("Could not save the measurement. Raw intensity must be readable and references must be strictly ordered."); return
             end
             readLive(GetTime()); refresh()

@@ -25,7 +25,8 @@ end
 -- from the shipped TGA alpha, retain the gaps above dunes, below hanging
 -- pieces and between grains. The top row starts at the outward vertex.
 local coverage={
-    OverBank1="0000001c5f7fffff", OverBank2="0002036fffffffff", OverBank3="000003efffffffff",
+    SnowLip1="ffffff7f7f7f4e02", SnowLip2="fffffffffe5e0e0c", SnowLip3="ffffffff7e0e0404",
+    OverBank1="000012367fffffff", OverBank2="0000043e7effffff", OverBank3="0000007c7effffff",
     OverBead="00187effffff7e3c", OverDrop="3c7cfefe7c383818", OverGrain="000000887bffffff",
     OverFlake1="003c7e7e7e7e3c00", OverFlake2="083c7e3e7c7e3e10", OverFlake3="181a7e7e7e7e5818",
     FlowDrift1="40f0f0f0787c7eff", FlowDrift2="000070f0fe7e7fff", FlowDrift3="00383878fcfeffff",
@@ -307,8 +308,8 @@ function Overhang:clearBrush()
     end
 end
 
-local material={bank="snow",silt="dust",water="wet",condensate="condensation",rimCondensate="condensation",
-    cornice="bank",toe="footSnow",sandDrift="drift",sandCrest="drift",sandToe="drift",sandSlide="drift",
+local material={snowFront="snow",rimSnowFront="snow",dustFront="dust",waterFront="wet",bank="snow",rimSnow="snow",silt="dust",water="wet",condensate="condensation",rimCondensate="condensation",
+    cornice="bank",toe="footSnow",frozenLipSnow="footSnow",frozenLipFront="footSnow",sandDrift="drift",sandCrest="drift",sandToe="drift",sandSlide="drift",
     sandWet="drift",sandDryRim="drift",sandWash="packetWater",sandWashPool="pool",
     feed="feed",feedIce="feed",basin="pool",glaze="pool",
     sliding="packetSnow",snowTrail="packetSnow",rill="packetWater",runnel="packetWater",lipWater="outlet",icicleTip="tipWater",overflow="drop"}
@@ -336,7 +337,7 @@ local function alreadyMoved(count,name,id,serial,patch)
         if names[i]==name and ids[i]==id and serials[i]==serial and (not patch or patches[i]==patch) then return true end
     end
 end
-local families={"bank","silt","water","condensate","rimCondensate","cornice","toe","sandWet","sandDryRim","sandFurrowWet","sandFurrowRim","sandDrift","sandCrest","sandFurrowBase","sandFurrowCrest","sandToe","sandSlide","sandBerm","feed","feedIce","basin","glaze","sandWash","sandWashPool",
+local families={"snowFront","rimSnowFront","dustFront","waterFront","bank","rimSnow","silt","water","condensate","rimCondensate","cornice","toe","frozenLipSnow","frozenLipFront","sandWet","sandDryRim","sandFurrowWet","sandFurrowRim","sandDrift","sandCrest","sandFurrowBase","sandFurrowCrest","sandToe","sandSlide","sandBerm","feed","feedIce","basin","glaze","sandWash","sandWashPool",
     "sliding","snowTrail","runnel","rill","lipWater","icicleTip","overflow","flakes","incoming","drips","rainOutlets","sand","sandStrike","sandBounce",
     "sandRibbon","sandCurl","sandHop","sandEddy"}
 local brushGeometry=A.newEdgeScratch()
@@ -365,7 +366,7 @@ function Overhang:brush(s,surface,x0,y0,x1,y1,force,reduced,clock,check,tick)
                 local current=r and (instance and r.effectPass==instance.pass or not instance and r.pass==self.pass)
                 local contact=current and r.shown and r.owner:IsShown()
                     and hitPaint(r,x0,y0,x1,y1)
-                if contact and self:clearQuad(r.x,r.y,r.nx,r.ny,r.w,r.h) then
+                if contact and self:clearQuad(r.x,r.y,r.nx,r.ny,r.w,r.h,r.owner==self.coatingFrame) then
                     if not checked then
                         -- A button, label or neighbouring bar can appear before
                         -- the next geometry bind. Only rescan on painted ink.

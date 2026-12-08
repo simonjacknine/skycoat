@@ -458,16 +458,18 @@ local function advanceCorner(c,s,step,seconds,round)
     footVapor=footVapor+(oldOutlet-c.outlet)*step.visible
     if c.dropP<1 then
         c.dropP=min(1,c.dropP+dt/(.43+.23*grain))
-        if c.dropP>=1 then c.drop,c.tipOrigin,c.iceDrop=0,nil,nil end
+        if c.dropP>=1 then c.drop,c.tipOrigin,c.iceDrop,c.dropPack=0,nil,nil,nil end
     end
     if c.drop==0 then
         if c.icicle>=c.fractureMass then
             c.drop,c.icicle=c.icicle,0
             c.iceDrop,c.solidDrop,c.dropP=true,true,0
+            c.dropPack=s.snowPack
         elseif c.tipWater>.0035+.001*c.grain or c.icicle==0 and c.tipWater>.00008 then
             c.drop=c.tipWater*(c.icicle>0 and .75 or 1)
             c.tipWater=c.tipWater-c.drop
             c.tipOrigin,c.solidDrop,c.dropP=c.icicle,false,0
+            c.dropPack=s.snowPack
         elseif c.spill>.085 then
             c.drop=min(.21,c.spill); c.spill=c.spill-c.drop; c.solidDrop=true; c.dropP=0
         elseif c.outlet>.075+.025*grain then
@@ -570,9 +572,9 @@ function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime)
     s.drift=drift
 end
 
-local scalars={"bank","loose","feed","headIce","footSnow","pool","glaze","outlet","spill","drop","dropP",
+local scalars={"bank","loose","feed","headIce","footSnow","pool","glaze","outlet","spill","drop","dropP","dropPack",
     "bankSeed","poolSeed","serial","headSteam","footSteam","drift","driftSeed","sandToe","slipMass","slipP","slipScar","slipLoad","poolSediment","icicle","tipWater","tipSteam","tipOrigin"}
-local fractions={tipSteam=true,dropP=true,headSteam=true,footSteam=true,drift=true,sandToe=true,slipMass=true,slipP=true,slipScar=true,slipLoad=true}
+local fractions={dropPack=true,tipSteam=true,dropP=true,headSteam=true,footSteam=true,drift=true,sandToe=true,slipMass=true,slipP=true,slipScar=true,slipLoad=true}
 local identifiers={serial=true,bankSeed=true,poolSeed=true,driftSeed=true}
 local parcelFields={"p","snow","water","ice","serial","shape","steam","sediment"}
 function A.saveRunoff(s)

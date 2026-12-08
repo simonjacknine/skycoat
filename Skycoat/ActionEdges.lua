@@ -91,7 +91,7 @@ local function sameRect(a,b,tolerance)
         and abs(a.bottom-b.bottom)<=tolerance and abs(a.top-b.top)<=tolerance
 end
 local function block(g,rect,work)
-    if not near(g.rim,rect,44) then return end
+    if not near(g.rim,rect,A.iceFallDepth+4) then return end
     if contains(rect,g.rim) then g.covered=true end
     for _,other in ipairs(g.blocks) do
         if contains(other,rect) then return end

@@ -130,7 +130,7 @@ local function block(geom,obj,pad)
     local w,h=anchorSize(geom)
     if not (A.finite(w) and A.finite(h)) then geom.unsafe=true; return end
     -- Far-away known HUD modules need no per-sprite collision checks.
-    if geom.disks and not geom.portraitRim or b.left<w*.5+44 and b.right>-w*.5-44 and b.bottom<h*.5+44 and b.top>-h*.5-44 then
+    if geom.disks and not geom.portraitRim or b.left<w*.5+44 and b.right>-w*.5-44 and b.bottom<h*.5+44 and b.top>-h*.5-A.iceFallDepth-4 then
         geom.blocks[#geom.blocks+1]=b
     end
 end
@@ -455,7 +455,7 @@ end
 
 -- Sample a position by length, keeping the complete sprite inside the segment's
 -- ends. The normal points into the free space. Tangency keeps the map disk clear.
-function A.edgePoint(g,face,position,width,slide)
+function A.edgePoint(g,face,position,width,slide,seam)
     local group=g.groups[face]
     local seg=group and group[1]
     if not seg then return end
@@ -484,7 +484,11 @@ function A.edgePoint(g,face,position,width,slide)
     if slide then at=max(0,min(len,at+slide)) elseif at>len then at=len end
     if width>len*.95 then width=len*.95 end
     local invLen=seg.invLen or 1/len
-    local along=width*.5+(len-width)*(at*invLen)
+    -- A seated sprite can straddle the decorative seam by a subpixel.
+    -- Its actual vertices still pass the full protected-content check.
+    local inset=width*.5
+    if seam then inset=max(0,inset-seam) end
+    local along=inset+(len-2*inset)*(at*invLen)
     if seg.r then
         local a=seg.a+(seg.angleRate or (seg.b-seg.a)*invLen)*along
         local nx,ny=math.cos(a),math.sin(a)
@@ -505,7 +509,7 @@ end
 
 -- Separating axes for an oriented sprite against every protected rectangle.
 -- Testing the full quad also protects antialiased edge pixels and highlights.
-function A.edgeClear(g,cx,cy,nx,ny,hw,hh)
+function A.edgeClear(g,cx,cy,nx,ny,hw,hh,maskedRim)
     local blocks,disks=g.blocks,g.disks
     if disks then
         for i=1,#disks do
@@ -514,6 +518,9 @@ function A.edgeClear(g,cx,cy,nx,ny,hw,hh)
             local x,y=cx-d.x,cy-d.y
             local u=abs(x*ny-y*nx)-hw
             local radius=abs(d.r)
+            -- The native 60-unit player portrait sits BEHIND the gilt. Only
+            -- its atlas-masked foreground can use these two units of metal.
+            if maskedRim and g.portraitRim and i==1 then radius=radius-2 end
             if u<radius then
                 local v=abs(x*nx+y*ny)-hh
                 if v<radius then

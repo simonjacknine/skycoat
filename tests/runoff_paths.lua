@@ -154,7 +154,7 @@ for _,key in ipairs({"player","target"}) do
     for i=0,160 do
         local x,y,nx=sample(plate,i/160)
         if abs(y)<5 then
-            assert(close(x*plate.side,95,1) and nx*plate.side>.99,"the plate must follow the backed side")
+            assert(close(x*plate.side,96.25,.25) and nx*plate.side>.99,"the plate must follow the backed side")
             sideSeen=true
         end
     end

@@ -113,6 +113,19 @@ local function measurePendant(r,g)
     if low>=.14 then
         r.pendantX,r.pendantY,r.pendantScale=x,y,low
         r.pendantNX,r.pendantNY,r.pendantRoom=nx,ny,room
+        -- Survey the entire falling column once. Gapped third-party rails
+        -- retain their bounded sector, even when the space below looks free.
+        local short=21.4*low
+        local far=(g.uiShape=="round" or g.uiShape=="segments") and short or A.iceFallDepth*low
+        if not A.edgeClear(g,x,y-far*.5,0,-1,4*low,far*.5) then
+            local near=short
+            for i=1,9 do
+                local mid=(near+far)*.5
+                if A.edgeClear(g,x,y-mid*.5,0,-1,4*low,mid*.5) then near=mid else far=mid end
+            end
+            far=near
+        end
+        r.pendantDepth=far
     end
 end
 
@@ -365,6 +378,11 @@ local function basin(self,put,route,c,p,head,fx,showRipples)
     if amount<.004 then return end
     local variant=1+math.floor(A.unit(head and c.site or c.poolSeed,613)*2)
     local width,height=poolSize(self,route,head,amount)
+    if not head and c.glaze>0 then
+        -- Frozen water lies against the lower metal. Keep the hanging
+        -- crystal distinct from the flattened pool even at immersive density.
+        height=height*(1-.68*(self.snowPack or 0)*ice/amount)
+    end
     if height==0 then return end
     local cover=fx*min(.98,.11+1.23*sqrt(amount))
     -- The ice line advances out from the cold metal into the original water
@@ -378,6 +396,12 @@ local function basin(self,put,route,c,p,head,fx,showRipples)
         width,height,0,lower,.90,.97,1)
     local front=onEdge(self,put,route,p,head and "feedIce" or "glaze",route.id,0,assets[stage+2],
         width,height,0,upper,.90,.97,1)
+    if not head and ice>0 and self.snowPack>0 and c.footSnow>.005 then
+        local snow=min(1,c.footSnow*3)*self.snowPack
+        local cap=onEdge(self,put,route,p,"frozenLipSnow",route.id,0,"OverBank"..variant,
+            width*.88,height*(1+.35*snow),0,cover*snow*ice/amount,.94,.96,1)
+        if cap then self:frontDeposit("frozenLipFront",route.id,cap,"SnowLip"..variant,1.2+4*snow,cap.w,cap.alpha) end
+    end
     if not head and c.poolSediment>0 and liquid>.003 then
         local pigment=min(1,3*c.poolSediment/amount)
         onEdge(self,put,route,p,"sandWashPool",route.id,1,"SandWashPool"..variant,
@@ -773,12 +797,15 @@ end
 local function pendantLength(mass)
     return 17.4*(mass/.27)^.42
 end
-local function hangingIce(self,put,r,c,fx)
+local function iceSize(r,mass,pack)
+    local length=pendantLength(mass)
+    return min(r.pendantDepth*.82,length*r.pendantScale*(1+.83*pack)),(1.3+.38*length)*r.pendantScale
+end
+local function hangingIce(self,put,r,c,fx,pack)
     local scale=r.pendantScale
     if not scale or c.icicle+c.tipWater+c.outlet==0 then return end
     local x,y,nx,ny,room=r.pendantX,r.pendantY,r.pendantNX,r.pendantNY,r.pendantRoom
-    local h=scale*pendantLength(c.icicle)
-    local w=1.3*scale+.38*h
+    local h,w=iceSize(r,c.icicle,pack)
     if c.outlet>.0001 and h<3 then
         local size=min(1,sqrt(c.outlet/.082))
         local bw,bh=scale*(2+5.1*size),scale*(1.9+5.3*size)
@@ -786,11 +813,11 @@ local function hangingIce(self,put,r,c,fx)
             fx*min(1,2.1*size),.92,.98,1)
         if wet then wet.routeID,wet.brushNX,wet.brushNY=r.id,nx,ny end
     end
-    local tip=y-.905*h
+    local tip=y-.965*h
     local body
     if c.icicle>0 then
         local v=1+math.floor(A.unit(c.site,311)*2)
-        body=put(self,"icicle",r.id,1,"Icicle"..v,x,y-.44*h,0,-1,w,h,
+        body=put(self,"icicle",r.id,1,"Icicle"..v,x,y-.50*h,0,-1,w,h,
             fx*min(.99,12*sqrt(c.icicle)),.90,.97,1)
         if not body then return end
         body.routeID=r.id
@@ -814,11 +841,12 @@ local function outlet(self,put,r,c,fx)
     if c.drop<=0 or c.dropP>=1 then return end
     if c.iceDrop then
         if not r.pendantScale then return end
-        local h=pendantLength(c.drop)*r.pendantScale
-        local w=1.3*r.pendantScale+.38*h
+        local pack=c.dropPack or 0
+        local h,w=iceSize(r,c.drop,pack)
         local p=c.dropP
-        local travel=21.4*r.pendantScale-h
-        local y=r.pendantY-h*.44-travel*p*p
+        local short=21.4*r.pendantScale
+        local travel=short+(r.pendantDepth-short)*pack-h
+        local y=r.pendantY-h*.50-travel*p*p
         local variant=1+math.floor(A.unit(c.site,311)*2)
         put(self,"fallingIce",r.id,1,"Icicle"..variant,r.pendantX,y,0,-1,w,h,
             fx*.99*min(1,(1-p)/.30),.90,.97,1)
@@ -828,11 +856,13 @@ local function outlet(self,put,r,c,fx)
         local scale=r.pendantScale
         if not scale then return end
         local x,y,nx,ny=r.pendantX,r.pendantY,r.pendantNX,r.pendantNY
-        local source=.905*pendantLength(c.tipOrigin)*scale
+        local source=.965*iceSize(r,c.tipOrigin,c.dropPack or 0)
         local m=min(1,sqrt(c.drop/.008))
         local w,h=scale*(1.6+2*m),scale*(2.1+2.6*m)
         local p=c.dropP
-        local travel=min(11.5*scale,21.4*scale-h-source)
+        local short=21.4*scale
+        local depth=short+(r.pendantDepth-short)*(c.dropPack or 0)
+        local travel=max(0,min(11.5*scale,depth-h-source))
         local drop=put(self,"overflow",r.id,2,"OverDrop",x,y-source-h*.5-travel*p*(.22+.78*p),0,-1,w,h,
             fx*min(1,1.7*m)*min(1,(1-p)/.2),.92,.98,1)
         if drop then drop.brushNX,drop.brushNY=nx,ny end
@@ -869,7 +899,7 @@ function A.drawRunoff(self,s,l,fx,reduced,loop,put)
                 else parcel(self,put,route,b,slot,progress,fx) end
             end
         end
-        hangingIce(self,put,route,c,fx)
+        hangingIce(self,put,route,c,fx,s.snowPack or 0)
         if not reduced and not loop then outlet(self,put,route,c,fx) end
     end
 end

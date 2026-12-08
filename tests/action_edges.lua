@@ -172,7 +172,7 @@ local function projected(family,sign)
     local line=edge.geom.groups[sign==1 and "top" or "bottom"][1].y1
     for _,r in pairs(edge.pool[family] or {}) do
         if r.shown then
-            assert((r.y-line)*sign-r.h/2>=-.00001)
+            assert((r.y-line)*sign-r.h/2>=-A.edgeSeam-.00001)
             assert(A.edgeClear(edge.geom,r.x,r.y,r.nx,r.ny,r.w/2,r.h/2))
             count=count+1
         end
