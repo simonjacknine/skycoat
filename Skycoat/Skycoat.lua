@@ -1,7 +1,7 @@
 local addonName, A = ...
 local driver=CreateFrame("Frame")
 local R={mode="live", live={}, manual={minute=1170,kind="rain",level=2}, light={}, surfaces={}, edges={},
-    events=0, nextDraw=0, nextBind=0, nextRead=0, play=0, ticks=0, nonce=0, brushPointer={}}
+    events=0, nextDraw=0, nextBind=0, nextRead=0, play=0, modelPlay=0, ticks=0, nonce=0, brushPointer={}}
 A.runtime=R
 local db,ready,weatherEvent,nextLoaded
 local targetAbsent=false
@@ -17,10 +17,9 @@ local function newSeed()
     return A.hash(stamp,math.floor(GetTime()*100)+R.nonce)
 end
 
--- Keep the original subdivision of each observed interval. Only its execution
--- moves across frames. The live clock is sampled by both events and OnUpdate.
+-- Queue each interval with its original inputs when its steps exceed the frame budget.
 local first,last,freeEntry
-function A.liveWorkPending() return first~=nil and R.effectRate~=0 end
+function A.liveWorkPending() return first~=nil and R.effectRate~=0 and R.simulationRate~=0 end
 
 local function frameMilliseconds()
     if debugprofilestop then return debugprofilestop() end
@@ -45,15 +44,15 @@ local function modelTimeLeft()
     -- fallback and a stalled precise clock while keeping every pending slice.
     return modelSteps<((debugprofilestop or GetTimePreciseSec) and 80 or 2) and timeLeft()
 end
-local function integrate(input,dt)
-    A.advance(R.real,input.minute,input.kind,input.level,1,dt,input.day,input.thermal or "unlocated",input.ambient)
+local function integrate(input,dt,materialOnly)
+    A.advance(R.real,input.minute,input.kind,input.level,1,dt,input.day,input.thermal or "unlocated",input.ambient,materialOnly)
 end
 local function drainPending(now)
-    if not first or R.effectRate==0 then return end
+    if not A.liveWorkPending() then return end
     beginBudget(now)
     while first and modelTimeLeft() do
         local entry=first
-        integrate(entry,entry.dt)
+        integrate(entry,entry.dt,entry.materialOnly)
         modelSteps=modelSteps+1
         entry.steps=entry.steps-1
         if entry.steps==0 then
@@ -63,11 +62,12 @@ local function drainPending(now)
         end
     end
 end
-local function queueLive(input,steps,dt)
+local function queueLive(input,steps,dt,materialOnly)
     local entry=freeEntry
     if entry then freeEntry=entry.next else entry={profile={}} end
     entry.next=nil
     entry.steps,entry.dt,entry.kind,entry.level=steps,dt,input.kind,input.level
+    entry.materialOnly=materialOnly
     entry.minute,entry.day,entry.thermal=input.minute,input.day,input.thermal
     local ambient=input.ambient
     if ambient then entry.profile.humidity,entry.profile.sand=ambient.humidity,ambient.sand end
@@ -83,29 +83,60 @@ function A.effectClock(now)
     return R.play+math.max(0,now-R.playAt)*R.effectRate
 end
 
-local function advanceReal(now)
-    local elapsed=(now-(R.realAt or now))*R.effectRate
-    R.realAt=now
-    drainPending(now)
-    if not R.live.kind or elapsed<=0 then return end
-    -- With only an absent target there are no displayed intermediate states.
-    -- Settle the elapsed interval on the next weather event or wake-up.
-    local steps=R.targetIdle and 1 or math.min(80,math.ceil(elapsed/.4))
-    local dt=elapsed/steps
+local function runLiveSteps(now,steps,dt,materialOnly)
     beginBudget(now)
     while steps>0 and not first and modelTimeLeft() do
-        integrate(R.live,dt)
+        integrate(R.live,dt,materialOnly)
         modelSteps=modelSteps+1
         steps=steps-1
     end
-    if steps>0 then queueLive(R.live,steps,dt) end
+    if steps>0 then queueLive(R.live,steps,dt,materialOnly) end
+end
+
+-- Count hundredths of the ordinary live steps. Carry their actual duration
+-- too, since paints, weather events and reduced motion can have different spacing.
+local liveCredit,liveRemainder=0,0
+local function flushLiveRemainder(now)
+    if liveRemainder>0 then runLiveSteps(now,1,liveRemainder,true) end
+    liveCredit,liveRemainder=0,0
+end
+local function advanceReal(now)
+    local elapsed=(now-(R.realAt or now))*R.effectRate
+    R.realAt=now
+    if first then drainPending(now) end
+    if not R.live.kind or elapsed<=0 then return end
+    if R.simulationRate==0 then return A.advanceAirMotion(R.real,elapsed) end
+    local steps=R.targetIdle and 1 or math.min(80,math.ceil(elapsed/.4))
+    local dt=elapsed/steps
+    if R.simulationRate==1 then return runLiveSteps(now,steps,dt) end
+    local duration=liveRemainder+elapsed*R.simulationRate
+    if R.targetIdle then
+        -- Only the state on the next wake-up will be visible.
+        liveCredit,liveRemainder=0,0
+        runLiveSteps(now,1,duration,true)
+    else
+        local credit=liveCredit+steps*db.simulationSpeed
+        local due=math.floor(credit/100)
+        liveCredit=credit%100
+        if due>0 then
+            liveRemainder=dt*liveCredit/100
+            due=math.min(80,due)
+            runLiveSteps(now,due,(duration-liveRemainder)/due,true)
+        else
+            liveRemainder=duration
+        end
+    end
+    A.advanceAirMotion(R.real,elapsed)
 end
 
 local function readClimate(now,canContinue)
     local thermal,place,source,ambient,pending=A.readZoneClimate(canContinue)
     local l=R.live
     if not pending then
-        if R.climatePending and (thermal~=l.thermal or ambient~=l.ambient) then advanceReal(now) end
+        if thermal~=l.thermal or ambient~=l.ambient then
+            advanceReal(now)
+            flushLiveRemainder(now)
+        end
         l.thermal,l.place,l.climateSource,l.ambient=thermal,place,source,ambient
     end
     R.climatePending=pending
@@ -113,12 +144,18 @@ end
 local function readLive(now,canContinue)
     advanceReal(now)
     local l=R.live
-    l.minute,l.day=A.readTime()
-    l.kind,l.level,l.id,l.raw=A.readWeather(db.calibration)
+    local minute,day=A.readTime()
+    local kind,level,id,raw=A.readWeather(db.calibration)
+    if kind~=l.kind or level~=l.level or minute~=l.minute or day~=l.day then flushLiveRemainder(now) end
+    l.minute,l.day=minute,day
+    l.kind,l.level,l.id,l.raw=kind,level,id,raw
     readClimate(now,canContinue)
     -- Even an episode with no elapsed time changes the seeded site sequence.
-    if not last then integrate(l,0)
-    elseif last.kind~=l.kind then queueLive(l,1,0) end
+    if R.simulationRate>0 or not R.real.kind then
+        if not last then
+            if R.real.kind~=l.kind then integrate(l,0) end
+        elseif last.kind~=l.kind then queueLive(l,1,0) end
+    end
     R.nextRead=now+4
 end
 
@@ -129,7 +166,7 @@ local function savePending()
     while entry do
         local ambient=entry.ambient
         entries[#entries+1]={steps=entry.steps,dt=entry.dt,kind=entry.kind,level=entry.level,
-            minute=entry.minute,day=entry.day,thermal=entry.thermal,
+            minute=entry.minute,day=entry.day,thermal=entry.thermal,materialOnly=entry.materialOnly,
             ambient=ambient and {humidity=ambient.humidity,sand=ambient.sand}}
         entry=entry.next
     end
@@ -144,10 +181,11 @@ local function restorePending(data)
             or (entry.minute~=nil and not A.finite(entry.minute))
             or (entry.level~=nil and not A.finite(entry.level))
             or (entry.day~=nil and type(entry.day)~="boolean")
+            or (entry.materialOnly~=nil and type(entry.materialOnly)~="boolean")
             or (entry.thermal~=nil and not A.finite(entry.thermal))
             or (entry.ambient~=nil and type(entry.ambient)~="table") then return end
     end
-    for _,entry in ipairs(data.entries) do queueLive(entry,entry.steps,entry.dt) end
+    for _,entry in ipairs(data.entries) do queueLive(entry,entry.steps,entry.dt,entry.materialOnly) end
 end
 
 local function sceneAt(t)
@@ -174,15 +212,29 @@ local function simulation(now)
     if elapsed>2 and R.mode~="loop" then elapsed=0 end
     elapsed=elapsed*R.effectRate
     R.play=R.play+elapsed
-    if R.mode=="loop" then A.sampleLoop(R.sim,R.play,elapsed); return R.sim end
-    -- A real pause in display playback freezes the demonstration. Ordinary slow
-    -- frames get the same 20 Hz simulation ticks as a high-refresh capture.
-    local finish=math.floor(R.play*20+.000001)
-    local dt=(simulationSpeeds[R.mode] or 1)/20
+    local rate=R.mode=="test" and R.manual.simulationRate or R.simulationRate
+    R.modelPlay=R.modelPlay+elapsed*rate
+    local finish=math.floor(R.modelPlay*20+.000001)
+    if R.mode=="loop" then
+        -- The loop can sample the material directly at the destination time.
+        local sampled=R.sim.loopSampledAt
+        if not sampled or finish>R.ticks or rate==1 and R.modelPlay~=sampled then
+            A.sampleLoop(R.sim,R.modelPlay,R.modelPlay-(sampled or 0))
+            R.sim.loopSampledAt=R.modelPlay
+        end
+        R.sim.flow=(R.play%5)/5
+        R.ticks=finish
+        return R.sim
+    end
+    -- Sample scripted weather at a fixed 20 Hz in simulation time.
+    local sceneSpeed=simulationSpeeds[R.mode] or 1
+    local dt=sceneSpeed/20
+    local materialOnly=rate~=1 or R.modelPlay~=R.play
     for i=R.ticks+1,finish do
         local minute,kind,level,gain,day,thermal,_,ambient=sceneAt((i-.5)/20)
-        A.advance(R.sim,minute,kind,level,gain,dt,day,thermal,ambient)
+        A.advance(R.sim,minute,kind,level,gain,dt,day,thermal,ambient,materialOnly)
     end
+    if materialOnly and elapsed>0 then A.advanceAirMotion(R.sim,elapsed*sceneSpeed) end
     R.ticks=finish
     return R.sim
 end
@@ -677,7 +729,7 @@ local function paint(now,force,touched,layoutNow,tick)
     end
     R.paused=false
     local s=simulation(now)
-    local minute,_,_,_,day=sceneAt(R.play)
+    local minute,_,_,_,day=sceneAt(R.modelPlay)
     local l=R.light
     local oldPower,oldX,oldY,oldR,oldG=l.power,l.x,l.y,l.r,l.g
     local clock=R.mode=="live" and liveClock(now) or R.play
@@ -842,11 +894,11 @@ end
 
 local function benchmarkContext()
     local state=R.mode=="live" and R.real or R.sim
-    local _,kind,level=sceneAt(R.play)
+    local _,kind,level=sceneAt(R.modelPlay)
     return ("%s/%s/%s · seed %s · effect %s · motion %s · brush %s · snowfall lua · Skycoat %s")
         :format(R.mode,kind or "unknown",level or "-",state.seed or "-",db.effekt,
             db.reduced and "reduced" or "normal",db.wischen and "on" or "off",
-            db.enabled and "on" or "off").." · speed "..db.effectSpeed.."%"
+            db.enabled and "on" or "off").." · speed "..db.effectSpeed.."% · simulation "..db.simulationSpeed.."%"
 end
 
 function A.deferLayoutRefresh()
@@ -919,7 +971,7 @@ end
 
 local function activate(mode)
     clearBrush()
-    R.mode=mode; R.play=0; R.playAt=GetTime(); R.ticks=0; R.light={}; R.lightAt=nil
+    R.mode=mode; R.play,R.modelPlay=0,0; R.playAt=GetTime(); R.ticks=0; R.light={}; R.lightAt=nil
     if mode=="live" then readLive(R.playAt)
     else
         local seed=db.seedRandom and newSeed() or db.seed
@@ -941,6 +993,9 @@ local function initialize()
     if not A.finite(db.effectSpeed) then db.effectSpeed=100 end
     db.effectSpeed=math.max(0,math.min(300,math.floor(db.effectSpeed+.5)))
     R.effectRate=db.effectSpeed/100
+    if not A.finite(db.simulationSpeed) then db.simulationSpeed=100 end
+    db.simulationSpeed=math.max(0,math.min(200,math.floor(db.simulationSpeed+.5)))
+    R.simulationRate=db.simulationSpeed/100
     R.clockAt=GetTime()
     R.clockBase=R.clockAt
     if not A.effectGain[db.effekt] then db.effekt=2 end
@@ -1009,6 +1064,7 @@ driver:SetScript("OnEvent",function(_,event,arg)
     end
     if event=="PLAYER_LOGOUT" then
         advanceReal(now)
+        flushLiveRemainder(now)
         SkycoatSurface.world=A.saveState(R.real)
         SkycoatSurface.pending=savePending()
     elseif event=="PLAYER_LEAVING_WORLD" then
@@ -1142,12 +1198,12 @@ local function manual(m,k,n,thermal,copyWeather,place,base,humidity)
         else R.sim=A.newState(db.seedRandom and newSeed() or db.seed) end
     end
     R.sim.film=nil
-    if R.mode~="test" then clearBrush(); R.ticks=0; R.play=0; R.playAt=now end
+    if R.mode~="test" then clearBrush(); R.ticks=0; R.play,R.modelPlay=0,0; R.playAt=now end
     R.mode="test"
     t.minute,t.kind,t.level,t.thermal,t.place=m,k,n,thermal,place
     t.zoneAmbient,t.humidityOverride=base,humidity
     t.ambient=humidity and {humidity=humidity,sand=base and base.sand or 0} or base
-    A.advance(R.sim,m,k,n,1,0,nil,thermal,t.ambient)
+    if R.simulationRate>0 or not R.sim.kind then A.advance(R.sim,m,k,n,1,0,nil,thermal,t.ambient) end
     refresh()
     say("Manual test · "..timeText(m).." · "..label(k,n).." · Simulated air "..airText(thermal,place)..ambientText(t.ambient))
 end
@@ -1159,7 +1215,7 @@ local function currentSelection()
         local t=R.manual
         return t.minute,t.kind,t.level,1,t.day,t.thermal,t.place,t.zoneAmbient,t.humidityOverride
     end
-    return sceneAt(R.play)
+    return sceneAt(R.modelPlay)
 end
 local function nameKey(text)
     -- Lua 5.1 lowercases bytes using the host locale. Keep UTF-8 bytes intact.
@@ -1194,7 +1250,7 @@ local function measurements()
 end
 local function status()
     readLive(GetTime())
-    local m,k,n,_,_,thermal,place,ambient=sceneAt(R.play)
+    local m,k,n,_,_,thermal,place,ambient=sceneAt(R.modelPlay)
     say(modes[R.mode].." · "..timeText(m).." · "..label(k,n).." · Effect "..A.effectProfileNames[db.effekt]
         ..(R.mode~="live" and (" · Seed "..R.sim.seed.." · Air "..airText(thermal,place)..ambientText(ambient)..metalText(R.sim.surfaceC)) or ""))
     say("Client · "..signal().." · WEATHER_CHANGED "..(weatherEvent and (R.events.." received") or "unavailable"))
@@ -1218,7 +1274,7 @@ local function status()
     end
     say(table.concat(parts," · "))
     say("Skycoat "..(db.enabled and "on" or "off").." · Motion "..(db.reduced and "reduced" or "normal")
-        .." · Brush "..(db.wischen and "on" or "off"))
+        .." · Brush "..(db.wischen and "on" or "off").." · Simulation "..db.simulationSpeed.."%")
     measurements()
 end
 local function help()
@@ -1229,7 +1285,8 @@ local function help()
     say("Weather · clear, rain, snow, sandstorm, other, unknown, storm, fog, frost, dew, wind")
     say("/skycoat temperature <cold|mild|auto> · humidity <0–100|auto>")
     say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
-    say("/skycoat on · off · icon <on|off> · brush <on|off> · speed <0-300> · motion <reduced|normal> · lightning <on|off>")
+    say("/skycoat on · off · icon <on|off> · brush <on|off> · motion <reduced|normal> · lightning <on|off>")
+    say("/skycoat simulation <0-200> · Weather development. /skycoat speed <0-300> · Overall playback.")
     say("/skycoat module <minimap|tracker|player|target|actionbar|xp|next|nextbar> <on|off>")
     if benchmark then say("/skybench · Open benchmark controls and results.") end
     say("/skycoat seed <number|fixed|random> · measure [light|moderate|heavy] · Capture a live weather reference.")
@@ -1267,19 +1324,27 @@ local function command(input)
         local aliases={spieler="player",ziel="target",aktionsleiste="actionbar",nextleiste="nextbar"}
         arg=aliases[arg] or arg
     end
-    if cmd=="speed" then
+    if cmd=="speed" or cmd=="simulation" then
+        local limit=cmd=="simulation" and 200 or 300
         local percent=tonumber(arg)
-        if #words~=2 or not A.finite(percent) or percent<0 or percent>300 or percent~=math.floor(percent) then
-            say("Usage: /skycoat speed <0-300>")
+        if #words~=2 or not A.finite(percent) or percent<0 or percent>limit or percent~=math.floor(percent) then
+            say(("Usage: /skycoat %s <0-%d>"):format(cmd,limit))
             return
         end
+        if cmd=="simulation" and percent==db.simulationSpeed then return end
         local now=GetTime()
         advanceReal(now)
+        if cmd=="simulation" or percent~=db.effectSpeed then flushLiveRemainder(now) end
         if R.mode~="live" and not R.paused then simulation(now) end
-        R.clockBase,R.clockAt=liveClock(now),now
         R.playAt=now
-        R.effectRate,db.effectSpeed=percent/100,percent
-        SkycoatDB.effectSpeed=percent
+        if cmd=="simulation" then
+            R.simulationRate,db.simulationSpeed=percent/100,percent
+            SkycoatDB.simulationSpeed=percent
+        else
+            R.clockBase,R.clockAt=liveClock(now),now
+            R.effectRate,db.effectSpeed=percent/100,percent
+            SkycoatDB.effectSpeed=percent
+        end
         refresh()
         return
     end
@@ -1375,16 +1440,22 @@ function Skycoat_RegisterBenchmark(controller)
     benchmark=controller
     return A,wrapDriver,benchmarkContext,say,function(overrides,scene)
         local previousDB,previousMode,previousManual=db,R.mode,R.manual
-        local previousSim,previousPlay,previousTicks=R.sim,R.play,R.ticks
+        local previousSim,previousPlay,previousModelPlay,previousTicks=R.sim,R.play,R.modelPlay,R.ticks
         db=setmetatable(overrides,{__index=previousDB})
         R.manual=scene
         activate("test")
-        return function()
+        local function restoreScene()
             db,R.manual,R.mode=previousDB,previousManual,previousMode
-            R.sim,R.play,R.ticks=previousSim,previousPlay,previousTicks
+            R.sim,R.play,R.modelPlay,R.ticks=previousSim,previousPlay,previousModelPlay,previousTicks
             R.light,R.lightAt,R.playAt={},nil,GetTime()
             clearBrush()
             refresh(true)
         end
+        local function finishWarmup()
+            -- End the controlled warm-up at its actual frame boundary.
+            if R.mode=="test" and R.manual==scene then simulation(GetTime()) end
+            scene.simulationRate=nil
+        end
+        return restoreScene,finishWarmup
     end
 end

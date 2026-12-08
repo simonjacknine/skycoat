@@ -147,6 +147,14 @@ function A.registerOptions(db)
         function() return db.effectSpeed end, function(value) A.runOptionCommand("speed " .. value) end)
     Settings.CreateSlider(category, speed, Settings.CreateSliderOptions(0, 300, 1),
         "Pause effects at 0%, use normal speed at 100%, or accelerate them up to 300%.")
+    local simulation = proxy(category, "simulationSpeed", Settings.VarType.Number, "Simulation speed (%)", 100,
+        function() return db.simulationSpeed end, function(value) A.runOptionCommand("simulation " .. value) end)
+    local range = Settings.CreateSliderOptions(0, 200, 1)
+    if range.SetLabelFormatter and MinimalSliderWithSteppersMixin then
+        range:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value) return ("%d%%"):format(value) end)
+    end
+    Settings.CreateSlider(category, simulation, range,
+        "Set how quickly snow accumulates, surfaces get wet, and wind builds. 100% is the original rate. Lower values run fewer material updates. At 0% deposits hold and airborne particles keep moving.")
     checkbox(category, db, "reduced", "Reduce motion", "Reduces the motion of drops, flakes, and vapor and disables lightning reflections.",
         false, "motion reduced", "motion normal")
     checkbox(category, db, "blitz", "Lightning reflections", "Shows a brief reflection on frames during thunderstorms.",

@@ -8,6 +8,10 @@ Ziel ist eine modulare Effektpipeline mit begrenzten Kosten pro Frame. Neue Wett
 
 **Implementierungsstand.** Alle Außenkanten verwenden das gemeinsame modulare Lua-Schneefallmodul. Pro sichtbarer Kante verwaltet es die Flugphasen, Wischtreffer und Texturen. Der frühere Vergleich der Tracker-Renderer ist in den Messberichten dokumentiert. Aktuelle Builds werden über dieselbe Schneeszene in `/skybench` verglichen. [Schneefallmodul](../Skycoat/EffectSnowfall.lua) · [Historischer Vergleich](schnee-performance-0.17.2.md)
 
+**Simulationsgeschwindigkeit.** `/skycoat simulation <0-200>` steuert, wie oft das gemeinsame Materialmodell Schnee, Nässe, Windstärke und Abfluss fortschreibt. 100 % ist die bisherige Schrittfolge. Im Live-Betrieb sammelt der Treiber bei kleineren Werten Bruchteile eines Schritts. Bei einem Wetter- oder Zonenwechsel rechnet er die Restzeit mit den zuvor gültigen Eingaben ab. Neue Effekte verwenden für den Materialaufbau die Modellzeit und für frei fliegende Partikel die Flugphase `flow` bzw. `sandTravel`. Bei 0 % laufen diese Flugphasen mit der zuletzt berechneten Windstärke weiter. [Modell](../Skycoat/Model.lua) · [Treiber](../Skycoat/Skycoat.lua)
+
+Im Lua-5.1-Test mit 60 Bildern/s und zehn Sekunden aktivem Schneefall ergab jede Erhöhung um zehn Prozentpunkte zehn zusätzliche Live-Modellaufrufe, von 0 bis 200. Der manuelle Regentest ergab unter denselben Bedingungen 0 bis 400 Aufrufe in Schritten von 20. Bei konstanten Wind- und Niederschlagswerten stimmten die gemessenen Texturpositionen von Flocken, Tropfen und Sandkörnern über alle 21 Stufen überein. Für einen Vergleich im Client baut der Benchmark **Visible snow** den Schnee zuerst bei 100 % Simulationsgeschwindigkeit auf und verwendet im Messfenster den gewählten Wert. [Messreihe](../tests/simulation_speed.lua) · [Pausieren und Reload](../tests/simulation_pause.lua)
+
 | Offline-Prüfung | Ergebnis im Entwicklungsstand |
 |---|---|
 | Zehn Zielwechsel vor einem Frame in der Unitframe-Fixture | Eine UI-Suche und zwei Aufrufe der Kantenauflösung, einschließlich des vorbereiteten Zielrahmens. |

@@ -64,7 +64,12 @@ return function(C)
         setting:NotifyUpdate()
         return setting
     end
-    function api.CreateSliderOptions(low, high, step) return {low=low,high=high,step=step} end
+    MinimalSliderWithSteppersMixin={Label={Right="right"}}
+    function api.CreateSliderOptions(low, high, step)
+        local options={low=low,high=high,step=step}
+        function options:SetLabelFormatter(side,formatter) self[side]=formatter end
+        return options
+    end
     function api.CreateSlider(page, setting, options) return control(page, setting, "slider", options) end
     function api.CreateCheckbox(page, setting, tooltip)
         assert(setting.kind==api.VarType.Boolean)
