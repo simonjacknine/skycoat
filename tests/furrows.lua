@@ -140,7 +140,7 @@ for _,key in ipairs(C.nativeModuleKeys) do
             for _,side in ipairs({-1,1}) do
                 local xx=x+heap.nx*heap.h+side*heap.ny*heap.w*.5-part.cx
                 local yy=y+heap.ny*heap.h-side*heap.nx*heap.w*.5-part.cy
-                assert(math.sqrt(xx^2+yy^2)<part.radius+22.001)
+                assert(math.sqrt(xx^2+yy^2)<part.radius+e.profile.reach+.001)
             end
         end
     end

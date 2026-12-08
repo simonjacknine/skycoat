@@ -190,7 +190,11 @@ function A.displace(s,key,layer,kind,index,force,token)
         end
     elseif layer=="outer" and index<=2 then
         local pair=s.runoff and s.runoff[key]
-        if pair and pair[index] then return displaceCorner(s,pair[index],kind,force,token) end
+        local corner=pair and pair[index]
+        if corner and token and (kind=="outlet" or kind=="tipWater" or kind=="drop") then
+            corner=corner.iceBranches and corner.iceBranches[token]
+        end
+        if corner then return displaceCorner(s,corner,kind,force,token) end
     end
 end
 

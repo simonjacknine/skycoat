@@ -40,7 +40,7 @@ local function localSegment(edge,ax,ay,bx,by,tick)
     local k=g.anchor:GetEffectiveScale()
     if not (A.finite(cx) and A.finite(cy) and A.finite(k) and k>0) then return end
     ax,ay,bx,by=ax/k-cx,ay/k-cy,bx/k-cx,by/k-cy
-    local margin=A.maxOverhang+3
+    local margin=(edge.profile and edge.profile.reach or A.maxOverhang)+3
     local w,h=g.width*.5+margin,g.height*.5+margin
     if min(ax,bx)>w or max(ax,bx)<-w or min(ay,by)>h or max(ay,by)<-h then return end
     if not edge:needsLayout() and A.sourceVisibleAt(edge,tick) then return ax,ay,bx,by end

@@ -89,7 +89,7 @@ local function replay(fps,jump)
         if not jump or tick==0 or tick>=2*fps then
             C.clock=tick/fps
             s.flow=tick/fps
-            A.drawEdgeSnowfall(tracker,s,db,A.effectGain[2],false,C.clock)
+            A.drawEdgeSnowfall(tracker,s,db,1,false,C.clock)
         end
     end
     return pose()
@@ -99,12 +99,12 @@ equal(replay(60),replay(144,true))
 local inst=tracker.snowfallInstance
 inst.tokens,inst.frameLimit=0,0
 s.flow=100
-A.drawEdgeSnowfall(tracker,s,db,A.effectGain[2],false,C.clock)
+A.drawEdgeSnowfall(tracker,s,db,1,false,C.clock)
 assert(not next(pose()))
 inst.frameLimit=12
 C.clock=C.clock+1
 s.flow=101
-A.drawEdgeSnowfall(tracker,s,db,A.effectGain[2],false,C.clock)
+A.drawEdgeSnowfall(tracker,s,db,1,false,C.clock)
 assert(next(pose()))
 print("Tracker snowfall registry, family ownership, brush, replay and budget passed.")
 

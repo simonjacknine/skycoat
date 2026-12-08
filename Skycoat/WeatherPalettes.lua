@@ -24,10 +24,11 @@ local groups={
 }
 A.weatherPalettes=groups
 local edge={
+    snowPocket=groups.bank,snowPocketFront=groups.snowLip,
     bank=groups.bank,rimSnow=groups.bank,frozenLipSnow=groups.bank,bridges=groups.bridges,
     snowFront=groups.snowLip,rimSnowFront=groups.snowLip,frozenLipFront=groups.snowLip,
     flakes=groups.flakes,ice=groups.ice,rimeFront=groups.ice,dustFront=groups.silt,
-    icicle=groups.icicle,fallingIce=groups.fallingIce,flash=groups.flash,
+    icicle=groups.icicle,fallingIce=groups.fallingIce,frostShard=groups.fallingIce,flash=groups.flash,
     sandRibbon=groups.sandRibbon,sandCurl=groups.sandCurl,sandEddy=groups.sandCurl,
     silt=groups.silt,sand=groups.silt,sandStrike=groups.sandStrike,sandBounce=groups.sandStrike,
     snowlight=groups.glints,waterlight=groups.glints,driftGlint=groups.glints,

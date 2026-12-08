@@ -32,7 +32,7 @@ for _,surface in pairs(R.surfaces) do
     for level=1,3 do
         surface:draw(dry,R.light,{effekt=level,reduced=true},0,false)
         local ink=emissive(surface)
-        assert(ink>last+.03,"the native minimap and tracker must visibly warm at each effect level")
+        assert(ink>0 and (level==1 or ink==last),"masked metal must retain its heat brightness across profiles")
         last=ink
     end
     dry.glow=0

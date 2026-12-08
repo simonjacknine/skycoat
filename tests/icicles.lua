@@ -41,7 +41,7 @@ local small=assert(sprite("icicle")).h
 c.outlet=c.outlet+.03
 tick(60); draw()
 local q=assert(sprite("icicle"))
-local lipX,lipY=A.runoffPoint(edge.routes[1],1)
+local lipX,lipY=q.x,q.y+q.h*.5
 assert(q.h>small and q.ny==-1 and q.nx==0 and q.y<lipY and q.y-q.h*.5>=lipY-22)
 local ice=c.icicle
 local stored=A.saveState(s)

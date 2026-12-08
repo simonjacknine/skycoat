@@ -121,7 +121,7 @@ do
         map:draw(state,light,options,i,true,true)
         local drop=map.drops[1]
         local u=(state.flow*2+drop.phase)%1
-        local alpha=math.min(1,A.effectGain[options.effekt]*sin(math.pi*u)^2*.83)
+        local alpha=math.min(1,sin(math.pi*u)^2*.83)
         if alpha>.005 then assert(math.abs(drop.alpha-alpha)<=1/4096,"rain envelope left its alpha quantization interval") end
         local sign=cos(drop.theta)>0 and -1 or 1
         local travel=(u-.5)*((.10+.15*state.wind)*sign-.073*state.windX*sin(drop.theta))

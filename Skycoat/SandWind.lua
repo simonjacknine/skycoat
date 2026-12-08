@@ -99,14 +99,15 @@ local function paint(self,put,p,family,i,asset,w,h,angle,gap,opacity,flight,seed
         if not previous or previous.pass~=self.pass-1 or previous.flight~=flight
             or previous.flightSeed~=seed then return end
     end
+    w,h=w*self.profile.scale,h*self.profile.scale
     local c,s=cos(angle),sin(angle)
     local halfN=(abs(s)*w+abs(c)*h)*.5
     local halfT=(abs(c)*w+abs(s)*h)*.5
     if halfT>p.room then return end
-    local far=A.maxOverhang-halfN
-    local wanted=gap and halfN+gap or 11
+    local far=self.profile.reach-halfN
+    local wanted=gap and halfN+gap*self.profile.scale or 11*self.profile.scale
     if p.radius then
-        local outer=p.radius+A.maxOverhang
+        local outer=p.radius+self.profile.reach
         local available=outer*outer-halfT*halfT
         local radial=p.radius+halfN+wanted
         -- Only a quad touching the outer limit needs an exact clipped lift.

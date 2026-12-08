@@ -144,6 +144,48 @@ local function settleSnow(cap,snow,age,dt,sticking,materialOnly)
     return melt,load,1
 end
 
+-- Mature hoarfrost fractures at a time chosen by its own shape. The bare
+-- metal can nucleate a new crystal while the old fragments are still falling.
+local frostFlight=1.1
+local function growRime(s,site,frost,exposed,freezing,dt)
+    if site.regrowIn then
+        if dt<site.regrowIn then site.regrowIn=site.regrowIn-dt; return end
+        dt=dt-site.regrowIn
+        site.regrowIn=nil
+    end
+    local _,load=grow(site,frost*exposed,s.age,dt,.078)
+    if freezing<=0 or site.mass<.12 then site.fractureIn=nil; return end
+    if not site.fractureIn then
+        -- An icy film leaves a smaller patch of bare metal for the roots.
+        if not load or site.mass<.62*load*exposed then return end
+        site.fractureIn=12+40*A.unit(site.shape,167)
+    end
+    site.fractureIn=site.fractureIn-dt
+    if site.fractureIn>0 then return end
+    if not site.shardAge then
+        site.shardShape,site.shardMass,site.shardAge=site.shape,site.mass,0
+        s.frostShards=(s.frostShards or 0)+1
+    end
+    site.mass,site.fractureIn=0,nil
+    site.regrowIn=2+5*A.unit(site.shape,491)
+    site.nextShape=A.hash(site.shape,769)
+end
+
+local function moveFrostShards(s,dt)
+    if not s.frostShards then return end
+    for _,site in ipairs(s.sites.frost) do
+        if site.shardAge then
+            site.shardAge=site.shardAge+dt
+            if site.shardAge>=frostFlight then
+                site.shardAge,site.shardShape,site.shardMass=nil,nil,nil
+                s.frostShards=s.frostShards-1
+            end
+        end
+    end
+    if s.frostShards==0 then s.frostShards=nil end
+end
+A.frostFlight=frostFlight
+
 local function remainder(mass,multiplier)
     if multiplier==1 then return mass end
     local left=mass*multiplier
@@ -295,7 +337,7 @@ local function bareSites(s)
     for i=1,A.slots do
         local cap,rime,grit,film=s.sites.snow[i],s.sites.frost[i],s.sites.dust[i],s.sites.wet[i]
         if cap.mass~=0 or rime.mass~=0 or grit.mass~=0 or film.mass~=0 or film.ice~=0
-            or cap.shedRemaining or cap.loadedFor or film.zone~="edges"
+            or cap.shedRemaining or cap.loadedFor or rime.regrowIn or film.zone~="edges"
             or cap.steam or rime.steam or film.steam then return false end
     end
     return true
@@ -319,6 +361,7 @@ end
 function A.advanceMotion(s,dt)
     if dt<=0 then return end
     A.advanceAirMotion(s,dt)
+    moveFrostShards(s,dt)
     if s.snow>0 then
         local phases=s.brush and s.brush.phases
         for i,cap in ipairs(s.sites.snow) do
@@ -414,7 +457,10 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
     s.sandGust=s.sandImpact
     s.dew=approach(s.dew,dew,.20,dt)
     s.charge=approach(s.charge,storm,.61,dt)
-    if not materialOnly then A.advanceAirMotion(s,dt,airborne) end
+    if not materialOnly then
+        A.advanceAirMotion(s,dt,airborne)
+        moveFrostShards(s,dt)
+    end
 
     local wetIncoming=max(rain,.82*dew,.68*condense)
     if snow==0 and frost==0 and sand==0 and wetIncoming==0 and not brush and bareSites(s) then
@@ -471,7 +517,9 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
             end
         end
         water.mass=addLiquid(water.mass,melt*.94,1-water.ice)
-        if frost>0 then grow(rime,frost*max(0,1-water.mass-water.ice),s.age,dt,.078) end
+        if frost>0 or rime.fractureIn or rime.regrowIn then
+            growRime(s,rime,frost,max(0,1-water.mass-water.ice),freezing,dt)
+        end
         if sand>0 then grow(grit,sand,s.age,dt,.12,dustCells) end
         local wetTarget
         if wetIncoming>0 then
@@ -570,6 +618,9 @@ function A.saveState(s)
             local entry={site.mass,site.shape,site.zone,site.ice,site.steam,site.steamShape,site.steamZone}
             if name=="snow" then
                 entry.loadedFor,entry.shedRemaining,entry.nextShape=site.loadedFor,site.shedRemaining,site.nextShape
+            elseif name=="frost" then
+                entry.fractureIn,entry.regrowIn,entry.nextShape=site.fractureIn,site.regrowIn,site.nextShape
+                entry.shardShape,entry.shardMass,entry.shardAge=site.shardShape,site.shardMass,site.shardAge
             end
             bank[i]=entry
         end
@@ -625,9 +676,21 @@ function A.restoreState(data,seed)
                 elseif A.finite(old.loadedFor) and old.loadedFor>=0 and old.loadedFor<=52 then
                     site.loadedFor=old.loadedFor
                 end
-                if A.finite(old.nextShape) and old.nextShape>0 and old.nextShape<modulus then
-                    site.nextShape=math.floor(old.nextShape)
+            elseif name=="frost" then
+                if site.mass>0 and A.finite(old.fractureIn) and old.fractureIn>0 and old.fractureIn<=52 then
+                    site.fractureIn=old.fractureIn
+                elseif site.mass==0 and A.finite(old.regrowIn) and old.regrowIn>0 and old.regrowIn<=7 then
+                    site.regrowIn=old.regrowIn
                 end
+                if A.finite(old.shardAge) and old.shardAge>=0 and old.shardAge<frostFlight
+                    and A.finite(old.shardMass) and old.shardMass>0 and old.shardMass<=1
+                    and A.finite(old.shardShape) and old.shardShape>=0 and old.shardShape<modulus then
+                    site.shardShape,site.shardMass,site.shardAge=math.floor(old.shardShape),old.shardMass,old.shardAge
+                    s.frostShards=(s.frostShards or 0)+1
+                end
+            end
+            if (name=="snow" or name=="frost") and A.finite(old.nextShape) and old.nextShape>0 and old.nextShape<modulus then
+                site.nextShape=math.floor(old.nextShape)
             end
             if name~="dust" and A.finite(old[5]) and old[5]>0 and old[5]<=1 and A.finite(old[6])
                 and (old[7]=="top" or old[7]=="edges") then

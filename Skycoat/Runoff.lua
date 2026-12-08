@@ -33,7 +33,7 @@ local function newCorner(seed,key,id)
         bank=0,loose=0,feed=0,headIce=0,footSnow=0,pool=0,glaze=0,drift=0,driftSeed=site,
         sandToe=0,slipMass=0,slipP=1,slipScar=0,slipLoad=0,
         sandWet={0,0},sandRim={0,0},poolSediment=0,
-        bankSeed=site,poolSeed=site,serial=0,outlet=0,icicle=0,tipWater=0,spill=0,drop=0,dropP=1,solidDrop=false,packets={}}
+        bankSeed=site,poolSeed=site,serial=0,outlet=0,icicle=0,iceCycle=1,tipWater=0,spill=0,drop=0,dropP=1,solidDrop=false,packets={}}
 end
 local function addPair(s,key)
     local pair={newCorner(s.seed,key,1),newCorner(s.seed,key,2)}
@@ -329,7 +329,10 @@ end
 
 local function fall(c,dt,material)
     if c.dropP<1 then c.dropP=min(1,c.dropP+dt/(.43+.23*c.grain)) end
-    if material and c.dropP>=1 and c.drop>0 then c.drop,c.tipOrigin,c.iceDrop,c.dropPack=0,nil,nil,nil end
+    if material and c.dropP>=1 and c.drop>0 then
+        if c.iceDrop then c.iceCycle=c.iceCycle+1 end
+        c.drop,c.tipOrigin,c.iceDrop,c.dropPack,c.dropCycle=0,nil,nil,nil,nil
+    end
 end
 local function settleSand(c,s,step)
     if step.groundGrains+step.flyingGrains==0 and c.drift==0 then return end
@@ -377,11 +380,11 @@ end
 
 -- Frozen droplets accrete at the exposed lip, and suspended runoff freezes
 -- there too. On warming, melt gathers at the existing tip before steaming.
-local function pendant(c,step)
+local function pendant(c,step,rime)
     if c.iceDrop then return end
     -- A cold exposed lip also collects frozen cloud droplets. Its small
     -- catchment varies per corner and stops growing when the air dries.
-    local accreted=step.rime*(.009+.012*c.grain)
+    local accreted=rime*(.009+.012*c.grain)
     c.icicle=min(pendantCapacity,c.icicle+accreted)
     if c.icicle+c.tipWater==0 and (step.chill==0 or c.outlet==0) and not c.tipSteam then return end
     local frozen=min(c.outlet*step.chill,max(0,pendantCapacity-c.icicle))
@@ -395,9 +398,63 @@ local function pendant(c,step)
     end
     local evaporation=(c.tipWater-refrozen)*(1-step.filmDry)
     c.icicle=c.icicle+frozen+refrozen-melt
+    if melt>0 and c.icicle==0 then c.thawedHook=true end
     c.tipWater=c.tipWater-refrozen-evaporation+melt-vapor
     -- The tip has a much smaller exposed area than a whole collecting basin.
     c.tipSteam=A.steamLevel(c.tipSteam,(vapor+evaporation*step.visible)*4,step.dt)
+end
+
+local function iceRelease(c,pack)
+    if c.icicle>=c.fractureMass then
+        c.drop,c.icicle=c.icicle,0
+        c.iceDrop,c.solidDrop,c.dropP,c.thawedHook=true,true,0,nil
+    elseif c.tipWater>.0035+.001*c.grain or c.icicle==0 and c.tipWater>.00008 then
+        c.drop=c.tipWater*(c.icicle>0 and .75 or 1)
+        c.tipWater=c.tipWater-c.drop
+        c.tipOrigin,c.solidDrop,c.dropP=c.icicle,false,0
+    else return false end
+    c.dropPack,c.dropCycle=pack,c.iceCycle
+    return true
+end
+local function retireThawedHook(c)
+    if c.thawedHook and c.icicle==0 and c.tipWater<=.00008 and c.outlet<=.00008 then
+        c.iceCycle,c.thawedHook=c.iceCycle+1,nil
+    end
+end
+local function newTributary(site,lane)
+    site=A.hash(site,lane*359)
+    return {site=site,grain=A.unit(site,19),fractureMass=.095+.078*A.unit(site,505),
+        iceCycle=1,icicle=0,tipWater=0,outlet=0,drop=0,dropP=1}
+end
+local function tributaries(c,step,pack,rain)
+    local count=step.extraIcicles
+    local branches=c.iceBranches
+    if count==0 and not branches then return 0,0 end
+    if not branches then branches={}; c.iceBranches=branches end
+    local amount,steam,moving=0,0,false
+    for i=1,max(count,#branches) do
+        local b=branches[i]
+        if not b then b=newTributary(c.site,i); branches[i]=b end
+        -- Extra cold catchments receive part of the direct lip rain. They
+        -- keep their ice, tip water and flights when the supply subsides.
+        local share=i<=count and rain*.20 or 0
+        c.outlet=c.outlet-share
+        b.outlet=b.outlet+share
+        pendant(b,step,i<=count and step.rime*(1-i*.15) or 0)
+        b.outlet=b.outlet*step.filmDry
+        fall(b,step.motion,true)
+        if b.drop==0 and not iceRelease(b,pack) and b.outlet>.075+.025*b.grain then
+            b.drop=min(.16,b.outlet)
+            b.outlet=b.outlet-b.drop
+            b.tipOrigin,b.dropCycle,b.dropPack,b.solidDrop,b.dropP=0,b.iceCycle,pack,false,0
+        end
+        retireThawedHook(b)
+        steam=max(steam,b.tipSteam or 0)
+        amount=amount+b.outlet+b.icicle+b.tipWater+b.drop
+        moving=moving or b.drop>0
+    end
+    c.movingIcicles=moving or nil
+    return amount,steam
 end
 
 local function advanceCorner(c,s,step,seconds,round)
@@ -479,29 +536,22 @@ local function advanceCorner(c,s,step,seconds,round)
         if c.poolSediment<epsilon then c.poolSediment=0 end
     end
     c.pool=c.pool-escape; c.outlet=c.outlet+escape
-    pendant(c,step)
+    local branchMass,branchSteam=tributaries(c,step,s.snowPack,lipRain)
+    pendant(c,step,step.rime)
     local spill=max(0,c.footSnow-(.42+.18*lee))*step.drain
     c.footSnow=c.footSnow-spill; c.spill=c.spill+spill
     local oldOutlet=c.outlet
     c.outlet=c.outlet*step.filmDry
     footVapor=footVapor+(oldOutlet-c.outlet)*step.visible
     fall(c,step.motion,true)
-    if c.drop==0 then
-        if c.icicle>=c.fractureMass then
-            c.drop,c.icicle=c.icicle,0
-            c.iceDrop,c.solidDrop,c.dropP=true,true,0
-            c.dropPack=s.snowPack
-        elseif c.tipWater>.0035+.001*c.grain or c.icicle==0 and c.tipWater>.00008 then
-            c.drop=c.tipWater*(c.icicle>0 and .75 or 1)
-            c.tipWater=c.tipWater-c.drop
-            c.tipOrigin,c.solidDrop,c.dropP=c.icicle,false,0
-            c.dropPack=s.snowPack
-        elseif c.spill>.085 then
+    if c.drop==0 and not iceRelease(c,s.snowPack) then
+        if c.spill>.085 then
             c.drop=min(.21,c.spill); c.spill=c.spill-c.drop; c.solidDrop=true; c.dropP=0
         elseif c.outlet>.075+.025*grain then
             c.drop=min(.16,c.outlet); c.outlet=c.outlet-c.drop; c.solidDrop=false; c.dropP=0
         end
     end
+    retireThawedHook(c)
     -- Sub-threshold remnants at the lip still dry or melt between episodes.
     local powderMelt=(c.loose+c.spill)*step.melt
     headVapor=headVapor+c.loose*step.melt*step.vaporShare
@@ -512,8 +562,9 @@ local function advanceCorner(c,s,step,seconds,round)
     c.footSteam=A.steamLevel(c.footSteam,footVapor,dt)
     if c.bank<epsilon and intake==0 then c.bank=0 end
     if c.pool+c.glaze<epsilon then c.pool,c.glaze=0,0 end
-    local steam=max(movingSteam,c.headSteam or 0,c.footSteam or 0,c.tipSteam or 0)
-    return c.bank+c.loose+c.footSnow+c.feed+c.headIce+c.pool+c.glaze+c.outlet+c.icicle+c.tipWater+c.spill+c.drop+#c.packets+steam+c.poolSediment,steam
+    local steam=max(movingSteam,branchSteam,c.headSteam or 0,c.footSteam or 0,c.tipSteam or 0)
+    c.branchActive=branchMass+branchSteam>0 or nil
+    return c.bank+c.loose+c.footSnow+c.feed+c.headIce+c.pool+c.glaze+c.outlet+c.icicle+c.tipWater+c.spill+c.drop+#c.packets+steam+c.poolSediment+branchMass,steam
 end
 
 -- Only an exactly empty, motionless corner may skip the solver. Check the
@@ -523,7 +574,7 @@ local function hasRouteWork(c)
     return c.bank~=0 or c.loose~=0 or c.feed~=0 or c.headIce~=0 or c.footSnow~=0
         or c.pool~=0 or c.glaze~=0 or c.outlet~=0 or c.icicle~=0 or c.tipWater~=0
         or c.spill~=0 or c.drop~=0 or c.dropP<1 or #c.packets>0 or c.poolSediment~=0
-        or c.drift~=0 or c.furrow or c.ripples or c.headSteam or c.footSteam or c.tipSteam or c.pendingShape
+        or c.drift~=0 or c.furrow or c.ripples or c.headSteam or c.footSteam or c.tipSteam or c.pendingShape or c.branchActive
 end
 
 local function routeSeconds(key,c,id)
@@ -567,6 +618,14 @@ function A.advanceRunoffMotion(s,dt)
             for id,c in ipairs(pair) do
                 if #c.packets>0 or c.ripples then downhill(c,routeSeconds(key,c,id),s.runoffStep,dt,true) end
                 if c.dropP<1 then fall(c,dt,false) end
+                if c.movingIcicles then
+                    local moving=false
+                    for _,b in ipairs(c.iceBranches) do
+                        if b.dropP<1 then fall(b,dt,false) end
+                        moving=moving or b.dropP<1
+                    end
+                    c.movingIcicles=moving or nil
+                end
                 if c.slipMass>0 then slideSand(c,dt,false) end
             end
         end
@@ -614,6 +673,8 @@ function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime,materialOnly)
     step.drySand,step.breakLoad=s.kind=="sand" and impact>.075 and s.rain+s.fall<.035,.29+.14*s.blow
     step.visible,step.vaporShare,step.packetEvap=visible,vaporShare,1-exp(-d*.11*visible)
     step.chill=1-exp(-d*.34*freeze)
+    local iceSupply=max(rime or 0,s.rain*freeze,s.fall*freeze)
+    step.extraIcicles=iceSupply>.65 and 2 or iceSupply>.30 and 1 or 0
     step.tipThaw=1-exp(-d*((.055+.065*sun+.045*s.rain)*warmth+.066*heat))
     step.thaw=1-exp(-d*(.105+.25*sun+.06*s.rain)*warmth-d*.13*heat)
     step.melt=1-exp(-d*(.012+.145*sun+.066*s.rain)*warmth-d*.070*heat)
@@ -655,9 +716,23 @@ local scalars={"bank","loose","feed","headIce","footSnow","pool","glaze","outlet
 local fractions={dropPack=true,tipSteam=true,dropP=true,headSteam=true,footSteam=true,drift=true,sandToe=true,slipMass=true,slipP=true,slipScar=true,slipLoad=true}
 local identifiers={serial=true,bankSeed=true,poolSeed=true,driftSeed=true}
 local parcelFields={"p","snow","water","ice","serial","shape","steam","sediment"}
+local iceFields={"icicle","tipWater","tipSteam","outlet","drop","dropP","dropPack","tipOrigin","iceDrop","solidDrop"}
+local function saveHook(c,saved)
+    saved.iceCycle,saved.dropCycle,saved.thawedHook=c.iceCycle,c.dropCycle,c.thawedHook
+end
 local function saveCorner(c)
     local saved={packets={},solidDrop=c.solidDrop,iceDrop=c.iceDrop,sandWet={c.sandWet[1],c.sandWet[2]},sandRim={c.sandRim[1],c.sandRim[2]}}
     for _,k in ipairs(scalars) do saved[k]=c[k] end
+    saveHook(c,saved)
+    if c.iceBranches then
+        saved.iceBranches={}
+        for i,b in ipairs(c.iceBranches) do
+            local row={}
+            for _,k in ipairs(iceFields) do row[k]=b[k] end
+            saveHook(b,row)
+            saved.iceBranches[i]=row
+        end
+    end
     if c.pendingShape then
         saved.landing={c.pendingShape,c.pendingSnow,c.pendingWater,c.pendingIce,c.pendingSediment,c.pendingSteam,c.pendingWetShape}
     end
@@ -689,6 +764,15 @@ end
 local function bounded(v,ceiling)
     return A.finite(v) and v>=0 and v<=ceiling
 end
+local function restoreHook(c,v)
+    -- Older saves attach their current ice to the historical outlet until
+    -- it breaks or thaws. Their following generation uses the seeded hooks.
+    c.iceCycle=bounded(v.iceCycle,2147483647) and math.floor(v.iceCycle) or 0
+    if c.drop>0 then
+        c.dropCycle=bounded(v.dropCycle,2147483647) and math.floor(v.dropCycle) or c.iceCycle
+    end
+    c.thawedHook=v.thawedHook==true or nil
+end
 local function restoreCorner(s,c,v,enabled)
     for _,k in ipairs(scalars) do
         local limit=identifiers[k] and 2147483647 or (fractions[k] and 1 or 12)
@@ -718,8 +802,30 @@ local function restoreCorner(s,c,v,enabled)
         c.pendingShape,c.pendingSnow,c.pendingWater,c.pendingIce,c.pendingSediment,c.pendingSteam=unpack(landing,1,6)
         if bounded(landing[7],2147483647) then c.pendingWetShape=landing[7] end
     end
-    if c.solidDrop and c.drop>0 and c.drop<=pendantCapacity and c.dropP<1 and v.iceDrop==true then c.iceDrop=true end
+    if c.solidDrop and c.drop>0 and c.drop<=pendantCapacity and v.iceDrop==true then c.iceDrop=true end
     if c.drop==0 or c.dropP>=1 or c.solidDrop then c.tipOrigin=nil end
+    restoreHook(c,v)
+    if type(v.iceBranches)=="table" then
+        for i=1,2 do
+            local row=v.iceBranches[i]
+            if type(row)~="table" then break end
+            local b=newTributary(c.site,i)
+            for _,field in ipairs(iceFields) do
+                local limit=(field=="outlet" and 12) or (fractions[field] and 1) or pendantCapacity
+                if bounded(row[field],limit) then b[field]=row[field] end
+            end
+            b.iceDrop=row.iceDrop==true and b.drop>0 or nil
+            b.solidDrop=b.iceDrop
+            if b.iceDrop or b.drop==0 then b.tipOrigin=nil end
+            restoreHook(b,row)
+            c.iceBranches=c.iceBranches or {}
+            c.iceBranches[i]=b
+            local active=b.icicle+b.tipWater+b.outlet+b.drop+(b.tipSteam or 0)
+            if active>0 then c.branchActive=true end
+            if b.drop>0 then c.movingIcicles=true end
+            if enabled then s.runoffActive=s.runoffActive+active; s.steam=max(s.steam,b.tipSteam or 0) end
+        end
+    end
     if type(v.packets)=="table" then
         for i=1,capacity do
             local b=v.packets[i]

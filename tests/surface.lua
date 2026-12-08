@@ -45,13 +45,13 @@ local tracker=A.runtime.surfaces.tracker
 local mass,shape=s.snow,s.sites.snow[1].shape
 local function measure()
     local sum=0
-    for _,r in ipairs(surf.frame.textures) do if r.shown then sum=sum+r.alpha end end
+    for _,r in ipairs(surf.snow) do if r.alpha>0 then sum=sum+r.size*r.size end end
     return sum
 end
 C.command("effekt leicht"); local light=measure()
 C.command("effekt mittel"); local medium=measure()
 C.command("effekt stark"); local strong=measure()
-assert(medium>light*1.5 and strong>medium*1.32 and s.snow==mass)
+assert(medium>light*1.35 and strong>medium*1.4 and s.snow==mass)
 local function bandX() return tracker.snow[1].u end
 local x=bandX()
 local primary=ObjectiveTrackerFrame.Header

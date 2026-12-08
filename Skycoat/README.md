@@ -6,7 +6,9 @@ Skycoat adds lighting, rain, snow, and sand to the UI frames in WoW Forever.
 
 Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOns/Skycoat/Skycoat.toc`. Open **Settings → AddOns → Skycoat** with the minimap button or `/skycoat options`.
 
-**Balanced** is the default effect profile. **Subtle** shows fewer drops and thinner deposits. **Immersive** shows more drops, larger puddles, and thicker deposits where the layout allows. The **Frames** page controls individual surfaces, and **Demos** selects live weather, a demo, or a manual test.
+**Balanced** is the default and uses the size and density of the Immersive profile from 0.18.2. **Subtle** uses slightly smaller effects and fewer particles. **Immersive** adds larger, denser effects and lets deposits extend farther across exposed frame edges. All three profiles use the same material opacity and lighting strength. The **Frames** page controls individual surfaces, and **Demos** selects live weather, a demo, or a manual test.
+
+Each snowflake gets a seeded flight and landing point. Snowbanks, puddles, and dunes form at seeded sites and stay anchored while they grow. Effect intensity allows up to one, two, or four additional deposits of each kind per exposed ledge. Icicles form at surveyed points on the underside of a frame, and mature frost crystals can break away and grow back elsewhere. Live weather and previews share these renderers. Use `/skycoat seed 1729` followed by `/skycoat demo` to replay the same weather journey.
 
 ## Commands
 
@@ -41,7 +43,7 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 
 **Weather journey** runs for 129 seconds. Set `/skycoat seed 1729` and start it with `/skycoat demo`. The seed determines chapter order and visual variations. Each lap visits winter and the forge, desert dunes and rainfall, a thunderstorm, and mist and sunlight. Local brush strokes displace snow, sand and water. The current chapter appears in `/skycoat status`. Choose `/skycoat live` to return to the game weather.
 
-The journey clock uses real preview time. Both speed sliders, the effect profile, frame visibility, reduced motion and lightning preferences apply during the journey. For the full motion preview choose Immersive, both speeds at 100%, normal motion and lightning enabled. Thawing wet snow can drip from an exposed lower edge in every profile. Balanced and Subtle also use this drip style for rain on disconnected edges. Other demos are `extended`, `edges`, `loop`, `thaw`, `forge`, `climate-tour`, `sandstorm`, and `material`. Earlier German commands still work in saved macros.
+The journey clock uses real preview time. Both speed sliders, the effect profile, frame visibility, reduced motion and lightning preferences apply during the journey. For the full motion preview choose Immersive, both speeds at 100%, normal motion and lightning enabled. Thawing wet snow can drip from an exposed lower edge in every profile. Rain in every profile drains through exposed outlets. Other demos are `extended`, `edges`, `loop`, `thaw`, `forge`, `climate-tour`, `sandstorm`, and `material`. Earlier German commands still work in saved macros.
 
 For slower buildup, leave **Effect speed (%)** at 100 and lower **Simulation speed (%)**. This spaces out Lua material updates for accumulation, melting, drying, and wind changes. The renderer continues to animate existing airborne effects between updates. The optional `/skycoat benchmark detail 30` reports material simulation calls separately from rendering and records the selected percentage.
 

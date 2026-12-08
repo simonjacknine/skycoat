@@ -95,28 +95,96 @@ options.reduced=false
 snow(false)
 local n=reads
 assert(n>1 and firstU and firstV)
-local function checkPose(loop)
-    local u,v,q=readPlacement(air,state.fallSeed,1,n)
-    local speed=loop and 2 or .57+.41*q
-    local phase=(state.flow*speed+(q+.382)%1)%1
-    local drift=(.018*state.windX+.007*math.sin(2*math.pi*phase+q))*(1-phase)
-    assert(firstU==u+drift and firstV=="OverFlake"..v,"flight drift, artwork or station phase changed")
-end
 reads=0
+local hashes,hash=0,A.hash
+A.hash=function(...) hashes=hashes+1; return hash(...) end
 for i=1,20 do
-    state.flow=state.flow+.011
-    local loop=i%2==0
-    snow(loop)
-    checkPose(loop)
+    state.flow=state.flow+.00001
+    snow(false)
 end
 print(("20 moving snowfall passes: %d repeated seed-placement lookups"):format(reads))
-assert(reads==0,"flight parameters were resolved again while the seed and contour count stayed fixed")
+assert(reads==0 and hashes==0,"an ongoing flight recalculated its seeded path")
+A.hash=hash
 state.fallSeed=538
 snow(false)
 assert(reads==n,"a new snowfall seed must refresh the flake stations")
-checkPose(false)
 reads,n=0,n-1
 air.effectSlots=function() return n end
 snow(true)
 assert(reads==n,"changing the contour count must refresh even the first station")
-checkPose(true)
+
+-- Follow one emitter across many full flights on the normal paths used by
+-- edges and masked surfaces. Sample the painted horizontal position at both
+-- ends and check that a skipped sequence replays the same middle pose.
+local function checkFlights(draw,clock,minRange,label)
+    local function sample(cycle,phase)
+        local speed,stagger=clock()
+        return draw((cycle+phase-stagger)/speed,false)
+    end
+    local minStart,maxStart,minEnd,maxEnd=math.huge,-math.huge,math.huge,-math.huge
+    local left,right,bent=false,false,false
+    for cycle=1,28 do
+        local a=sample(cycle,.08)
+        local b=sample(cycle,.50)
+        local c=sample(cycle,.92)
+        minStart,maxStart=math.min(minStart,a),math.max(maxStart,a)
+        minEnd,maxEnd=math.min(minEnd,c),math.max(maxEnd,c)
+        if c-a>.005*minRange then right=true end
+        if a-c>.005*minRange then left=true end
+        if math.abs(b-(a+c)*.5)>.005*minRange then bent=true end
+    end
+    assert(maxStart-minStart>minRange and maxEnd-minEnd>minRange and left and right and bent,label.." repeated a lane or flight shape")
+    local mid=sample(9,.41)
+    sample(255,.88)
+    assert(math.abs(mid-sample(9,.41))<1e-6,label.." changed the same seeded flight after a time jump")
+    local seam=draw(0,true)
+    assert(math.abs(seam-draw(1,true))<1e-6 and math.abs(seam-draw(.9999999,true))<.001,label.." jumped at the loop seam")
+    options.reduced=true
+    local still=draw(.32,false)
+    assert(still==draw(250.7,false),label.." moved in reduced motion")
+    options.reduced=false
+end
+state.windX=0
+local function drawAir(flow,loop)
+    state.flow=flow
+    -- Skipped logical flights refill the normal edge start budget.
+    C.clock=C.clock+1
+    snow(loop)
+    return firstU
+end
+local function airClock()
+    local emitter=air.snowfallStations[1]
+    return emitter.speed,emitter.stagger
+end
+checkFlights(drawAir,airClock,.65,"edge")
+for _,key in ipairs({"tracker","minimap"}) do
+    local bound=A.runtime.surfaces[key]
+    local surface=A.newSurface(key)
+    assert(surface:bind(bound.frame:GetParent(),bound.art,bound.openArcs))
+    local function drawSurface(flow,loop)
+        state.flow=flow
+        surface:draw(state,light,options,C.clock,loop,true)
+        local flake=surface.flakes[1]
+        assert(flake.alpha>0,key.." flake absent at "..flow)
+        return flake.texture.x
+    end
+    options.reduced=true
+    drawSurface(.5,false)
+    options.reduced=false
+    local function surfaceClock()
+        local flake=surface.flakes[1]
+        return .7+flake.variation*.42,flake.phase
+    end
+    checkFlights(drawSurface,surfaceClock,surface.w*.45,key)
+    state.fall=.05
+    local speed,stagger=surfaceClock()
+    local flow=(1.4-stagger)/speed
+    drawSurface(flow,false)
+    hashes=0
+    A.hash=function(...) hashes=hashes+1; return hash(...) end
+    for frame=1,20 do drawSurface(flow+.001*frame,false) end
+    A.hash=hash
+    assert(hashes==0,key.." recalculated the active flake's random path")
+    state.fall=1
+end
+print("Snow launches, landings and curved paths vary across the ledge, replay by seed, and close at the loop seam.")

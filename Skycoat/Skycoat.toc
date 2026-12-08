@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Skycoat
 ## Notes: Lighting and weather for UI frames. Sand, meltwater, and ice follow frame contours. /skycoat
-## Version: 0.18.2
+## Version: 0.18.4
 ## SavedVariables: SkycoatDB
 ## SavedVariablesPerCharacter: SkycoatSurface
 

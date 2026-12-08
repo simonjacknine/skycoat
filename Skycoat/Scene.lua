@@ -5,7 +5,22 @@ A.weatherNames = {
     unknown="Unknown", storm="Storm", fog="Fog", frost="Frost", dew="Dew", wind="Wind",
 }
 A.levelNames = { "Light", "Moderate", "Heavy" }
-A.effectGain = { .30, .68, 1 }
+-- Physical presentation relative to the original Immersive profile.
+-- Wetness, lighting, animation envelopes and material opacity come from the scene.
+A.effectProfiles = {
+    { scale=.84, density=.84, reach=22, front=.84, pockets=1 },
+    { scale=1,   density=1,   reach=22, front=1, pockets=2 },
+    { scale=1.42, density=1.5, reach=34, front=1.65, pockets=4 },
+}
+
+-- A slot owns mass and brush history. Its latched shape chooses a location
+-- along the available ledge each time new material starts to accumulate.
+function A.depositLane(shape,salt,index,count)
+    -- Neighbouring model sites come from the same linear random stream.
+    -- Mix the upper bits into the salt before distributing those neighbours.
+    local offset=math.floor(shape/8192)%65521
+    return 1+(index-1+math.floor(A.unit(shape,salt+389+offset)*count))%count
+end
 A.period = { loop=5, schmelze=48 }
 A.slots = 10
 A.edgeSeam = .75

@@ -65,7 +65,7 @@ local function validate(edge)
                             for _,s in ipairs(g.segments) do
                                 if a>=s.a-.0001 and a<=s.b+.0001 then open=true end
                             end
-                            assert(open and x*x+y*y<=(g.width*.5+A.maxOverhang+.001)^2,r.asset)
+                            assert(open and x*x+y*y<=(g.width*.5+edge.profile.reach+.001)^2,r.asset)
                         end
                     end
                 end

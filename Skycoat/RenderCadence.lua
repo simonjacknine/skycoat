@@ -21,12 +21,13 @@ end
 register("light","gentle","light wet","lights stars","lighttop lightbottom lightside stars")
 register("metal","material","glow condensation brush","heatPatina heatHighlight condensate","heatRim heatContact condensate rimCondensate")
 register("sites","material","snow snowPack frost wet ice dust melt light brush","snow wet glaze frost dust crust glints",
-    "bank bridges snowlight snowFront rimSnow rimSnowFront water frozenBead waterlight waterFront ice rimeFront silt dustFront")
+    "bank bridges snowlight snowFront rimSnow rimSnowFront water frozenBead waterlight waterFront ice rimeFront silt dustFront snowPocket snowPocketFront sandPocket sandPocketFront rainPocket rainPocketFront")
 register("terrain","material","runoff snow snowPack frost wet ice drift brush","",
     "cornice driftGlint toe feed feedIce basin glaze frozenLipSnow frozenLipFront sandWashPool hoar lipRime sandDrift sandCrest sandToe sandWet sandDryRim sandBerm sandFurrowBase sandFurrowCrest sandFurrowWet sandFurrowRim")
 register("pendant","material","icicle snowPack tipWater outlet","","icicle icicleTip lipWater")
 register("vapor","gentle","steam","","headSteam footSteam icicleSteam")
 register("siteVapor","gentle","siteSteam wet snow frost","","snowSteam frostSteam wetSteam")
+register("frostShards","fast","frostShards","","frostShard")
 register("haze","gentle","mist blow","haze","mist")
 register("air","fast","fall rain melt blow wind","drops flakes grains",
     "flakes incoming rainOutlets drips sand sandStrike sandBounce sandRibbon sandCurl sandHop")
@@ -74,7 +75,7 @@ end
 
 -- Only measured, visible catchments can request animation deadlines. A
 -- dormant frozen packet and a complete pendant have no autonomous deadline.
-local function movingCorners(s,edges)
+local function movingCorners(s,edges,tier)
     if not s.runoff then return false end
     for key,layer in pairs(edges) do
         local corners=layer.active and s.runoff[key]
@@ -83,6 +84,12 @@ local function movingCorners(s,edges)
                 local c=corners[route.id]
                 if c and (c.drop>0 or c.slipMass>.001 or c.ripples) then return true end
                 if c then
+                    if c.movingIcicles then
+                        for i=1,min(tier,route.iceLanes)-1 do
+                            local b=c.iceBranches[i]
+                            if b and b.dropP<1 and b.drop>0 then return true end
+                        end
+                    end
                     for _,b in ipairs(c.packets) do
                         if b.snow+b.water>.017*(b.snow+b.water+b.ice) then return true end
                     end
@@ -131,7 +138,7 @@ function A.planWeatherRender(p,s,edges,db,now,clock,materialRate,effectRate,samp
     force=force or p.state~=s or p.loop~=loop or clock<(p.clock or clock)
     local inspect=force or sample or p.brushing~=brush
     local wasAir,wasTransit,wasHaze,wasVapor,wasEddy=p.airborne,p.travel,p.mist,p.steam,p.sandEddy
-    local wasSlide=p.shed
+    local wasSlide,hadShards=p.shed,p.shards
     local wasHeat=p.heatMoving
     if inspect then
         p.airborne=s.fall+s.rain+s.blow+s.melt>0 or (s.sandImpact or 0)>.012
@@ -143,7 +150,7 @@ function A.planWeatherRender(p,s,edges,db,now,clock,materialRate,effectRate,samp
         p.heatMoving=glow>=6 and (glow~=p.glow or s.wet+(s.steam or 0)>.004)
         p.glow=glow
         p.shining=hasReflection(edges,p.heatMoving) or force and (moon>.02 or s.wet+s.snow>.005 or p.heatMoving)
-        p.travel=((s.runoffActive or 0)>0 or (s.drift or 0)>0 or loop) and movingCorners(s,edges)
+        p.travel=((s.runoffActive or 0)>0 or (s.drift or 0)>0 or loop) and movingCorners(s,edges,db.effekt or 2)
         p.shed=false
         if s.snow>0 then
             for _,site in ipairs(s.sites.snow) do
@@ -152,7 +159,8 @@ function A.planWeatherRender(p,s,edges,db,now,clock,materialRate,effectRate,samp
         end
     end
     local motion=effectRate>0 and not db.reduced
-    local fast=motion and (p.airborne or p.travel or p.shed or brush)
+    p.shards=not db.reduced and s.frostShards~=nil
+    local fast=motion and (p.airborne or p.travel or p.shed or p.shards or brush)
     p.shimmerActive=motion and p.shining
     -- Keep the last change until the gentle deadline, including the final
     -- sample of a light transition which settled between animation frames.
@@ -181,6 +189,7 @@ function A.planWeatherRender(p,s,edges,db,now,clock,materialRate,effectRate,samp
     p.metal=material
     p.sites=material and sitesChanged(p,s,A.runtime.light) or force
     p.snowSlide=rapid and p.shed or p.shed~=wasSlide
+    p.frostShards=force or p.shards~=hadShards or p.shards and (rapid or not motion and p.sites)
     p.terrain=material
     p.pendant=material or p.travel~=wasTransit
     p.vapor=force or p.steam~=wasVapor or gentle and p.steam or material and p.steam and not motion
@@ -209,5 +218,5 @@ function A.planWeatherRender(p,s,edges,db,now,clock,materialRate,effectRate,samp
     p.state,p.loop,p.clock,p.flashing,p.brushing=s,loop,clock,flashing,brush
     p.nextDue=min(p.materialPending and p.materialAt or math.huge,fast and p.fastAt or math.huge,
         soft and p.softAt or math.huge,p.flashAt or math.huge)
-    return material or p.light or p.shimmer or p.sites or p.snowSlide or p.air or p.transit or p.brush or p.vapor or p.haze or p.eddy or p.flash
+    return material or p.light or p.shimmer or p.sites or p.snowSlide or p.frostShards or p.air or p.transit or p.brush or p.vapor or p.haze or p.eddy or p.flash
 end
