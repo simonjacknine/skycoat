@@ -1,8 +1,6 @@
 local _,A=...
 local floor,min,max=math.floor,math.min,math.max
-local accelerated={demo=true,schmelze=true,lang=true}
 local function releaseSprite(r)
-    if A.stopNativeSnowflake then A.stopNativeSnowflake(r) end
     if r.shown then r.t:Hide(); r.shown=false end
     r.effectPass,r.flight,r.flightSeed=nil,nil,nil
 end
@@ -14,8 +12,7 @@ function A.releaseSnowfall(edge)
     edge.snowfallInstance=nil
 end
 
--- The pilot owns one family on one edge, capped by the twelve existing
--- stations. Charge new flights before allocating any texture. Logical flight
+-- Each edge owns one flake family capped at twelve stations. Charge new flights before allocating any texture. Logical flight
 -- numbers always come from flow, including after skipped or delayed frames.
 local function allowStart(instance,i,flight,seed)
     if instance.flights[i]==flight and instance.seeds[i]==seed then return instance.admitted[i] end
@@ -55,7 +52,7 @@ local function flightStations(edge,seed,count)
         local u,v,q=edge:effectPlacement(seed,index,count)
         local station=stations[i]
         if not station then station={}; stations[i]=station end
-        station.u,station.variant,station.variation=u,v,q
+        station.u,station.variation=u,q
         station.asset,station.stagger="OverFlake"..v,(q+.382*i)%1
         station.speed,station.loopSpeed=.57+.41*q,1+i%2
         station.size,station.rise=3.3+3.3*q,12+3*q
@@ -65,32 +62,19 @@ local function flightStations(edge,seed,count)
 end
 
 local function drawStation(edge,instance,s,face,i,station,seed,peak,reduced,loop)
-    local u,v,q,stagger=station.u,station.variant,station.variation,station.stagger
     local speed=loop and station.loopSpeed or station.speed
-    local flight=s.flow*speed+stagger
+    local flight=s.flow*speed+station.stagger
     local serial=floor(flight)
-    if instance and not allowStart(instance,i,serial,seed) then return end
-    local phase=reduced and stagger or flight%1
-    local size,rise=station.size+s.fall,station.rise
-    local rate=A.runtime.effectRate or 1
-    local native=rate>0 and instance and instance.nativeAllowed and face=="top"
-    local nativeSpeed=native and rate*speed*(loop and .2 or (.24+.78*s.wind))
-    if native then
-        local r=A.keepNativeSnowflake(edge,instance,i,serial,seed,phase,nativeSpeed,u,size,rise,peak,v,s.windX,loop,q)
-        if r and r.shown then return r end
-    end
-    if instance then A.stopNativeSnowflake(edge.pool.flakes and edge.pool.flakes[i]) end
+    if not allowStart(instance,i,serial,seed) then return end
+    local phase=reduced and station.stagger or flight%1
+    local q=station.variation
     local drift=reduced and 0 or (.018*s.windX+.007*math.sin(2*math.pi*phase+q))*(1-phase)
     local envelope=reduced and .70 or min(1,phase/.17,(1-phase)/.17)
-    local r=drawPose(edge,face,i,u+drift,station.asset,size,rise,phase,peak*envelope,serial,seed)
-    if r and native then
-        A.nativeSnowflake(edge,instance,i,r,serial,seed,phase,nativeSpeed,u,size,rise,peak,v,s.windX,loop,q)
-    end
-    return r
+    return drawPose(edge,face,i,station.u+drift,station.asset,station.size+s.fall,station.rise,
+        phase,peak*envelope,serial,seed)
 end
 
-function A.renderEdgeSnowfall(edge,s,fx,reduced,loop,instance)
-    if instance and instance.nativeAllowed and not A.trackerFlightGeometryReady(edge) then return end
+local function renderSnowfall(edge,s,fx,reduced,loop,instance)
     local g=edge.geom
     local face=g.groups.snow and "snow" or "top"
     local count=edge.effectSlots(g,face,19,12)
@@ -101,7 +85,7 @@ function A.renderEdgeSnowfall(edge,s,fx,reduced,loop,instance)
         local amount=A.smooth(s.fall*(count+1)-(i-1)*.86)
         if amount>0 then
             local r=drawStation(edge,instance,s,face,i,stations[i],seed,fx*amount*.98,reduced,loop)
-            if r and instance then r.effectPass=instance.pass end
+            if r then r.effectPass=instance.pass end
         end
     end
 end
@@ -113,60 +97,46 @@ local function update(instance,c)
     instance.tokens=min(36,(instance.tokens or 36)+elapsed*36)
     if instance.lastTime~=c.now then instance.starts=0 end
     instance.lastTime=c.now
-    A.renderEdgeSnowfall(edge,c.state,c.fx,c.reduced,c.loop,instance)
+    renderSnowfall(edge,c.state,c.fx,c.reduced,c.loop,instance)
     local visible=0
+    local countVisible=edge.key=="tracker" and A.sampleBenchmarkPeak
     for _,r in pairs(edge.pool.flakes or {}) do
         if r.effectPass~=instance.pass and r.shown then releaseSprite(r) end
-        if r.shown then visible=visible+1 end
+        if countVisible and r.shown then visible=visible+1 end
     end
-    if A.sampleBenchmarkPeak then A.sampleBenchmarkPeak("Visible tracker flakes",visible) end
-    if A.countBenchmark then A.countBenchmark("Tracker snowfall updates",1) end
+    if countVisible then countVisible("Visible tracker flakes",visible) end
+    if edge.key=="tracker" and A.countBenchmark then A.countBenchmark("Tracker snowfall updates",1) end
     if not c.reduced then return c.now end
 end
 A.registerEffect({id="snowfall",salt=3109,layer="edge",clock="flow",
     activation={"fall"},channels={"fall","fallSeed","wind","windX"},requires={"top"},
     isActive=function(s) return s.fall>0 end,update=update,release=release})
 
-function A.drawTrackerSnowfall(edge,s,db,fx,loop,clock)
-    local mode=db.snowfallBackend or "legacy"
-    local g=edge.geom
-    local pilot=(mode=="lua" or mode=="native") and not g.provider and not g.uiShape and ObjectiveTrackerFrame
-        and g.owner==ObjectiveTrackerFrame.Header and g.groups.top and #g.groups.top>0
+-- Snowfall paints with the edge so it uses the same visibility and clipping as
+-- the other weather families, including the already-bound combat geometry.
+function A.drawEdgeSnowfall(edge,s,db,fx,loop,clock)
     local instance=edge.snowfallInstance
-    if instance and (not pilot or instance.mode~=mode or instance.geometry~=g or instance.context.state~=s
-        or not instance.definition.isActive(s)) then
+    if s.fall<=0 then
+        if instance then A.releaseSnowfall(edge) end
+        return
+    end
+    if instance and (instance.geometry~=edge.geom or instance.context.state~=s) then
         A.releaseSnowfall(edge)
         instance=nil
     end
-    if not pilot then
-        if s.fall>0 then
-            A.renderEdgeSnowfall(edge,s,fx,db.reduced,loop)
-            if A.countBenchmark then A.countBenchmark("Tracker snowfall updates",1) end
-            if A.sampleBenchmarkPeak then
-                local visible=0
-                for _,r in pairs(edge.pool.flakes or {}) do
-                    if r.shown and r.pass==edge.pass then visible=visible+1 end
-                end
-                A.sampleBenchmarkPeak("Visible tracker flakes",visible)
-            end
-        end
-        return
-    end
     if not instance then
-        if not A.effects.snowfall.isActive(s) then return end
+        local group=edge.geom.groups.snow or edge.geom.groups.top
+        if not group or not group[1] then return end
         instance=A.newEffectInstance("snowfall",edge)
-        instance.mode,instance.flights,instance.seeds,instance.admitted=mode,{},{},{}
+        instance.flights,instance.seeds,instance.admitted={},{},{}
         instance.frameLimit=12
         edge.snowfallInstance=instance
     end
     local c=instance.context
-    local native=mode=="native" and not db.wischen and not db.reduced
-        and not accelerated[A.runtime.mode] and not A.runtime.paused
+    local seed=s.fallSeed or s.seed
     local changed=c.state~=s or c.fx~=fx or c.loop~=loop or c.reduced~=db.reduced or c.fall~=s.fall
-        or c.seed~=(s.fallSeed or s.seed) or c.windX~=s.windX or native~=instance.nativeAllowed or edge.swats~=nil
-        or c.swatted
+        or c.seed~=seed or c.windX~=s.windX or c.bearing~=edge.bearing or edge.swats~=nil or c.swatted
     c.now,c.clock,c.state,c.fx,c.reduced,c.loop=GetTime(),clock,s,fx,db.reduced,loop
-    c.fall,c.seed,c.windX,c.swatted=s.fall,s.fallSeed or s.seed,s.windX,edge.swats~=nil
-    instance.nativeAllowed=native
+    c.fall,c.seed,c.windX,c.bearing,c.swatted=s.fall,seed,s.windX,edge.bearing,edge.swats~=nil
     A.updateEffect(instance,c,changed)
 end

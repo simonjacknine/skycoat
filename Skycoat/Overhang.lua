@@ -100,6 +100,7 @@ function Overhang:useTargetStandby(g)
         self.visibilityTick=nil
         if self.effectBinding then A.releaseEdgeEffects(self) end
         self:clearBrush()
+        if self.snowfallInstance then A.releaseSnowfall(self) end
         self.geom,self.routes=g,{}
         A.prepareSandWind(self)
         self.geometryVersion=(self.geometryVersion or 0)+1
@@ -996,7 +997,7 @@ local function rainOutlets(self,s,l,fx,reduced,loop)
     end
 end
 
--- Expose the same placement and clipping primitives to both snowfall paths.
+-- Placement and clipping primitives used by the snowfall module.
 Overhang.effectSlots=slots
 Overhang.effectPlacement=placement
 Overhang.effectSprite=sprite
@@ -1115,11 +1116,7 @@ function Overhang:draw(s,l,db,clock,loop,visibilityChecked)
     A.drawRunoff(self,s,l,fx,db.reduced,loop,quad)
     sandstorm(self,s,fx,db.reduced)
     if A.drawSandWind then A.drawSandWind(self,s,fx,db.reduced,quad) end
-    if self.key=="tracker" then
-        A.drawTrackerSnowfall(self,s,db,fx,loop,clock)
-    elseif s.fall>0 then
-        A.renderEdgeSnowfall(self,s,fx,db.reduced,loop)
-    end
+    if s.fall>0 or self.snowfallInstance then A.drawEdgeSnowfall(self,s,db,fx,loop,clock) end
     precipitation(self,s,l,fx,db.reduced,loop); sky(self,s,l,fx,db.reduced,loop,clock,db.blitz)
     if self.brushUntil then self:drawBrush(clock,fx,quad) end
     if A.hasRegisteredEdgeEffects then A.publishEdgeEffects(self,s,db,clock,loop,GetTime()) end

@@ -81,7 +81,7 @@ end)
 check("benchmark preview",function()
     local B=C.loadAddon("Skycoat_Benchmark")
     reset()
-    B.start("legacy",5,false)
+    B.start("snow",5,false)
     local previewScans=full
     B.stop()
     assert(previewScans==1,"benchmark preview bound the same scene "..previewScans.." times")

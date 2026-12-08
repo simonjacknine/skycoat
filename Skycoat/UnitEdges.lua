@@ -154,7 +154,6 @@ local function addBlock(g,seen,left,bottom,right,top)
         if pool then pool[i]=b end
     end
     b.left,b.bottom,b.right,b.top=left,bottom,right,top
-    b.depthBelow=nil
     g.blocks[i]=b
 end
 local function obstacle(g,seen,obj,pad)

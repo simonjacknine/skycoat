@@ -46,7 +46,7 @@ end
 -- Effect callbacks only see the geometry; neither side of this lookup owns a slot.
 local nativeScratch=setmetatable({},{__mode="kv"})
 function A.newEdgeScratch()
-    local scratch={boxes={},arcs={},lines={},guardRows={},guards={},obstacles={},lips={},upper={},lower={}}
+    local scratch={boxes={},arcs={},lines={},obstacles={},lips={},upper={},lower={}}
     scratch.geometry={segments={},blocks={},groups={top={},bottom={},side={},all={}}}
     nativeScratch[scratch.geometry]=scratch
     return scratch
@@ -60,7 +60,7 @@ local function pooled(pool,index)
     if not row then row={}; pool[index]=row end
     return row
 end
-local nativeFields={"unsafe","rotating","movingObstacles","trackerGuard","snowGuardAt","snowGuardClear",
+local nativeFields={"unsafe","rotating",
     "portraitRim","disks","standby","covered","container","uiShape","rim","capsule","innerRadius",
     "mapLips","obstacles","upperBlocks","lowerBlocks"}
 function A.nativeEdgeGeometry(host,anchor,scratch,ax,ay,scale,w,h)
@@ -77,8 +77,6 @@ function A.nativeEdgeGeometry(host,anchor,scratch,ax,ay,scale,w,h)
     local g=scratch.geometry
     scratch.ax,scratch.ay,scratch.scale=ax,ay,scale
     g.owner,g.anchor,g.width,g.height=host,anchor,w,h
-    for _,guard in ipairs(scratch.guards) do guard.object,guard.box=nil,nil end
-    clearList(scratch.guards)
     clearList(scratch.obstacles)
     clearList(scratch.lips)
     clearList(scratch.upper)
@@ -116,17 +114,6 @@ local function block(geom,obj,pad)
     if not obj then return end
     if not frame(obj) or blockedFrame(obj) then geom.unsafe=true; return end
     local scratch=nativeScratch[geom]
-    local guard
-    if geom.trackerGuard then
-        local candidates=geom.trackerGuard
-        if #candidates<32 then
-            guard=pooled(scratch and scratch.guardRows,#candidates+1)
-            guard.object,guard.pad,guard.box=obj,pad,nil
-            candidates[#candidates+1]=guard
-        else
-            geom.movingObstacles=true
-        end
-    end
     local shown=obj:IsVisible()
     if issecretvalue and issecretvalue(shown) then geom.unsafe=true; return end
     if not shown then return end
@@ -145,7 +132,6 @@ local function block(geom,obj,pad)
     -- Far-away known HUD modules need no per-sprite collision checks.
     if geom.disks and not geom.portraitRim or b.left<w*.5+44 and b.right>-w*.5-44 and b.bottom<h*.5+44 and b.top>-h*.5-44 then
         geom.blocks[#geom.blocks+1]=b
-        if guard then guard.box=b end
     end
 end
 -- Detached labels and controls that cross an adapter's bounds also occlude
@@ -253,7 +239,6 @@ local function headerLayout(host,anchor,scratch)
     local g=A.nativeEdgeGeometry(host,anchor,scratch)
     if not g then return end
     local w,h=anchorSize(g)
-    if A.runtime and A.runtime.nativeTrackerRequested then g.trackerGuard=scratch and scratch.guards or {} end
     horizontal(g,-.425*w,.265*w,.35*h,1,"top")
     horizontal(g,-.425*w,.265*w,-.35*h,-1,"bottom")
     block(g,host.Text,1); block(g,host.MinimizeButton,2); block(g,host.FilterButton,2)
@@ -353,7 +338,6 @@ local function orderBlocks(g)
     local upper,lower=scratch and scratch.upper or {},scratch and scratch.lower or {}
     for i,b in ipairs(g.blocks) do
         upper[i],lower[i]=b,b
-        b.depthBelow=-b.bottom
     end
     table.sort(upper,higherTop)
     table.sort(lower,lowerBottom)
@@ -458,20 +442,11 @@ local function equalList(a,b,fields)
     end
     return true
 end
-local function equalGuard(a,b)
-    if not a or not b then return a==b end
-    if #a~=#b then return false end
-    for i,entry in ipairs(a) do
-        if entry.object~=b[i].object or entry.pad~=b[i].pad then return false end
-    end
-    return true
-end
 function A.sameEdges(a,b)
     return a and b and a.anchor==b.anchor and a.owner==b.owner and a.anchorAtlas==b.anchorAtlas
         and a.provider==b.provider and a.uiShape==b.uiShape and a.innerRadius==b.innerRadius
         and a.rotating==b.rotating and a.scale==b.scale and a.width==b.width and a.height==b.height
         and a.standby==b.standby and a.portraitRim==b.portraitRim
-        and a.movingObstacles==b.movingObstacles and equalGuard(a.trackerGuard,b.trackerGuard)
         and a.screenX==b.screenX and a.screenY==b.screenY
         and equalList(a.segments,b.segments,segmentFields) and equalList(a.blocks,b.blocks,boxFields)
         and equalList(a.disks,b.disks,diskFields) and equalList(a.mapLips,b.mapLips,boxFields)
@@ -519,6 +494,15 @@ function A.edgePoint(g,face,position,width,slide)
     return seg.x1+tx*along,seg.y1+ty*along,seg.nx,seg.ny,width,seg.room
 end
 
+-- Keep the centered comparison even for a world-aligned quad. Adding
+-- half-widths to decimal edges can round differently at tangency.
+local function touchesBlock(left,right,bottom,top,cx,cy,nx,ny,hw,hh,ax,ay,dx,dy)
+    local ex,ey=(right-left)*.5,(top-bottom)*.5
+    local x,y=cx-(left+right)*.5,cy-(bottom+top)*.5
+    if not ax then return abs(x)<dx+ex and abs(y)<dy+ey end
+    return abs(x*ny-y*nx)<hw+ex*ay+ey*ax and abs(x*nx+y*ny)<hh+ex*ax+ey*ay
+end
+
 -- Separating axes for an oriented sprite against every protected rectangle.
 -- Testing the full quad also protects antialiased edge pixels and highlights.
 function A.edgeClear(g,cx,cy,nx,ny,hw,hh)
@@ -558,38 +542,48 @@ function A.edgeClear(g,cx,cy,nx,ny,hw,hh)
         dy=ax*hw+ay*hh
     end
     local bottom,top=cy-dy,cy+dy
-    -- Upper-edge sprites scan by descending top, lower-edge sprites by ascending
-    -- bottom. The first vertically separated box also rules out the rest.
-    local bound,limit
     local upper=g.upperBlocks
-    if upper and upper.source==blocks and #upper==#blocks then
+    local count=#blocks
+    if upper and upper.source==blocks and #upper==count then
+        -- Start from the outermost obstacle on this side. The ordering makes
+        -- one of the vertical comparisons double as the end of the scan.
         if cy>=0 then
-            local first=upper[1]
-            if not first or first.top<=bottom then return true end
-            blocks,bound,limit=upper,"top",bottom
+            if upper[1].top<=bottom then return true end
+            if not dx then dx=ay*hw+ax*hh end
+            local left,right=cx-dx,cx+dx
+            for i=1,count do
+                local b=upper[i]
+                local blockTop=b.top
+                if blockTop<=bottom then break end
+                local blockLeft,blockRight,blockBottom=b.left,b.right,b.bottom
+                if blockBottom<top and blockLeft<right and blockRight>left
+                    and touchesBlock(blockLeft,blockRight,blockBottom,blockTop,cx,cy,nx,ny,hw,hh,ax,ay,dx,dy) then return false end
+            end
         else
-            blocks=g.lowerBlocks
-            local first=blocks[1]
-            if not first or first.depthBelow<=-top then return true end
-            bound,limit="depthBelow",-top
+            local lower=g.lowerBlocks
+            if lower[1].bottom>=top then return true end
+            if not dx then dx=ay*hw+ax*hh end
+            local left,right=cx-dx,cx+dx
+            for i=1,count do
+                local b=lower[i]
+                local blockBottom=b.bottom
+                if blockBottom>=top then break end
+                local blockLeft,blockRight,blockTop=b.left,b.right,b.top
+                if blockTop>bottom and blockLeft<right and blockRight>left
+                    and touchesBlock(blockLeft,blockRight,blockBottom,blockTop,cx,cy,nx,ny,hw,hh,ax,ay,dx,dy) then return false end
+            end
         end
-    end
-    if not dx then dx=ay*hw+ax*hh end
-    local left,right=cx-dx,cx+dx
-    for i=1,#blocks do
-        local b=blocks[i]
-        if not b or bound and b[bound]<=limit then break end
-        local blockLeft=b.left
-        if right>blockLeft and left<b.right and top>b.bottom and bottom<b.top then
-            local blockRight,blockBottom,blockTop=b.right,b.bottom,b.top
-            local ex,ey=(blockRight-blockLeft)*.5,(blockTop-blockBottom)*.5
-            local x,y=cx-(blockLeft+blockRight)*.5,cy-(blockBottom+blockTop)*.5
-            -- Even on exact world axes, keep the centered comparison. Two
-            -- decimal edges can round differently in the broad-phase sums.
-            if not ax then
-                if abs(x)<dx+ex and abs(y)<dy+ey then return false end
-            elseif abs(x*ny-y*nx)<hw+ex*ay+ey*ax and abs(x*nx+y*ny)<hh+ex*ax+ey*ay then
-                return false
+    else
+        if not dx then dx=ay*hw+ax*hh end
+        local left,right=cx-dx,cx+dx
+        for i=1,count do
+            local b=blocks[i]
+            if not b then break end
+            local blockLeft,blockRight=b.left,b.right
+            if blockLeft<right and blockRight>left then
+                local blockBottom,blockTop=b.bottom,b.top
+                if blockBottom<top and blockTop>bottom
+                    and touchesBlock(blockLeft,blockRight,blockBottom,blockTop,cx,cy,nx,ny,hw,hh,ax,ay,dx,dy) then return false end
             end
         end
     end

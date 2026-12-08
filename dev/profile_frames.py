@@ -11,7 +11,7 @@ from lupa.lua51 import LuaRuntime
 
 ROOT = Path(__file__).resolve().parents[1]
 SCENES = ("clear", "snow", "brush")
-REPLAY = """
+REPLAY_SETUP = """
 local dofileOriginal=dofile
 function dofile(path)
     if path:sub(1,6)=="tests/" then path=fixture..path:sub(6) end
@@ -24,7 +24,8 @@ local native=getmetatable(UIParent)
 function native:GetNumChildren() return self.children and #self.children or 0 end
 function native:GetNumRegions() return self.regions and #self.regions or 0 end
 SkycoatDB={effectSetupComplete=true,seed=1729,effekt=3,wischen=scene=="brush",calibration={snow={.1,.5,.9}}}
-C.weather=scene=="clear" and {type=0,intensity=0} or {type=2,intensity=.9}
+local kind=({clear=0,snow=2,brush=2,rain=1,sand=3})[scene]
+C.weather={type=kind,intensity=kind==0 and 0 or .9}
 C.hour,C.minute,C.day=19,30,false
 local activeTimer
 local function cancel(t) if activeTimer==t then activeTimer=nil end end
@@ -63,9 +64,13 @@ local function step()
     if update then update(driver,dt); return 1 end
     return 0
 end
+"""
+REPLAY_WARMUP = """
 for i=1,warmupFrames or 1200 do step() end
 local R=A.runtime
 assert(R.edges.player.active and R.edges.target.active and R.edges.actionbar.active and R.surfaces.tracker.active)
+"""
+REPLAY = REPLAY_SETUP + REPLAY_WARMUP + """
 local samples={}
 for i=1,frames do samples[i]=0 end
 collectgarbage("collect")
