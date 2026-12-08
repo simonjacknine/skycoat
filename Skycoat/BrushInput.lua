@@ -33,7 +33,7 @@ local function belongsTo(focus,owner)
     return false
 end
 
-local function localSegment(edge,ax,ay,bx,by)
+local function localSegment(edge,ax,ay,bx,by,tick)
     local g=edge.geom
     if not g or not edge.frame:IsShown() then return end
     local cx,cy=g.anchor:GetCenter()
@@ -43,20 +43,29 @@ local function localSegment(edge,ax,ay,bx,by)
     local margin=A.maxOverhang+3
     local w,h=g.width*.5+margin,g.height*.5+margin
     if min(ax,bx)>w or max(ax,bx)<-w or min(ay,by)>h or max(ay,by)<-h then return end
-    if not edge:needsLayout() and edge:sourceVisible() then return ax,ay,bx,by end
+    if not edge:needsLayout() and A.sourceVisibleAt(edge,tick) then return ax,ay,bx,by end
 end
 
-function A.pollBrush(r,options,now)
+local layoutCheck={snapshot={}}
+local function disarm(r)
+    r.pointer=nil
+    if r.brushPointer then r.brushPointer.x=nil end
+end
+function A.pollBrush(r,options,now,tick)
     if r.paused or r.combat or (InCombatLockdown and InCombatLockdown()) then
-        r.pointer=nil
+        disarm(r)
         return false
     end
     local p=r.pointer
     if p and now+.000001<p.nextSample then return false end
     local state=r.mode=="live" and r.real or r.sim
     if state.snow+state.wet+state.dust+state.fall+state.rain+state.blow+state.condensation
-        +state.drift+(state.runoffActive or 0)<=.0005 then r.pointer=nil; return false end
-    if not p then p={}; r.pointer=p end
+        +state.drift+(state.runoffActive or 0)<=.0005 then disarm(r); return false end
+    if not p then
+        p=r.brushPointer or {}
+        r.brushPointer,r.pointer=p,p
+        p.x=nil
+    end
     p.nextSample=now+1/45
     local ok,x,y,scale=pcall(readPointer)
     if not ok or not x then p.x=nil; return false end
@@ -67,22 +76,23 @@ function A.pollBrush(r,options,now)
     p.sampled=now
     local fromX,fromY,dt=p.x,p.y,now-p.at
     local dx,dy=(x-fromX)/scale,(y-fromY)/scale
-    local distance=sqrt(dx*dx+dy*dy)
-    if distance<1.5 then
-        if distance==0 or dt>.18 then p.x,p.y,p.at=x,y,now end
+    local distSq=dx*dx+dy*dy
+    if distSq<4 then
+        if distSq==0 or dt>.18 then p.x,p.y,p.at=x,y,now end
         return false
     end
     p.x,p.y,p.at=x,y,now
-    if dt<=0 or dt>.22 or distance>min(190,40+2400*dt) then return false end
+    if dt<=0 or dt>.22 or distSq>min(190,40+2400*dt)^2 then return false end
+    local distance=sqrt(distSq)
     local force=min(1,.27+distance/dt/520+distance/95)
-    local clock=r.mode=="live" and now or r.play+max(0,now-r.playAt)
+    local clock=A.effectClock(now)
     local changed,checked,focus=false,false,nil
     local blocked,exposed=false,false
-    local layoutCheck={}
+    layoutCheck.ui=nil
     for _,key in ipairs(A.edgeKeys) do
         local edge=r.edges[key]
         if options[A.moduleSettingKey(key)] and edge.active then
-            local valid,ax,ay,bx,by=pcall(localSegment,edge,fromX,fromY,x,y)
+            local valid,ax,ay,bx,by=pcall(localSegment,edge,fromX,fromY,x,y,tick)
             if valid and ax then
                 if not checked then
                     local known
@@ -93,7 +103,7 @@ function A.pollBrush(r,options,now)
                 local readable,allowed=pcall(belongsTo,focus,edge.geom.owner)
                 if readable and allowed then
                     exposed=true
-                    if edge:brush(state,r.surfaces[key],ax,ay,bx,by,force,options.reduced,clock,layoutCheck) then changed=true end
+                    if edge:brush(state,r.surfaces[key],ax,ay,bx,by,force,options.reduced,clock,layoutCheck,tick) then changed=true end
                 else
                     blocked=true
                 end

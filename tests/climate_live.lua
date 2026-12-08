@@ -71,4 +71,45 @@ assert(live.thermal==nil and material.surfaceC and material.surfaceC>hot*.5,
 current=1452; C.event("ZONE_CHANGED_NEW_AREA"); C.run(.1)
 assert(live.thermal<0 and material.surfaceC>0 and material.surfaceC<hot,
     "after a loading gap the next zone must act on the surviving heat")
+-- Exercise the shipped catalog through the same API used by the live driver.
+local inside,place,physical
+local function kind() return inside and "raid" or "none" end
+function IsInInstance() return inside,kind() end
+function GetInstanceInfo() return place,kind(),nil,nil,nil,nil,nil,physical end
+C_Map.GetBestMapForUnit=function() return nil end
+GetRealZoneText=function() return place end
+GetZoneText=GetRealZoneText
+GetSubZoneText=function() end
+local function climate(temp,humidity,source)
+    local value,_,via,air=A.readZoneClimate()
+    assert(value==temp and via==source and air and air.humidity==humidity and air.sand==0,
+        ("wrong profile for %s / %s: %s via %s"):format(tostring(place),tostring(physical),tostring(value),tostring(via)))
+end
+for _,name in ipairs({"Deadwind Pass","Gebirgspass der Totenwinde"}) do
+    place,inside,physical=name,true,nil
+    climate(5,.57,"name")
+    physical=2853
+    climate(5,.57,"instance")
+    inside,physical=false,nil
+    climate(5,.57,"name")
+end
+-- A stale entrance label alone must never identify an unknown indoor map.
+inside,physical,place=true,90001,"Deadwind Pass"
+assert(A.readZoneClimate()==nil)
+physical,place=nil,nil
+GetRealZoneText=function() return "Deadwind Pass" end
+GetZoneText=GetRealZoneText
+assert(A.readZoneClimate()==nil)
+GetRealZoneText=function() return place end
+GetZoneText=GetRealZoneText
+for _,raid in ipairs({{2981,"Hyjalgipfel",-8,.62},{3052,"Tiefengrabhügel",8,.86}}) do
+    inside,physical,place=true,raid[1],nil
+    climate(raid[3],raid[4],"instance")
+    place="Unknown localized name"
+    climate(raid[3],raid[4],"instance")
+    place,physical=raid[2],nil
+    climate(raid[3],raid[4],"name")
+    inside,physical=false,raid[1]
+    assert(A.readZoneClimate()==nil,"an outdoor player must not acquire a raid climate")
+end
 print("Zonenklima beim Login, Reif und Eisregen, Schmiedehitze bei Nacht, Status, Einzeltests und Kartenwechsel geprüft.")

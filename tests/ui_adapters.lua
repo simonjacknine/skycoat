@@ -70,6 +70,9 @@ local ring=C.native(UIParent,"Frame",490,500,130,130)
 local g=A.uiOuterEdge(ring,ring,"round")
 assert(not A.edgeClear(g,0,57,0,1,15,2))
 assert(A.edgeClear(g,0,67,0,1,15,2))
+ring.w=133
+local oval=assert(A.uiOuterEdge(ring,ring,"round"))
+assert(oval.segments[1].r>=ring.w/2,"slight aspect rounding must still clear the widest extent")
 assert(A.uiOuterEdge(panel,panel,"round")==nil)
 print("Adapter routing, native recovery, inter-module occlusion, combat and circular clearance passed")
 
@@ -111,6 +114,18 @@ A.unregisterUIAdapter("Scoped")
 invalidate("minimap")
 assert(signals==2 and stopped==1 and A.inspectUI().minimap==nil and calls==1)
 assert(not A.uiAddonLoaded("ScopedUI"))
+
+local priorNotify=A.onUIAdapterChanged
+A.onUIAdapterChanged=nil
+local present=false
+C_AddOns.IsAddOnLoaded=function(name) return name=="LateUI" and present end
+A.registerUIAdapter({id="Late",addons={"LateUI"},keys={"minimap"},inspect=function() return nil,true,panel end})
+assert(not A.inspectUI({minimap=true}).minimap)
+present=true
+C.clock=C.clock+31
+assert(A.inspectUI({minimap=true}).minimap.provider=="Late","recover a missing load notification")
+A.unregisterUIAdapter("Late")
+A.onUIAdapterChanged=priorNotify
 
 local weak=setmetatable({}, {__mode="v"})
 local function registerTemporary()
@@ -176,3 +191,27 @@ local _,_,_,_,_,room=A.edgePoint(third,"top",.25,2)
 assert(room==6)
 
 print("Scoped discovery, subscriptions, provider error recovery, and cached geometry passed")
+
+-- A discarded screen-bounds buffer must release each provider's widget even
+-- when a subsequent obstacle made that key's entire read fail.
+local weakBounds=setmetatable({},{__mode="v"})
+local function transientBounds()
+    local ordinary=C.native(nil,"Frame",990,-300,20,10)
+    local partial=C.native(nil,"Frame",990,-340,20,10)
+    local invalid=C.native(nil,"Frame",990,-380,20,10)
+    invalid.GetRect=function() error("restricted bounds") end
+    weakBounds[1],weakBounds[2]=ordinary,partial
+    A.registerUIAdapter({id="TransientBounds",keys={"next","nextbar"},inspect=function(key)
+        if key=="next" then return nil,true,ordinary end
+        return nil,true,partial,{invalid}
+    end})
+    for i=1,2 do C.layout("UI_SCALE_CHANGED") end
+    assert(R.blockerBounds.next and not R.blockerBounds.nextbar)
+    A.unregisterUIAdapter("TransientBounds")
+end
+transientBounds()
+for i=1,3 do C.layout("UI_SCALE_CHANGED") end
+assert(not R.uiSnapshot.next and not R.uiSnapshot.nextbar)
+collectgarbage("collect")
+collectgarbage("collect")
+assert(not weakBounds[1] and not weakBounds[2],"retired and partially read bounds retain removed widgets")

@@ -91,8 +91,7 @@ local function minimap(ui)
         if rotating then
             compass = MinimapCompassTextureUnderlay
             atlas = A.edgeAtlas(compass)
-            if (atlas ~= "ui-hud-minimap-frame-circle" and atlas ~= "ui-hud-minimap-frame-circle-c60")
-                or not GetPlayerFacing or not A.finite(GetPlayerFacing()) then
+            if atlas ~= "ui-hud-minimap-frame-circle" and atlas ~= "ui-hud-minimap-frame-circle-c60" then
                 return nil, true, footprint
             end
         elseif atlas ~= "ui-hud-minimap-frame" and atlas ~= "ui-hud-minimap-frame-c60" then return nil, true, footprint end

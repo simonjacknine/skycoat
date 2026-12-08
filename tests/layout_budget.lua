@@ -16,7 +16,7 @@ scans,builds=0,0
 for i=1,10 do C.event("UI_SCALE_CHANGED") end
 assert(builds==0 and scans==0)
 C.advance(1/60)
-assert(scans==1 and builds<=2 and A.runtime.layoutBatch)
+assert(scans==#A.edgeKeys and builds<=2 and A.runtime.layoutBatch)
 local ticks=1
 while A.runtime.layoutBatch do
     builds=0
@@ -25,7 +25,7 @@ while A.runtime.layoutBatch do
     ticks=ticks+1
     assert(ticks<=18)
 end
-assert(scans==1 and A.runtime.edges.player.active)
+assert(scans==#A.edgeKeys and A.runtime.edges.player.active)
 
 local timers={}
 C_Timer={NewTimer=function(delay,callback)

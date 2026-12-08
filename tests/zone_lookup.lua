@@ -128,6 +128,10 @@ check("a scoped native name can label an unknown instance ID",nil,"Nouvelle inst
 instanceName,kind,instanceID="Cœur du Magma","raid",409
 gate="party"
 check("contradictory types cannot restore the old raid",nil,nil,nil)
+maps[8100]=map(8100,"Molten Core",4)
+current,real=8100,"Molten Core"
+check("a dungeon map and the current real-zone label agree during handoff",61,real,"name")
+current,real=1426,"Dun Morogh"
 GetRealZoneText=function() return real end
 inside,gate,instanceName,kind,instanceID=false,"none","Royaumes de l’Est","none",0
 sub=nil
@@ -216,5 +220,43 @@ GetTime=function() return {} end
 C_Map={GetMapInfo=function() return nil end}
 check("malformed time cannot break an otherwise empty location",nil,nil,nil)
 
+local streamed=false
+clock=0; GetTime=function() return clock end
+zone,real,sub,current="Col différé",nil,nil,nil
+A.climateCatalog={maps={[11]=6}}
+C_Map={GetMapInfo=function(id) if streamed then return map(id,zone,3) end end}
+check("stream has not supplied a label yet",nil,zone,nil)
+streamed=true; clock=4
+check("late map metadata is used at the next weather poll",6,zone,"name")
+
+local duplicateName="Le passage"
+A.climateCatalog={maps={[11]=5,[12]=5},ambientByMap={}}
+C_Map={GetMapInfo=function(id) return map(id,duplicateName,3) end}
+GetTime=function() return 0 end
+zone=duplicateName
+check("different map IDs with the same climate agree",5,zone,"name")
+A.climateCatalog={maps={[11]=5,[12]=-7}}
+check("different climates require an identifying signal",nil,zone,nil)
+
+clock=100
+GetTime=function() return clock end
+A.climateCatalog={maps={[101]=24,[202]=-7},zoneNames={["Outdoor A"]=101}}
+local layer=map(999,"Unlisted local layer",4)
+local outside=map(101,"Outdoor A",3)
+C_Map={GetBestMapForUnit=function() return current end,GetMapInfo=function(id)
+    if id==999 then return layer elseif id==101 then return outside end
+    return map(202,"Cold parent",3)
+end}
+current,zone,real,sub=999,"Outdoor A",nil,nil
+check("a layer without a streamed parent can use its zone text",24,"Outdoor A","name")
+layer.parentMapID=202
+clock=102
+check("a late parent replaces the fallback for the same location",-7,"Cold parent","parent")
+current,zone=101,nil
+outside.mapType=nil
+check("a known ID can provisionally resolve with a missing map type",24,"Outdoor A","map")
+outside.mapType=2
+clock=104
+check("a late continent type excludes a provisional zone result",nil,"Outdoor A",nil)
 assert(#failures==0,table.concat(failures,"\n"))
 print("Forever zone climate lookup passed.")

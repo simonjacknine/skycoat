@@ -1,9 +1,13 @@
-local _, A = ...
+local _, B = ...
+local A,wrapDriver,context,say,beginPreview=Skycoat_RegisterBenchmark(B)
+B.beginPreview=beginPreview
+B.say=say
+local R=A.runtime
 
 local frameBucketMs,frameBucketCount,longFrameMs=.25,1000,1000/30
 local nativeCounters={"CountTimeOver1Ms","CountTimeOver5Ms"}
 local nativeMetrics={"RecentAverageTime","SessionAverageTime","PeakTime",nativeCounters[1],nativeCounters[2]}
-local detailCounters={"New textures","SetPoint","SetSize","Changed layouts","Tracker snowfall updates",
+local detailCounters={"New textures","SetPoint","SetSize","Edge vertex offsets","Effect texture assignments","Changed layouts","Tracker snowfall updates",
     "Snowfall starts","Snowfall skipped starts","Snow animation starts","Snow animation groups"}
 
 local function clock()
@@ -11,10 +15,27 @@ local function clock()
     if type(debugprofilestop)=="function" then return debugprofilestop end
 end
 
+local function addonCounter(name,update,read)
+    if type(update)~="function" or type(read)~="function" or not pcall(update) then return end
+    local ok,value=pcall(read,name)
+    if ok and A.finite(value) and value>=0 then return value end
+end
+
+local function scriptProfiling()
+    local query=C_CVar and C_CVar.GetCVarBool or GetCVarBool
+    if type(query)~="function" then return false end
+    local ok,enabled=pcall(query,"scriptProfile")
+    return ok and (not issecretvalue or not issecretvalue(enabled)) and enabled==true
+end
+
 local function nativeSnapshot(addonName)
     local profiler=C_AddOnProfiler
     local metrics=Enum and Enum.AddOnProfilerMetric
     local values={}
+    if scriptProfiling() then
+        values.cpuMs=addonCounter(addonName,UpdateAddOnCPUUsage,GetAddOnCPUUsage)
+    end
+    values.memoryKiB=addonCounter(addonName,UpdateAddOnMemoryUsage,GetAddOnMemoryUsage)
     if not (profiler and profiler.GetAddOnMetric and metrics) then return values end
     for _,key in ipairs(nativeMetrics) do
         if metrics[key]~=nil then
@@ -23,6 +44,25 @@ local function nativeSnapshot(addonName)
         end
     end
     return values
+end
+
+local function reportResources(result,say)
+    local start,finish=result.nativeStart,result.native
+    if start.cpuMs and finish.cpuMs and finish.cpuMs>=start.cpuMs then
+        local delta=finish.cpuMs-start.cpuMs
+        local rate=result.renderedFrames>0 and ("%.3f ms/frame (%d observed frames)"):format(delta/result.renderedFrames,result.renderedFrames)
+            or "ms/frame unavailable"
+        say(("WoW Skycoat CPU in window · %.3f ms · %s"):format(delta,rate))
+    else
+        say("WoW Skycoat CPU in window · unavailable")
+    end
+    if start.memoryKiB and finish.memoryKiB then
+        local delta=finish.memoryKiB-start.memoryKiB
+        local rate=result.seconds>0 and ("%+.2f KiB/s"):format(delta/result.seconds) or "KiB/s unavailable"
+        say(("WoW Skycoat memory · net retained change %+.2f KiB · %s (includes garbage collection)"):format(delta,rate))
+    else
+        say("WoW Skycoat memory · unavailable")
+    end
 end
 
 local function statsFor(stats,name)
@@ -65,10 +105,25 @@ local function frameP95(result)
     return (">%.2f ms"):format(frameBucketCount*frameBucketMs)
 end
 
-function A.newBenchmark(addonName,say)
+local function trackerAtStart()
+    local edge=R.edges.tracker
+    if not edge.active or not edge.frame:IsVisible() then return "not visible" end
+    local instance=edge.snowfallInstance
+    if not instance then return "no pilot instance (legacy path or no active snowfall)" end
+    if instance.mode=="native" then
+        for _,sprite in pairs(edge.pool.flakes or {}) do
+            if sprite.snowLease then return "native animation active" end
+        end
+        return "native selected, no active native flight at this sample"
+    end
+    return "Lua pilot active"
+end
+
+local function newBenchmark(addonName)
     local benchmark={}
     local frame=CreateFrame("Frame")
     local run,last
+    local build=C_AddOns and C_AddOns.GetAddOnMetadata and C_AddOns.GetAddOnMetadata(addonName,"Version")
 
     function benchmark:wrap(name,fn)
         local stats=statsFor(run.stats,name)
@@ -111,9 +166,11 @@ function A.newBenchmark(addonName,say)
         run.peaks[name]=math.max(run.peaks[name] or 0,value)
     end
 
-    local function report(result)
+    local function report(result,say)
         local seconds=result.seconds
         say(("Benchmark %s · %.1f s · %s · %s"):format(result.reason,seconds,result.mode,result.context))
+        say("Quest tracker at start · "..result.tracker)
+        reportResources(result,say)
         if seconds<=0 then say("No elapsed measurement time."); return end
         local fps=result.sampledMs>0 and result.frames*1000/result.sampledMs or 0
         say(("Rendered-frame samples %d · %.1f FPS · p95 %s · longest sampled frame %.2f ms · long frames (>%.2f ms) %d · overflow %d")
@@ -163,7 +220,6 @@ function A.newBenchmark(addonName,say)
         if not run then return false end
         local finished=run
         finished.seconds=GetTime()-finished.started
-        finished.native=nativeSnapshot(addonName)
         finished.reason=reason
         run=nil
         A.measureBenchmarkRoot=nil
@@ -171,18 +227,24 @@ function A.newBenchmark(addonName,say)
         A.sampleBenchmarkPeak=nil
         frame:SetScript("OnUpdate",nil)
         frame:UnregisterEvent("PLAYER_LEAVING_WORLD")
+        finished.native=nativeSnapshot(addonName)
         for i=#finished.restore,1,-1 do finished.restore[i]() end
         finished.restore=nil
         last=finished
-        report(finished)
+        local lines={}
+        report(finished,function(line) lines[#lines+1]=line end)
+        if not finished.fromMenu then
+            for _,line in ipairs(lines) do say(line) end
+        end
+        B.completed(finished,lines)
         return true
     end
 
     frame:SetScript("OnEvent",function() benchmark:stop("interrupted by loading screen") end)
 
-    function benchmark:command(arg,duration,context,install)
+    function benchmark:command(arg,duration,fromMenu)
         if arg=="report" and not duration then
-            if last then report(last) else say("No completed benchmark in this session.") end
+            if last then report(last,say) else say("No completed benchmark in this session.") end
             return
         elseif arg=="stop" and not duration then
             if not self:stop("stopped early") then say("No benchmark running.") end
@@ -201,8 +263,9 @@ function A.newBenchmark(addonName,say)
         local histogram={}
         for i=1,frameBucketCount do histogram[i]=0 end
         run={clock=now,stats={},restore={},roots={},rootTotal={count=0,total=0,peak=0},counters={},peaks={},
-            frames=0,sampledMs=0,framePeak=0,longFrames=0,overflow=0,histogram=histogram,
-            context=context,mode=detail and "detail" or "lightweight"}
+            frames=0,renderedFrames=0,sampledMs=0,framePeak=0,longFrames=0,overflow=0,histogram=histogram,
+            context=context(),tracker=trackerAtStart(),fromMenu=fromMenu,mode=detail and "detail" or "lightweight"}
+        if build then run.context=run.context.." · build "..build end
         A.measureBenchmarkRoot=measureRoot
         if detail then
             for _,name in ipairs(detailCounters) do run.counters[name]=0 end
@@ -210,14 +273,14 @@ function A.newBenchmark(addonName,say)
             A.countBenchmark=count
             A.sampleBenchmarkPeak=samplePeak
         end
-        local restore,sample=install(self,detail)
+        local restore,sample=B.install(self,detail)
         run.restore[#run.restore+1]=restore
         run.nativeStart=nativeSnapshot(addonName)
         run.started=GetTime()
         frame:RegisterEvent("PLAYER_LEAVING_WORLD")
         frame:SetScript("OnUpdate",function(_,elapsed)
             if sample then sample() end
-            if run.sawFrame and A.finite(elapsed) and elapsed>0 then
+            if run.renderedFrames>0 and A.finite(elapsed) and elapsed>0 then
                 local ms=elapsed*1000
                 local bucket=math.ceil(ms/frameBucketMs)
                 if bucket<=frameBucketCount then run.histogram[bucket]=run.histogram[bucket]+1
@@ -227,11 +290,59 @@ function A.newBenchmark(addonName,say)
                 run.framePeak=math.max(run.framePeak,ms)
                 if ms>longFrameMs then run.longFrames=run.longFrames+1 end
             end
-            run.sawFrame=true
+            run.renderedFrames=run.renderedFrames+1
             if GetTime()-run.started+.000001>=seconds then self:stop("finished") end
         end)
-        say(("Benchmark started for %d s · %s · %s"):format(seconds,run.mode,context))
+        local message=("Benchmark started for %d s · %s · %s"):format(seconds,run.mode,run.context)
+        if not fromMenu then say(message) end
+        B.started(message)
+        return true
     end
 
     return benchmark
 end
+
+local function sampleVisibleRegions()
+    local visible=0
+    for _,surface in pairs(R.surfaces) do
+        if surface.active and surface.frame:IsVisible() then
+            for _,layer in pairs(surface.layers) do
+                for i=1,layer.allocated do
+                    if layer[i].alpha>0 then visible=visible+1 end
+                end
+            end
+        end
+    end
+    for _,edge in pairs(R.edges) do
+        if edge.active and edge.frame:IsVisible() then
+            local contactVisible=edge.contactFrame and edge.contactFrame:IsVisible()
+            for _,group in pairs(edge.pool) do
+                for _,sprite in pairs(group) do
+                    if sprite.shown and (sprite.owner~=edge.contactFrame or contactVisible) then visible=visible+1 end
+                end
+            end
+        end
+    end
+    A.sampleBenchmarkPeak("Visible effect regions",visible)
+end
+function B.install(profiler,detail)
+    local restore=wrapDriver(profiler,detail)
+    if detail then
+        A.seedAdapterBenchmarkCounters(A.countBenchmark)
+        profiler:watch("Brush input",A,"pollBrush")
+        profiler:watch("Minimap edge guard",R.edges.minimap,"guardCompass")
+        profiler:watch("Minimap surface guard",R.surfaces.minimap,"guardCompass")
+        profiler:watch("Inspect UI",A,"inspectUI")
+        profiler:watch("Resolve edges",A,"resolveEdges")
+        profiler:watch("Material simulation",A,"advance")
+        profiler:watch("Runoff simulation",A,"advanceRunoff")
+        if A.drawTrackerSnowfall then profiler:watch("Tracker snowfall",A,"drawTrackerSnowfall") end
+        for id,definition in pairs(A.effects or {}) do profiler:watch("Effect "..id,definition,"update") end
+        for key,surface in pairs(R.surfaces) do profiler:watch("Surface "..key,surface,"draw") end
+        for key,edge in pairs(R.edges) do profiler:watch("Edge "..key,edge,"draw") end
+    end
+    return restore,detail and sampleVisibleRegions or nil
+end
+
+B.profiler=newBenchmark("Skycoat")
+B.clockAvailable=function() return clock()~=nil end

@@ -19,6 +19,7 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 | `/skycoat module <frame> <on\|off>` | Toggle `minimap`, `tracker`, `player`, `target`, `actionbar`, `xp`, `next`, or `nextbar`. The action bar switch covers visible numbered bars 1–8. The experience bar has its own switch. |
 | `/skycoat icon <on\|off>` | Toggle the minimap button. |
 | `/skycoat motion <reduced\|normal>` | Set the animation level. Reduced motion also suppresses lightning reflections. |
+| `/skycoat speed <0-300>` | Set effect speed in percent for live weather and previews. 0 pauses playback, 100 is normal, and 300 runs at triple speed. |
 | `/skycoat lightning <on\|off>` | Toggle lightning reflections. |
 | `/skycoat brush <on\|off>` | Toggle brushing. Move the cursor across deposits without pressing a mouse button. |
 | `/skycoat test dusk rain heavy` | Start a manual test. Optional intensity defaults to `light`. |
@@ -32,6 +33,7 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 | `/skycoat measure [light\|moderate\|heavy]` | Show calibration values or record a weather reference in Live mode. |
 | `/skycoat seed <number\|fixed\|random>` | Set demo repeatability. A seed change restarts the running demo. |
 | `/skycoat snowfall [legacy\|lua\|native]` | Select or display the outer Blizzard quest tracker snowfall renderer. Legacy is the default. Native uses Lua for brushing and unsupported paths. |
+| `/skybench` | Open the optional Skycoat Benchmark companion. Its controls and results share one window. All benchmark commands below require the companion. |
 | `/skycoat benchmark [seconds]` | Measure Skycoat callback time and client frame intervals. Defaults to 30 seconds. Accepts whole numbers from 5 to 120. |
 | `/skycoat benchmark detail [seconds]` | Add inclusive timings and counters for effects, layout, and rendering. |
 | `/skycoat benchmark stop` or `/skycoat benchmark report` | End the current run or show the last result from this session. |

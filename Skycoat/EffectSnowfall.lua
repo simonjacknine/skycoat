@@ -29,22 +29,9 @@ local function allowStart(instance,i,flight,seed)
     return allow
 end
 
-local function stationShape(edge,instance,seed,i,count)
-    local shape=instance and instance.shapes[i]
-    if shape and shape.seed==seed and shape.count==count then return shape.u,shape.variant,shape.q end
-    local station=i%2==1 and (i+1)/2 or math.ceil(count/2)+i/2
-    local u,v,q=edge:effectPlacement(seed,station,count)
-    if instance then
-        shape=shape or {}
-        shape.seed,shape.count,shape.u,shape.variant,shape.q=seed,count,u,v,q
-        instance.shapes[i]=shape
-    end
-    return u,v,q
-end
-
-local function drawPose(edge,face,i,u,v,size,rise,phase,alpha,serial,seed)
+local function drawPose(edge,face,i,u,asset,size,rise,phase,alpha,serial,seed)
     if face=="top" then
-        return edge:effectSprite("flakes",i,1,"OverFlake"..v,"top",u,size,size,(1-phase)*rise,
+        return edge:effectSprite("flakes",i,1,asset,"top",u,size,size,(1-phase)*rise,
             alpha,.87,.94,1,nil,serial,seed)
     end
     local x,y,nx,ny,w,room=A.edgePoint(edge.geom,face,u,size)
@@ -52,21 +39,42 @@ local function drawPose(edge,face,i,u,v,size,rise,phase,alpha,serial,seed)
     local side=ny==0
     local extent=min(w,side and A.maxOverhang or room)
     local lift=(1-phase)*min(rise,side and 12 or room-extent)
-    return edge:effectQuad("flakes",i,1,"OverFlake"..v,x+nx*(extent*.5+.08),y+ny*extent*.5+lift,
+    return edge:effectQuad("flakes",i,1,asset,x+nx*(extent*.5+.08),y+ny*extent*.5+lift,
         0,1,extent,extent,alpha,.87,.94,1,nil,nil,nil,serial,seed)
 end
 
-local function drawStation(edge,instance,s,face,i,count,seed,peak,reduced,loop)
-    local u,v,q=stationShape(edge,instance,seed,i,count)
-    local stagger=(q+.382*i)%1
-    local speed=loop and (1+i%2) or (.57+.41*q)
+-- The seed and contour count fix the launch stations. Wind, phase, load and
+-- collision clearance are sampled again for each moving flake.
+local function flightStations(edge,seed,count)
+    local stations=edge.snowfallStations
+    if not stations then stations={}; edge.snowfallStations=stations end
+    if stations.seed==seed and stations.count==count then return stations end
+    local half=math.ceil(count/2)
+    for i=1,count do
+        local index=i%2==1 and (i+1)/2 or half+i/2
+        local u,v,q=edge:effectPlacement(seed,index,count)
+        local station=stations[i]
+        if not station then station={}; stations[i]=station end
+        station.u,station.variant,station.variation=u,v,q
+        station.asset,station.stagger="OverFlake"..v,(q+.382*i)%1
+        station.speed,station.loopSpeed=.57+.41*q,1+i%2
+        station.size,station.rise=3.3+3.3*q,12+3*q
+    end
+    stations.seed,stations.count=seed,count
+    return stations
+end
+
+local function drawStation(edge,instance,s,face,i,station,seed,peak,reduced,loop)
+    local u,v,q,stagger=station.u,station.variant,station.variation,station.stagger
+    local speed=loop and station.loopSpeed or station.speed
     local flight=s.flow*speed+stagger
     local serial=floor(flight)
     if instance and not allowStart(instance,i,serial,seed) then return end
     local phase=reduced and stagger or flight%1
-    local size,rise=3.3+3.3*q+s.fall,12+3*q
-    local native=instance and instance.nativeAllowed and face=="top"
-    local nativeSpeed=native and speed*(loop and .2 or (.24+.78*s.wind))
+    local size,rise=station.size+s.fall,station.rise
+    local rate=A.runtime.effectRate or 1
+    local native=rate>0 and instance and instance.nativeAllowed and face=="top"
+    local nativeSpeed=native and rate*speed*(loop and .2 or (.24+.78*s.wind))
     if native then
         local r=A.keepNativeSnowflake(edge,instance,i,serial,seed,phase,nativeSpeed,u,size,rise,peak,v,s.windX,loop,q)
         if r and r.shown then return r end
@@ -74,7 +82,7 @@ local function drawStation(edge,instance,s,face,i,count,seed,peak,reduced,loop)
     if instance then A.stopNativeSnowflake(edge.pool.flakes and edge.pool.flakes[i]) end
     local drift=reduced and 0 or (.018*s.windX+.007*math.sin(2*math.pi*phase+q))*(1-phase)
     local envelope=reduced and .70 or min(1,phase/.17,(1-phase)/.17)
-    local r=drawPose(edge,face,i,u+drift,v,size,rise,phase,peak*envelope,serial,seed)
+    local r=drawPose(edge,face,i,u+drift,station.asset,size,rise,phase,peak*envelope,serial,seed)
     if r and native then
         A.nativeSnowflake(edge,instance,i,r,serial,seed,phase,nativeSpeed,u,size,rise,peak,v,s.windX,loop,q)
     end
@@ -86,11 +94,13 @@ function A.renderEdgeSnowfall(edge,s,fx,reduced,loop,instance)
     local g=edge.geom
     local face=g.groups.snow and "snow" or "top"
     local count=edge.effectSlots(g,face,19,12)
+    if count==0 then return end
     local seed=s.fallSeed or s.seed
+    local stations=flightStations(edge,seed,count)
     for i=1,count do
         local amount=A.smooth(s.fall*(count+1)-(i-1)*.86)
         if amount>0 then
-            local r=drawStation(edge,instance,s,face,i,count,seed,fx*amount*.98,reduced,loop)
+            local r=drawStation(edge,instance,s,face,i,stations[i],seed,fx*amount*.98,reduced,loop)
             if r and instance then r.effectPass=instance.pass end
         end
     end
@@ -146,7 +156,6 @@ function A.drawTrackerSnowfall(edge,s,db,fx,loop,clock)
         if not A.effects.snowfall.isActive(s) then return end
         instance=A.newEffectInstance("snowfall",edge)
         instance.mode,instance.flights,instance.seeds,instance.admitted=mode,{},{},{}
-        instance.shapes={}
         instance.frameLimit=12
         edge.snowfallInstance=instance
     end

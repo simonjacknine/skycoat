@@ -26,7 +26,9 @@ end
 local function newCorner(seed,key,id)
     local site=A.hash(seed,A.moduleSalts[key]+id*73)
     local round=key=="minimap" or key=="player" and id==1 or key=="target" and id==2
-    return {side=id==1 and -1 or 1,round=round,site=site,grain=A.unit(site,19),
+    local pool={}
+    for i=1,capacity do pool[i]={} end
+    return {packetPool=pool,packetSlot=0,waves={},waveA={},waveB={},side=id==1 and -1 or 1,round=round,site=site,grain=A.unit(site,19),
         fractureMass=.11+.10*A.unit(A.hash(site,113),505),
         bank=0,loose=0,feed=0,headIce=0,footSnow=0,pool=0,glaze=0,drift=0,driftSeed=site,
         sandToe=0,slipMass=0,slipP=1,slipScar=0,slipLoad=0,
@@ -40,6 +42,7 @@ local function addPair(s,key)
 end
 local function allocate(s,data)
     s.runoff={}
+    s.runoffStep={arrivals={}}
     for _,key in ipairs(A.edgeKeys) do
         if enabled[key] or type(data)=="table" and type(data[key])=="table" then addPair(s,key) end
     end
@@ -77,11 +80,26 @@ local function exchange(liquid,ice,step,room)
     local vapor=melted*step.vaporShare
     return liquid-change-vapor,ice+change,vapor
 end
+-- A brush, an analytic loop or the solver can retire a packet. Only the
+-- active list determines ownership, including a frozen bead kept for later.
+local function takePacket(c)
+    repeat
+        c.packetSlot=c.packetSlot%capacity+1
+        local row=c.packetPool[c.packetSlot]
+        local used=false
+        for i=1,#c.packets do
+            if c.packets[i]==row then used=true; break end
+        end
+        if not used then return row end
+    until false
+end
 local function send(c,s,snow,water)
     if #c.packets>=capacity then return false end
     c.serial=c.serial+1
     local shape=A.hash(s.pattern or s.seed,c.site%7919+c.serial*37)
-    local b={p=0,snow=snow,water=water,ice=0,serial=c.serial,shape=shape}
+    local b=takePacket(c)
+    b.p,b.snow,b.water,b.ice,b.serial,b.shape=0,snow,water,0,c.serial,shape
+    b.landingAge,b.steam,b.sediment=nil,nil,nil
     c.packets[#c.packets+1]=b
     return b
 end
@@ -111,7 +129,7 @@ local function addRipple(c,b)
     if not age or age>=A.poolRingLife then return end
     local strength=impactStrength(c,b)
     if not strength then return end
-    local waves=c.ripples or {}
+    local waves=c.waves
     local last=waves[#waves]
     -- Nearly simultaneous beads enter at the same point. Feed the first
     -- crest, retaining its age and the serial of the bead that started it.
@@ -119,8 +137,10 @@ local function addRipple(c,b)
         last.strength=max(last.strength,strength)
         return
     end
-    if #waves==2 then table.remove(waves,1) end
-    waves[#waves+1]={age=age,strength=strength,serial=b.serial}
+    if #waves==2 then waves[1],waves[2]=waves[2],nil end
+    local row=waves[1]==c.waveA and c.waveB or c.waveA
+    row.age,row.strength,row.serial=age,strength,b.serial
+    waves[#waves+1]=row
     c.ripples=waves
 end
 local function ageRipples(c,dt)
@@ -131,7 +151,9 @@ local function ageRipples(c,dt)
         event.age=event.age+dt
         if event.age>=A.poolRingLife then table.remove(waves,i) end
     end
-    if #waves==0 or not A.poolRippleSurface(c) then c.ripples=nil end
+    if #waves==0 or not A.poolRippleSurface(c) then
+        waves[1],waves[2],c.ripples=nil,nil,nil
+    end
 end
 local function land(c,b,wet)
     if wet then addRipple(c,b) end
@@ -168,7 +190,7 @@ local function downhill(c,seconds,step)
         if b.p>=1 then
             if before<1 then b.landingAge=dt*(b.p-1)/(b.p-before) end
             if first then
-                group=group or {first}
+                if not group then group=step.arrivals; group[1]=first end
                 group[#group+1]=b
             else first=b end
             table.remove(c.packets,i)
@@ -183,12 +205,16 @@ local function downhill(c,seconds,step)
     if group then
         table.sort(group,earlier)
         local previous,wet
-        for _,b in ipairs(group) do
+        for i=1,#group do
+            local b=group[i]
             local age=b.landingAge or 0
             if not previous or previous-age>.000001 then previous,wet=age,A.poolRippleSurface(c) end
             land(c,b,wet)
+            group[i]=nil
         end
-    elseif first then land(c,first,A.poolRippleSurface(c)) end
+    elseif first then
+        land(c,first,A.poolRippleSurface(c))
+    end
     return peak
 end
 
@@ -377,10 +403,16 @@ local function advanceCorner(c,s,step,seconds,round)
         local creep=min(c.bank-.075,c.bank*(.019+.038*c.bank)*dt)
         c.bank=c.bank-creep; c.loose=c.loose+creep
     end
-    local crust=(round and .21 or .30)+.14*A.unit(c.bankSeed,139)+.095*lee+.09*(s.cold or 0)
-    if c.bank>crust then
-        local slab=send(c,s,c.bank,0)
-        if slab then slab.shape=c.bankSeed; c.bank=0 end
+    if c.bank>.21 then
+        if c.crustSeed~=c.bankSeed then
+            c.crustSeed=c.bankSeed
+            c.crustVariation=.14*A.unit(c.bankSeed,139)
+        end
+        local crust=(round and .21 or .30)+c.crustVariation+.095*lee+.09*(s.cold or 0)
+        if c.bank>crust then
+            local slab=send(c,s,c.bank,0)
+            if slab then slab.shape=c.bankSeed; c.bank=0 end
+        end
     end
     if c.loose>.043+.020*grain and send(c,s,c.loose,0) then c.loose=0 end
     if c.feed>.095+.073*grain then
@@ -495,21 +527,22 @@ function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime)
     local dryness=1-.93*humidity
     local bearing=s.windBearing or 1
     if impact>0 and abs(s.windX)>.001 then bearing=s.windX end
-    local step={dt=d,sticking=sticking,condense=condense,rime=d*(rime or 0),
-        groundGrains=.0085*ground*(1-min(1,s.rain))^2,flyingGrains=.215*impact,
-        carryDepth=.20+.80*s.blow,sandLoss=.012,
-        sandDry=1-exp(-d*(.20+.30*sun+.13*dryingHeat)*dryness*max(0,1-s.rain/.18)),
-        rimKeep=exp(-d*(.31+.12*sun+1.6*s.rain)),
-        sandSide=bearing<0 and -1 or 1,sandMoving=impact>.0001 and abs(s.windX)>.001,
-        drySand=s.kind=="sand" and impact>.075 and s.rain+s.fall<.035,breakLoad=.29+.14*s.blow,
-        visible=visible,vaporShare=vaporShare,packetEvap=1-exp(-d*.11*visible),
-        chill=1-exp(-d*.34*freeze),
-        tipThaw=1-exp(-d*((.055+.065*sun+.045*s.rain)*warmth+.066*heat)),
-        thaw=1-exp(-d*(.105+.25*sun+.06*s.rain)*warmth-d*.13*heat),
-        melt=1-exp(-d*(.012+.145*sun+.066*s.rain)*warmth-d*.070*heat),
-        poolDry=exp((-d*(.008+.040*sun)*warmth*rainShield-d*.032*dryingHeat*rainShield)*dryness),
-        filmDry=exp((-d*(.027+.066*sun)*warmth-d*.046*dryingHeat)*dryness),
-        drain=1-exp(-1.6*d)}
+    local step=s.runoffStep
+    step.dt,step.sticking,step.condense,step.rime=d,sticking,condense,d*(rime or 0)
+    step.groundGrains,step.flyingGrains=.0085*ground*(1-min(1,s.rain))^2,.215*impact
+    step.carryDepth,step.sandLoss=.20+.80*s.blow,.012
+    step.sandDry=1-exp(-d*(.20+.30*sun+.13*dryingHeat)*dryness*max(0,1-s.rain/.18))
+    step.rimKeep=exp(-d*(.31+.12*sun+1.6*s.rain))
+    step.sandSide,step.sandMoving=bearing<0 and -1 or 1,impact>.0001 and abs(s.windX)>.001
+    step.drySand,step.breakLoad=s.kind=="sand" and impact>.075 and s.rain+s.fall<.035,.29+.14*s.blow
+    step.visible,step.vaporShare,step.packetEvap=visible,vaporShare,1-exp(-d*.11*visible)
+    step.chill=1-exp(-d*.34*freeze)
+    step.tipThaw=1-exp(-d*((.055+.065*sun+.045*s.rain)*warmth+.066*heat))
+    step.thaw=1-exp(-d*(.105+.25*sun+.06*s.rain)*warmth-d*.13*heat)
+    step.melt=1-exp(-d*(.012+.145*sun+.066*s.rain)*warmth-d*.070*heat)
+    step.poolDry=exp((-d*(.008+.040*sun)*warmth*rainShield-d*.032*dryingHeat*rainShield)*dryness)
+    step.filmDry=exp((-d*(.027+.066*sun)*warmth-d*.046*dryingHeat)*dryness)
+    step.drain=1-exp(-1.6*d)
     local forced=s.fall>0 or s.rain>0 or condense>0 or step.rime>0
         or step.flyingGrains>0 or step.groundGrains>0
     local total,peak,drift,solved=0,0,0,0
@@ -603,7 +636,7 @@ function A.restoreRunoff(s,data)
                         local b=v.packets[i]
                         if type(b)=="table" and bounded(b.p,1) and bounded(b.water,4) and bounded(b.ice,4)
                             and bounded(b.snow,4) and bounded(b.serial,2147483647) and bounded(b.shape,2147483647) then
-                            local packet={}
+                            local packet=takePacket(c)
                             for _,k in ipairs(parcelFields) do packet[k]=b[k] end
                             if not bounded(packet.steam,1) then packet.steam=nil end
                             if not bounded(packet.sediment,1) or packet.water+packet.ice==0 then packet.sediment=nil end

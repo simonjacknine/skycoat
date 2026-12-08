@@ -38,6 +38,7 @@ local materials = { "snow", "frost", "dust", "wet" }
 local strength = { .32, .62, 1 }
 local blowRate,sandPeriod=1.12,4096
 local function approach(value, target, rate, dt)
+    if value==target then return target end
     local v=target+(value-target)*exp(-rate*dt)
     if math.abs(target-v)<.00025 then return target end
     return v
@@ -107,13 +108,19 @@ end
 
 -- Once a powder patch is loaded, continued snowfall loosens it. Drain the
 -- old footprint over several seconds before choosing the next landing spot.
-local function shedDuration(shape)
-    return 2.4+1.8*A.unit(shape,171)
+local function prepareShedding(cap)
+    if cap.shedShape~=cap.shape then
+        cap.shedShape=cap.shape
+        cap.shedAfter=18+34*A.unit(cap.shape,538)
+        cap.shedDuration=2.4+1.8*A.unit(cap.shape,171)
+        cap.shedDirection=A.unit(cap.shape,852)<.5 and -8 or 8
+    end
 end
 function A.snowSlide(cap)
     if not cap.shedRemaining then return 0 end
-    local phase=1-cap.shedRemaining/shedDuration(cap.shape)
-    return (A.unit(cap.shape,852)<.5 and -8 or 8)*phase^2
+    prepareShedding(cap)
+    local phase=1-cap.shedRemaining/cap.shedDuration
+    return cap.shedDirection*phase^2
 end
 local function settleSnow(cap,snow,age,dt,sticking)
     if cap.shedRemaining then
@@ -127,8 +134,9 @@ local function settleSnow(cap,snow,age,dt,sticking)
     local melt,load=grow(cap,snow,age,dt,.16,nil,sticking)
     if load and cap.mass>=.65*load then
         cap.loadedFor=(cap.loadedFor or 0)+dt
-        if cap.loadedFor>=18+34*A.unit(cap.shape,538) then
-            cap.shedRemaining=shedDuration(cap.shape)
+        prepareShedding(cap)
+        if cap.loadedFor>=cap.shedAfter then
+            cap.shedRemaining=cap.shedDuration
             cap.loadedFor=nil
         end
     else cap.loadedFor=nil end
@@ -256,6 +264,42 @@ local function humidEdge(s,air,modeled,ambient)
     return film,saturated
 end
 
+-- The read loop supplies realm minutes and weather once for every material.
+-- Reuse this small input snapshot across fixed simulation steps and previews.
+local targets={}
+local function weatherTargets(minute,day,kind,level,gain)
+    if targets.minute~=minute or targets.day~=day then
+        targets.minute,targets.day=minute,day
+        targets.dawn,targets.sun=nil,nil
+    end
+    if not targets.sun then
+        local dawn,noon,dusk=A.light(minute,day)
+        targets.dawn,targets.sun=dawn,.33*dawn+noon+.17*dusk
+    end
+    if targets.kind~=kind or targets.level~=level or targets.gain~=gain then
+        local power=(strength[level] or 0)*(gain or 1)
+        targets.kind,targets.level,targets.gain=kind,level,gain
+        targets.power=power
+        targets.rain=(kind=="rain" or kind=="storm") and power or 0
+        targets.snow=kind=="snow" and power or 0
+        targets.sand=kind=="sand" and min(1,max(0,power)) or 0
+        targets.storm=kind=="storm" and power or 0
+        targets.wind=max(.55*targets.rain,.60*targets.snow,.95*targets.sand,targets.storm,kind=="wind" and power or 0)
+        targets.mist=max(.13*targets.rain,.16*targets.snow,.65*targets.sand,.23*targets.storm,kind=="fog" and power or 0)
+    end
+    return targets
+end
+
+local function bareSites(s)
+    for i=1,A.slots do
+        local cap,rime,grit,film=s.sites.snow[i],s.sites.frost[i],s.sites.dust[i],s.sites.wet[i]
+        if cap.mass~=0 or rime.mass~=0 or grit.mass~=0 or film.mass~=0 or film.ice~=0
+            or cap.shedRemaining or cap.loadedFor or film.zone~="edges"
+            or cap.steam or rime.steam or film.steam then return false end
+    end
+    return true
+end
+
 -- The model belongs to the world, not a frame. A hidden/reopened surface samples
 -- these very same sites. Geometry is derived from each site's latched shape.
 function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride, ambient)
@@ -266,13 +310,9 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
     episode(s,kind)
     if dt<=0 then return end
     s.age=s.age+dt
-    local power=(strength[level] or 0)*(gain or 1)
-    local rain=(kind=="rain" or kind=="storm") and power or 0
-    local snow=kind=="snow" and power or 0
-    local sand=kind=="sand" and min(1,max(0,power)) or 0
-    local storm=kind=="storm" and power or 0
-    local sun=A.sun(minute,nativeDay)
-    local dawn=A.light(minute,nativeDay)
+    local inputs=weatherTargets(minute,nativeDay,kind,level,gain)
+    local power,rain,snow,sand,storm=inputs.power,inputs.rain,inputs.snow,inputs.sand,inputs.storm
+    local sun,dawn=inputs.sun,inputs.dawn
     local modeled,coldAir=updateSurfaceTemperature(s,thermalOverride,kind,sun,dt)
     s.glow=surfaceGlow(s.surfaceC)
     local visible,vaporShare=A.forgeVapor(s.surfaceC)
@@ -303,8 +343,7 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
     local airRime=(modeled or thermalOverride=="cold") and .84 or 0
     local rimeSource=max(airRime,kind=="frost" and power or snow*(1-.18*sun))
     local frost=coldAir and rimeSource*freezing*(1-.85*rain) or 0
-    local wind=max(.55*rain, .60*snow, .95*sand, storm, kind=="wind" and power or 0)
-    local mist=max(.13*rain,.16*snow,.65*sand,.23*storm,kind=="fog" and power or 0)
+    local wind,mist=inputs.wind,inputs.mist
     if rain>0 and s.rain==0 then s.rainSeed=s.pattern end
     if snow>0 and s.fall==0 then s.fallSeed=s.pattern end
     if sand>0 and s.blow==0 then s.blowSeed=s.pattern end
@@ -333,6 +372,14 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
     s.charge=approach(s.charge,storm,.61,dt)
     s.flow=(s.flow+dt*(.24+.78*s.wind))%10000
 
+    local wetIncoming=max(rain,.82*dew,.68*condense)
+    if snow==0 and frost==0 and sand==0 and wetIncoming==0 and not brush and bareSites(s) then
+        -- Corners can still carry a bead or a pile after all surface deposits have dried.
+        s.snow,s.frost,s.dust,s.wet,s.ice,s.siteSteam,s.steam=0,0,0,0,0,nil,0
+        s.melt=approach(s.melt,0,.75,dt)
+        if A.advanceRunoff then A.advanceRunoff(s,dt,sun,visible,vaporShare,0) end
+        return
+    end
     local weatherShare=1-(modeled and 1 or s.climateMemory or 0)
     local insulation=1-.98*snow*weatherShare
     local snowWarmth=max(warmth,coldAir and 0 or .45*sun*weatherShare)
@@ -343,7 +390,6 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
     local dry=exp((-dt*(.015+.054*sun+.012*s.wind)*rainShield*warmth-dt*.046*dryingHeat*rainShield)*(1-.93*shield))
     local keepLiquid=exp(-dt*.29*freezing)
     local keepGlaze=exp(-dt*(.075+.16*sun+.08*rain)*warmth-dt*.13*heat)
-    local wetIncoming=max(rain,.82*dew,.68*condense)
     local peakSteam=0
     local snowSum,frostSum,dustSum,wetSum,iceSum,melted=0,0,0,0,0,0
     for i=1,A.slots do
@@ -353,22 +399,25 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
         local water=s.sites.wet[i]
         local dustCells=brush and brush.dust and brush.dust[i]
         local phases=brush and brush.phases and brush.phases[i]
-        local snowMelt=decay(cap,thaw)
+        local snowMelt=cap.mass>0 and decay(cap,thaw) or 0
         local snowShape=cap.shape
         -- New flakes land at their snow site. The portion that cannot stick
         -- to warm metal feeds that site's film immediately.
-        local contactMelt,snowTarget,snowRetained=settleSnow(cap,snow,s.age,dt,sticking)
+        local contactMelt,snowTarget,snowRetained=0,nil,1
+        if snow>0 or cap.loadedFor or cap.shedRemaining then
+            contactMelt,snowTarget,snowRetained=settleSnow(cap,snow,s.age,dt,sticking)
+        end
         if contactMelt>snowMelt then snowShape=cap.shape end
         snowMelt=snowMelt+contactMelt
         local snowVapor=snowMelt*vaporShare
         snowMelt=snowMelt-snowVapor
-        local frostLoss=decay(rime,defrost)
+        local frostLoss=rime.mass>0 and decay(rime,defrost) or 0
         local frostVapor=frostLoss*vaporShare
         local frostMelt=.68*(frostLoss-frostVapor)
         local melt=snowMelt+frostMelt
-        decay(grit,scour,dustCells)
+        if grit.mass>0 or dustCells then decay(grit,scour,dustCells) end
         local filmShape,filmZone=water.shape,water.zone
-        local filmVapor=decay(water,dry)*visible
+        local filmVapor=water.mass>0 and decay(water,dry)*visible or 0
         if water.mass==0 and water.ice==0 then
             water.zone="edges"
             if melt>0 then
@@ -378,13 +427,18 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
             end
         end
         water.mass=addLiquid(water.mass,melt*.94,1-water.ice)
-        local bare=max(0,1-water.mass-water.ice)
-        grow(rime,frost*bare,s.age,dt,.078)
-        grow(grit,sand,s.age,dt,.12,dustCells)
-        local _,wetTarget=grow(water,wetIncoming,s.age,dt,.28)
+        if frost>0 then grow(rime,frost*max(0,1-water.mass-water.ice),s.age,dt,.078) end
+        if sand>0 then grow(grit,sand,s.age,dt,.12,dustCells) end
+        local wetTarget
+        if wetIncoming>0 then
+            local _,load=grow(water,wetIncoming,s.age,dt,.28)
+            wetTarget=load
+        end
         -- Both phases occupy one deposit. Moving mass keeps its original footprint.
-        local glazeMelt,glazeVapor
-        water.mass,water.ice,glazeMelt,glazeVapor=changeWaterPhase(water.mass,water.ice,keepLiquid,keepGlaze,vaporShare)
+        local glazeMelt,glazeVapor=0,0
+        if water.mass>0 or water.ice>0 then
+            water.mass,water.ice,glazeMelt,glazeVapor=changeWaterPhase(water.mass,water.ice,keepLiquid,keepGlaze,vaporShare)
+        end
         -- A brushed site's snow, film and bonded ice travel through the
         -- same phase changes together. Only snow still here can feed this film.
         if phases then

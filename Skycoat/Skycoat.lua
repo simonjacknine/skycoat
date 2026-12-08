@@ -1,9 +1,15 @@
 local addonName, A = ...
 local driver=CreateFrame("Frame")
 local R={mode="live", live={}, manual={minute=1170,kind="rain",level=2}, light={}, surfaces={}, edges={},
-    events=0, nextDraw=0, nextBind=0, nextRead=0, play=0, ticks=0, nonce=0}
+    events=0, nextDraw=0, nextBind=0, nextRead=0, play=0, ticks=0, nonce=0, brushPointer={}}
 A.runtime=R
 local db,ready,weatherEvent,nextLoaded
+local targetAbsent=false
+local function readTargetPresence()
+    -- A private or unavailable answer leaves normal visibility checks in charge.
+    local ok,exists=pcall(UnitExists,"target")
+    targetAbsent=ok and not (issecretvalue and issecretvalue(exists)) and not exists
+end
 local function say(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffdfb780Skycoat|r  "..msg) end
 local function newSeed()
     R.nonce=R.nonce+1
@@ -13,67 +19,119 @@ end
 
 -- Keep the original subdivision of each observed interval. Only its execution
 -- moves across frames. The live clock is sampled by both events and OnUpdate.
-local pending,first,last={},1,0
-function A.liveWorkPending() return first<=last end
-local budgetAt,remaining
-local function resetBudget(now)
-    if budgetAt~=now then budgetAt,remaining=now,2 end
+local first,last,freeEntry
+function A.liveWorkPending() return first~=nil and R.effectRate~=0 end
+
+local function frameMilliseconds()
+    if debugprofilestop then return debugprofilestop() end
+    if GetTimePreciseSec then return GetTimePreciseSec()*1000 end
+    return GetTime()*1000
+end
+local frameAt,frameStart,frameLimit,modelSteps
+local function beginBudget(now)
+    if frameAt==now then
+        if R.combat then frameLimit=.8 end
+        return
+    end
+    local locked=R.combat or (InCombatLockdown and InCombatLockdown())
+    frameAt,frameStart,frameLimit,modelSteps=now,frameMilliseconds(),locked and .8 or 1.5,0
+end
+local function timeLeft()
+    local elapsed=frameMilliseconds()-frameStart
+    return elapsed>=0 and elapsed<frameLimit-.000001
+end
+local function modelTimeLeft()
+    -- GetTime alone can stand still throughout a rendered frame. Bound that
+    -- fallback and a stalled precise clock while keeping every pending slice.
+    return modelSteps<((debugprofilestop or GetTimePreciseSec) and 80 or 2) and timeLeft()
 end
 local function integrate(input,dt)
     A.advance(R.real,input.minute,input.kind,input.level,1,dt,input.day,input.thermal or "unlocated",input.ambient)
 end
 local function drainPending(now)
-    resetBudget(now)
-    while first<=last and remaining>0 do
-        local entry=pending[first]
+    if not first or R.effectRate==0 then return end
+    beginBudget(now)
+    while first and modelTimeLeft() do
+        local entry=first
         integrate(entry,entry.dt)
+        modelSteps=modelSteps+1
         entry.steps=entry.steps-1
-        remaining=remaining-1
         if entry.steps==0 then
-            pending[first]=nil
-            first=first+1
+            first=entry.next
+            if not first then last=nil end
+            entry.next,freeEntry=freeEntry,entry
         end
     end
-    if first>last then first,last=1,0 end
 end
 local function queueLive(input,steps,dt)
+    local entry=freeEntry
+    if entry then freeEntry=entry.next else entry={profile={}} end
+    entry.next=nil
+    entry.steps,entry.dt,entry.kind,entry.level=steps,dt,input.kind,input.level
+    entry.minute,entry.day,entry.thermal=input.minute,input.day,input.thermal
     local ambient=input.ambient
-    last=last+1
-    pending[last]={steps=steps,dt=dt,kind=input.kind,level=input.level,minute=input.minute,
-        day=input.day,thermal=input.thermal,ambient=ambient and {humidity=ambient.humidity,sand=ambient.sand}}
+    if ambient then entry.profile.humidity,entry.profile.sand=ambient.humidity,ambient.sand end
+    entry.ambient=ambient and entry.profile or nil
+    if last then last.next=entry else first=entry end
+    last=entry
 end
+local function liveClock(now)
+    return R.clockBase+(now-R.clockAt)*R.effectRate
+end
+function A.effectClock(now)
+    if R.mode=="live" then return liveClock(now) end
+    return R.play+math.max(0,now-R.playAt)*R.effectRate
+end
+
 local function advanceReal(now)
-    local elapsed=now-(R.realAt or now)
+    local elapsed=(now-(R.realAt or now))*R.effectRate
     R.realAt=now
     drainPending(now)
     if not R.live.kind or elapsed<=0 then return end
-    local steps=math.min(80,math.ceil(elapsed/.4))
+    -- With only an absent target there are no displayed intermediate states.
+    -- Settle the elapsed interval on the next weather event or wake-up.
+    local steps=R.targetIdle and 1 or math.min(80,math.ceil(elapsed/.4))
     local dt=elapsed/steps
-    local count=math.min(remaining,steps)
-    for i=1,count do integrate(R.live,dt) end
-    remaining=remaining-count
-    if count<steps then queueLive(R.live,steps-count,dt) end
+    beginBudget(now)
+    while steps>0 and not first and modelTimeLeft() do
+        integrate(R.live,dt)
+        modelSteps=modelSteps+1
+        steps=steps-1
+    end
+    if steps>0 then queueLive(R.live,steps,dt) end
 end
 
-local function readLive(now)
+local function readClimate(now,canContinue)
+    local thermal,place,source,ambient,pending=A.readZoneClimate(canContinue)
+    local l=R.live
+    if not pending then
+        if R.climatePending and (thermal~=l.thermal or ambient~=l.ambient) then advanceReal(now) end
+        l.thermal,l.place,l.climateSource,l.ambient=thermal,place,source,ambient
+    end
+    R.climatePending=pending
+end
+local function readLive(now,canContinue)
     advanceReal(now)
     local l=R.live
     l.minute,l.day=A.readTime()
     l.kind,l.level,l.id,l.raw=A.readWeather(db.calibration)
-    l.thermal,l.place,l.climateSource,l.ambient=A.readZoneClimate()
+    readClimate(now,canContinue)
     -- Even an episode with no elapsed time changes the seeded site sequence.
-    if first>last then integrate(l,0)
-    elseif pending[last].kind~=l.kind then queueLive(l,1,0) end
+    if not last then integrate(l,0)
+    elseif last.kind~=l.kind then queueLive(l,1,0) end
     R.nextRead=now+4
 end
 
 local function savePending()
-    if first>last then return end
+    if not first then return end
     local entries={}
-    for i=first,last do
-        local entry=pending[i]
+    local entry=first
+    while entry do
+        local ambient=entry.ambient
         entries[#entries+1]={steps=entry.steps,dt=entry.dt,kind=entry.kind,level=entry.level,
-            minute=entry.minute,day=entry.day,thermal=entry.thermal,ambient=entry.ambient}
+            minute=entry.minute,day=entry.day,thermal=entry.thermal,
+            ambient=ambient and {humidity=ambient.humidity,sand=ambient.sand}}
+        entry=entry.next
     end
     return {version=1,entries=entries}
 end
@@ -114,6 +172,7 @@ local function simulation(now)
     -- Loading screens or a sleeping client can return minutes in a single frame.
     -- The analytic loop is seekable. Other demos resume at the suspended tick.
     if elapsed>2 and R.mode~="loop" then elapsed=0 end
+    elapsed=elapsed*R.effectRate
     R.play=R.play+elapsed
     if R.mode=="loop" then A.sampleLoop(R.sim,R.play,elapsed); return R.sim end
     -- A real pause in display playback freezes the demonstration. Ordinary slow
@@ -131,7 +190,8 @@ end
 local function hidden()
     if not db.enabled then return true end
     for _,key in ipairs(A.moduleKeys) do
-        if db[key] and (not A.optionalModules[key] or nextLoaded) then return false end
+        if db[key] and (key~="target" or not targetAbsent)
+            and (not A.optionalModules[key] or nextLoaded) then return false end
     end
     return true
 end
@@ -144,34 +204,54 @@ local function clearBrush()
     end
 end
 
-local function layerVisible(layer,locked)
+local hiddenSources={}
+local function layerVisible(layer,locked,tick)
     if locked and layer.retryInCombat then layer.active=true end
     layer.retryInCombat=nil
     if not layer.active then return false end
-    if db[A.moduleSettingKey(layer.key)] and layer:sourceVisible() then return true end
+    if db[A.moduleSettingKey(layer.key)] and A.sourceVisibleAt(layer,tick) then return true end
+    if not locked then hiddenSources[layer.key]=true end
     layer:hide()
     layer.retryInCombat=locked or nil
     return false
 end
 
 
+local mapMasks={{blocks={},pool={}},{blocks={},pool={}}}
+local nativeGeometry={
+    minimap={A.newEdgeScratch(),A.newEdgeScratch()},
+    tracker={A.newEdgeScratch(),A.newEdgeScratch()},
+    player={A.newEdgeScratch(),A.newEdgeScratch()},
+    target={A.newEdgeScratch(),A.newEdgeScratch()},
+    xp={A.newEdgeScratch(),A.newEdgeScratch()},
+}
+for _,key in ipairs(A.edgeKeys) do
+    if A.actionBarNames[key] or A.actionCaps[key] then nativeGeometry[key]={A.newEdgeScratch(),A.newEdgeScratch()} end
+end
 local function bindKey(key,ui)
     local changedLayout=false
     local surface,edge=R.surfaces[key],R.edges[key]
     local edgeWasActive=edge.active
     local host,art,arcs,clip
     if surface then
-        if db[key] and not ui[key] then host,art,arcs,clip=A.findSurface(key,ui) end
+        if db[key] and not ui[key] then
+            local mask=key=="minimap" and (surface.clip==mapMasks[1] and mapMasks[2] or mapMasks[1]) or nil
+            host,art,arcs,clip=A.findSurface(key,ui,mask)
+        end
         local changed=not surface.active or art~=surface.art or arcs~=surface.openArcs or (art and
             (surface.w~=art:GetWidth() or surface.h~=art:GetHeight() or art:GetAtlas()~=surface.atlas))
         local wasActive=surface.active
         local bound=surface:bind(host,art,arcs,clip)
         if wasActive~=surface.active or bound and (changed or not surface.drawnState) then changedLayout=true end
     end
-    local geometry=db[A.moduleSettingKey(key)] and A.resolveEdges(key,host,art,clip and clip.open or arcs,ui) or nil
+    local wanted=db[A.moduleSettingKey(key)] and (key~="target" or not targetAbsent)
+    local buffers=nativeGeometry[key]
+    local work=buffers and (edge.geom==buffers[1].geometry and buffers[2] or buffers[1])
+    local geometry=wanted and A.resolveEdges(key,host,art,clip and clip.open or arcs,ui,nil,work) or nil
     if key=="target" and not geometry and R.targetStandby then
-        local ok,visible=pcall(A.targetStandbyVisible)
-        if db.target and ok and visible then
+        local ok,visible
+        if wanted then ok,visible=pcall(A.targetStandbyVisible) end
+        if ok and visible then
             geometry=R.targetStandby
         elseif not A.sameEdges(edge.geom,R.targetStandby) then
             edge:bind(R.targetStandby)
@@ -191,29 +271,77 @@ local function bindKey(key,ui)
     return changedLayout
 end
 
--- Cache target footprints in UIParent units. An unreadable rectangle can
--- affect any neighbour, so fall back to resolving every enabled target.
-local function blockerBounds(ui,key)
-    local boxes={}
-    local function add(frame)
-        if not frame then return true end
-        if frame.IsForbidden and frame:IsForbidden() then return false end
-        local shown=frame:IsVisible()
-        if issecretvalue and issecretvalue(shown) then return false end
-        if not shown then return true end
-        local box=A.edgeBox(frame,UIParent,2)
-        if not box then return false end
-        boxes[#boxes+1]=box
-        return true
+-- Sources which also appear in another edge's collision tests. Keep both
+-- footprints when a control moves, including controls on disabled modules.
+-- Retired slots need only their coordinates. The active UI snapshot owns the
+-- actual frames, so an old identity can disappear while its box is compared.
+local weakBoundFrame={__mode="v"}
+local function trimBounds(boxes,used)
+    for i=#boxes,used+1,-1 do
+        boxes[i].frame=nil
+        boxes[i]=nil
     end
-    if key=="target" and not add(TargetFrame) then return end
+end
+local function addBound(boxes,frame)
+    if not frame then return true end
+    if frame.IsForbidden and frame:IsForbidden() then return false end
+    local shown=frame:IsVisible()
+    if issecretvalue and issecretvalue(shown) then return false end
+    if not shown then return true end
+    local alpha=frame.GetEffectiveAlpha and frame:GetEffectiveAlpha() or frame:GetAlpha()
+    if not A.finite(alpha) then return false end
+    if alpha<=.002 then return true end
+    local index=boxes.used+1
+    local box=boxes.pool[index]
+    if not box then box=setmetatable({},weakBoundFrame); boxes.pool[index]=box end
+    if not A.edgeBox(frame,UIParent,2,nil,nil,nil,box) then return false end
+    box.frame=frame
+    boxes[index],boxes.used=box,index
+    return true
+end
+local function trackerBounds(boxes,...)
+    for i=1,select("#",...) do
+        local module=select(i,...)
+        if module.Header and (not addBound(boxes,module.Header) or not addBound(boxes,module.ContentsFrame)) then return false end
+    end
+    return true
+end
+local function blockerBounds(ui,key,boxes)
+    boxes.used=0
+    if key=="minimap" then
+        if not addBound(boxes,MinimapBackdrop) then return end
+    elseif key=="tracker" and ObjectiveTrackerFrame then
+        if not addBound(boxes,ObjectiveTrackerFrame.Header) then return end
+        if not trackerBounds(boxes,ObjectiveTrackerFrame:GetChildren()) then return end
+    elseif key=="player" then
+        if not addBound(boxes,PlayerFrame) or not addBound(boxes,PlayerCastingBarFrame) or not addBound(boxes,BuffFrame) or not addBound(boxes,DebuffFrame)
+            or not addBound(boxes,TalkingHeadFrame) or not addBound(boxes,BossBanner) then return end
+    elseif key=="target" then
+        if not addBound(boxes,TargetFrame) then return end
+    elseif A.actionBarNames[key] then
+        if not addBound(boxes,_G[A.actionBarNames[key]]) then return end
+    elseif key=="xp" then
+        if not addBound(boxes,MainStatusTrackingBarContainer) or not addBound(boxes,SecondaryStatusTrackingBarContainer) then return end
+    end
     local entry=ui[key]
     if entry then
         for _,frame in ipairs(entry.obstacles) do
-            if not add(frame) then return end
+            if not addBound(boxes,frame) then return end
         end
     end
+    trimBounds(boxes,boxes.used)
     return boxes
+end
+
+local function sameBounds(a,b)
+    if not a or not b then return a==b end
+    if #a~=#b then return false end
+    for i,box in ipairs(a) do
+        local other=b[i]
+        if box.frame~=other.frame or box.left~=other.left or box.bottom~=other.bottom
+            or box.right~=other.right or box.top~=other.top then return false end
+    end
+    return true
 end
 
 local function intersects(box,obstacles)
@@ -225,144 +353,341 @@ local function intersects(box,obstacles)
     return false
 end
 
-local function affectedBy(key,keys,previous,current)
-    if keys[key] then return true end
+local queryBox={}
+local function affectedBy(key,previous,current)
     local edge=R.edges[key]
-    if not edge.active then
-        -- A native surface can lose its binding through overlapsBand/freeArcs.
-        -- Outer-only frames retain a geometry even when all quads are blocked.
-        if R.surfaces[key] then return true end
-        for changed in pairs(keys) do
-            if not previous[changed] or not current[changed] then return true end
+    local geometry=edge.geom or (key=="target" and R.targetStandby)
+    if not geometry then return R.surfaces[key] or not previous or not current end
+    local pad=(A.maxOverhang+3)*geometry.scale
+    local ok,box=pcall(A.edgeBox,geometry.anchor,UIParent,pad,nil,nil,nil,queryBox)
+    return not ok or intersects(box,previous) or intersects(box,current)
+end
+
+local single,barKeys,boundsByKey={},{xp=true},{}
+R.blockerBounds={}
+for _,key in ipairs(A.edgeKeys) do
+    boundsByKey[key]={{pool={}},{pool={}}}
+    single[key]={[key]=true}
+    if A.actionBarNames[key] or A.actionCaps[key] then barKeys[key]=true end
+end
+local polls,repairs,lastSignal,dirtyKeys,fastKeys={},{},{},{},{}
+local function clearKeys(t)
+    for k in pairs(t) do t[k]=nil end
+end
+local pollCursor,pollTurn=1,false
+local function pendingLayout()
+    return R.dirtyKeys or next(repairs) or next(polls)
+end
+local function resetLayout(now)
+    clearKeys(polls); clearKeys(repairs); clearKeys(lastSignal); clearKeys(dirtyKeys)
+    pollTurn=false
+    R.dirtyKeys,R.layoutBatch=nil,nil
+    R.nextBind=now+.55
+end
+
+local function updateBounds(ui,key)
+    local pair=boundsByKey[key]
+    local out=R.blockerBounds[key]==pair[1] and pair[2] or pair[1]
+    local ok,boxes=pcall(blockerBounds,ui,key,out)
+    if not ok or not boxes then
+        trimBounds(out,0)
+        boxes=nil
+    end
+    R.blockerBounds[key]=boxes
+    return R.blockerBounds[key]
+end
+local function updateStandby(ui)
+    R.targetStandby=db.target and not ui.target and TargetFrame and A.resolveEdges("target",nil,nil,nil,ui,true) or nil
+end
+local function hideKey(key)
+    local edge,surface=R.edges[key],R.surfaces[key]
+    edge:hide()
+    edge.retryInCombat=nil
+    if surface then surface:hide(); surface.retryInCombat=nil end
+end
+local function invalidateNeighbours(key,old,current,queue)
+    for _,other in ipairs(A.edgeKeys) do
+        if other~=key and db[A.moduleSettingKey(other)] and affectedBy(other,old,current) then
+            -- Hide stale clipping until this neighbour gets its build slot.
+            hideKey(other)
+            if other=="target" then
+                R.targetStandby=nil
+                if queue then polls.target=true end
+            elseif queue then repairs[other]=true end
         end
+    end
+end
+local function bindingSnapshot()
+    A.syncMinimapButtonSize()
+    R.uiSnapshot=A.inspectUI(nil,R.uiSnapshot)
+    for _,key in ipairs(A.edgeKeys) do updateBounds(R.uiSnapshot,key) end
+    return R.uiSnapshot
+end
+local function refreshBindings(now)
+    resetLayout(now)
+    local ui=bindingSnapshot()
+    updateStandby(ui)
+    for _,key in ipairs(A.edgeKeys) do bindKey(key,ui) end
+end
+
+local function inspectSource(key,signalled)
+    if key=="minimap" then A.syncMinimapButtonSize() end
+    local ui=A.inspectUI(single[key],R.uiSnapshot)
+    local old=R.blockerBounds[key]
+    local current=updateBounds(ui,key)
+    if not sameBounds(old,current) or signalled and not current then
+        invalidateNeighbours(key,old,current,true)
+    end
+    if key=="target" then
+        if targetAbsent then
+            if ui.target then R.targetStandby=nil; return false end
+            if R.targetStandby and not signalled then return false end
+        end
+        updateStandby(ui)
+        repairs.target=true
         return false
     end
-    local ok,box=pcall(A.edgeBox,edge.geom.anchor,UIParent,(A.maxOverhang+3)*edge.geom.scale)
-    if not ok or not box then return true end
-    for changed in pairs(keys) do
-        if intersects(box,previous[changed]) or intersects(box,current[changed]) then return true end
+    return bindKey(key,ui)
+end
+
+local globalLayout={keys={}}
+local function startGlobalLayout(now,rescaled)
+    resetLayout(now)
+    A.syncMinimapButtonSize()
+    R.uiSnapshot=R.uiSnapshot or {}
+    local keys=globalLayout.keys
+    local active=0
+    for _,key in ipairs(A.edgeKeys) do
+        if R.edges[key].active then active=active+1; keys[active]=key end
     end
+    for _,key in ipairs(A.edgeKeys) do
+        if not R.edges[key].active then active=active+1; keys[active]=key end
+        if rescaled then hideKey(key) end
+    end
+    if rescaled then R.targetStandby=nil end
+    globalLayout.scan,globalLayout.index,globalLayout.compare=1,0,not rescaled
+    R.layoutBatch=globalLayout
+end
+
+-- Collect one complete collision snapshot before binding any of its edges.
+-- Native and third-party scans can take different amounts of time per key.
+local function scanGlobalLayout(batch)
+    while batch.scan<=#A.edgeKeys do
+        if not timeLeft() then return false end
+        local key=A.edgeKeys[batch.scan]
+        A.inspectUI(single[key],R.uiSnapshot)
+        local old=R.blockerBounds[key]
+        local current=updateBounds(R.uiSnapshot,key)
+        if batch.compare and not sameBounds(old,current) then
+            hideKey(key)
+            invalidateNeighbours(key,old,current,false)
+        end
+        batch.scan=batch.scan+1
+    end
+    if R.uiSnapshot.target then R.targetStandby=nil end
+    return true
+end
+
+local function queueFallback(now)
+    R.nextBind=now+.55
+    if next(polls) then return end
+    -- Minimap icons, tracker contents and adapter-owned frames can change
+    -- without an event. Rotate the other targets through the same queue.
+    local fast=A.uiAdapterKeys(fastKeys)
+    fast.minimap,fast.tracker=true,true
+    for key in pairs(fast) do polls[key]=true end
+    local added=0
+    for i=1,#A.edgeKeys do
+        local key=A.edgeKeys[pollCursor]
+        pollCursor=pollCursor%#A.edgeKeys+1
+        if not fast[key] and (key~="target" or not targetAbsent) then
+            polls[key]=true
+            added=added+1
+            if added==3 then break end
+        end
+    end
+end
+
+local function moved(g)
+    local x,y=g.anchor:GetCenter()
+    return not A.finite(x) or not A.finite(y) or x*g.scale~=g.screenX or y*g.scale~=g.screenY
+end
+local function dormantOwner(key,edge)
+    local frame=edge.geom and edge.geom.owner
+    if key=="player" then frame=PlayerFrame
+    elseif key=="target" then frame=TargetFrame
+    elseif A.actionBarNames[key] then frame=_G[A.actionBarNames[key]]
+    elseif A.actionCaps[key] then frame=MainActionBar and MainActionBar.EndCaps and MainActionBar.EndCaps[A.actionCaps[key]]
+    elseif key=="xp" then
+        frame=A.edgeVisible(MainStatusTrackingBarContainer) and MainStatusTrackingBarContainer or SecondaryStatusTrackingBarContainer
+    end
+    if frame and A.edgeVisible(frame) then return frame,frame:GetCenter() end
     return false
 end
-
-local function bindingSnapshot(keys)
-    A.syncMinimapButtonSize()
-    local ui=A.inspectUI(keys,R.uiSnapshot)
-    R.uiSnapshot=ui
-    local previous=R.blockerBounds or {}
-    local current={}
-    for _,key in ipairs(A.edgeKeys) do
-        if not keys or keys[key] then
-            local ok,boxes=pcall(blockerBounds,ui,key)
-            current[key]=ok and boxes or nil
-        else
-            current[key]=previous[key]
+local dormant={}
+local function probeAnchors(now)
+    R.nextLayoutCheck=now+.20
+    for key,edge in pairs(R.edges) do
+        if edge.active then
+            hiddenSources[key]=nil
+            local ok,changed=pcall(moved,edge.geom)
+            if not ok or changed or edge:needsLayout() then polls[key]=true end
+        elseif key~="target" or not targetAbsent then
+            local ok,frame,x,y=pcall(dormantOwner,key,edge)
+            if not ok or not A.finite(x) or not A.finite(y) then frame,x,y=false,nil,nil end
+            local previous=dormant[key]
+            if not previous or frame~=previous.frame or x~=previous.x or y~=previous.y then
+                local entry=previous or {}
+                entry.frame,entry.x,entry.y=frame,x,y
+                dormant[key]=entry
+                if previous or frame then polls[key]=true end
+            elseif frame and hiddenSources[key] then polls[key]=true end
+            if frame then hiddenSources[key]=nil end
         end
     end
-    R.blockerBounds=current
-    -- Standby geometry also depends on neighbouring blockers.
-    R.targetStandby=not ui.target and A.resolveEdges("target",nil,nil,nil,ui,true) or nil
-    return ui,previous,current
 end
 
-local function refreshBindings(now,keys)
-    local ui,previous,current=bindingSnapshot(keys)
-    local changed=false
-    for _,key in ipairs(A.edgeKeys) do
-        if not keys or affectedBy(key,keys,previous,current) then
-            if bindKey(key,ui) then changed=true end
+local function advanceOneLayout(now)
+    local batch=R.layoutBatch
+    if batch then
+        if batch.scan<=#A.edgeKeys and (not scanGlobalLayout(batch) or not timeLeft()) then return end
+        local index=batch.index
+        batch.index=index+1
+        if index==0 then updateStandby(R.uiSnapshot); return false end
+        if index==#batch.keys then R.layoutBatch=nil; R.nextBind=now+.55 end
+        return bindKey(batch.keys[index],R.uiSnapshot)
+    end
+    local key=next(repairs)
+    if key then repairs[key]=nil; return bindKey(key,R.uiSnapshot) end
+    local poll=next(polls)
+    if R.dirtyKeys and (not poll or not pollTurn) then
+        local first,earliest
+        for source,due in pairs(R.dirtyKeys) do
+            if due<=now and (not earliest or due<earliest) then first,earliest=source,due end
+        end
+        if first then
+            R.dirtyKeys[first]=nil
+            if not next(R.dirtyKeys) then R.dirtyKeys=nil end
+            polls[first]=nil
+            lastSignal[first]=now
+            pollTurn=poll~=nil
+            return inspectSource(first,true)
         end
     end
-    if not keys then R.lastBind=now; R.nextBind=now+.55 end
+    -- A moving provider can signal every frame. Alternate with queued polls
+    -- so controls which do not send layout events still get checked.
+    if poll then polls[poll]=nil; pollTurn=false; return inspectSource(poll) end
+end
+
+local function advanceLayout(now)
+    local changed=false
+    -- Even a quick first query does not predict the cost of the next provider.
+    for slot=1,2 do
+        if not timeLeft() then break end
+        local result=advanceOneLayout(now)
+        if result==nil then break end
+        changed=changed or result
+    end
     return changed
 end
 
-local function startScaleLayout()
-    local keys,waiting={},{}
-    for _,key in ipairs(A.edgeKeys) do
-        local edge=R.edges[key]
-        local list=edge.active and keys or waiting
-        list[#list+1]=key
-        edge:hide()
-        if R.surfaces[key] then R.surfaces[key]:hide() end
+-- The phase follows the visible material, including residual deposits after
+-- a weather change. Every layer samples the same state before it draws.
+local phaseChannels={"snow","wet","ice","frost","dust","rain","fall","blow","mist","dew","glow",
+    "steam","condensation","drift","runoffActive","sandImpact","charge","wind","light"}
+local amounts={}
+R.effectPhases={}
+local function observeWeather(s,light)
+    local changed=false
+    for _,key in ipairs(phaseChannels) do
+        local amount=key=="light" and light.power or s[key] or 0
+        local value=math.floor(amount*1024+.5)
+        local old=amounts[key] or 0
+        if old~=value or not R.effectPhases[key] then
+            amounts[key]=value
+            R.effectPhases[key]=value==0 and "inactive" or value>old and "building" or "decaying"
+            changed=true
+        elseif value~=0 and R.effectPhases[key]~="stable" then
+            R.effectPhases[key]="stable"
+        end
     end
-    for _,key in ipairs(waiting) do keys[#keys+1]=key end
-    R.dirtyKeys=nil
-    R.layoutBatch={keys=keys,index=1,ui=bindingSnapshot(),fresh=true}
+    return changed
 end
 
-local function advanceScaleLayout(now)
-    local batch=R.layoutBatch
-    -- The standby lookup in bindingSnapshot consumes the first build slot.
-    local limit=batch.fresh and 1 or 2
-    batch.fresh=nil
-    for i=batch.index,math.min(#batch.keys,batch.index+limit-1) do
-        bindKey(batch.keys[i],batch.ui)
-        batch.index=i+1
-    end
-    if batch.index>#batch.keys then
-        R.layoutBatch=nil
-        R.lastBind=now
-        R.nextBind=now+.55
+local function hideLayers(layers,locked)
+    for _,layer in pairs(layers) do
+        layer.retryInCombat=locked and (layer.active or layer.retryInCombat) or nil
+        layer:hide()
     end
 end
 
-local function paint(now,force,touched,layoutNow)
+local function paint(now,force,touched,layoutNow,tick)
     if layoutNow==nil then layoutNow=force end
     local locked=R.combat or (InCombatLockdown and InCombatLockdown())
     if hidden() then
-        clearBrush()
-        for _,layers in ipairs({R.surfaces,R.edges}) do
-            for _,layer in pairs(layers) do
-                layer.retryInCombat=locked and (layer.active or layer.retryInCombat) or nil
-                layer:hide()
-            end
+        R.targetIdle=db.enabled and db.target and targetAbsent or nil
+        if R.targetIdle and layoutNow and not locked and not (EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive()) then
+            -- Prebind once outside lockdown so the first combat target can draw.
+            updateStandby(bindingSnapshot())
+            if R.targetStandby then R.edges.target:bind(R.targetStandby) end
         end
+        clearBrush()
+        hideLayers(R.surfaces,locked)
+        hideLayers(R.edges,locked)
         R.playAt=now
         R.paused=true
         return
+    end
+    if R.targetIdle then
+        if R.realAt~=now or now>=R.nextRead then readLive(now) end
+        R.playAt=now
+        R.targetIdle=nil
     end
     local editing=EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive()
     if editing then
         R.layoutPending=true
         return
     end
-    if not locked and not force and now<R.nextBind and now>=(R.nextLayoutCheck or 0) then
-        R.nextLayoutCheck=now+.20
-        for _,edge in pairs(R.edges) do
-            if edge:needsLayout() then R.nextBind=0; break end
-        end
-    end
     -- Existing addon-owned layers keep following their anchors during combat.
     -- Rebuild layouts only outside lockdown; unit and bar geometry may be secret.
-    if locked and R.targetStandby and db.target then
+    if locked and R.targetStandby and db.target and not targetAbsent then
         R.edges.target:useTargetStandby(R.targetStandby)
-    elseif not locked and (layoutNow or R.dirtyKeys or now>=R.nextBind) and not R.layoutBatch then
-        local targeted=not layoutNow and now<R.nextBind and R.dirtyKeys or nil
-        R.dirtyKeys=nil
-        if refreshBindings(now,targeted) then force=true end
+    elseif not locked and layoutNow then
+        refreshBindings(now)
     end
     local any=false
     for _,surface in pairs(R.surfaces) do
-        if layerVisible(surface,locked) then any=true; force=force or not surface.drawnState end
+        if layerVisible(surface,locked,tick) then any=true; force=force or not surface.drawnState end
     end
     for _,edge in pairs(R.edges) do
-        if layerVisible(edge,locked) then any=true; force=force or not edge.drawnState end
+        if layerVisible(edge,locked,tick) then
+            any=true
+            force=force or (not edge.drawnState and not edge.compassUnavailable)
+            if db.wischen and (not edge.savedSwats or not db.reduced and not edge.particles) then
+                edge:prepareBrush(not db.reduced)
+            end
+        end
     end
-    if not any then clearBrush(); R.paused=true; R.playAt=now; R.nextDraw=now+.25; return end
-    if R.paused then R.playAt=now; R.paused=false end
+    if not any then
+        clearBrush()
+        simulation(now)
+        R.paused=true
+        R.nextDraw=now+.25
+        return
+    end
+    R.paused=false
     local s=simulation(now)
     local minute,_,_,_,day=sceneAt(R.play)
     local l=R.light
     local oldPower,oldX,oldY,oldR,oldG=l.power,l.x,l.y,l.r,l.g
-    A.mixLight(l,minute,day,R.mode=="live" and (now-(R.lightAt or now)) or nil)
-    R.lightAt=now
+    local clock=R.mode=="live" and liveClock(now) or R.play
+    A.mixLight(l,minute,day,R.mode=="live" and (clock-(R.lightAt or clock)) or nil)
+    R.lightAt=clock
     local glowStep=math.floor((s.glow or 0)*1024+.5)
     local steaming=(s.steam or 0)>.0005
     local heatChanged=glowStep~=R.drawnGlow or steaming~=R.drawnSteam
     local coating=math.floor((s.condensation or 0)*1024+.5)
     local drift=math.floor((s.drift or 0)*1024+.5)
-    local clock=R.mode=="live" and now or R.play
     if touched then R.brushPending=true end
     local brushDraw=R.brushPending
     if brushDraw then
@@ -374,7 +699,10 @@ local function paint(now,force,touched,layoutNow)
     local dynamic=R.mode~="live" or s.snow+s.wet+s.dust+s.frost+s.mist+s.wind+s.dew+s.rain+s.fall+s.blow+(s.ice or 0)+(s.runoffActive or 0)>.0005
         or steaming or heatChanged or coating~=R.drawnCoating or drift~=R.drawnDrift
         or (s.sandImpact or 0)>.0005 or brushDraw
-    if dynamic or force or (R.edges.minimap.active and R.edges.minimap.compassDirty)
+    if A.hasRegisteredEdgeEffects then A.beginEffectPublication(s) end
+    local moving=dynamic and (R.effectRate~=0 or R.lastPaintClock~=clock or brushDraw or touched)
+    local materialChanged=observeWeather(s,l)
+    if moving or materialChanged or force or (R.edges.minimap.active and R.edges.minimap.compassDirty)
         or l.power~=oldPower or l.x~=oldX or l.y~=oldY or l.r~=oldR or l.g~=oldG then
         for _,surface in pairs(R.surfaces) do
             if surface.active then surface:draw(s,l,db,clock,R.mode=="loop",true) end
@@ -389,33 +717,39 @@ local function paint(now,force,touched,layoutNow)
             if edge.active then A.publishEdgeEffects(edge,s,db,clock,R.mode=="loop",now) end
         end
     end
+    if A.hasRegisteredEdgeEffects then A.endEffectPublication() end
+    R.lastPaintClock=clock
     local interval=.24
-    if dynamic then
+    if moving then
         interval=db.reduced and .16 or (R.mode=="live" and .10 or .049)
     end
     R.nextDraw=now+interval
 end
 
 local refresh,requestOptions,openRequestedOptions,update
-local sleepTimer
+local sleepTimer,sleepDeadline
 local function wakeDriver()
     if R.leavingWorld then return end
     if sleepTimer then sleepTimer:Cancel(); sleepTimer=nil end
     driver:SetScript("OnUpdate",update)
 end
 local function wakeFromTimer(timer)
-    if sleepTimer~=timer then return end
+    if not sleepTimer or (timer and sleepTimer~=timer) or (not timer and GetTime()+.000001<sleepDeadline) then return end
     sleepTimer=nil
     driver:SetScript("OnUpdate",update)
+end
+local function driverTimer(timer)
+    if A.measureBenchmarkRoot then return A.measureBenchmarkRoot("Driver timer",wakeFromTimer,timer) end
+    wakeFromTimer(timer)
 end
 local function runEffectsDue(now)
     local due=A.nextEdgeEffectDue and A.nextEdgeEffectDue()
     if due and due<=now then A.runDueEdgeEffects(now) end
 end
 local function sleepUntilDraw(now)
-    if R.mode~="live" or R.layoutPending or R.layoutBatch or R.dirtyKeys or A.liveWorkPending()
+    if (R.mode~="live" and R.effectRate~=0) or R.layoutPending or R.layoutBatch or R.climatePending or pendingLayout() or A.liveWorkPending()
         or (A.hasTrackerFlights and A.hasTrackerFlights())
-        or not (C_Timer and C_Timer.NewTimer) or R.nextDraw-now<.12 then return end
+        or not (C_Timer and C_Timer.NewTimer) or R.nextDraw-now<.055 then return end
     local map=R.edges.minimap
     local surface=R.surfaces.minimap
     if map.active and map.geom.rotating or surface.active and surface.rotating then return end
@@ -424,31 +758,32 @@ local function sleepUntilDraw(now)
         s.condensation+s.drift+(s.runoffActive or 0)>.0005 then return end
     local due=A.nextEdgeEffectDue and A.nextEdgeEffectDue()
     local delay=math.min(R.nextDraw,R.nextRead,due or math.huge)-now
-    if delay<.12 then return end
+    if delay<.055 then return end
+    -- Reinstall OnUpdate ahead of a short animation deadline. A timer firing
+    -- just after the target frame would change the trajectory of live weather.
+    if delay<.12 then delay=delay-.025 end
     if sleepTimer then sleepTimer:Cancel() end
-    local timer
-    timer=C_Timer.NewTimer(delay,function()
-        if A.measureBenchmarkRoot then return A.measureBenchmarkRoot("Driver timer",wakeFromTimer,timer) end
-        wakeFromTimer(timer)
-    end)
-    sleepTimer=timer
+    sleepDeadline=now+delay
+    sleepTimer=C_Timer.NewTimer(delay,driverTimer)
     driver:SetScript("OnUpdate",nil)
 end
 local function onUpdate()
     local now=GetTime()
     if A.guardTrackerFlights then A.guardTrackerFlights() end
-    if first<=last then drainPending(now) end
+    beginBudget(now)
+    if first then drainPending(now) end
     if EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive() then
         R.layoutPending=true
         R.pointer=nil
         return
     end
-    if R.layoutPending then
+    local locked=R.combat or (InCombatLockdown and InCombatLockdown())
+    if R.layoutPending and timeLeft() then
         R.layoutPending=nil
-        if not (InCombatLockdown and InCombatLockdown()) then A.updateMinimapButton(db,requestOptions) end
-        if R.scalePending and not hidden() and not R.combat and not (InCombatLockdown and InCombatLockdown()) then
+        if not locked then A.updateMinimapButton(db,requestOptions) end
+        if not hidden() and not locked then
+            startGlobalLayout(now,R.scalePending)
             R.scalePending=nil
-            startScaleLayout()
         else
             R.scalePending=nil
             refresh()
@@ -456,54 +791,35 @@ local function onUpdate()
         openRequestedOptions()
         if not R.layoutBatch then return end
     end
-    if R.layoutBatch then
-        if R.combat or (InCombatLockdown and InCombatLockdown()) then
-            R.layoutBatch=nil
-            R.nextBind=0
-        else
-            advanceScaleLayout(now)
+    if R.climatePending and timeLeft() then readClimate(now,timeLeft) end
+    local changed,worked
+    if not locked and not R.layoutPending and (R.layoutBatch or pendingLayout() or now>=R.nextBind
+        or now>=(R.nextLayoutCheck or 0)) and timeLeft() then
+        if not R.layoutBatch and now>=R.nextBind then queueFallback(now) end
+        if not R.layoutBatch and now>=(R.nextLayoutCheck or 0) and timeLeft() then probeAnchors(now) end
+        if R.layoutBatch or pendingLayout() then
+            worked=true
+            changed=advanceLayout(now)
         end
-        R.nextDraw=0
     end
     R.edges.minimap:guardCompass()
-    local touched=not R.dirtyKeys and db.wischen and A.pollBrush(R,db,now)
-    if not touched and not R.dirtyKeys and now+.000001<R.nextDraw then
+    R.visibilityTick=(R.visibilityTick or 0)+1
+    local touched=not R.dirtyKeys and not R.layoutPending and not R.layoutBatch and db.wischen and A.pollBrush(R,db,now,R.visibilityTick)
+    if not touched and not changed and now+.000001<R.nextDraw then
         -- A native rotating compass can move between ordinary material ticks.
         R.surfaces.minimap:guardCompass()
         runEffectsDue(now)
+        if worked then sleepUntilDraw(now) end
         return
     end
-    if now>=R.nextRead then readLive(now) end
-    paint(now,false,touched)
+    if now>=R.nextRead then readLive(now,timeLeft) end
+    paint(now,changed,touched,false,R.visibilityTick)
     runEffectsDue(now)
     if not hidden() then sleepUntilDraw(now) end
 end
 update=onUpdate
-local benchmark=A.newBenchmark(addonName,say)
-local function sampleVisibleRegions()
-    local visible=0
-    for _,surface in pairs(R.surfaces) do
-        if surface.active and surface.frame:IsVisible() then
-            for _,layer in pairs(surface.layers) do
-                for i=1,layer.allocated do
-                    if layer[i].alpha>0 then visible=visible+1 end
-                end
-            end
-        end
-    end
-    for _,edge in pairs(R.edges) do
-        if edge.active and edge.frame:IsVisible() then
-            local contactVisible=edge.contactFrame and edge.contactFrame:IsVisible()
-            for _,group in pairs(edge.pool) do
-                for _,sprite in pairs(group) do
-                    if sprite.shown and (sprite.owner~=edge.contactFrame or contactVisible) then visible=visible+1 end
-                end
-            end
-        end
-    end
-    A.sampleBenchmarkPeak("Visible effect regions",visible)
-end
-local function installBenchmark(profiler,detail)
+local benchmark
+local function wrapDriver(profiler,detail)
     local event=driver:GetScript("OnEvent")
     local function measuredEvent(...)
         return A.measureBenchmarkRoot("OnEvent",event,...)
@@ -516,26 +832,14 @@ local function installBenchmark(profiler,detail)
     if driver:GetScript("OnUpdate")==onUpdate then driver:SetScript("OnUpdate",update) end
     local originalPaint=paint
     if detail then
-        A.seedAdapterBenchmarkCounters(A.countBenchmark)
         paint=profiler:wrap("Paint (all entry points)",paint)
-        profiler:watch("Brush input",A,"pollBrush")
-        profiler:watch("Minimap edge guard",R.edges.minimap,"guardCompass")
-        profiler:watch("Minimap surface guard",R.surfaces.minimap,"guardCompass")
-        profiler:watch("Inspect UI",A,"inspectUI")
-        profiler:watch("Resolve edges",A,"resolveEdges")
-        profiler:watch("Material simulation",A,"advance")
-        profiler:watch("Runoff simulation",A,"advanceRunoff")
-        if A.drawTrackerSnowfall then profiler:watch("Tracker snowfall",A,"drawTrackerSnowfall") end
-        for id,definition in pairs(A.effects or {}) do profiler:watch("Effect "..id,definition,"update") end
-        for key,surface in pairs(R.surfaces) do profiler:watch("Surface "..key,surface,"draw") end
-        for key,edge in pairs(R.edges) do profiler:watch("Edge "..key,edge,"draw") end
     end
     return function()
         paint=originalPaint
         update=onUpdate
         if driver:GetScript("OnUpdate")==measuredUpdate then driver:SetScript("OnUpdate",update) end
         if driver:GetScript("OnEvent")==measuredEvent then driver:SetScript("OnEvent",event) end
-    end,detail and sampleVisibleRegions or nil
+    end
 end
 
 local function benchmarkContext()
@@ -544,17 +848,22 @@ local function benchmarkContext()
     return ("%s/%s/%s · seed %s · effect %s · motion %s · brush %s · snowfall %s · Skycoat %s")
         :format(R.mode,kind or "unknown",level or "-",state.seed or "-",db.effekt,
             db.reduced and "reduced" or "normal",db.wischen and "on" or "off",
-            db.snowfallBackend or "legacy",db.enabled and "on" or "off")
+            db.snowfallBackend or "legacy",db.enabled and "on" or "off").." · speed "..db.effectSpeed.."%"
 end
 
 function A.deferLayoutRefresh()
+    if R.targetIdle and targetAbsent then
+        R.targetStandby=nil
+        hideKey("target")
+    end
     R.layoutPending=true
     wakeDriver()
 end
 refresh=function(layoutNow)
     if sleepTimer then sleepTimer:Cancel(); sleepTimer=nil end
-    if R.layoutBatch then R.layoutBatch=nil; layoutNow=true end
     local now=GetTime()
+    if R.layoutBatch then layoutNow=true end
+    if hidden() or R.leavingWorld or R.combat or (InCombatLockdown and InCombatLockdown()) then resetLayout(now) end
     R.pointer=nil
     if R.leavingWorld or hidden() and not R.layoutPending then
         driver:SetScript("OnUpdate",nil)
@@ -582,13 +891,24 @@ requestOptions=function()
     openRequestedOptions()
 end
 
-A.onUIAdapterChanged=function(keys)
-    if not ready or hidden() or R.leavingWorld then return end
-    if R.combat or (InCombatLockdown and InCombatLockdown()) then R.nextBind=0; return end
-    R.dirtyKeys=R.dirtyKeys or {}
-    for key in pairs(keys) do R.dirtyKeys[key]=true end
-    if R.layoutBatch then R.layoutPending=true; R.scalePending=true end
+local function requestLayout(keys,throttle)
+    if not ready or hidden() or R.leavingWorld or not next(keys) then return end
+    if R.combat or (InCombatLockdown and InCombatLockdown()) then return end
+    if not R.uiSnapshot then A.deferLayoutRefresh(); return end
+    local now=GetTime()
+    R.dirtyKeys=dirtyKeys
+    for key in pairs(keys) do
+        local due=throttle and lastSignal[key] and math.max(now,lastSignal[key]+.16) or now
+        R.dirtyKeys[key]=math.min(due,R.dirtyKeys[key] or due)
+    end
     wakeDriver()
+end
+function A.onUIAdapterChanged(keys)
+    if R.targetIdle and targetAbsent and not R.leavingWorld then
+        A.deferLayoutRefresh()
+    else
+        requestLayout(keys)
+    end
 end
 
 local function chooseEffect(level)
@@ -620,6 +940,11 @@ local function initialize()
         -- Earlier releases already saved account settings, including effect strength.
         db.effectSetupComplete=next(db)~=nil
     end
+    if not A.finite(db.effectSpeed) then db.effectSpeed=100 end
+    db.effectSpeed=math.max(0,math.min(300,math.floor(db.effectSpeed+.5)))
+    R.effectRate=db.effectSpeed/100
+    R.clockAt=GetTime()
+    R.clockBase=R.clockAt
     if not A.effectGain[db.effekt] then db.effekt=2 end
     if type(db.enabled)~="boolean" then db.enabled=true end
     if type(db.minimapIcon)~="boolean" then db.minimapIcon=true end
@@ -640,6 +965,7 @@ local function initialize()
         or QuestTargetsFrame~=nil or QuestTargetsMaster~=nil
         or C_AddOns and C_AddOns.IsAddOnLoaded and C_AddOns.IsAddOnLoaded("QuestTargets")
     R.combat=InCombatLockdown and InCombatLockdown()
+    readTargetPresence()
     ready=true
     activate("live")
     A.registerOptions(db)
@@ -655,6 +981,9 @@ local layoutEvents={PLAYER_TARGET_CHANGED=true,UNIT_CLASSIFICATION_CHANGED=true,
     UNIT_AURA=true,UPDATE_SHAPESHIFT_FORM=true,ACTIONBAR_PAGE_CHANGED=true,UPDATE_BONUS_ACTIONBAR=true,
     UPDATE_OVERRIDE_ACTIONBAR=true,UPDATE_VEHICLE_ACTIONBAR=true,PLAYER_SPECIALIZATION_CHANGED=true,
     SPELL_ACTIVATION_OVERLAY_GLOW_SHOW=true,SPELL_ACTIVATION_OVERLAY_GLOW_HIDE=true}
+local unitKeys={player=true,target=true}
+local addonLayouts={Blizzard_Minimap=single.minimap,Blizzard_ObjectiveTracker=single.tracker,
+    Blizzard_UnitFrame=unitKeys,Blizzard_ActionBar=barKeys,QuestTargets={next=true,nextbar=true}}
 for event in pairs(layoutEvents) do registerOptional(event) end
 weatherEvent=registerOptional("WEATHER_CHANGED")
 for _,event in ipairs({"DIEL_CYCLE_CHANGED","UI_SCALE_CHANGED","DISPLAY_SIZE_CHANGED","CVAR_UPDATE","QUEST_LOG_UPDATE",
@@ -668,21 +997,26 @@ driver:SetScript("OnEvent",function(_,event,arg)
         elseif ready and arg=="Blizzard_Settings_Shared" then
             A.registerOptions(db)
             openRequestedOptions()
-        elseif ready and arg=="Blizzard_Minimap" then
-            A.updateMinimapButton(db,requestOptions)
-            refresh()
-        elseif ready and (arg=="Blizzard_ObjectiveTracker" or arg=="Blizzard_UnitFrame" or arg=="Blizzard_ActionBar" or arg=="QuestTargets") then refresh() end
+        elseif ready and not R.leavingWorld and addonLayouts[arg] then
+            if arg=="Blizzard_Minimap" then A.updateMinimapButton(db,requestOptions) end
+            A.onUIAdapterChanged(addonLayouts[arg])
+        end
         return
     end
     if not ready then return end
     local now=GetTime()
+    if event=="UI_SCALE_CHANGED" or event=="DISPLAY_SIZE_CHANGED" or event=="EDIT_MODE_LAYOUTS_UPDATED"
+        or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_REGEN_ENABLED" then A.invalidateUnitLayout() end
+    if event=="PLAYER_TARGET_CHANGED" or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_LOGIN" then
+        readTargetPresence()
+    end
     if event=="PLAYER_LOGOUT" then
         advanceReal(now)
         SkycoatSurface.world=A.saveState(R.real)
         SkycoatSurface.pending=savePending()
     elseif event=="PLAYER_LEAVING_WORLD" then
         R.leavingWorld=true
-        R.layoutBatch,R.dirtyKeys=nil,nil
+        resetLayout(now)
         if sleepTimer then sleepTimer:Cancel(); sleepTimer=nil end
         driver:SetScript("OnUpdate",nil)
         clearBrush()
@@ -690,31 +1024,50 @@ driver:SetScript("OnEvent",function(_,event,arg)
         for _,surface in pairs(R.surfaces) do surface:hide() end
     elseif R.leavingWorld and event~="PLAYER_ENTERING_WORLD" then
         return
-    elseif event=="PLAYER_REGEN_DISABLED" or event=="PLAYER_REGEN_ENABLED" then
-        R.combat=event=="PLAYER_REGEN_DISABLED"; refresh()
-        if not R.combat then
-            A.updateMinimapButton(db,requestOptions)
-            openRequestedOptions()
+    elseif event=="PLAYER_REGEN_DISABLED" then
+        R.combat=true
+        refresh()
+    elseif event=="PLAYER_REGEN_ENABLED" then
+        R.combat=false
+        A.updateMinimapButton(db,requestOptions)
+        openRequestedOptions()
+        if R.targetIdle and targetAbsent then
+            A.deferLayoutRefresh()
+        elseif not hidden() and not (InCombatLockdown and InCombatLockdown()) then
+            if not R.layoutPending then startGlobalLayout(now,false) end
+            wakeDriver()
         end
     elseif event=="CVAR_UPDATE" then
-        if type(arg)=="string" and arg:lower()=="rotateminimap" then refresh() end
+        if type(arg)=="string" and arg:lower()=="rotateminimap" then requestLayout(single.minimap) end
     elseif layoutEvents[event] then
         if event=="PLAYER_TARGET_CHANGED" then
-            if R.combat or (InCombatLockdown and InCombatLockdown()) then
-                refresh()
+            local locked=R.combat or (InCombatLockdown and InCombatLockdown())
+            if not locked or targetAbsent then hideKey("target") end
+            R.pointer=nil
+            if locked then
+                refresh(false)
+            elseif targetAbsent and hidden() then
+                if db.enabled and db.target and not R.targetIdle then refresh() end
+            elseif R.targetIdle then
+                -- Other frames and adapter obstacles may have changed while asleep.
+                A.deferLayoutRefresh()
             elseif not hidden() then
-                R.edges.target:hide()
-                R.pointer=nil
-                R.dirtyKeys=R.dirtyKeys or {}
-                R.dirtyKeys.target=true
-                if R.layoutBatch then R.layoutPending=true; R.scalePending=true end
-                wakeDriver()
+                requestLayout(single.target)
             end
-        elseif event~="UNIT_AURA" or arg=="target" or arg=="player" then
-            R.nextBind=math.min(R.nextBind, math.max(now,(R.lastBind or 0)+.16))
+        elseif R.targetIdle and targetAbsent then
+            return
+        elseif event=="UNIT_AURA" or event=="UNIT_CLASSIFICATION_CHANGED" or event=="UNIT_PORTRAIT_UPDATE" then
+            if not (issecretvalue and issecretvalue(arg)) and unitKeys[arg] and (arg~="target" or not targetAbsent) then
+                requestLayout(single[arg],true)
+            end
+        else
+            requestLayout(barKeys,true)
+            if event=="UPDATE_SHAPESHIFT_FORM" or event=="PLAYER_SPECIALIZATION_CHANGED" then
+                requestLayout(single.player,true)
+            end
         end
     elseif event=="QUEST_LOG_UPDATE" then
-        R.nextBind=0
+        requestLayout(single.tracker,true)
     elseif event=="EDIT_MODE_LAYOUTS_UPDATED" or event=="UI_SCALE_CHANGED" or event=="DISPLAY_SIZE_CHANGED" then
         -- Blizzard may still be setting up protected party frames on this stack.
         -- Run our placement and geometry work on the addon's next frame instead.
@@ -730,10 +1083,13 @@ driver:SetScript("OnEvent",function(_,event,arg)
             if event=="PLAYER_LOGIN" and not db.effectSetupComplete then optionsRequested=true end
             openRequestedOptions()
         end
-        if event=="PLAYER_ENTERING_WORLD" or event:find("^ZONE_CHANGED") then R.pointer=nil end
+        if event=="PLAYER_ENTERING_WORLD" or event:find("^ZONE_CHANGED") then
+            R.pointer=nil
+            A.invalidateZoneClimate()
+        end
         if event=="WEATHER_CHANGED" then R.events=R.events+1 end
         if sleepTimer and not hidden() then wakeDriver() end
-        readLive(now); paint(now,true,nil,event~="WEATHER_CHANGED" and event~="DIEL_CYCLE_CHANGED")
+        readLive(now); paint(now,true,nil,event=="PLAYER_LOGIN" or event=="PLAYER_ENTERING_WORLD")
     end
 end)
 
@@ -876,10 +1232,10 @@ local function help()
     say("Weather · clear, rain, snow, sandstorm, other, unknown, storm, fog, frost, dew, wind")
     say("/skycoat temperature <cold|mild|auto> · humidity <0–100|auto>")
     say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
-    say("/skycoat on · off · icon <on|off> · brush <on|off> · motion <reduced|normal> · lightning <on|off>")
+    say("/skycoat on · off · icon <on|off> · brush <on|off> · speed <0-300> · motion <reduced|normal> · lightning <on|off>")
     say("/skycoat module <minimap|tracker|player|target|actionbar|xp|next|nextbar> <on|off>")
     say("/skycoat snowfall [legacy|lua|native] · Select the outer quest tracker snow renderer.")
-    say("/skycoat benchmark [seconds|detail [seconds]|stop|report] · Profile Skycoat in the current scene.")
+    if benchmark then say("/skybench · Open benchmark controls and results.") end
     say("/skycoat seed <number|fixed|random> · measure [light|moderate|heavy] · Capture a live weather reference.")
 end
 
@@ -908,10 +1264,28 @@ local function command(input)
     local third=argumentAliases[words[3]] or words[3]
     if cmd=="benchmark" then
         if #words>3 then help(); return end
-        return benchmark:command(arg,third,benchmarkContext(),installBenchmark)
+        if benchmark then return benchmark.command(arg,third) end
+        say("Enable the optional Skycoat Benchmark addon to use this command.")
+        return
     elseif cmd=="modul" then
         local aliases={spieler="player",ziel="target",aktionsleiste="actionbar",nextleiste="nextbar"}
         arg=aliases[arg] or arg
+    end
+    if cmd=="speed" then
+        local percent=tonumber(arg)
+        if #words~=2 or not A.finite(percent) or percent<0 or percent>300 or percent~=math.floor(percent) then
+            say("Usage: /skycoat speed <0-300>")
+            return
+        end
+        local now=GetTime()
+        advanceReal(now)
+        if R.mode~="live" and not R.paused then simulation(now) end
+        R.clockBase,R.clockAt=liveClock(now),now
+        R.playAt=now
+        R.effectRate,db.effectSpeed=percent/100,percent
+        SkycoatDB.effectSpeed=percent
+        refresh()
+        return
     end
     if cmd=="snowfall" then
         if #words==2 and (arg=="legacy" or arg=="lua" or arg=="native") then
@@ -1010,3 +1384,24 @@ function A.runOptionCommand(input)
     if ready then A.refreshOptions() end
 end
 SlashCmdList.SKYCOAT=A.runOptionCommand
+
+-- The optional companion is loaded after Skycoat. A release ships only the core folder.
+function Skycoat_RegisterBenchmark(controller)
+    benchmark=controller
+    return A,wrapDriver,benchmarkContext,say,function(overrides,scene)
+        local previousDB,previousMode,previousManual=db,R.mode,R.manual
+        local previousSim,previousPlay,previousTicks=R.sim,R.play,R.ticks
+        db=setmetatable(overrides,{__index=previousDB})
+        R.manual=scene
+        R.nativeTrackerRequested=db.snowfallBackend=="native"
+        activate("test")
+        return function()
+            db,R.manual,R.mode=previousDB,previousManual,previousMode
+            R.sim,R.play,R.ticks=previousSim,previousPlay,previousTicks
+            R.light,R.lightAt,R.playAt={},nil,GetTime()
+            R.nativeTrackerRequested=db.snowfallBackend=="native"
+            clearBrush()
+            refresh(true)
+        end
+    end
+end
