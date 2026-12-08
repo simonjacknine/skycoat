@@ -1,5 +1,22 @@
 # Skycoat-Effektarchitektur und Ingame-Benchmark
 
+## Aktualisierungsklassen ab 0.18.2
+
+| Klasse | Normale Frist | Beispiele |
+| --- | --- | --- |
+| `resting` | Bis zur nächsten relevanten Änderung | Ausgewachsener Eiszapfen, gefrorenes Becken, gesetzte Düne |
+| `material` | 2 ms bei Simulation 100 % | Schneeaufbau, Frost, feuchte Oberflächen und Wachstum an der Tropfkante |
+| `gentle` | 200 ms (5 Hz) | Nebel, Dampf, Luftwirbel und wechselndes Licht |
+| `fast` | 1/15 s (rund 66,7 ms, 15 Hz) | Fallender Schnee und Eis, Regentropfen, gleitender Sand, Ringe und Wischspray |
+
+Ein neuer Materialzustand kann nach 2 ms gezeichnet werden, sobald ein Spielbild zur Verfügung steht. Zwischen zwei Materialständen kann der Treiber bis zur nächsten fälligen Animation oder Modellaktualisierung schlafen.
+
+Die Fristen gelten für sichtbare Bewegung. Eine Materialänderung, neue Geometrie oder ein Wischkontakt kann einen früheren Zeichenaufruf auslösen. Blitzanfang und Blitzende haben eigene Termine. Ein wachsender und ein fallender Eiszapfen können dieselbe Stelle belegen. Ihr Zustand bestimmt, welche Zeichenarbeit fällig ist. Die vollständige Zuordnung für Innenflächen und Außenkanten steht in der Familientabelle. [Zuordnung und Fristen](../Skycoat/RenderCadence.lua)
+
+Ein neues Kantenmodul registriert sich mit `A.registerEffect`, nennt seine Eingänge und setzt `cadence="gentle"` für eine feste Klasse. Bei wechselndem Zustand kann `cadence` eine Funktion sein, die aus Modellzustand, Geometrie und Optionen den Klassennamen liefert. Ein ruhendes Modul behält seine Texturen und wird bei einer Änderung seiner Eingänge erneut aufgerufen. Ein ausführbarer Test zeigt alle vier Zustände mit demselben Modul. [Beispiel](../tests/module_cadence.lua)
+
+Materialzeit steuert die Menge des Belags und die Häufigkeit seiner Aktualisierung. Effektzeit steuert die Bewegung bereits sichtbarer Teilchen. Ein auf 0 % gestellter Simulationsregler kann einen laufenden Fall beenden lassen. Die Landung bleibt dem ursprünglichen Becken zugeordnet, bis das Modell das Material wieder verbucht. Die 129 Sekunden lange Wetterreise verwendet eine dritte Uhr für die Kapitelwahl. [Reglermatrix](../tests/independent_clocks.lua) · [Wetterreise](../Skycoat/WeatherJourney.lua)
+
 Seit 0.17.6 teilen sich Live-Wetter und Vorschauen die Materialsimulation und beide Zeichenpfade. Der Treiber ermittelt Licht und Wetter zentral. Sichtbare Module lesen denselben Zustand. Bei der Rückkehr eines zuvor ausgeblendeten Rahmens werden seine Kontur und sein aktueller Belag neu gebunden. [Messung für 0.17.6](wetter-performance-0.17.6.md)
 
 Ein registriertes Kantenmodul benennt seine Eingänge in `channels` und seine Aktivierungsbedingungen in `activation`. Bei einer gemeinsamen Zeichnung ermittelt die Registry geänderte Kanäle einmal für alle Rahmen. Neu gebundene Module bekommen den vollständigen aktuellen Zustand. `context.phases` beschreibt den sichtbaren Verlauf von Material und Licht mit `inactive`, `building`, `stable` und `decaying`. Für diese Einordnung werden die globalen Mengen in Schritten von 1/1024 verglichen. Die Texturausgabe und die Simulation verwenden weiterhin ihre eigenen genauen Eingänge. Ein bewegter Effekt fordert über seinen nächsten Termin ein Update an. Ein statischer Effekt behält seine letzte Pose bis zur nächsten relevanten Änderung. Bei Innenflächen dienen die getrennten Eingänge für Licht, Ablagerungen und bewegte Partikel als Vorlage. [Registry](../Skycoat/EffectRegistry.lua) · [Innenflächen](../Skycoat/Surface.lua) · [Test für ausgeblendete Abonnenten](../tests/weather_publication.lua)

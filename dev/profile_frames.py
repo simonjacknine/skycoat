@@ -85,9 +85,14 @@ for i=1,frames do
 end
 local rate=(collectgarbage("count")-before)/(frames*dt)
 collectgarbage("restart")
+local retained=0
+if allocations then
+    collectgarbage("collect")
+    retained=collectgarbage("count")-before
+end
 assert(scene=="clear" or R.real.fall>0)
 table.sort(samples)
-return total/frames,samples[math.ceil(.95*frames)],samples[frames],rate,updates
+return total/frames,samples[math.ceil(.95*frames)],samples[frames],rate,updates,retained
 """
 
 
@@ -131,16 +136,16 @@ def main():
                             dest.parent.mkdir(parents=True, exist_ok=True)
                             dest.write_bytes(archive.read(name))
             roots.append((path.name or "checkout", root))
-        print("scene,package,mean_ms,p95_ms,peak_ms,allocated_KiB_s,updates", flush=True)
+        print("scene,package,mean_ms,p95_ms,peak_ms,allocated_KiB_s,updates,retained_KiB", flush=True)
         for scene in SCENES:
             rows = {root: [] for _, root in roots}
             for n in range(args.runs):
                 for _, root in (roots if n % 2 == 0 else reversed(roots)):
                     rows[root].append(sample(root, scene, args.seconds, False, args.warmup))
             for name, root in roots:
-                rate = sample(root, scene, args.seconds, True, args.warmup)[3]
-                avg, p95, peak, _, updates = map(median, zip(*rows[root]))
-                print(f"{scene},{name},{avg:.4f},{p95:.4f},{peak:.4f},{rate:.2f},{updates:g}", flush=True)
+                memory = sample(root, scene, args.seconds, True, args.warmup)
+                avg, p95, peak, _, updates, _ = map(median, zip(*rows[root]))
+                print(f"{scene},{name},{avg:.4f},{p95:.4f},{peak:.4f},{memory[3]:.2f},{updates:g},{memory[5]:.2f}", flush=True)
 
 
 if __name__ == "__main__":

@@ -12,6 +12,8 @@ The benchmark also reports Skycoat's net memory change for the selected interval
 
 The Lua modules and TGA textures live in `Skycoat/`. The offline tests load the addon from its TOC file and run with Python and Lupa.
 
+Skycoat uses separate simulation and animation clocks. Its 129-second seeded weather journey shows all effect families on the standard HUD. [Current update intervals](docs/effect-architecture.md) · [0.18.1 performance measurements](docs/performance-0.18.1.md)
+
 ```sh
 python -m pip install lupa
 python tests/run.py
@@ -21,6 +23,7 @@ The `dev/` scripts generate weather textures and previews. They use NumPy and Pi
 
 ```sh
 python -m pip install numpy Pillow lupa
+python dev/make_weather_palettes.py --check
 python dev/preview_art.py .cache/native
 python dev/render_preview.py still
 ```

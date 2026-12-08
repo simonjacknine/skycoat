@@ -78,11 +78,40 @@ for variant=1,2 do
     for stage=1,3 do paintedRuns("FlowFreeze"..variant..stage) end
 end
 
+local bits={}
+for i=0,31 do bits[i]=2^i end
+-- Walk exactly the mask cells the stroke crosses in artwork space. A mirror
+-- or horizontal crop is already included in u and du. No per-stroke arrays.
+local function hitVariant(rows,r,enter,leave,u,v,du,dv,stroke)
+    local x,y=max(0,min(31,math.floor((u+enter*du)*32))),max(0,min(31,math.floor((v+enter*dv)*32)))
+    local stepX,stepY=du>0 and 1 or -1,dv>0 and 1 or -1
+    local deltaX,deltaY=du~=0 and 1/(32*abs(du)) or math.huge,dv~=0 and 1/(32*abs(dv)) or math.huge
+    local nextX=du~=0 and (((du>0 and x+1 or x)/32-u)/du) or math.huge
+    local nextY=dv~=0 and (((dv>0 and y+1 or y)/32-v)/dv) or math.huge
+    local first
+    while x>=0 and x<=31 and y>=0 and y<=31 do
+        local last=min(leave,nextX,nextY)
+        local mask=y>=rows[1] and rows[y-rows[1]+2]
+        if last>enter and mask and math.floor(mask/bits[x])%2~=0 then
+            -- Step just inside the first painted texel at an entering boundary.
+            local a=enter+min((last-enter)*.5,.000001)
+            if not stroke then return a end
+            first=first or a
+            A.sandContact(stroke,r,a,last)
+        end
+        if last>=leave then break end
+        if nextX<=last then x,nextX=x+stepX,nextX+deltaX end
+        if nextY<=last then y,nextY=y+stepY,nextY+deltaY end
+        enter=last
+    end
+    return first
+end
+
 local function hitPaint(r,x0,y0,x1,y1,stroke)
     local enter,leave=A.brushHit(x0,y0,x1,y1,r.x,r.y,r.nx,r.ny,r.w,r.h)
     if not enter then return end
     local runs=masks[r.asset]
-    if not runs then return end
+    if not runs and not r.paletteMask then return end
     local x,y=x0-r.x,y0-r.y
     local dx,dy=x1-x0,y1-y0
     local u=.5+(x*r.ny-y*r.nx)/r.w
@@ -90,6 +119,7 @@ local function hitPaint(r,x0,y0,x1,y1,stroke)
     local du,dv=(dx*r.ny-dy*r.nx)/r.w,-(dx*r.nx+dy*r.ny)/r.h
     local left,right=r.uvLeft or 0,r.uvRight or 1
     u,du=left+(right-left)*u,(right-left)*du
+    if r.paletteMask then return hitVariant(r.paletteMask,r,enter,leave,u,v,du,dv,stroke) end
     local first
     for _,cell in ipairs(runs) do
         local a,b=slab(enter,leave,u,du,cell[1],cell[2])
@@ -173,7 +203,7 @@ function Overhang:prepareBrush(spray)
     local rows={}
     for i=1,maxParticles do
         rows[i]={kind=false,born=false,nx=0,ny=0,life=0,reach=0,lift=0,w=0,h=0,
-            asset=false,x=0,y=0,q=0,alpha=0}
+            asset=false,seed=0,x=0,y=0,q=0,alpha=0}
     end
     self.particles,self.particleCount=rows,0
 end
@@ -199,7 +229,7 @@ function Overhang:brushBurst(kind,x,y,nx,ny,dx,dy,mass,reduced,clock)
         self.particleSlot=id
         if id>self.particleCount then self.particleCount=id end
         local p=self.particles[id]
-        p.kind,p.born,p.nx,p.ny=kind,clock,nx,ny
+        p.kind,p.born,p.nx,p.ny,p.seed=kind,clock,nx,ny,seed
         local spread=(i-.5)/count-.5
         if kind=="snow" then
             p.life=.43+.19*q; p.reach=along*(9+11*k)+spread*11
@@ -250,7 +280,7 @@ local function spray(self,p,i,u,fx,put)
         if p.kind=="sand" then nx,ny=-vy/speed,vx/speed
         else nx,ny=vx/speed,vy/speed end
     end
-    put(self,"brushSpray",i,4,p.asset,x,y,nx,ny,w,h,fx*p.alpha*(1-u)^.67,1,.97,1)
+    put(self,"brushSpray",i,4,p.asset,x,y,nx,ny,w,h,fx*p.alpha*(1-u)^.67,1,.97,1,nil,nil,nil,nil,p.seed)
 end
 
 -- Each airborne slot represents one seed and flight. A fresh particle at
@@ -363,7 +393,8 @@ function Overhang:brush(s,surface,x0,y0,x1,y1,force,reduced,clock,check,tick)
             -- weather. A fixed station order gives replayed bursts the same seed.
             for i=1,table.maxn(group) do
                 local r=group[i]
-                local current=r and (instance and r.effectPass==instance.pass or not instance and r.pass==self.pass)
+                -- A skipped material pass keeps its visible quad and hit area.
+                local current=r and (not instance or r.effectPass==instance.pass)
                 local contact=current and r.shown and r.owner:IsShown()
                     and hitPaint(r,x0,y0,x1,y1)
                 if contact and self:clearQuad(r.x,r.y,r.nx,r.ny,r.w,r.h,r.owner==self.coatingFrame) then
@@ -410,6 +441,7 @@ function Overhang:brush(s,surface,x0,y0,x1,y1,force,reduced,clock,check,tick)
             if stroke then
                 local moved=A.carveFurrow(s.runoff[self.key][id],stroke,force)
                 if moved then
+                    stroke.base.carved=true
                     self:brushBurst("sand",x0+dx*stroke.last,y0+dy*stroke.last,
                         stroke.base.nx,stroke.base.ny,dx,dy,moved,reduced,clock)
                     hit=true

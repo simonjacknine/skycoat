@@ -280,7 +280,7 @@ end
 
 -- The returned clearance ends at compass markers and geometric gaps. The
 -- renderer subsequently checks the entire oriented quad against native UI.
-local function onEdge(self,put,r,p,family,index,layer,asset,w,h,lift,alpha,red,green,blue,add,pose)
+local function onEdge(self,put,r,p,family,index,layer,asset,w,h,lift,alpha,red,green,blue,add,pose,seed)
     if alpha<.007 then return end
     local x,y,nx,ny,visible,room=A.runoffPoint(r,p)
     if not visible then return end
@@ -294,7 +294,7 @@ local function onEdge(self,put,r,p,family,index,layer,asset,w,h,lift,alpha,red,g
         pose.alpha,pose.flip,pose.pass=alpha,r.side<0,self.pass
         return pose
     end
-    return put(self,family,index,layer,asset,x,y,nx,ny,w,h,alpha,red,green,blue,add,r.side<0)
+    return put(self,family,index,layer,asset,x,y,nx,ny,w,h,alpha,red,green,blue,add,r.side<0,nil,nil,seed)
 end
 
 local freezeStages={
@@ -371,7 +371,7 @@ local function drawWaves(self,put,r,c,pose,variant,fx)
         end
     end
 end
-local function basin(self,put,route,c,p,head,fx,showRipples)
+local function basin(self,put,route,c,p,head,fx)
     local liquid=head and c.feed or c.pool
     local ice=head and c.headIce or c.glaze
     local amount=liquid+ice
@@ -399,7 +399,7 @@ local function basin(self,put,route,c,p,head,fx,showRipples)
     if not head and ice>0 and self.snowPack>0 and c.footSnow>.005 then
         local snow=min(1,c.footSnow*3)*self.snowPack
         local cap=onEdge(self,put,route,p,"frozenLipSnow",route.id,0,"OverBank"..variant,
-            width*.88,height*(1+.35*snow),0,cover*snow*ice/amount,.94,.96,1)
+            width*.88,height*(1+.35*snow),0,cover*snow*ice/amount,.94,.96,1,nil,nil,c.poolSeed or c.site)
         if cap then self:frontDeposit("frozenLipFront",route.id,cap,"SnowLip"..variant,1.2+4*snow,cap.w,cap.alpha) end
     end
     if not head and c.poolSediment>0 and liquid>.003 then
@@ -407,13 +407,13 @@ local function basin(self,put,route,c,p,head,fx,showRipples)
         onEdge(self,put,route,p,"sandWashPool",route.id,1,"SandWashPool"..variant,
             width,height,0,cover*pigment*liquid/amount,1,.97,.90)
     end
-    if showRipples and c.ripples and (base or front) then drawWaves(self,put,route,c,base or front,variant,fx) end
+    if not head then route.poolPose,route.poolVariant=base or front,variant end
 end
 
 local function vaporAt(self,r,p,family,index,seed,width,depth,rate,fx)
     local x,y,nx,ny,visible,room=A.runoffPoint(r,p)
     if visible then
-        self:vapor(family,index,seed,x,y,nx,ny,min(width,2*room),depth,room,r.side,rate,fx)
+        return self:vapor(family,index,seed,x,y,nx,ny,min(width,2*room),depth,room,r.side,rate,fx)
     end
 end
 local function basinVapor(self,r,c,head,fx)
@@ -602,6 +602,7 @@ local function sandPatches(self,put,r,c,base,variant)
     end
 end
 local function sandDrift(self,put,r,c,fx,reduced)
+    r.slideVariant=nil
     if c.drift<.002 then return end
     if not r.driftWidth or r.sandTier~=self.effectTier then measureSand(self,r) end
     if r.driftWidth<3 then return end
@@ -658,7 +659,7 @@ local function sandDrift(self,put,r,c,fx,reduced)
     local alpha=fx*min(.98,1.45*ridge)
     local crest=onEdge(self,put,r,r.crestP,"sandCrest",r.id,-1,asset,cw,ch,0,alpha,1,.98,.92,false,r.sandCrestPose)
     if crest then sandFace(self,put,r,c,crest,"sandCrest",r.id,-1,asset,alpha,.98,.92) end
-    if crest and r.sandToeP and c.slipMass>.001 and not reduced then rollingSand(self,put,r,c,variant,cw,ch,fx) end
+    if crest and r.sandToeP then r.slideVariant,r.slideWidth,r.slideHeight=variant,cw,ch end
 end
 local function deposits(self,put,r,c,s,l,fx,reduced,loop)
     local id=r.id
@@ -680,10 +681,9 @@ local function deposits(self,put,r,c,s,l,fx,reduced,loop)
         onEdge(self,put,snowRoute,1,"toe",id,-2,"FlowSlip"..toeVariant,w,h,0,
             fx*min(.92,1.3*sqrt(snow)),.88,.93,1)
     end
+    r.poolPose=nil
     basin(self,put,r,c,0,true,fx)
-    basin(self,put,r,c,1,false,fx,not reduced and not loop)
-    basinVapor(self,r,c,true,fx)
-    basinVapor(self,r,c,false,fx)
+    basin(self,put,r,c,1,false,fx)
     if s.frost>.0005 then
         local density=min(1,s.frost*2.35)
         -- Sparse dendrites cover lateral distance before their branches thicken.
@@ -801,37 +801,57 @@ local function iceSize(r,mass,pack)
     local length=pendantLength(mass)
     return min(r.pendantDepth*.82,length*r.pendantScale*(1+.83*pack)),(1.3+.38*length)*r.pendantScale
 end
-local function hangingIce(self,put,r,c,fx,pack)
+local function hangingIce(self,put,r,c,fx,pack,pendant,vapor)
     local scale=r.pendantScale
     if not scale or c.icicle+c.tipWater+c.outlet==0 then return end
     local x,y,nx,ny,room=r.pendantX,r.pendantY,r.pendantNX,r.pendantNY,r.pendantRoom
+    local cache=r.icePresentation
+    if not cache then cache={}; r.icePresentation=cache end
+    local sameBody=cache.version==self.presentationVersion and cache.fx==fx and cache.mass==c.icicle
+        and cache.pack==pack and cache.seed==c.site
+    local unchanged=sameBody and cache.outlet==c.outlet and cache.bead==c.tipWater
+    if pendant and sameBody and cache.body and cache.body.shown then cache.body.pass=self.pass end
+    if pendant and unchanged then
+        if cache.water and cache.water.shown then cache.water.pass=self.pass end
+        if cache.tip and cache.tip.shown then cache.tip.pass=self.pass end
+    elseif pendant then
+        cache.version,cache.fx,cache.mass,cache.outlet,cache.seed,cache.bead=self.presentationVersion,fx,c.icicle,c.outlet,c.site,c.tipWater
+        cache.pack,cache.tip,cache.water=pack,nil,nil
+        if not sameBody then cache.body=nil end
+    end
+    if unchanged and not (vapor and c.tipSteam) then return end
     local h,w=iceSize(r,c.icicle,pack)
-    if c.outlet>.0001 and h<3 then
+    local repaint=pendant and not unchanged
+    if repaint and c.outlet>.0001 and h<3 then
         local size=min(1,sqrt(c.outlet/.082))
         local bw,bh=scale*(2+5.1*size),scale*(1.9+5.3*size)
         local wet=put(self,"lipWater",r.id,0,"OverBead",x,y-.45*bh,0,-1,bw,bh,
             fx*min(1,2.1*size),.92,.98,1)
         if wet then wet.routeID,wet.brushNX,wet.brushNY=r.id,nx,ny end
+        cache.water=wet
     end
     local tip=y-.965*h
-    local body
-    if c.icicle>0 then
+    local body=cache.body
+    if pendant and not sameBody and c.icicle>0 then
         local v=1+math.floor(A.unit(c.site,311)*2)
         body=put(self,"icicle",r.id,1,"Icicle"..v,x,y-.50*h,0,-1,w,h,
-            fx*min(.99,12*sqrt(c.icicle)),.90,.97,1)
+            fx*min(.99,12*sqrt(c.icicle)),.90,.97,1,nil,nil,nil,nil,c.site)
+        cache.body=body
         if not body then return end
         body.routeID=r.id
     end
-    if c.tipWater>0 then
+    if c.icicle>0 and not body then return end
+    if repaint and c.tipWater>0 then
         local size=min(1,sqrt(c.tipWater/.004))
         local bw,bh=scale*(1.6+3.2*size),scale*(1.6+3.5*size)
         if bw<=2*room then
             local bead=put(self,"icicleTip",r.id,2,"OverBead",x,tip-.22*bh,0,-1,bw,bh,
                 fx*min(1,2.1*size),.92,.98,1)
             if bead then bead.routeID,bead.pendant,bead.brushNX,bead.brushNY=r.id,body,nx,ny end
+            cache.tip=bead
         end
     end
-    if c.tipSteam and h>0 then
+    if vapor and c.tipSteam and h>0 then
         local plume=self:vapor("icicleSteam",r.id,c.site,x,y,0,-1,w,.905*h,room,r.side,c.tipSteam,fx)
         if plume then plume.routeID,plume.pendant=r.id,body end
     end
@@ -849,7 +869,7 @@ local function outlet(self,put,r,c,fx)
         local y=r.pendantY-h*.50-travel*p*p
         local variant=1+math.floor(A.unit(c.site,311)*2)
         put(self,"fallingIce",r.id,1,"Icicle"..variant,r.pendantX,y,0,-1,w,h,
-            fx*.99*min(1,(1-p)/.30),.90,.97,1)
+            fx*.99*min(1,(1-p)/.30),.90,.97,1,nil,nil,nil,nil,c.site)
         return
     end
     if c.tipOrigin then
@@ -882,24 +902,132 @@ local function outlet(self,put,r,c,fx)
     if drop then drop.brushNX,drop.brushNY=nx,ny end
 end
 
-function A.drawRunoff(self,s,l,fx,reduced,loop,put)
+local terrainInputs={"bankSeed","poolSeed","site","bank","footSnow","feed","headIce","pool","glaze","poolSediment",
+    "drift","driftSeed","sandToe","slipMass","slipScar"}
+local function drawTerrain(self,put,r,c,s,l,fx,reduced,loop)
+    local cache=r.terrainSample
+    if not cache then cache={}; r.terrainSample=cache end
+    local dirty=r.sandBase and r.sandBase.carved or cache.version~=self.presentationVersion or cache.fx~=fx or cache.sun~=l.sun and c.bank>.003
+        or cache.frost~=s.frost or cache.furrow~=c.furrow
+        or c.glaze>0 and (cache.pack~=self.snowPack or cache.coating~=self.coatingFrame)
+    cache.version,cache.fx,cache.sun,cache.frost,cache.furrow=self.presentationVersion,fx,l.sun,s.frost,c.furrow
+    cache.pack,cache.coating=self.snowPack,self.coatingFrame
+    for i=1,#terrainInputs do
+        local value=c[terrainInputs[i]]
+        if value~=cache[i] then cache[i]=value; dirty=true end
+    end
+    if cache.wetL~=c.sandWet[1] or cache.wetR~=c.sandWet[2] or cache.rimL~=c.sandRim[1] or cache.rimR~=c.sandRim[2] then
+        cache.wetL,cache.wetR,cache.rimL,cache.rimR=c.sandWet[1],c.sandWet[2],c.sandRim[1],c.sandRim[2]
+        dirty=true
+    end
+    local f=c.furrow
+    if f then
+        local bins=A.furrowBins
+        local offset=#terrainInputs
+        for i=1,bins do
+            local j=offset+i
+            if cache[j]~=f.cuts[i] or cache[j+bins]~=f.piles[i] or cache[j+2*bins]~=f.peaks[i] then
+                cache[j],cache[j+bins],cache[j+2*bins]=f.cuts[i],f.piles[i],f.peaks[i]
+                dirty=true
+            end
+        end
+    end
+    if dirty then
+        if r.sandBase then r.sandBase.carved=nil end
+        self.drawingTerrain=r
+        deposits(self,put,r,c,s,l,fx,reduced,loop)
+        self.drawingTerrain=nil
+    else
+        r.retainedTerrain=self.pass
+        if r.sandBase and r.sandBase.pass==cache.pass then r.sandBase.pass=self.pass end
+        if r.sandCrestPose and r.sandCrestPose.pass==cache.pass then r.sandCrestPose.pass=self.pass end
+    end
+    cache.pass=self.pass
+end
+local function hideRegion(r)
+    if r and r.shown then r.t:Hide(); r.shown=false end
+end
+local function parkedVapor(self,r,cache,b,slot)
+    local old=cache.plume
+    cache.plume=nil
+    if b.steam then
+        cache.plume=vaporAt(self,r,cache.position,"passSteam",slot,b.shape,cache.width,cache.height,b.steam,cache.fx*.76)
+    end
+    if old~=cache.plume then hideRegion(old) end
+end
+local function parkedPacket(self,put,r,b,slot,fx,reduced,vapor)
+    local parked=r.parkedPackets
+    if not parked then parked={}; r.parkedPackets=parked end
+    local cache=parked[slot]
+    if not cache then cache={}; parked[slot]=cache end
+    local same=cache.pass and cache.pass==r.lastTransit and cache.version==self.presentationVersion
+        and cache.serial==b.serial and cache.shape==b.shape and cache.ice==b.ice and cache.p==b.p
+        and cache.fx==fx and cache.reduced==reduced
+    if not same then
+        cache.version,cache.serial,cache.shape,cache.p=self.presentationVersion,b.serial,b.shape,b.p
+        cache.ice,cache.fx,cache.reduced=b.ice,fx,reduced
+        local m=sqrt(reduced and b.ice or min(1,b.ice))
+        local variant=reduced and 1 or 1+math.floor(A.unit(b.shape,9)*2)
+        cache.position,cache.width,cache.height=position(r,b.p),7+18*m,2+9*m
+        cache.body=onEdge(self,put,r,cache.position,"pinnedIce",slot,1,"FlowLens"..variant,
+            cache.width,cache.height,0,fx*min(1,2.65*m),.86,.97,1)
+    elseif cache.body and cache.body.shown then cache.body.pass=self.pass end
+    cache.pass=self.pass
+    if not reduced and (vapor or not same) then parkedVapor(self,r,cache,b,slot)
+    elseif not reduced and cache.plume and cache.plume.shown then cache.plume.pass=self.pass end
+end
+function A.drawRunoff(self,s,l,fx,reduced,loop,put,plan)
     local corners=s.runoff and s.runoff[self.key]
     if not corners then return end
     for _,route in ipairs(self.routes) do
         local c=corners[route.id]
-        deposits(self,put,route,c,s,l,fx,reduced,loop)
-        for j,b in ipairs(c.packets) do
+        if not plan or plan.terrain then drawTerrain(self,put,route,c,s,l,fx,reduced,loop) end
+        local vapor=not plan or plan.vapor
+        if vapor then
+            if c.headSteam then basinVapor(self,route,c,true,fx) end
+            if c.footSteam then basinVapor(self,route,c,false,fx) end
+        end
+        local pendant=not plan or plan.pendant
+        if not pendant and c.iceDrop and c.icicle==0 and route.icePresentation and route.icePresentation.body then
+            -- Another corner may already be animating. Retire this body's
+            -- own completed attachment on the very first detached pose.
+            hideRegion(route.icePresentation.body)
+            hideRegion(route.icePresentation.tip)
+            hideRegion(self.pool.icicleSteam and self.pool.icicleSteam[route.id])
+            route.icePresentation=nil
+            pendant=true
+        end
+        if pendant or vapor and c.tipSteam then
+            if c.icicle+c.tipWater+c.outlet>0 then hangingIce(self,put,route,c,fx,s.snowPack or 0,pendant,vapor)
+            elseif pendant then route.icePresentation=nil end
+        end
+        if not plan or plan.transit then
+          if not reduced then
+            if c.ripples and not loop and route.poolPose and route.poolPose.shown then
+                drawWaves(self,put,route,c,route.poolPose,route.poolVariant,fx)
+            end
+            if route.slideVariant and c.slipMass>.001 then
+                rollingSand(self,put,route,c,route.slideVariant,route.slideWidth,route.slideHeight,fx)
+            end
+          end
+          for j,b in ipairs(c.packets) do
             -- A frozen remnant stays visible even in reduced-motion mode.
             if not reduced or b.ice>.015 then
                 local progress=loop and (b.p+s.flow)%1 or b.p
                 local slot=(route.id-1)*10+j
-                if reduced then
-                    onEdge(self,put,route,position(route,b.p),"pinnedIce",slot,1,"FlowLens1",
-                        7+18*sqrt(b.ice),2+9*sqrt(b.ice),0,fx*min(1,2.65*sqrt(b.ice)),.86,.97,1)
+                if reduced or not loop and b.water==0 and b.snow==0 and b.ice>=.003 then
+                    parkedPacket(self,put,route,b,slot,fx,reduced,vapor)
                 else parcel(self,put,route,b,slot,progress,fx) end
             end
+          end
+          route.lastTransit=self.pass
+          if not reduced and not loop and c.drop>0 then outlet(self,put,route,c,fx) end
+        elseif vapor and not reduced and route.parkedPackets then
+            for j,b in ipairs(c.packets) do
+                local slot=(route.id-1)*10+j
+                local cache=route.parkedPackets[slot]
+                if cache and cache.pass==route.lastTransit and cache.serial==b.serial then parkedVapor(self,route,cache,b,slot) end
+            end
         end
-        hangingIce(self,put,route,c,fx,s.snowPack or 0)
-        if not reduced and not loop then outlet(self,put,route,c,fx) end
     end
 end

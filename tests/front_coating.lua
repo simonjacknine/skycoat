@@ -13,6 +13,14 @@ local function check(family,source)
         if face.shown then
             local base=assert(e.pool[source][i])
             assert(base.shown and face.owner==e.contactFrame and face.t.masks[1]==e.contactMask)
+            if base.paletteGroup then
+                assert(face.paletteGroup and face.paletteIndex==base.paletteIndex and face.paletteSeed==base.paletteSeed,
+                    family.." selected different artwork from the material on the rim")
+                if family=="snowFront" then
+                    assert(face.paletteGroup.name=="SnowLip" and face.paletteMask)
+                    assert(base.paletteGroup.name=="OverBank" and base.paletteMask)
+                end
+            end
             local inward=(base.x-face.x)*base.nx+(base.y-face.y)*base.ny+(face.h-base.h)*.5
             assert(inward>0 and A.edgeClear(e.geom,face.x,face.y,face.nx,face.ny,face.w/2,face.h/2,true))
             found=true

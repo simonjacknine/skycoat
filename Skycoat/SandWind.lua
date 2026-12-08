@@ -128,8 +128,8 @@ end
 local function pulse(u)
     return A.smooth(u/.15)*A.smooth((1-u)/.26)
 end
-local function sweep(self,put,cache,i,travel,wind,air,pressure,fx,seed)
-    local density=A.smooth((air-.07-(i-1)*.34)/.17)
+local function sweep(self,put,cache,i,travel,wind,air,pressure,fx,seed,load)
+    local density=A.smooth((load-.07-(i-1)*.34)/.17)
     if density==0 then return end
     local clock=travel+A.unit(seed,137)+gustOffset[i]
     local t=clock%1
@@ -167,8 +167,8 @@ local function sweep(self,put,cache,i,travel,wind,air,pressure,fx,seed)
         roll,1.3+2.9*rise,opacity,flight,seed)
 end
 
-local function grains(self,put,cache,i,travel,wind,air,pressure,fx,seed,reduced)
-    local density=A.smooth((air-.06-(i-1)*.24)/.16)
+local function grains(self,put,cache,i,travel,wind,air,pressure,fx,seed,reduced,load)
+    local density=A.smooth((load-.06-(i-1)*.24)/.16)
     if density==0 then return end
     local clock=reduced and 0 or 2*travel+A.unit(seed,307)+grainOffset[i]
     local flight=floor(clock)%8192
@@ -271,9 +271,9 @@ local function eddy(self,put,cache,travel,wind,air,pressure,fx,seed)
         w,w*(.68+.10*q),spin,nil,opacity,flight,event)
 end
 
-function A.drawSandWind(self,s,fx,reduced,put)
-    local air,gust=s.blow or 0,s.sandGust or 0
-    if not s.sandTravel or air<.035 or gust<.007 then return end
+function A.drawSandWind(self,s,fx,reduced,put,plan)
+    local load,gust=s.blow or 0,s.sandGust or 0
+    if not s.sandTravel or load<.035 or gust<.007 then return end
     if s.kind~="sand" and (not s.blowSeed or not s.age or s.age>1.8) then return end
     local cache=self.sandLanes
     if not cache or cache.geom~=self.geom then cache=A.prepareSandWind(self) end
@@ -282,19 +282,22 @@ function A.drawSandWind(self,s,fx,reduced,put)
     if cache.retiring and cache.state~=s then return end
     cache.state=s
     local seed=s.blowSeed or s.seed
-    local wind=s.windX
+    local pose=s.frozenAir or s
+    local air,wind=pose.blow or 0,pose.windX
     if abs(wind)<.009 then wind=2*A.unit(seed,603)-1 end
     wind=wind<0 and -1 or 1
-    local pressure=reduced and air or min(1,.24*air+.76*gust)
+    local pressure=reduced and load or min(1,.24*load+.76*gust)
     local fade=s.kind=="sand" and 1 or A.smooth(1-s.age/1.8)
     fx=fx*fade
-    if not reduced then
+    if not reduced and (not plan or plan.air) then
         for i=1,3 do
-            sweep(self,put,cache,i,s.sandTravel,wind,air,pressure,fx,A.hash(seed,self.salt+i*137))
+            sweep(self,put,cache,i,s.sandTravel,wind,air,pressure,fx,A.hash(seed,self.salt+i*137),load)
         end
-        eddy(self,put,cache,s.sandTravel,wind,air,pressure,fx,seed)
     end
-    for i=1,4 do
-        grains(self,put,cache,i,s.sandTravel,wind,air,pressure,fx,A.hash(seed,self.salt+i*271),reduced)
+    if not reduced and (not plan or plan.eddy) then eddy(self,put,cache,s.sandTravel,wind,air,pressure,fx,seed) end
+    if not plan or plan.air then
+        for i=1,4 do
+            grains(self,put,cache,i,s.sandTravel,wind,air,pressure,fx,A.hash(seed,self.salt+i*271),reduced,load)
+        end
     end
 end

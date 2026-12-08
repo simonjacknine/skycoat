@@ -155,32 +155,52 @@ local function ageRipples(c,dt)
         waves[1],waves[2],c.ripples=nil,nil,nil
     end
 end
-local function land(c,b,wet)
+local function land(c,b,wet,defer)
     if wet then addRipple(c,b) end
+    if defer then
+        if not c.pendingShape then c.pendingShape=b.shape end
+        c.pendingSnow=(c.pendingSnow or 0)+b.snow
+        if b.water+b.ice>0 and not c.pendingWetShape then c.pendingWetShape=b.shape end
+        c.pendingWater=(c.pendingWater or 0)+b.water
+        c.pendingIce=(c.pendingIce or 0)+b.ice
+        c.pendingSediment=(c.pendingSediment or 0)+(b.sediment or 0)
+        c.pendingSteam=max(c.pendingSteam or 0,b.steam or 0)
+        return
+    end
     c.footSnow=c.footSnow+b.snow
     receive(c,b.water,b.ice,b.shape)
     c.poolSediment=c.poolSediment+(b.sediment or 0)
     if b.steam then c.footSteam=max(c.footSteam or 0,b.steam) end
+end
+local function settleArrivals(c)
+    if not c.pendingShape then return end
+    c.footSnow=c.footSnow+c.pendingSnow
+    receive(c,c.pendingWater,c.pendingIce,c.pendingWetShape or c.pendingShape)
+    c.poolSediment=c.poolSediment+c.pendingSediment
+    if c.pendingSteam>0 then c.footSteam=max(c.footSteam or 0,c.pendingSteam) end
+    c.pendingShape,c.pendingWetShape,c.pendingSnow,c.pendingWater,c.pendingIce,c.pendingSediment,c.pendingSteam=nil,nil,nil,nil,nil,nil,nil
 end
 local function earlier(a,b)
     local left,right=a.landingAge or 0,b.landingAge or 0
     if left==right then return a.serial<b.serial end
     return left>right
 end
-local function downhill(c,seconds,step)
-    local dt,peak=step.dt,0
-    ageRipples(c,dt)
+local function downhill(c,seconds,step,dt,motionOnly)
+    local peak=0
+    if dt>0 then ageRipples(c,dt) end
     local first,group
     for i=#c.packets,1,-1 do
         local b=c.packets[i]
-        local melted=b.snow*step.melt
-        local snowVapor=melted*step.vaporShare
-        b.snow=b.snow-melted
-        local iceVapor
-        b.water,b.ice,iceVapor=exchange(b.water+melted-snowVapor,b.ice,step)
-        local filmVapor=b.water*step.packetEvap
-        b.water=b.water-filmVapor
-        b.steam=A.steamLevel(b.steam,snowVapor+iceVapor+filmVapor,dt)
+        if not motionOnly then
+            local melted=b.snow*step.melt
+            local snowVapor=melted*step.vaporShare
+            b.snow=b.snow-melted
+            local iceVapor
+            b.water,b.ice,iceVapor=exchange(b.water+melted-snowVapor,b.ice,step)
+            local filmVapor=b.water*step.packetEvap
+            b.water=b.water-filmVapor
+            b.steam=A.steamLevel(b.steam,snowVapor+iceVapor+filmVapor,step.dt)
+        end
         local mass=b.snow+b.water+b.ice
         -- A frozen bead adheres at its current position. It resumes the same
         -- downhill path as liquid on thaw. Snow clumps creep more slowly.
@@ -194,7 +214,7 @@ local function downhill(c,seconds,step)
                 group[#group+1]=b
             else first=b end
             table.remove(c.packets,i)
-        elseif mass<epsilon and step.visible>0 and not b.steam then
+        elseif not motionOnly and mass<epsilon and step.visible>0 and not b.steam then
             table.remove(c.packets,i)
         else
             peak=max(peak,b.steam or 0)
@@ -209,11 +229,11 @@ local function downhill(c,seconds,step)
             local b=group[i]
             local age=b.landingAge or 0
             if not previous or previous-age>.000001 then previous,wet=age,A.poolRippleSurface(c) end
-            land(c,b,wet)
+            land(c,b,wet,motionOnly)
             group[i]=nil
         end
     elseif first then
-        land(c,first,A.poolRippleSurface(c))
+        land(c,first,A.poolRippleSurface(c),motionOnly)
     end
     return peak
 end
@@ -286,14 +306,17 @@ local function scourSand(c,b,rain)
     A.scaleSand(c,keep,bondKeep)
     b.sediment=before-c.drift
 end
-local function avalanche(c,step,sheltered,incoming)
+local function slideSand(c,dt,material)
     if c.slipMass>0 then
-        c.slipP=min(1,c.slipP+step.dt/(1.05+.31*c.grain))
-        if c.slipP==1 then
+        c.slipP=min(1,c.slipP+dt/(1.05+.31*c.grain))
+        if material and c.slipP==1 then
             c.sandToe=c.sandToe+c.slipMass
             c.slipMass=0
         end
     end
+end
+local function avalanche(c,step,sheltered,incoming)
+    slideSand(c,step.motion,true)
     c.slipScar=max(0,c.slipScar-.38*incoming)
     if not (step.drySand and sheltered and c.headIce+c.bank<.055) then return end
     local crest=max(0,c.drift-c.sandToe-c.slipMass-c.sandWet[1]-c.sandWet[2])
@@ -302,6 +325,11 @@ local function avalanche(c,step,sheltered,incoming)
         or c.slipLoad<step.breakLoad+.045*c.grain then return end
     c.slipMass=crest*(.16+.045*c.grain)
     c.slipP,c.slipScar,c.slipLoad=0,c.slipMass,0
+end
+
+local function fall(c,dt,material)
+    if c.dropP<1 then c.dropP=min(1,c.dropP+dt/(.43+.23*c.grain)) end
+    if material and c.dropP>=1 and c.drop>0 then c.drop,c.tipOrigin,c.iceDrop,c.dropPack=0,nil,nil,nil end
 end
 local function settleSand(c,s,step)
     if step.groundGrains+step.flyingGrains==0 and c.drift==0 then return end
@@ -374,6 +402,7 @@ end
 
 local function advanceCorner(c,s,step,seconds,round)
     local dt=step.dt; local grain=c.grain
+    settleArrivals(c)
     local lee=.5+.5*c.side*s.windX/max(.18,s.wind,abs(s.windX))
     settleSand(c,s,step)
     local incoming=min(max(0,1.15-c.bank),s.fall*(.050+.089*lee)*(.91+.17*grain)*dt)
@@ -426,7 +455,7 @@ local function advanceCorner(c,s,step,seconds,round)
     local oldFeed=c.feed
     c.feed=c.feed*step.filmDry
     headVapor=headVapor+(oldFeed-c.feed)*step.visible
-    local movingSteam=downhill(c,seconds,step)
+    local movingSteam=downhill(c,seconds,step,step.motion)
     local bottomMelt=c.footSnow*step.melt
     local footVapor=bottomMelt*step.vaporShare
     c.footSnow=c.footSnow-bottomMelt
@@ -456,10 +485,7 @@ local function advanceCorner(c,s,step,seconds,round)
     local oldOutlet=c.outlet
     c.outlet=c.outlet*step.filmDry
     footVapor=footVapor+(oldOutlet-c.outlet)*step.visible
-    if c.dropP<1 then
-        c.dropP=min(1,c.dropP+dt/(.43+.23*grain))
-        if c.dropP>=1 then c.drop,c.tipOrigin,c.iceDrop,c.dropPack=0,nil,nil,nil end
-    end
+    fall(c,step.motion,true)
     if c.drop==0 then
         if c.icicle>=c.fractureMass then
             c.drop,c.icicle=c.icicle,0
@@ -497,16 +523,64 @@ local function hasRouteWork(c)
     return c.bank~=0 or c.loose~=0 or c.feed~=0 or c.headIce~=0 or c.footSnow~=0
         or c.pool~=0 or c.glaze~=0 or c.outlet~=0 or c.icicle~=0 or c.tipWater~=0
         or c.spill~=0 or c.drop~=0 or c.dropP<1 or #c.packets>0 or c.poolSediment~=0
-        or c.drift~=0 or c.furrow or c.ripples or c.headSteam or c.footSteam or c.tipSteam
+        or c.drift~=0 or c.furrow or c.ripples or c.headSteam or c.footSteam or c.tipSteam or c.pendingShape
 end
 
-function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime)
+local function routeSeconds(key,c,id)
+    local times=A.runoffTimes[key]
+    local round=c.round
+    if times and times.uiShape then round=times.uiShape=="round" end
+    return times and times[id] or (round and 5.3 or 3.1)
+end
+
+-- A new target gets new receivers. Any trips that already belong to the
+-- old target can finish against that corner's original route and reservoir.
+function A.retireTargetRunoff(s)
+    local pair=s and s.runoff and s.runoff.target
+    if not pair then return end
+    for id,c in ipairs(pair) do
+        if #c.packets>0 or c.pendingShape or c.slipMass>0 then
+            local retired=s.retiredCorners or {}
+            s.retiredCorners=retired
+            c.tripSeconds=routeSeconds("target",c,id)
+            retired[#retired+1]=c
+        end
+    end
+    addPair(s,"target")
+end
+local function advanceRetired(s,dt,material)
+    local retired=s.retiredCorners
+    if not retired then return end
+    for i=#retired,1,-1 do
+        local c=retired[i]
+        if material then settleArrivals(c) end
+        if #c.packets>0 then downhill(c,c.tripSeconds,s.runoffStep,dt,not material) end
+        if c.slipMass>0 then slideSand(c,dt,material) end
+        if #c.packets==0 and not c.pendingShape and c.slipMass==0 then table.remove(retired,i) end
+    end
+    if #retired==0 then s.retiredCorners=nil end
+end
+function A.advanceRunoffMotion(s,dt)
+    for _,key in ipairs(known) do
+        local pair=s.runoff[key]
+        if pair then
+            for id,c in ipairs(pair) do
+                if #c.packets>0 or c.ripples then downhill(c,routeSeconds(key,c,id),s.runoffStep,dt,true) end
+                if c.dropP<1 then fall(c,dt,false) end
+                if c.slipMass>0 then slideSand(c,dt,false) end
+            end
+        end
+    end
+    advanceRetired(s,dt,false)
+end
+
+function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime,materialOnly)
     if dt<=0 then return end
     s.steam=s.siteSteam or 0
     local cold=s.cold or 0
     local condense=s.condenseRate or 0
     local impact,ground=s.sandImpact,s.groundSand or 0
-    if (s.runoffActive or 0)<epsilon and s.drift==0 and s.fall+s.rain+cold+condense+impact+ground<epsilon then return end
+    if (s.runoffActive or 0)<epsilon and s.drift==0 and s.fall+s.rain+cold+condense+impact+ground<epsilon and not s.retiredCorners then return end
     local net=s.runoff or allocate(s)
     -- A suspended client can return hours in one update. Settling the last
     -- minute at the reported conditions bounds both work and transient mass.
@@ -530,6 +604,7 @@ function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime)
     local bearing=s.windBearing or 1
     if impact>0 and abs(s.windX)>.001 then bearing=s.windX end
     local step=s.runoffStep
+    step.motion=materialOnly and 0 or d
     step.dt,step.sticking,step.condense,step.rime=d,sticking,condense,d*(rime or 0)
     step.groundGrains,step.flyingGrains=.0085*ground*(1-min(1,s.rain))^2,.215*impact
     step.carryDepth,step.sandLoss=.20+.80*s.blow,.012
@@ -567,6 +642,9 @@ function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime)
         end
     end
     if A.countBenchmark then A.countBenchmark("Runoff corner steps",solved) end
+    if s.retiredCorners then
+        for i=1,n do advanceRetired(s,step.motion,true) end
+    end
     s.runoffActive=total
     s.steam=max(s.steam,peak)
     s.drift=drift
@@ -577,27 +655,85 @@ local scalars={"bank","loose","feed","headIce","footSnow","pool","glaze","outlet
 local fractions={dropPack=true,tipSteam=true,dropP=true,headSteam=true,footSteam=true,drift=true,sandToe=true,slipMass=true,slipP=true,slipScar=true,slipLoad=true}
 local identifiers={serial=true,bankSeed=true,poolSeed=true,driftSeed=true}
 local parcelFields={"p","snow","water","ice","serial","shape","steam","sediment"}
+local function saveCorner(c)
+    local saved={packets={},solidDrop=c.solidDrop,iceDrop=c.iceDrop,sandWet={c.sandWet[1],c.sandWet[2]},sandRim={c.sandRim[1],c.sandRim[2]}}
+    for _,k in ipairs(scalars) do saved[k]=c[k] end
+    if c.pendingShape then
+        saved.landing={c.pendingShape,c.pendingSnow,c.pendingWater,c.pendingIce,c.pendingSediment,c.pendingSteam,c.pendingWetShape}
+    end
+    if c.furrow then saved.furrow=A.copyFurrow(c.furrow) end
+    for i,b in ipairs(c.packets) do
+        local packet={}
+        for _,k in ipairs(parcelFields) do packet[k]=b[k] end
+        saved.packets[i]=packet
+    end
+    return saved
+end
 function A.saveRunoff(s)
     if not s.runoff then return end
     local data={}
     for key,pair in pairs(s.runoff) do
         data[key]={}
-        for id,c in ipairs(pair) do
-            local saved={packets={},solidDrop=c.solidDrop,iceDrop=c.iceDrop,sandWet={c.sandWet[1],c.sandWet[2]},sandRim={c.sandRim[1],c.sandRim[2]}}
-            for _,k in ipairs(scalars) do saved[k]=c[k] end
-            if c.furrow then saved.furrow=A.copyFurrow(c.furrow) end
-            for i,b in ipairs(c.packets) do
-                local packet={}
-                for _,k in ipairs(parcelFields) do packet[k]=b[k] end
-                saved.packets[i]=packet
-            end
-            data[key][id]=saved
+        for id,c in ipairs(pair) do data[key][id]=saveCorner(c) end
+    end
+    if s.retiredCorners then
+        data.retired={}
+        for i,c in ipairs(s.retiredCorners) do
+            local saved=saveCorner(c)
+            saved.tripSeconds,saved.side=c.tripSeconds,c.side
+            data.retired[i]=saved
         end
     end
     return data
 end
 local function bounded(v,ceiling)
     return A.finite(v) and v>=0 and v<=ceiling
+end
+local function restoreCorner(s,c,v,enabled)
+    for _,k in ipairs(scalars) do
+        local limit=identifiers[k] and 2147483647 or (fractions[k] and 1 or 12)
+        if k=="icicle" or k=="tipOrigin" or k=="tipWater" then limit=pendantCapacity end
+        if bounded(v[k],limit) then c[k]=v[k] end
+    end
+    c.sandToe=min(c.drift,c.sandToe)
+    c.slipMass=min(c.drift-c.sandToe,c.slipMass)
+    c.slipScar=min(c.drift,c.slipScar)
+    c.slipLoad=min(c.drift-c.sandToe-c.slipMass,c.slipLoad)
+    if c.slipMass==0 then c.slipP=1 end
+    local body=max(0,c.drift-c.sandToe-c.slipMass)
+    local loose=body
+    for i=1,2 do
+        local bond=type(v.sandWet)=="table" and v.sandWet[i]
+        local rim=type(v.sandRim)=="table" and v.sandRim[i]
+        if bounded(bond,1) then c.sandWet[i]=min(bond,loose); loose=loose-c.sandWet[i] end
+        if bounded(rim,1) then c.sandRim[i]=min(rim,body) end
+    end
+    c.slipLoad=min(c.slipLoad,loose)
+    if v.furrow then A.loadFurrow(c,v.furrow) end
+    c.solidDrop=v.solidDrop==true
+    local landing=v.landing
+    if type(landing)=="table" and bounded(landing[1],2147483647) and bounded(landing[2],36)
+        and bounded(landing[3],36) and bounded(landing[4],36) and bounded(landing[5],9)
+        and bounded(landing[6],1) then
+        c.pendingShape,c.pendingSnow,c.pendingWater,c.pendingIce,c.pendingSediment,c.pendingSteam=unpack(landing,1,6)
+        if bounded(landing[7],2147483647) then c.pendingWetShape=landing[7] end
+    end
+    if c.solidDrop and c.drop>0 and c.drop<=pendantCapacity and c.dropP<1 and v.iceDrop==true then c.iceDrop=true end
+    if c.drop==0 or c.dropP>=1 or c.solidDrop then c.tipOrigin=nil end
+    if type(v.packets)=="table" then
+        for i=1,capacity do
+            local b=v.packets[i]
+            if type(b)=="table" and bounded(b.p,1) and bounded(b.water,4) and bounded(b.ice,4)
+                and bounded(b.snow,4) and bounded(b.serial,2147483647) and bounded(b.shape,2147483647) then
+                local packet=takePacket(c)
+                for _,k in ipairs(parcelFields) do packet[k]=b[k] end
+                if not bounded(packet.steam,1) then packet.steam=nil end
+                if not bounded(packet.sediment,1) or packet.water+packet.ice==0 then packet.sediment=nil end
+                if enabled then s.steam=max(s.steam,packet.steam or 0) end
+                c.packets[#c.packets+1]=packet
+            end
+        end
+    end
 end
 function A.restoreRunoff(s,data)
     local net=allocate(s,data)
@@ -609,44 +745,7 @@ function A.restoreRunoff(s,data)
         for id,c in ipairs(net[key] or empty) do
             local v=type(pair)=="table" and pair[id]
             if type(v)=="table" then
-                for _,k in ipairs(scalars) do
-                    local limit=identifiers[k] and 2147483647 or (fractions[k] and 1 or 12)
-                    if k=="icicle" or k=="tipOrigin" or k=="tipWater" then limit=pendantCapacity end
-                    if bounded(v[k],limit) then c[k]=v[k] end
-                end
-                c.sandToe=min(c.drift,c.sandToe)
-                c.slipMass=min(c.drift-c.sandToe,c.slipMass)
-                c.slipScar=min(c.drift,c.slipScar)
-                c.slipLoad=min(c.drift-c.sandToe-c.slipMass,c.slipLoad)
-                if c.slipMass==0 then c.slipP=1
-                elseif c.slipP==1 then c.sandToe,c.slipMass=c.sandToe+c.slipMass,0 end
-                local body=max(0,c.drift-c.sandToe-c.slipMass)
-                local loose=body
-                for i=1,2 do
-                    local bond=type(v.sandWet)=="table" and v.sandWet[i]
-                    local rim=type(v.sandRim)=="table" and v.sandRim[i]
-                    if bounded(bond,1) then c.sandWet[i]=min(bond,loose); loose=loose-c.sandWet[i] end
-                    if bounded(rim,1) then c.sandRim[i]=min(rim,body) end
-                end
-                c.slipLoad=min(c.slipLoad,loose)
-                if v.furrow then A.loadFurrow(c,v.furrow) end
-                c.solidDrop=v.solidDrop==true
-                if c.solidDrop and c.drop>0 and c.drop<=pendantCapacity and c.dropP<1 and v.iceDrop==true then c.iceDrop=true end
-                if c.drop==0 or c.dropP>=1 or c.solidDrop then c.tipOrigin=nil end
-                if type(v.packets)=="table" then
-                    for i=1,capacity do
-                        local b=v.packets[i]
-                        if type(b)=="table" and bounded(b.p,1) and bounded(b.water,4) and bounded(b.ice,4)
-                            and bounded(b.snow,4) and bounded(b.serial,2147483647) and bounded(b.shape,2147483647) then
-                            local packet=takePacket(c)
-                            for _,k in ipairs(parcelFields) do packet[k]=b[k] end
-                            if not bounded(packet.steam,1) then packet.steam=nil end
-                            if not bounded(packet.sediment,1) or packet.water+packet.ice==0 then packet.sediment=nil end
-                            if enabled[key] then s.steam=max(s.steam,packet.steam or 0) end
-                            c.packets[#c.packets+1]=packet
-                        end
-                    end
-                end
+                restoreCorner(s,c,v,enabled[key])
             else
                 -- Version 0.4 stored only global sites. Carry their real
                 -- residue onto the matching bank without inventing motion.
@@ -660,7 +759,20 @@ function A.restoreRunoff(s,data)
                 local lingering=max(c.headSteam or 0,c.footSteam or 0,c.tipSteam or 0)
                 s.steam=max(s.steam,lingering)
                 s.drift=max(s.drift,c.drift)
-                s.runoffActive=s.runoffActive+c.bank+c.loose+c.feed+c.footSnow+c.pool+c.glaze+c.headIce+c.spill+c.outlet+c.icicle+c.tipWater+c.drop+#c.packets+lingering+c.poolSediment
+                s.runoffActive=s.runoffActive+c.bank+c.loose+c.feed+c.footSnow+c.pool+c.glaze+c.headIce+c.spill+c.outlet+c.icicle+c.tipWater+c.drop+#c.packets+lingering+c.poolSediment+(c.pendingShape and 1 or 0)
+            end
+        end
+    end
+    if type(data)=="table" and type(data.retired)=="table" then
+        for _,saved in ipairs(data.retired) do
+            if type(saved)=="table" and bounded(saved.tripSeconds,3600) and saved.tripSeconds>0 then
+                local c=newCorner(s.seed,"target",saved.side==-1 and 1 or 2)
+                restoreCorner(s,c,saved,false)
+                if c.pendingShape or #c.packets>0 or c.slipMass>0 then
+                    c.tripSeconds=saved.tripSeconds
+                    s.retiredCorners=s.retiredCorners or {}
+                    s.retiredCorners[#s.retiredCorners+1]=c
+                end
             end
         end
     end

@@ -57,6 +57,24 @@ probe.geom.blocks[1]=nil
 assert(ink(.375),"clearing the blocker must restore the identical pose")
 
 local air=A.runtime.edges.tracker
+-- Cached stations must agree with the general contour sampler even when a
+-- gust takes a flake off its original segment or across a clipped endpoint.
+for _,e in pairs(A.runtime.edges) do
+    if e.active then
+        local face=e.geom.groups.snow and "snow" or "top"
+        for i=1,17 do
+            local slot={u=(i-1)/16}
+            A.prepareFlightStation(e.geom,face,slot)
+            for _,drift in ipairs({-.027,0,.027}) do
+                local u=slot.u+drift
+                local x,y,nx,ny,w=A.edgePoint(e.geom,face,u,8)
+                local xx,yy,nxx,nyy,ww=A.flightPoint(e.geom,face,u,8,slot)
+                assert(x==nil and xx==nil or math.abs(x-xx)<1e-8 and math.abs(y-yy)<1e-8
+                    and nx==nxx and ny==nyy and w==ww,"cached flake moved off its contour")
+            end
+        end
+    end
+end
 local readPlacement,reads=air.effectPlacement,0
 air.effectPlacement=function(self,...)
     reads=reads+1

@@ -6,7 +6,7 @@ A.weatherNames = {
 }
 A.levelNames = { "Light", "Moderate", "Heavy" }
 A.effectGain = { .30, .68, 1 }
-A.period = { demo=28, loop=5, schmelze=48 }
+A.period = { loop=5, schmelze=48 }
 A.slots = 10
 A.edgeSeam = .75
 A.iceFallDepth = 66
@@ -41,18 +41,6 @@ end
 function A.sun(minute, isDay)
     local dawn, day, dusk = A.light(minute, isDay)
     return .33*dawn + day + .17*dusk
-end
-
-local scenes = {
-    {minute=390, kind="clear"}, {minute=780, kind="clear"},
-    {minute=1170, kind="rain", level=2}, {minute=1380, kind="snow", level=3},
-}
-function A.demoScene(t)
-    local part = t%28/7
-    local i = math.floor(part)
-    local here, following = scenes[i+1], scenes[(i+1)%4+1]
-    local blend = smooth(((part-i)-.61)/.39)
-    return (here.minute + ((following.minute-here.minute)%1440)*blend)%1440, here.kind, here.level, 1
 end
 
 function A.loopScene(t)

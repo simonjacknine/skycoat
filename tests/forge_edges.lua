@@ -15,7 +15,7 @@ local function count(edge,asset)
     local n,opacity=0,0
     for _,rows in pairs(edge.pool) do
         for _,r in pairs(rows) do
-            if r.shown and r.t.path:match(asset) then
+            if r.shown and r.asset:match(asset) then
                 assert(r.t.shown and A.edgeClear(edge.geom,r.x,r.y,r.nx,r.ny,r.w/2,r.h/2))
                 n=n+1; opacity=opacity+r.alpha
             end

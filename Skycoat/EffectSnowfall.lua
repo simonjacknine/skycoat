@@ -26,12 +26,45 @@ local function allowStart(instance,i,flight,seed)
     return allow
 end
 
-local function drawPose(edge,face,i,u,asset,size,rise,phase,alpha,serial,seed)
+-- Wind moves a flake along a short length of its launch ledge. Cache the
+-- straight segment once. A drift across a joint uses the full contour query.
+function A.prepareFlightStation(g,face,station)
+    local group=g.groups[face]
+    station.line=nil
+    if not group or not group[1] then return end
+    local start,at=0,station.u*group.length
+    for _,seg in ipairs(group) do
+        local finish=start+seg.len
+        if at<=finish then
+            if not seg.r and seg.tx then
+                station.line,station.start,station.finish=seg,start,finish
+                station.length=group.length
+            end
+            return
+        end
+        start=finish
+    end
+end
+function A.flightPoint(g,face,u,width,station,seam)
+    local seg=station.line
+    if seg and u>=0 and u<=.999999 then
+        local at=u*station.length
+        if at>station.start and at<=station.finish then
+            width=min(width,seg.len*.95)
+            local inset=seam and max(0,width*.5-seam) or width*.5
+            local along=inset+(seg.len-2*inset)*((at-station.start)*seg.invLen)
+            return seg.x1+seg.tx*along,seg.y1+seg.ty*along,seg.nx,seg.ny,width,seg.room
+        end
+    end
+    return A.edgePoint(g,face,u,width,nil,seam)
+end
+
+local function drawPose(edge,face,i,u,asset,size,rise,phase,alpha,serial,seed,station)
     if face=="top" then
         return edge:effectSprite("flakes",i,1,asset,"top",u,size,size,(1-phase)*rise,
-            alpha,.87,.94,1,nil,serial,seed)
+            alpha,.87,.94,1,nil,serial,seed,nil,station)
     end
-    local x,y,nx,ny,w,room=A.edgePoint(edge.geom,face,u,size)
+    local x,y,nx,ny,w,room=A.flightPoint(edge.geom,face,u,size,station)
     if not x then return end
     local side=ny==0
     local extent=min(w,side and A.maxOverhang or room)
@@ -42,10 +75,10 @@ end
 
 -- The seed and contour count fix the launch stations. Wind, phase, load and
 -- collision clearance are sampled again for each moving flake.
-local function flightStations(edge,seed,count)
+local function flightStations(edge,seed,count,face)
     local stations=edge.snowfallStations
     if not stations then stations={}; edge.snowfallStations=stations end
-    if stations.seed==seed and stations.count==count then return stations end
+    if stations.seed==seed and stations.count==count and stations.geometry==edge.geometryVersion then return stations end
     local half=math.ceil(count/2)
     for i=1,count do
         local index=i%2==1 and (i+1)/2 or half+i/2
@@ -56,22 +89,23 @@ local function flightStations(edge,seed,count)
         station.asset,station.stagger="OverFlake"..v,(q+.382*i)%1
         station.speed,station.loopSpeed=.57+.41*q,1+i%2
         station.size,station.rise=3.3+3.3*q,12+3*q
+        A.prepareFlightStation(edge.geom,face,station)
     end
-    stations.seed,stations.count=seed,count
+    stations.seed,stations.count,stations.geometry,stations.fall=seed,count,edge.geometryVersion,nil
     return stations
 end
 
-local function drawStation(edge,instance,s,face,i,station,seed,peak,reduced,loop)
+local function drawStation(edge,instance,s,face,i,station,seed,reduced,loop)
     local speed=loop and station.loopSpeed or station.speed
     local flight=s.flow*speed+station.stagger
     local serial=floor(flight)
     if not allowStart(instance,i,serial,seed) then return end
     local phase=reduced and station.stagger or flight%1
     local q=station.variation
-    local drift=reduced and 0 or (.018*s.windX+.007*math.sin(2*math.pi*phase+q))*(1-phase)
+    local drift=reduced and 0 or (.018*(s.frozenAir or s).windX+.007*math.sin(2*math.pi*phase+q))*(1-phase)
     local envelope=reduced and .70 or min(1,phase/.17,(1-phase)/.17)
-    return drawPose(edge,face,i,station.u+drift,station.asset,station.size+s.fall,station.rise,
-        phase,peak*envelope,serial,seed)
+    return drawPose(edge,face,i,station.u+drift,station.asset,station.extent,station.rise,
+        phase,station.peak*envelope,serial,seed,station)
 end
 
 local function renderSnowfall(edge,s,fx,reduced,loop,instance)
@@ -80,13 +114,22 @@ local function renderSnowfall(edge,s,fx,reduced,loop,instance)
     local count=edge.effectSlots(g,face,19,12)
     if count==0 then return end
     local seed=s.fallSeed or s.seed
-    local stations=flightStations(edge,seed,count)
-    for i=1,count do
-        local amount=A.smooth(s.fall*(count+1)-(i-1)*.86)
-        if amount>0 then
-            local r=drawStation(edge,instance,s,face,i,stations[i],seed,fx*amount*.98,reduced,loop)
-            if r then r.effectPass=instance.pass end
+    local stations=flightStations(edge,seed,count,face)
+    local extentFall=(s.frozenAir or s).fall
+    if stations.fall~=s.fall or stations.fx~=fx or stations.extentFall~=extentFall then
+        stations.fall,stations.fx,stations.visibleCount=s.fall,fx,0
+        stations.extentFall=extentFall
+        for i=1,count do
+            local amount=A.smooth(s.fall*(count+1)-(i-1)*.86)
+            if amount<=0 then break end
+            local station=stations[i]
+            station.extent,station.peak=station.size+extentFall,fx*amount*.98
+            stations.visibleCount=i
         end
+    end
+    for i=1,stations.visibleCount do
+        local r=drawStation(edge,instance,s,face,i,stations[i],seed,reduced,loop)
+        if r then r.effectPass=instance.pass end
     end
 end
 

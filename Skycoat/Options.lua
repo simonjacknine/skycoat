@@ -4,7 +4,7 @@ A.effectProfileNames = {"Subtle", "Balanced", "Immersive"}
 A.modeCommands = {lang="extended", kanten="edges", schmelze="thaw", schmiede="forge",
     klimawechsel="climate-tour", sandsturm="sandstorm"}
 A.modeNames = {
-    live = "Live", demo = "Demo", lang = "Extended weather study", loop = "Five-second loop",
+    live = "Live", demo = "Weather journey", lang = "Extended weather study", loop = "Five-second loop",
     schmelze = "Snow to sunshine", kanten = "Weathered edges", schmiede = "Forge heat",
     klimawechsel = "Jungle and desert", sandsturm = "Tanaris sandstorm",
     material = "Surface deposits", test = "Manual test",
@@ -146,7 +146,7 @@ function A.registerOptions(db)
     local speed = proxy(category, "effectSpeed", Settings.VarType.Number, "Effect speed (%)", 100,
         function() return db.effectSpeed end, function(value) A.runOptionCommand("speed " .. value) end)
     Settings.CreateSlider(category, speed, Settings.CreateSliderOptions(0, 300, 1),
-        "Pause effects at 0%, use normal speed at 100%, or accelerate them up to 300%.")
+        "Set the speed of particles, slides, falling ice and ripples. At 0% motion pauses while deposits can grow or melt.")
     local simulation = proxy(category, "simulationSpeed", Settings.VarType.Number, "Simulation speed (%)", 100,
         function() return db.simulationSpeed end, function(value) A.runOptionCommand("simulation " .. value) end)
     local range = Settings.CreateSliderOptions(0, 200, 1)

@@ -43,13 +43,11 @@ end
 
 check("stable snow",function()
     local edge=R.edges.minimap
-    local lastDraw=C.clock
     for i=1,600 do
-        local pass=edge.pass
+        local pass,scheduled=edge.pass,R.nextDraw
         step(1/120)
         if pass~=edge.pass then
-            assert(C.clock-lastDraw>=.049-1e-6,"unchanged fallback work triggered an extra paint")
-            lastDraw=C.clock
+            assert(C.clock+.000001>=scheduled,"unchanged fallback work triggered an extra paint before a render deadline")
         end
     end
     assert(full==0,"stable HUD triggered "..full.." full scans in five seconds")
