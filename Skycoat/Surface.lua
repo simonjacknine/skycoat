@@ -88,7 +88,14 @@ local function paint(r,asset,alpha,red,green,blue,x,y,size,angle,height)
             if r.inkAngle~=angle then r.tx,r.ty=cos(angle),sin(angle); r.inkAngle=angle end
             local nx,ny=-r.ty,r.tx
             if not A.edgeClear(clip,x,y,nx,ny,size*.5,h*.5) then
-                alpha=0
+                -- At crowded map buttons, retain the classic footprint if the enlarged one is blocked.
+                local scale=self.profile.scale
+                if scale>1 and A.edgeClear(clip,x,y,nx,ny,size*.5/scale,h*.5/scale) then
+                    size,h=size/scale,h/scale
+                    height=h
+                    resize=size~=r.size or h~=oldH
+                    move=x~=r.x or y~=r.y
+                else alpha=0 end
             elseif not move and (x~=r.x or y~=r.y) or not resize and (size~=r.size or h~=oldH) then
                 -- A new obstacle or rotation can make the retained subpixel pose unsafe.
                 -- Use the already checked destination immediately in that case.
@@ -165,9 +172,9 @@ function Surface:hide()
     self.active=false
 end
 local families={"wet","snow","lighting","heat","condensation","crust","haze","drops","flakes","grains","glints","stars","flash"}
-local function group(self,n,sub,blend,swattable,artGroup)
-    local rows={}
-    for i=1,n do
+local function group(self,n,sub,blend,swattable,artGroup,rows)
+    rows=rows or {}
+    for i=#rows+1,n do
         local row=region(self,sub,false,blend)
         row.artGroup,row.artSlot=artGroup,i
         if swattable then
@@ -227,6 +234,12 @@ local function fitRingMask(self,mask)
     mask:ClearAllPoints()
     mask:SetSize(self.ringWidth,self.ringHeight)
     mask:SetPoint("CENTER",self.frame,"CENTER",0,self.ringY+.012*self.ringHeight)
+end
+-- Foreground lips use the same content cutout as deposits within the
+-- native minimap and objective header. The outer half stays on the edge layer.
+function Surface:fitContactCutout(mask,frame)
+    mask:SetTexture(media..(self.map and "MapMask" or "HeaderMask")..".tga","CLAMPTOBLACKADDITIVE","CLAMPTOBLACKADDITIVE")
+    if self.map then fitRingMask(self,mask) else mask:SetAllPoints(frame) end
 end
 local function newGuard(self)
     local mask=self.frame:CreateMaskTexture()
@@ -358,18 +371,19 @@ end
 
 -- Cache each location on its texture. A deposited site keeps its seed until
 -- its last residue is gone. Opening the tracker never advances this sequence.
-local function locate(self,row,seed,i,zone)
+local function locate(self,row,seed,i,zone,station,deposit)
     if row.seed==seed and row.zone==zone then return end
     local salt=self.salt+i*91
     local u,v=A.unit(seed,salt),A.unit(seed,salt+1193)
-    local track=(i-1+u)/A.slots
+    local lane=deposit and A.depositLane(seed,self.salt,i,A.slots) or station or i
+    local track=(lane-1+u)/A.slots
     if self.map then
         local start,span
         if zone=="top" then
-            if i%2==0 then start,span=106,54 else start,span=15,58 end
-        elseif i%4==0 then start,span=282,9
-        elseif i%4==1 then start,span=16,57
-        elseif i%4==2 then start,span=107,53
+            if lane%2==0 then start,span=106,54 else start,span=15,58 end
+        elseif lane%4==0 then start,span=282,9
+        elseif lane%4==1 then start,span=16,57
+        elseif lane%4==2 then start,span=107,53
         else start,span=202,51 end
         row.theta=(start+span*u)*pi/180
         row.sinTheta,row.cosTheta=sin(row.theta),cos(row.theta)
@@ -414,9 +428,9 @@ local function condensation(self,s,fx)
             local threshold=i==1 and 0 or .60*r.phase
             local cover=A.smooth((mass-threshold)/.32)
             local x,y,angle=point(self,r)
-            local width=(20+16*cover)*r.variation
+            local width=(20+16*cover)*r.variation*self.profile.scale
             paint(r,condensate[1+r.variant%2],fx*cover*(.22+.73*mass),.91,.97,1,
-                x,y,width,angle,not self.map and (7+5*cover) or nil)
+                x,y,width,angle,not self.map and (7+5*cover)*self.profile.scale or nil)
         else paint(r,nil,0) end
     end
 end
@@ -437,7 +451,7 @@ local function deposits(self,s,rows,name,assets,zone,fx,l,reduced)
         -- Bonded ice retains its existing footprint when its liquid is swept.
         local m=ice>0 and site.mass+ice or mass
         if m>0 then
-            locate(self,r,site.shape,i,site.zone or zone)
+            locate(self,r,site.shape,i,site.zone or zone,nil,true)
             local x,y,angle=point(self,r,snowTravel(self,site,reduced))
             local size=self.w*(.024+.166*m^.72)*r.variation*self.depositScale
             local red,green,blue=1,1,1
@@ -466,24 +480,60 @@ local function releaseSwat(self,row)
     self.swatRows[row]=false
     self.swatCount=self.swatCount-1
 end
+local baseParticles={drops=10,flakes=8,grains=6}
+local function snowPose(self,r,i,seed,serial,phase,wind,reduced)
+    if A.sampleSnowFlight(r,seed,self.salt+211*i+97,serial) then
+        if self.map then
+            -- Choose either exposed top arc. Its gap around the compass must
+            -- never become part of the path between launch and landing.
+            local left=r.landing>=.5
+            local start,span=left and 106 or 15,left and 54 or 58
+            local along=(left and r.landing*2-1 or r.landing*2)*span*pi/180
+            r.theta=start*pi/180+along
+            r.pathMin,r.pathMax,r.pathScale=-along,span*pi/180-along,.12
+        else
+            r.u=.078+.672*r.landing
+            r.pathMin,r.pathMax,r.pathScale=.078-r.u,.75-r.u,.038
+        end
+    end
+    local offset=reduced and 0 or A.snowFlightOffset(r,phase,self.map and -wind or wind)
+    local lift=reduced and 0 or (1-phase)*r.liftScale
+    if self.map then
+        local angle,radius=r.theta+offset,self.ringWidth*(.452+.003*lift)
+        return radius*cos(angle),self.ringY+radius*sin(angle),angle+pi*.5
+    end
+    return self.w*(r.u-.5+offset),self.h*(.399+.015*lift),0
+end
+
 local function moving(self,rows,seed,amount,zone,assets,s,fx,reduced,loop,style,clock)
     local air=s.frozenAir or s
-    for i,r in ipairs(rows) do
-        local density=A.smooth(amount*(#rows+1)*self.motionDensity-(i-1)*.92)
+    local base=baseParticles[style]
+    local limit=amount>0 and floor(base*self.profile.density+.5) or 0
+    if limit>#rows then group(self,limit,1,nil,true,rows[1].artGroup,rows) end
+    local visits=max(limit,rows.drawCount or 0)
+    rows.drawCount=limit
+    for i=1,visits do
+        local r=rows[i]
+        local station=i<=base and i or 2*(i-base)-1
+        local density=i<=limit and A.smooth(amount*(base+1)*1.55-(station-1)*.92) or 0
         local sourceSeed,sourceZone=seed,zone
-        if style=="drops" and s.melt*.88>s.rain then
-            local water=s.sites.wet[i]
-            local liquid=self.drawBrush and self.wet[i].localMass or water.mass
-            density=min(1,4*amount*liquid)*A.smooth(#rows*self.motionDensity-i+1)
+        if i<=limit and style=="drops" and s.melt*.88>s.rain then
+            local water=s.sites.wet[station]
+            local liquid=self.drawBrush and self.wet[station].localMass or water.mass
+            density=min(1,4*amount*liquid)
             sourceSeed,sourceZone=water.shape,water.zone or "edges"
         end
         if density>0 then
-            locate(self,r,sourceSeed,i,sourceZone)
+            -- Extra particles borrow a material site but land on a different part of the rail.
+            local lane=i<=base and i or (station-1+floor(base*.5))%base+1
+            locate(self,r,sourceSeed,i,sourceZone,lane)
             local speed=loop and (1+i%2) or (.7+r.variation*.42)
-            local u=reduced and r.phase or (s.flow*speed+r.phase)%1
+            local flight=s.flow*speed+r.phase
+            local u=reduced and r.phase or flight%1
+            local serial=not reduced and floor(flight)
             local swat=self.swats and self.swats[r]
-            if self.brushEnabled then r.cycle=not reduced and floor(s.flow*speed+r.phase) end
-            if r.artGroup then r.artCycle=not reduced and not loop and floor(s.flow*speed+r.phase) or 0 end
+            if self.brushEnabled then r.cycle=serial end
+            if r.artGroup then r.artCycle=not loop and serial or 0 end
             if swat then
                 if swat.cycle==r.cycle and swat.seed==sourceSeed and clock>=swat.at
                     and (not reduced or clock<swat.at+.65) then
@@ -491,20 +541,25 @@ local function moving(self,rows,seed,amount,zone,assets,s,fx,reduced,loop,style,
                 else releaseSwat(self,r) end
             end
             local opacity=reduced and .7 or envelope(u)
-            local t=u-.5
-            local crosswind=air.windX*(self.map and -r.sinTheta or 1)
-            local travel,span,tint
-            if style=="drops" then
-                local downhill=self.map and (r.cosTheta>0 and -1 or 1) or 1
-                travel=t*((.10+.15*air.wind)*downhill+.073*crosswind)
-                span=.044+.055*max(air.rain,air.melt*.88); tint=.83
-            elseif style=="flakes" then
-                travel=t*(.046+.12*crosswind); span=.021+.032*r.variation; tint=.91
+            local span,tint,x,y,angle
+            if style=="flakes" then
+                local path=reduced and 0 or loop and serial%speed or serial
+                x,y,angle=snowPose(self,r,i,sourceSeed,path,u,air.windX,reduced)
+                span=.021+.032*r.variation; tint=.91
             else
-                travel=t*(.052+.25*crosswind); span=.060+.046*r.variation; tint=.79
+                local t=u-.5
+                local crosswind=air.windX*(self.map and -r.sinTheta or 1)
+                local travel
+                if style=="drops" then
+                    local downhill=self.map and (r.cosTheta>0 and -1 or 1) or 1
+                    travel=t*((.10+.15*air.wind)*downhill+.073*crosswind)
+                    span=.044+.055*max(air.rain,air.melt*.88); tint=.83
+                else
+                    travel=t*(.052+.25*crosswind); span=.060+.046*r.variation; tint=.79
+                end
+                x,y,angle=point(self,r,travel)
             end
-            local x,y,angle=point(self,r,travel)
-            paint(r,assets[r.variant],fx*density*opacity*tint,1,1,1,x,y,self.w*span,angle)
+            paint(r,assets[r.variant],fx*density*opacity*tint,1,1,1,x,y,self.w*span*self.profile.scale,angle)
         else
             if self.swats and self.swats[r] then releaseSwat(self,r) end
             paint(r,nil,0)
@@ -548,8 +603,6 @@ local function sitesChanged(self,s,name,reset)
     return dirty
 end
 
-local depositScale={.73,1,1.42}
-local motionDensity={.54,1,1.55}
 local function reflect(rows,step)
     local shown=false
     for i=1,#rows do
@@ -574,7 +627,7 @@ local function reflectSurface(self)
 end
 function Surface:draw(s,l,options,clock,loop,visibilityChecked,plan)
     if not visibilityChecked and not self:sourceVisible() then self:hide(); return end
-    if plan and plan.reflectionsOnly and self.drawnState==s then
+    if plan and plan.reflectionsOnly and self.drawTier==options.effekt and self.drawnState==s then
         if plan.shimmer then
             self.shineStep,self.heatStep=plan.shineStep,plan.heatMoving and plan.shineStep or nil
             reflectSurface(self)
@@ -586,9 +639,9 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked,plan)
     if self.swats and (self.drawnState~=s or not self.brushEnabled or self.drawnClock and clock<self.drawnClock) then
         self:clearBrush()
     end
-    local fx=A.effectGain[options.effekt]
-    self.depositScale=depositScale[options.effekt]
-    self.motionDensity=motionDensity[options.effekt]
+    local fx=1
+    self.profile=A.effectProfiles[options.effekt]
+    self.depositScale=1.42*self.profile.scale
     local reduced=options.reduced
     local film=s.film or 1
     self.film=film
@@ -669,7 +722,7 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked,plan)
             local oscillation=reduced and 0 or sin((loop and 2*pi*s.flow or .31*s.flow)+r.phase*2*pi)
             local x,y,angle=point(self,r,oscillation*.038)
             local sand=s.blow
-            paint(r,"Haze",fx*s.mist*(.45+.07*oscillation),.73+.24*sand,.80-.15*sand,.89-.44*sand,x,y,.34*self.w,angle)
+            paint(r,"Haze",fx*s.mist*(.45+.07*oscillation),.73+.24*sand,.80-.15*sand,.89-.44*sand,x,y,.34*self.w*self.profile.scale,angle)
         end
     end
     local motion=not reduced
@@ -709,7 +762,7 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked,plan)
             local amount=max(wet,snow)
             local material=onSnow and cap or site
             r.shineOffset=amount>0 and (self.salt+23*i)%128 or nil
-            if locate(self,r,material.shape~=0 and material.shape or s.seed,i*2-1,onSnow and "top" or (site.zone or "edges")) then
+            if locate(self,r,material.shape~=0 and material.shape or s.seed,i*2-1,onSnow and "top" or (site.zone or "edges"),nil,true) then
                 local phase=r.phase*2*pi
                 r.cosPhase,r.sinPhase=cos(phase),sin(phase)
             end
@@ -719,7 +772,7 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked,plan)
             if amount==0 and site.mass==0 and cap.mass==0 then
                 reflective=i<=2 and .135*l.sun or 0
             end
-            paint(r,"Gleam",fx*reflective*(.22+.23*sheen),1,.86+.13*l.moon,.63+.37*l.moon,x,y,self.w*(.039+.022*sheen),angle)
+            paint(r,"Gleam",fx*reflective*(.22+.23*sheen),1,.86+.13*l.moon,.63+.37*l.moon,x,y,self.w*(.039+.022*sheen)*self.profile.scale,angle)
         end
     end
     if (not plan or plan.light) and changed(cache,"stars",l.moon,l.moon>0 and s.seed,l.moon>0 and s.fall,l.moon>0 and s.mist) then
@@ -727,7 +780,7 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked,plan)
             locate(self,r,s.seed+17,i*2,"top")
             r.shineOffset=(self.salt+41*i)%128
             local x,y=point(self,r)
-            paint(r,"Star",fx*l.moon*(.26+.15*r.phase)*(1-.90*s.fall)*(1-.55*s.mist),.74,.84,1,x,y,self.w*(.019+.013*r.variation),0)
+            paint(r,"Star",fx*l.moon*(.26+.15*r.phase)*(1-.90*s.fall)*(1-.55*s.mist),.74,.84,1,x,y,self.w*(.019+.013*r.variation)*self.profile.scale,0)
         end
     end
     if not plan or plan.shimmer or sites or plan.light then
@@ -741,7 +794,7 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked,plan)
     if (not plan or plan.flash) and changed(cache,"flash",flash,flash>0 and seed) then
         locate(self,self.flash,seed,5,"top")
         local x,y,angle=point(self,self.flash)
-        paint(self.flash,"Haze",fx*flash,.81,.89,1,x,y,self.w*.32,angle)
+        paint(self.flash,"Haze",fx*flash,.81,.89,1,x,y,self.w*.32*self.profile.scale,angle)
     end
     if not self.frame:IsShown() then self.frame:Show() end
     self.drawnState,self.drawnClock=s,clock

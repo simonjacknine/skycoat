@@ -45,10 +45,10 @@ assert(plume and plume.shown,"vapor from a settled action-bar ledge must appear 
 site.steam=nil
 draw(10.220016)
 assert(not plume.shown,"vapor must clear when the source stops")
-local alpha=bank.alpha
+local alpha,footprint=bank.alpha,bank.w*bank.h
 options.effekt=1
 draw(10.22002)
-assert(bank.alpha<alpha,"the effect strength must reach settled snow immediately")
+assert(bank.alpha==alpha and bank.w*bank.h<footprint,"resizing settled snow must preserve its opacity")
 local red=bank.red
 A.mixLight(light,1170,false)
 draw(10.22003)

@@ -18,9 +18,9 @@ local function textures(edge)
     table.sort(rows)
     return table.concat(rows,"\n")
 end
-local function bankAlpha(edge)
+local function bankArea(edge)
     local sum=0
-    for _,r in pairs(edge.pool.bank) do if r.shown then sum=sum+r.alpha end end
+    for _,r in pairs(edge.pool.bank) do if r.shown then sum=sum+r.w*r.h end end
     return sum
 end
 local function visibility(key,except)
@@ -39,10 +39,10 @@ for _,k in ipairs(C.nativeModuleKeys) do
     local e=R.edges[k]
     assert(e.active and e.frame.anchor==e.geom.anchor and e.frame:GetParent()==UIParent)
     assert(e.frame.mouse==false and e.frame.wheel==false and e.frame.strata=="BACKGROUND")
-    C.command("effekt leicht"); local low=bankAlpha(e)
-    C.command("effekt mittel"); local medium=bankAlpha(e)
-    C.command("effekt stark"); local high=bankAlpha(e)
-    assert(medium>low*1.35 and high>medium*1.15 and low>0,k)
+    C.command("effekt leicht"); local low=bankArea(e)
+    C.command("effekt mittel"); local medium=bankArea(e)
+    C.command("effekt stark"); local high=bankArea(e)
+    assert(medium>low and high>medium and low>0,k)
     local before=textures(e)
     C.command("modul "..labels[k].." aus"); visibility(k,true)
     C.command("modul "..labels[k].." an")

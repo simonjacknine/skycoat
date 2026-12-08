@@ -135,9 +135,9 @@ local function hitPaint(r,x0,y0,x1,y1,stroke)
 end
 
 -- Project to an existing exposed line or circular arc. For particles the
--- half-diagonal must fit wholly outside the HUD and inside its 22-unit band.
+-- half-diagonal must fit wholly outside the HUD and inside its weather band.
 -- Runoff routes include the short turns missing from the straight metal rails.
-local function projection(part,route,x,y,hintX,hintY,half)
+local function projection(part,route,x,y,hintX,hintY,half,reach)
     local length=part.len or part.length
     if not length then return end
     local radius=part.r or part.radius
@@ -145,7 +145,7 @@ local function projection(part,route,x,y,hintX,hintY,half)
     if radius then
         ox,oy=x-part.cx,y-part.cy
         -- Both inward and outward turns are confined to the same weather band.
-        local far=radius+A.maxOverhang+2.000001
+        local far=radius+reach+2.000001
         if abs(ox)>far or abs(oy)>far then return end
         local radial=sqrt(ox*ox+oy*oy)
         if radial<.001 then return end
@@ -159,8 +159,8 @@ local function projection(part,route,x,y,hintX,hintY,half)
     end
     if nx*hintX+ny*hintY<.45 then return end
     if half then
-        if d<half or d>A.maxOverhang-half then return end
-    elseif d< -8 or d>A.maxOverhang+2 then return end
+        if d<half or d>reach-half then return end
+    elseif d< -8 or d>reach+2 then return end
     if radius then
         at=((math.atan2(oy,ox)-(part.a or part.angle))*(part.turn or 1)%(2*math.pi))*radius
     else
@@ -176,7 +176,7 @@ end
 local function lip(self,x,y,nx,ny,half)
     local best,bx,by
     for _,seg in ipairs(self.geom.segments) do
-        local d,xx,yy=projection(seg,nil,x,y,nx,ny,half)
+        local d,xx,yy=projection(seg,nil,x,y,nx,ny,half,self.profile.reach)
         if d and (not best or abs(d)<abs(best)) then
             if half then return d end
             best,bx,by=d,xx,yy
@@ -184,7 +184,7 @@ local function lip(self,x,y,nx,ny,half)
     end
     for _,route in ipairs(self.routes) do
         for _,seg in ipairs(route.parts) do
-            local d,xx,yy=projection(seg,route,x,y,nx,ny,half)
+            local d,xx,yy=projection(seg,route,x,y,nx,ny,half,self.profile.reach)
             if d and (not best or abs(d)<abs(best)) then
                 if half then return d end
                 best,bx,by=d,xx,yy
@@ -219,7 +219,7 @@ function Overhang:brushBurst(kind,x,y,nx,ny,dx,dy,mass,reduced,clock)
     local along=(dx*ny-dy*nx)/length
     local flick=(dx*nx+dy*ny)/length
     local amount=min(1,sqrt(mass))
-    local count=3+math.floor(amount*3)
+    local count=math.floor((3+math.floor(amount*3))*self.profile.density+.5)
     if not self.particles then self:prepareBrush(true) end
     self.brushSequence=(self.brushSequence or 0)+1
     local seed=A.hash(self.drawnState.seed,self.salt+71*self.brushSequence)
@@ -246,8 +246,9 @@ function Overhang:brushBurst(kind,x,y,nx,ny,dx,dy,mass,reduced,clock)
             p.lift=2.1+3.2*q; p.w=5.8+3.5*k; p.h=2+1.9*q
             p.asset=sandSpray[1+i%2]
         end
+        p.w,p.h=p.w*self.profile.scale,p.h*self.profile.scale
         local radius=sqrt(p.w*p.w+p.h*p.h)*.5
-        local root=min(A.maxOverhang-radius-.15,max(radius+.15,depth))
+        local root=min(self.profile.reach-radius-.15,max(radius+.15,depth))
         p.x=x+nx*(root-depth)+ny*spread*2
         p.y=y+ny*(root-depth)-nx*spread*2
         p.q,p.alpha=q,.82+.16*amount
@@ -339,6 +340,7 @@ function Overhang:clearBrush()
 end
 
 local material={snowFront="snow",rimSnowFront="snow",dustFront="dust",waterFront="wet",bank="snow",rimSnow="snow",silt="dust",water="wet",condensate="condensation",rimCondensate="condensation",
+    snowPocket="snow",snowPocketFront="snow",sandPocket="dust",sandPocketFront="dust",rainPocket="wet",rainPocketFront="wet",
     cornice="bank",toe="footSnow",frozenLipSnow="footSnow",frozenLipFront="footSnow",sandDrift="drift",sandCrest="drift",sandToe="drift",sandSlide="drift",
     sandWet="drift",sandDryRim="drift",sandWash="packetWater",sandWashPool="pool",
     feed="feed",feedIce="feed",basin="pool",glaze="pool",
@@ -368,6 +370,7 @@ local function alreadyMoved(count,name,id,serial,patch)
     end
 end
 local families={"snowFront","rimSnowFront","dustFront","waterFront","bank","rimSnow","silt","water","condensate","rimCondensate","cornice","toe","frozenLipSnow","frozenLipFront","sandWet","sandDryRim","sandFurrowWet","sandFurrowRim","sandDrift","sandCrest","sandFurrowBase","sandFurrowCrest","sandToe","sandSlide","sandBerm","feed","feedIce","basin","glaze","sandWash","sandWashPool",
+    "snowPocket","snowPocketFront","sandPocket","sandPocketFront","rainPocket","rainPocketFront",
     "sliding","snowTrail","runnel","rill","lipWater","icicleTip","overflow","flakes","incoming","drips","rainOutlets","sand","sandStrike","sandBounce",
     "sandRibbon","sandCurl","sandHop","sandEddy"}
 local brushGeometry=A.newEdgeScratch()

@@ -469,7 +469,7 @@ local function affectedBy(key,previous,current)
     local edge=R.edges[key]
     local geometry=edge.geom or (key=="target" and R.targetStandby)
     if not geometry then return R.surfaces[key] or not previous or not current end
-    local pad=(A.maxOverhang+3)*geometry.scale
+    local pad=(A.effectProfiles[3].reach+3)*geometry.scale
     local ok,box=pcall(A.edgeBox,geometry.anchor,UIParent,pad,nil,nil,nil,queryBox)
     return not ok or intersects(box,previous) or intersects(box,current)
 end
@@ -819,7 +819,7 @@ local function paint(now,force,touched,layoutNow,tick)
         end
     end
     local dynamic=R.mode~="live" or s.snow+s.wet+s.dust+s.frost+s.mist+s.wind+s.dew+s.rain+s.fall+s.blow+(s.ice or 0)+(s.runoffActive or 0)>.0005
-        or steaming or heatChanged or coating~=R.drawnCoating or drift~=R.drawnDrift
+        or s.frostShards or steaming or heatChanged or coating~=R.drawnCoating or drift~=R.drawnDrift
         or (s.sandImpact or 0)>.0005 or brushDraw
     if A.hasRegisteredEdgeEffects then A.beginEffectPublication(s) end
     local lightChanging=l.power~=oldPower or l.x~=oldX or l.y~=oldY or l.r~=oldR or l.g~=oldG
@@ -1090,7 +1090,7 @@ local function initialize()
     R.simulationRate=db.simulationSpeed/100
     R.clockAt=GetTime()
     R.clockBase=R.clockAt
-    if not A.effectGain[db.effekt] then db.effekt=2 end
+    if not A.effectProfiles[db.effekt] then db.effekt=2 end
     if type(db.enabled)~="boolean" then db.enabled=true end
     if type(db.minimapIcon)~="boolean" then db.minimapIcon=true end
     for _,key in ipairs({"reduced","blitz","seedRandom","wischen"}) do if type(db[key])~="boolean" then db[key]=false end end

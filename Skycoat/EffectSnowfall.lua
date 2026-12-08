@@ -12,7 +12,7 @@ function A.releaseSnowfall(edge)
     edge.snowfallInstance=nil
 end
 
--- Each edge owns one flake family capped at twelve stations. Charge new flights before allocating any texture. Logical flight
+-- Each edge owns one bounded flake family. Charge new flights before allocating any texture. Logical flight
 -- numbers always come from flow, including after skipped or delayed frames.
 local function allowStart(instance,i,flight,seed)
     if instance.flights[i]==flight and instance.seeds[i]==seed then return instance.admitted[i] end
@@ -26,8 +26,33 @@ local function allowStart(instance,i,flight,seed)
     return allow
 end
 
--- Wind moves a flake along a short length of its launch ledge. Cache the
--- straight segment once. A drift across a joint uses the full contour query.
+-- One deterministic draw per logical flight, including after skipped frames.
+-- Fold the high and low bits together so successive landings do not march
+-- along the ledge by the constant increment of a linearly salted hash.
+function A.sampleSnowFlight(row,seed,salt,serial)
+    if row.pathSeed==seed and row.pathSerial==serial then return false end
+    local k=A.hash(seed,salt+serial*617)
+    local event=A.hash(k,(k%65536)*floor(k/65536)%65521)
+    local launch=A.hash(event,137)
+    local bend=A.hash(launch,391)
+    row.pathSeed,row.pathSerial=seed,serial
+    row.landing=event/2147483647
+    row.launchSkew=2*(launch/2147483647)-1
+    row.bendSkew=2*(bend/2147483647)-1
+    row.liftScale=.72+.40*A.unit(bend,193)
+    return true
+end
+
+-- A quadratic path ends on its sampled ledge. Constraining both control
+-- points keeps every intermediate point on the same connected segment.
+function A.snowFlightOffset(row,phase,wind)
+    local scale,lo,hi=row.pathScale,row.pathMin,row.pathMax
+    local launch=max(lo,min(hi,(row.launchSkew-wind)*scale))
+    local bend=max(lo,min(hi,(row.bendSkew-.45*wind)*scale))
+    local left=1-phase
+    return left*(left*launch+2*phase*bend)
+end
+
 function A.prepareFlightStation(g,face,station)
     local group=g.groups[face]
     station.line=nil
@@ -36,6 +61,9 @@ function A.prepareFlightStation(g,face,station)
     for _,seg in ipairs(group) do
         local finish=start+seg.len
         if at<=finish then
+            station.pathMin=(start-at)/group.length+1e-10
+            station.pathMax=(finish-at)/group.length-1e-10
+            station.pathScale=min(.09,14/group.length)
             if not seg.r and seg.tx then
                 station.line,station.start,station.finish=seg,start,finish
                 station.length=group.length
@@ -64,32 +92,31 @@ local function drawPose(edge,face,i,u,asset,size,rise,phase,alpha,serial,seed,st
         return edge:effectSprite("flakes",i,1,asset,"top",u,size,size,(1-phase)*rise,
             alpha,.87,.94,1,nil,serial,seed,nil,station)
     end
+    size,rise=size*edge.profile.scale,rise*edge.profile.scale
     local x,y,nx,ny,w,room=A.flightPoint(edge.geom,face,u,size,station)
     if not x then return end
     local side=ny==0
-    local extent=min(w,side and A.maxOverhang or room)
+    local extent=min(w,side and edge.profile.reach or room)
     local lift=(1-phase)*min(rise,side and 12 or room-extent)
     return edge:effectQuad("flakes",i,1,asset,x+nx*(extent*.5+.08),y+ny*extent*.5+lift,
         0,1,extent,extent,alpha,.87,.94,1,nil,nil,nil,serial,seed)
 end
 
--- The seed and contour count fix the launch stations. Wind, phase, load and
--- collision clearance are sampled again for each moving flake.
-local function flightStations(edge,seed,count,face)
+-- Each emitter keeps a stable clock, even as its flights choose new ledges.
+local function flightStations(edge,seed,count)
     local stations=edge.snowfallStations
     if not stations then stations={}; edge.snowfallStations=stations end
     if stations.seed==seed and stations.count==count and stations.geometry==edge.geometryVersion then return stations end
     local half=math.ceil(count/2)
     for i=1,count do
         local index=i%2==1 and (i+1)/2 or half+i/2
-        local u,v,q=edge:effectPlacement(seed,index,count)
+        local _,v,q=edge:effectPlacement(seed,index,count)
         local station=stations[i]
         if not station then station={}; stations[i]=station end
-        station.u,station.variation=u,q
+        station.pathSerial=nil
         station.asset,station.stagger="OverFlake"..v,(q+.382*i)%1
         station.speed,station.loopSpeed=.57+.41*q,1+i%2
         station.size,station.rise=3.3+3.3*q,12+3*q
-        A.prepareFlightStation(edge.geom,face,station)
     end
     stations.seed,stations.count,stations.geometry,stations.fall=seed,count,edge.geometryVersion,nil
     return stations
@@ -98,23 +125,28 @@ end
 local function drawStation(edge,instance,s,face,i,station,seed,reduced,loop)
     local speed=loop and station.loopSpeed or station.speed
     local flight=s.flow*speed+station.stagger
-    local serial=floor(flight)
-    if not allowStart(instance,i,serial,seed) then return end
+    local cycle=floor(flight)
+    if not allowStart(instance,i,cycle,seed) then return end
+    local serial=reduced and 0 or loop and cycle%speed or cycle
+    if A.sampleSnowFlight(station,seed,edge.salt+i*137,serial) then
+        station.u=station.landing
+        A.prepareFlightStation(edge.geom,face,station)
+    end
     local phase=reduced and station.stagger or flight%1
-    local q=station.variation
-    local drift=reduced and 0 or (.018*(s.frozenAir or s).windX+.007*math.sin(2*math.pi*phase+q))*(1-phase)
+    local drift=reduced and 0 or A.snowFlightOffset(station,phase,(s.frozenAir or s).windX)
     local envelope=reduced and .70 or min(1,phase/.17,(1-phase)/.17)
-    return drawPose(edge,face,i,station.u+drift,station.asset,station.extent,station.rise,
+    return drawPose(edge,face,i,station.u+drift,station.asset,station.extent,station.rise*station.liftScale,
         phase,station.peak*envelope,serial,seed,station)
 end
 
 local function renderSnowfall(edge,s,fx,reduced,loop,instance)
     local g=edge.geom
     local face=g.groups.snow and "snow" or "top"
-    local count=edge.effectSlots(g,face,19,12)
+    local density=edge.profile.density
+    local count=edge.effectSlots(g,face,19/density,floor(12*density+.5))
     if count==0 then return end
     local seed=s.fallSeed or s.seed
-    local stations=flightStations(edge,seed,count,face)
+    local stations=flightStations(edge,seed,count)
     local extentFall=(s.frozenAir or s).fall
     if stations.fall~=s.fall or stations.fx~=fx or stations.extentFall~=extentFall then
         stations.fall,stations.fx,stations.visibleCount=s.fall,fx,0
@@ -172,13 +204,14 @@ function A.drawEdgeSnowfall(edge,s,db,fx,loop,clock)
         if not group or not group[1] then return end
         instance=A.newEffectInstance("snowfall",edge)
         instance.flights,instance.seeds,instance.admitted={},{},{}
-        instance.frameLimit=12
         edge.snowfallInstance=instance
     end
     local c=instance.context
     local seed=s.fallSeed or s.seed
-    local changed=c.state~=s or c.fx~=fx or c.loop~=loop or c.reduced~=db.reduced or c.fall~=s.fall
+    instance.frameLimit=floor(12*edge.profile.density+.5)
+    local changed=c.profile~=edge.profile or c.state~=s or c.fx~=fx or c.loop~=loop or c.reduced~=db.reduced or c.fall~=s.fall
         or c.seed~=seed or c.windX~=s.windX or c.bearing~=edge.bearing or edge.swats~=nil or c.swatted
+    c.profile=edge.profile
     c.now,c.clock,c.state,c.fx,c.reduced,c.loop=GetTime(),clock,s,fx,db.reduced,loop
     c.fall,c.seed,c.windX,c.bearing,c.swatted=s.fall,seed,s.windX,edge.bearing,edge.swats~=nil
     A.updateEffect(instance,c,changed)

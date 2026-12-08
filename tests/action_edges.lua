@@ -171,7 +171,7 @@ local function projected(family,sign)
     local count=0
     local line=edge.geom.groups[sign==1 and "top" or "bottom"][1].y1
     for _,r in pairs(edge.pool[family] or {}) do
-        if r.shown then
+        if r.shown and (family~="rainOutlets" or r.rainOutlet.ny<-.999) then
             assert((r.y-line)*sign-r.h/2>=-A.edgeSeam-.00001)
             assert(A.edgeClear(edge.geom,r.x,r.y,r.nx,r.ny,r.w/2,r.h/2))
             count=count+1
@@ -182,6 +182,6 @@ end
 assert(projected("bank",1)>0)
 C.command("loop")
 local dripping=0
-for i=1,25 do C.advance(.05); dripping=dripping+projected("drips",-1) end
+for i=1,25 do C.advance(.05); dripping=dripping+projected("rainOutlets",-1) end
 assert(dripping>0)
 print("Außenkontur der Aktionsleiste, Edit-Mode-Raster, Skalierung, geschützte Inhalte, Überlappungen und Ersatzlayouts geprüft.")

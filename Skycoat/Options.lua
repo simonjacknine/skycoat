@@ -47,9 +47,9 @@ end
 
 local function profileOptions()
     local options = Settings.CreateControlTextContainer()
-    local tips = {"Scattered drops, shallow puddles, and thin deposits.",
-        "Moderate puddles and deposits. This is the default.",
-        "More drops, larger puddles, thicker snow, and taller sand drifts."}
+    local tips = {"Slightly smaller deposits and fewer particles.",
+        "Classic Immersive size and density. This is the default.",
+        "Larger deposits, more particles, and deeper coverage across frame edges."}
     for level, name in ipairs(A.effectProfileNames) do options:Add(level, name, tips[level]) end
     return options:GetData()
 end
@@ -142,7 +142,7 @@ function A.registerOptions(db)
         true, "on", "off")
     local profile = proxy(category, "effekt", Settings.VarType.Number, "Effect intensity", 2,
         function() return db.effekt end, function(value) A.runOptionCommand("effect " .. value) end)
-    Settings.CreateDropdown(category, profile, profileOptions, "Controls how visible lighting, drops, and deposits are on frames.")
+    Settings.CreateDropdown(category, profile, profileOptions, "Adjusts effect size, particle count, and how far deposits extend across frame edges. All profiles use the same brightness.")
     local speed = proxy(category, "effectSpeed", Settings.VarType.Number, "Effect speed (%)", 100,
         function() return db.effectSpeed end, function(value) A.runOptionCommand("speed " .. value) end)
     Settings.CreateSlider(category, speed, Settings.CreateSliderOptions(0, 300, 1),
