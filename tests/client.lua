@@ -200,15 +200,19 @@ function C.run(seconds,rate)
     rate=rate or 20
     for i=1,math.floor(seconds*rate+.5) do C.advance(1/rate) end
 end
-function C.load()
-    local A={}
-    local toc=assert(io.open("Skycoat/Skycoat.toc"))
+function C.loadAddon(name)
+    local namespace={}
+    local toc=assert(io.open(name.."/"..name..".toc"))
     for line in toc:lines() do
         local path=line:match("^([%w]+%.lua)%s*$")
-        if path then assert(loadfile("Skycoat/"..path))("Skycoat",A) end
+        if path then assert(loadfile(name.."/"..path))(name,namespace) end
     end
     toc:close()
-    C.event("ADDON_LOADED","Skycoat")
+    C.event("ADDON_LOADED",name)
+    return namespace
+end
+function C.load()
+    local A=C.loadAddon("Skycoat")
     C.event("PLAYER_LOGIN")
     C.runtime=A.runtime
     return A

@@ -51,7 +51,9 @@ C.combat=false
 CreateFrame=create
 restoreArt(); restoreOwner(); restoreEdge()
 C.event("PLAYER_REGEN_ENABLED")
-assert(scans>0 and not C.minimapButton:IsShown())
+assert(scans==0 and not C.minimapButton:IsShown())
+C.advance(1/60)
+assert(scans==#A.edgeKeys,"combat release must schedule a fresh check of every source")
 
 local editing=true
 EditModeManagerFrame={IsEditModeActive=function() return editing end}
@@ -65,5 +67,5 @@ C.run(.4)
 assert(scans==0 and #C.settings.opened==opened and not C.minimapButton:IsShown())
 editing=false
 C.advance(0)
-assert(scans==1 and player.active,"refresh once after Edit Mode releases the layout")
+assert(scans==#A.edgeKeys and player.active,"refresh each source once after Edit Mode releases the layout")
 assert(#C.settings.opened==opened+1 and C.minimapButton:IsShown())

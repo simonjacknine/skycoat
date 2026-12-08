@@ -143,6 +143,10 @@ function A.registerOptions(db)
     local profile = proxy(category, "effekt", Settings.VarType.Number, "Effect intensity", 2,
         function() return db.effekt end, function(value) A.runOptionCommand("effect " .. value) end)
     Settings.CreateDropdown(category, profile, profileOptions, "Controls how visible lighting, drops, and deposits are on frames.")
+    local speed = proxy(category, "effectSpeed", Settings.VarType.Number, "Effect speed (%)", 100,
+        function() return db.effectSpeed end, function(value) A.runOptionCommand("speed " .. value) end)
+    Settings.CreateSlider(category, speed, Settings.CreateSliderOptions(0, 300, 1),
+        "Pause effects at 0%, use normal speed at 100%, or accelerate them up to 300%.")
     checkbox(category, db, "reduced", "Reduce motion", "Reduces the motion of drops, flakes, and vapor and disables lightning reflections.",
         false, "motion reduced", "motion normal")
     checkbox(category, db, "blitz", "Lightning reflections", "Shows a brief reflection on frames during thunderstorms.",

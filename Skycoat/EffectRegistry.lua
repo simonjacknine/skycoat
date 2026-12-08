@@ -284,6 +284,24 @@ local function subscribe(edge)
     edge.effectFree=edge.effectFree or {}
     return binding
 end
+-- One snapshot per shared HUD paint. A newly bound or previously hidden edge
+-- compares all its inputs against today's state on its first publication.
+local sharedValues,changedChannels={},{}
+local publication,publishing=0,nil
+function A.beginEffectPublication(state)
+    publication=publication+1
+    publishing=state
+    local n=0
+    for _,key in ipairs(channelOrder) do
+        if sharedValues[key]~=state[key] then
+            sharedValues[key]=state[key]
+            n=n+1
+            changedChannels[n]=key
+        end
+    end
+    for i=#changedChannels,n+1,-1 do changedChannels[i]=nil end
+end
+function A.endEffectPublication() publishing=nil end
 function A.publishEdgeEffects(edge,state,db,clock,loop,now)
     if A.runtime.combat or InCombatLockdown and InCombatLockdown() then
         A.releaseEdgeEffects(edge)
@@ -305,7 +323,10 @@ function A.publishEdgeEffects(edge,state,db,clock,loop,now)
         end
         binding.revision=revision
     end
-    for _,key in ipairs(channelOrder) do
+    local channels=channelOrder
+    if publishing==state and binding.publication==publication-1 then channels=changedChannels end
+    binding.publication=publishing==state and publication or nil
+    for _,key in ipairs(channels) do
         local value=state[key]
         if value~=binding.values[key] then
             binding.values[key]=value
@@ -336,6 +357,7 @@ function A.publishEdgeEffects(edge,state,db,clock,loop,now)
             end
             local c=instance.context
             c.state,c.geometry,c.geometryVersion=state,edge.geom,edge.geometryVersion
+            c.phases=A.runtime.effectPhases
             c.db,c.clock,c.loop,c.reduced=db,clock,loop,db.reduced
             run(instance,now,initial and "bind" or options and "options" or "material")
         end
@@ -370,7 +392,7 @@ function A.runDueEdgeEffects(now)
             if not A.runtime.combat and not (InCombatLockdown and InCombatLockdown())
                 and edge.active and edge:sourceVisible() and not edge:needsLayout() then
                 local c=instance.context
-                c.clock=binding.clock+now-binding.publishedAt
+                c.clock=binding.clock+(now-binding.publishedAt)*(A.runtime.effectRate or 1)
                 run(instance,now,"deadline")
             else
                 A.releaseEdgeEffects(edge)

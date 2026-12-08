@@ -26,10 +26,18 @@ local function rect(obj)
     local k=scale(obj)
     return x*k,y*k,w*k,h*k
 end
+local atlasSizes={}
 local function knownSize(art,name)
-    local info=C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
-    if not info or not A.finite(info.width) or not A.finite(info.height) then return false end
-    return math.abs(art:GetWidth()-info.width)<=1 and math.abs(art:GetHeight()-info.height)<=1
+    local fetch=C_Texture and C_Texture.GetAtlasInfo
+    if not fetch or (issecretvalue and issecretvalue(name)) then return false end
+    local size=atlasSizes[name]
+    if not size or size.fetch~=fetch then
+        local info=fetch(name)
+        if not info or not A.finite(info.width) or not A.finite(info.height) then return false end
+        size={fetch=fetch,width=info.width,height=info.height}
+        atlasSizes[name]=size
+    end
+    return math.abs(art:GetWidth()-size.width)<=1 and math.abs(art:GetHeight()-size.height)<=1
 end
 local function centered(a,b)
     local x,y,w,h=rect(a)
@@ -51,15 +59,16 @@ local function freeArcs(mask,obj,art)
     if not obj or mask.open==0 then return mask end
     if not usable(obj) then mask.open,mask.wide=0,0; return mask end
     if not visible(obj) then return mask end
-    local x,y,w,h=rect(art)
+    local x,y,w,h=mask.x,mask.y,mask.w,mask.h
     local bx,by,bw,bh=rect(obj)
     if not x or not bx then mask.open,mask.wide=0,0; return mask end
     local pad=.026*w
     if bx>x+w+pad or bx+bw<x-pad or by>y+h+pad or by+bh<y-pad then return mask end
     local kind=obj.GetObjectType and obj:GetObjectType()
     local small=(kind=="Button" or kind=="CheckButton") and bw<=.25*w and bh<=.25*h
-    local box=small and A.edgeBox(obj,art,2)
-    if box then mask.blocks[#mask.blocks+1]=box end
+    local index=#mask.blocks+1
+    local box=small and A.edgeBox(obj,art,2,mask.ax,mask.ay,mask.scale,mask.pool[index])
+    if box then mask.pool[index],mask.blocks[index]=box,box end
     local radius,cy=mask.radius,mask.cy
     for index,samples in ipairs(ringSamples) do
         local bit=2^(index-1)
@@ -98,7 +107,7 @@ local function freeRegions(mask,host,art,...)
     return mask
 end
 
-local function mapTarget()
+local function mapTarget(mask)
     local map,host,art=Minimap,MinimapBackdrop,MinimapCompassTexture
     local container=MinimapCluster and MinimapCluster.MinimapContainer
     if not (usable(container) and visible(map) and visible(host) and visible(art)
@@ -108,7 +117,6 @@ local function mapTarget()
     if math.abs(map:GetWidth()-map:GetHeight())>1 then return end
     local name=artName(art)
     if name==pointer or name==pointer.."-c60" then
-        if not GetPlayerFacing or not A.finite(GetPlayerFacing()) then return end
         art=MinimapCompassTextureUnderlay
         if not (visible(art) and art:GetParent()==host and (artName(art)==circle or artName(art)==circle.."-c60")) then return end
     elseif name~=fixed and name~=fixed.."-c60" then return end
@@ -116,7 +124,12 @@ local function mapTarget()
     if host.StaticOverlayTexture and visible(host.StaticOverlayTexture) then return end
     local radius,cy=A.mapRim(art:GetSize())
     local k=scale(art)
-    local mask={open=15,wide=15,blocks={},radius=radius*k,cy=cy*k}
+    mask=mask or {blocks={},pool={}}
+    for i=#mask.blocks,1,-1 do mask.blocks[i]=nil end
+    mask.open,mask.wide,mask.radius,mask.cy=15,15,radius*k,cy*k
+    mask.x,mask.y,mask.w,mask.h=rect(art)
+    mask.ax,mask.ay=art:GetCenter()
+    mask.scale=k
     if host.GetRegions then mask=freeRegions(mask,host,art,host:GetRegions()) end
     if map.GetRegions then mask=freeRegions(mask,host,art,map:GetRegions()) end
     mask=freeChildren(mask,art,host,map:GetChildren())
@@ -173,9 +186,9 @@ local function trackerTarget()
 end
 
 local adapters={minimap=mapTarget,tracker=trackerTarget}
-local function nativeSurface(key,ui)
+local function nativeSurface(key,ui,mask)
     if ui[key] then return end
-    local host,art,arcs=adapters[key]()
+    local host,art,arcs=adapters[key](mask)
     if not art then return end
     for _,other in ipairs(A.edgeKeys) do
         if ui[other] then
@@ -191,9 +204,14 @@ local function nativeSurface(key,ui)
     if arcs then return host,art,arcs.wide,arcs end
     return host,art
 end
-function A.findSurface(key,ui)
+local probeMask,probeUI={blocks={},pool={}},{}
+function A.findSurface(key,ui,mask)
     -- A restricted/secret coordinate or an inaccessible third-party frame
     -- invalidates this binding. No method is installed on a Blizzard frame.
-    local ok,host,art,arcs,clip=pcall(nativeSurface,key,ui or A.inspectUI())
+    if mask==true then
+        mask=probeMask
+        ui=ui or A.inspectUI(nil,probeUI)
+    end
+    local ok,host,art,arcs,clip=pcall(nativeSurface,key,ui or A.inspectUI(),mask)
     if ok then return host,art,arcs,clip end
 end

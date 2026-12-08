@@ -82,8 +82,13 @@ MinimapCompassTextureUnderlay.visible = true
 g=binding("minimap")
 assert(g.rotating and g.segments[1].r==102)
 C.facing = 0/0
-claimedOnly("minimap")
+local rim=A.runtime.edges.minimap
+rim:bind(binding("minimap"))
+rim:guardCompass()
+assert(rim.active and rim.compassUnavailable and not rim.frame:IsShown())
 C.facing = 1.5
+rim:guardCompass()
+assert(rim.active and rim.compassDirty and not rim.compassUnavailable)
 MinimapCompassTextureUnderlay.visible = false
 claimedOnly("minimap")
 MinimapCompassTexture.atlas = "other"

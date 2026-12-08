@@ -1,0 +1,10 @@
+## Interface: 16001
+## Title: Skycoat Benchmark
+## Notes: Optional development tools for profiling Skycoat and comparing visible tracker snowfall. /skybench
+## Dependencies: Skycoat
+## Version: 0.17.10
+## SavedVariables: SkycoatBenchmarkDB
+
+Profiler.lua
+Controller.lua
+Window.lua

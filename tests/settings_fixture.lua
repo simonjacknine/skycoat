@@ -64,6 +64,8 @@ return function(C)
         setting:NotifyUpdate()
         return setting
     end
+    function api.CreateSliderOptions(low, high, step) return {low=low,high=high,step=step} end
+    function api.CreateSlider(page, setting, options) return control(page, setting, "slider", options) end
     function api.CreateCheckbox(page, setting, tooltip)
         assert(setting.kind==api.VarType.Boolean)
         return control(page, setting, "checkbox")
@@ -90,7 +92,7 @@ return function(C)
             end
             error("missing dropdown choice for "..key..": "..tostring(value))
         end
-        assert(setting.widget=="checkbox")
+        assert(setting.widget=="checkbox" or setting.widget=="slider")
         setting:SetValue(value)
     end
 end

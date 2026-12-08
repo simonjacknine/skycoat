@@ -46,6 +46,7 @@ local coverage={
     SandStrike1="00c0f0f8fcfe1800", SandStrike2="0040fefcf8f0c000",
     Condensate1="0c3effffffffff7f", Condensate2="08feffffffff7f7f",
 }
+local empty={}
 local masks={}
 local function paintedRuns(asset)
     if masks[asset] then return masks[asset] end
@@ -70,10 +71,16 @@ local function paintedRuns(asset)
     masks[asset]=runs
     return runs
 end
+-- These packed alpha masks are immutable for the lifetime of the addon.
+for asset in pairs(coverage) do paintedRuns(asset) end
+for variant=1,2 do
+    for stage=1,3 do paintedRuns("FlowFreeze"..variant..stage) end
+end
+
 local function hitPaint(r,x0,y0,x1,y1,stroke)
     local enter,leave=A.brushHit(x0,y0,x1,y1,r.x,r.y,r.nx,r.ny,r.w,r.h)
     if not enter then return end
-    local runs=paintedRuns(r.asset)
+    local runs=masks[r.asset]
     if not runs then return end
     local x,y=x0-r.x,y0-r.y
     local dx,dy=x1-x0,y1-y0
@@ -103,25 +110,32 @@ local function projection(part,route,x,y,hintX,hintY,half)
     local length=part.len or part.length
     if not length then return end
     local radius=part.r or part.radius
-    local at,d,nx,ny
+    local ox,oy,at,d,nx,ny
     if radius then
-        local ox,oy=x-part.cx,y-part.cy
+        ox,oy=x-part.cx,y-part.cy
+        -- Both inward and outward turns are confined to the same weather band.
+        local far=radius+A.maxOverhang+2.000001
+        if abs(ox)>far or abs(oy)>far then return end
         local radial=sqrt(ox*ox+oy*oy)
         if radial<.001 then return end
-        local normal,turn=part.normal or 1,part.turn or 1
+        local normal=part.normal or 1
         nx,ny=normal*ox/radial,normal*oy/radial
         d=normal*(radial-radius)
-        at=((math.atan2(oy,ox)-(part.a or part.angle))*turn%(2*math.pi))*radius
     else
-        local ox,oy=x-part.x1,y-part.y1
+        ox,oy=x-part.x1,y-part.y1
         nx,ny=part.nx,part.ny
         d=ox*nx+oy*ny
-        at=(ox*(part.x2-part.x1)+oy*(part.y2-part.y1))/length
     end
-    if nx*hintX+ny*hintY<.45 or at<-.00001 or at>length+.00001 then return end
+    if nx*hintX+ny*hintY<.45 then return end
     if half then
         if d<half or d>A.maxOverhang-half then return end
     elseif d< -8 or d>A.maxOverhang+2 then return end
+    if radius then
+        at=((math.atan2(oy,ox)-(part.a or part.angle))*(part.turn or 1)%(2*math.pi))*radius
+    else
+        at=(ox*(part.dx or part.x2-part.x1)+oy*(part.dy or part.y2-part.y1))/length
+    end
+    if at<-.00001 or at>length+.00001 then return end
     if route then
         local _,_,_,_,open,room=A.runoffPoint(route,(part.from+at)/route.length)
         if not open or half and room<half then return end
@@ -150,6 +164,18 @@ local function lip(self,x,y,nx,ny,half)
 end
 
 local maxParticles=30
+local snowSpray={"OverFlake1","OverFlake2","OverFlake3"}
+local sandSpray={"SandStrike1","SandStrike2"}
+function Overhang:prepareBrush(spray)
+    if not self.savedSwats then self.savedSwats={} end
+    if not spray or self.particles then return end
+    local rows={}
+    for i=1,maxParticles do
+        rows[i]={kind=false,born=false,nx=0,ny=0,life=0,reach=0,lift=0,w=0,h=0,
+            asset=false,x=0,y=0,q=0,alpha=0}
+    end
+    self.particles,self.particleCount=rows,0
+end
 function Overhang:brushWake(untilTime)
     self.brushUntil=max(self.brushUntil or untilTime,untilTime)
 end
@@ -163,21 +189,21 @@ function Overhang:brushBurst(kind,x,y,nx,ny,dx,dy,mass,reduced,clock)
     local flick=(dx*nx+dy*ny)/length
     local amount=min(1,sqrt(mass))
     local count=3+math.floor(amount*3)
-    self.particles=self.particles or {}
+    if not self.particles then self:prepareBrush(true) end
     self.brushSequence=(self.brushSequence or 0)+1
     local seed=A.hash(self.drawnState.seed,self.salt+71*self.brushSequence)
     for i=1,count do
         local q,k=A.unit(seed,73*i),A.unit(seed,173*i)
         local id=(self.particleSlot or 0)%maxParticles+1
         self.particleSlot=id
-        local p=self.particles[id] or {}
-        self.particles[id]=p
+        if id>self.particleCount then self.particleCount=id end
+        local p=self.particles[id]
         p.kind,p.born,p.nx,p.ny=kind,clock,nx,ny
         local spread=(i-.5)/count-.5
         if kind=="snow" then
             p.life=.43+.19*q; p.reach=along*(9+11*k)+spread*11
             p.lift=(5+5*q)*(1+.23*flick); p.w=2.9+2.7*k; p.h=p.w
-            p.asset="OverFlake"..(1+i%3)
+            p.asset=snowSpray[1+i%3]
         elseif kind=="water" then
             p.life=.28+.16*q; p.reach=along*(7+11*k)+spread*10
             p.lift=(6+6*q)*(1+.24*flick); p.w=2.5+2*k; p.h=p.w*(.97+.54*q)
@@ -187,7 +213,7 @@ function Overhang:brushBurst(kind,x,y,nx,ny,dx,dy,mass,reduced,clock)
             local side=along<0 and -1 or 1
             p.reach=side*(8+10*k+6*abs(along))+spread*5
             p.lift=2.1+3.2*q; p.w=5.8+3.5*k; p.h=2+1.9*q
-            p.asset="SandStrike"..(1+i%2)
+            p.asset=sandSpray[1+i%2]
         end
         local radius=sqrt(p.w*p.w+p.h*p.h)*.5
         local root=min(A.maxOverhang-radius-.15,max(radius+.15,depth))
@@ -213,14 +239,15 @@ local function spray(self,p,i,u,fx,put)
     local x,y=p.x+ny*along+nx*outward,p.y-nx*along+ny*outward-fall
     local w,h=p.w*(1-.18*u),p.h*(1-.15*u)
     if not lip(self,x,y,nx,ny,sqrt(w*w+h*h)*.5) then return end
-    local vx=ny*p.reach+nx*p.lift*4*(1-2*u)
-    local vy=-nx*p.reach+ny*p.lift*4*(1-2*u)-2*fall
-    local speed=max(.001,sqrt(vx*vx+vy*vy))
-    if p.kind=="sand" then nx,ny=-vy/speed,vx/speed
-    elseif p.kind=="water" then nx,ny=vx/speed,vy/speed
-    else
+    if p.kind=="snow" then
         local spin=p.q*6+u*(1+2*p.q)
         nx,ny=math.cos(spin),math.sin(spin)
+    else
+        local vx=ny*p.reach+nx*p.lift*4*(1-2*u)
+        local vy=-nx*p.reach+ny*p.lift*4*(1-2*u)-2*fall
+        local speed=max(.001,sqrt(vx*vx+vy*vy))
+        if p.kind=="sand" then nx,ny=-vy/speed,vx/speed
+        else nx,ny=vx/speed,vy/speed end
     end
     put(self,"brushSpray",i,4,p.asset,x,y,nx,ny,w,h,fx*p.alpha*(1-u)^.67,1,.97,1)
 end
@@ -234,41 +261,48 @@ local offset={flakes=0,incoming=16,drips=32,sand=48,sandStrike=64,sandBounce=64,
     sandRibbon=80,sandCurl=80,sandHop=88,sandEddy=96,rainOutlets=112}
 function Overhang:isSwatted(family,i,flight,seed)
     local swat=self.swats[offset[family]+i]
-    return swat and self.brushClock<swat.untilTime and swat.flight==flight and swat.seed==seed
+    return swat and swat.swatEpoch==self.brushEpoch and self.brushClock<swat.swatUntil and swat.swatFlight==flight and swat.swatSeed==seed
 end
 local function swat(self,family,i,r,clock)
-    self.swats=self.swats or {}
+    if not self.savedSwats then self:prepareBrush(false) end
+    self.swats=self.savedSwats
     local id=offset[family]+i
-    local item=self.swats[id] or {}
-    local fresh=not (item.untilTime and clock<item.untilTime and item.flight==r.flight and item.seed==r.flightSeed)
-    self.swats[id]=item
-    item.untilTime,item.flight,item.seed=clock+.30,r.flight,r.flightSeed
-    self:brushWake(item.untilTime)
+    local item=self.swats[id]
+    local fresh=not (item and item.swatEpoch==self.brushEpoch and clock<item.swatUntil and item.swatFlight==r.flight and item.swatSeed==r.flightSeed)
+    self.swats[id]=r
+    r.swatEpoch,r.swatUntil,r.swatFlight,r.swatSeed=self.brushEpoch,clock+.30,r.flight,r.flightSeed
+    self:brushWake(r.swatUntil)
     r.t:Hide(); r.shown=false
     return fresh
 end
 function Overhang:drawBrush(clock,fx,put)
     self.brushSpraying=nil
-    for i,p in ipairs(self.particles or {}) do
+    for i=1,self.particleCount or 0 do
+        local p=self.particles[i]
         if p.born then
             local u=(clock-p.born)/p.life
             if u>=0 and u<1 then
                 spray(self,p,i,u,fx,put); self.brushSpraying=true
-            else p.born=nil end
+            else p.born=false end
         end
     end
-    if clock>=self.brushUntil then self.brushUntil,self.swats=nil,nil end
+    if clock>=self.brushUntil then
+        self.brushUntil,self.swats=nil,nil
+        self.brushEpoch=(self.brushEpoch or 0)+1
+    end
 end
 function Overhang:brushAnimating()
     -- The final draw retires expired spray textures and restores swatted air.
     return self.brushUntil~=nil
 end
 function Overhang:clearBrush()
+    if self.swats then self.brushEpoch=(self.brushEpoch or 0)+1 end
     self.brushUntil,self.swats,self.brushSpraying=nil,nil,nil
     self.brushSequence,self.particleSlot=nil,nil
     if self.brushSurface then self.brushSurface:clearBrush(); self.brushSurface=nil end
-    for _,p in ipairs(self.particles or {}) do p.born=nil end
-    for _,r in pairs(self.pool.brushSpray or {}) do
+    for i=1,self.particleCount or 0 do self.particles[i].born=false end
+    self.particleCount=0
+    for _,r in pairs(self.pool.brushSpray or empty) do
         if r.shown then r.t:Hide(); r.shown=false end
     end
 end
@@ -279,32 +313,47 @@ local material={bank="snow",silt="dust",water="wet",condensate="condensation",ri
     feed="feed",feedIce="feed",basin="pool",glaze="pool",
     sliding="packetSnow",snowTrail="packetSnow",rill="packetWater",runnel="packetWater",lipWater="outlet",icicleTip="tipWater",overflow="drop"}
 local wetSand={sandWet=true,sandFurrowWet=true}
-local function collectSand(edge,strokes,r,x,y,xx,yy)
-    local id=r.routeID
-    local stroke=strokes[id]
+local sandWork={{ink={},grab={}},{ink={},grab={}}}
+local function collectSand(edge,id,stroke,row,x,y,xx,yy)
     if not stroke then
-        stroke={edge=edge,base=r.sandBase,x=x,y=y,dx=xx-x,dy=yy-y,length=sqrt((xx-x)^2+(yy-y)^2),ink={},grab={}}
-        strokes[id]=stroke
+        stroke=sandWork[id]
+        for bin in pairs(stroke.ink) do stroke.ink[bin]=nil end
+        for bin in pairs(stroke.grab) do stroke.grab[bin]=nil end
+        stroke.last,stroke.at,stroke.sandToe,stroke.slipMass=nil,nil,nil,nil
+        stroke.edge,stroke.base,stroke.x,stroke.y=edge,row.sandBase,x,y
+        stroke.dx,stroke.dy=xx-x,yy-y
+        stroke.length=sqrt(stroke.dx^2+stroke.dy^2)
     end
-    hitPaint(r,x,y,xx,yy,stroke)
+    hitPaint(row,x,y,xx,yy,stroke)
+    return stroke
+end
+
+-- The same parcel can paint several layers. Track only successful contacts
+-- in reusable columns, including the separate wet patches on a sand ledge.
+local names,ids,serials,patches={},{},{},{}
+local function alreadyMoved(count,name,id,serial,patch)
+    for i=1,count do
+        if names[i]==name and ids[i]==id and serials[i]==serial and (not patch or patches[i]==patch) then return true end
+    end
 end
 local families={"bank","silt","water","condensate","rimCondensate","cornice","toe","sandWet","sandDryRim","sandFurrowWet","sandFurrowRim","sandDrift","sandCrest","sandFurrowBase","sandFurrowCrest","sandToe","sandSlide","sandBerm","feed","feedIce","basin","glaze","sandWash","sandWashPool",
     "sliding","snowTrail","runnel","rill","lipWater","icicleTip","overflow","flakes","incoming","drips","rainOutlets","sand","sandStrike","sandBounce",
     "sandRibbon","sandCurl","sandHop","sandEddy"}
+local brushGeometry=A.newEdgeScratch()
 local function currentLayout(self,check)
     local host,art,arcs,clip
-    local ui=check and check.ui or A.inspectUI()
+    local ui=check and check.ui or A.inspectUI(nil,check and check.snapshot)
     if check then check.ui=ui end
-    if not ui[self.key] and (self.key=="minimap" or self.key=="tracker") then host,art,arcs,clip=A.findSurface(self.key,ui) end
-    return A.sameEdges(self.geom,A.resolveEdges(self.key,host,art,clip and clip.open or arcs,ui))
+    if not ui[self.key] and (self.key=="minimap" or self.key=="tracker") then host,art,arcs,clip=A.findSurface(self.key,ui,true) end
+    return A.sameEdges(self.geom,A.resolveEdges(self.key,host,art,clip and clip.open or arcs,ui,nil,brushGeometry))
 end
-function Overhang:brush(s,surface,x0,y0,x1,y1,force,reduced,clock,check)
+function Overhang:brush(s,surface,x0,y0,x1,y1,force,reduced,clock,check,tick)
     if not self.active or self.drawnState~=s or not self.frame:IsShown() or not A.finite(force)
         or force<=0 or force>1 or x0==x1 and y0==y1 then return false end
-    if self.geom.rotating then self:guardCompass(); if not self.active then return false end end
+    if self.geom.rotating then self:guardCompass(); if self.compassUnavailable then return false end end
     local dx,dy=x1-x0,y1-y0
-    local hit,seen,checked=false,nil,false
-    local strokes
+    local hit,seen,checked=false,0,false
+    local firstStroke,secondStroke
     for _,family in ipairs(families) do
         local group=self.pool[family]
         if group then
@@ -326,8 +375,8 @@ function Overhang:brush(s,surface,x0,y0,x1,y1,force,reduced,clock,check)
                     end
                     local kind,mass=airborne[family],nil
                     if r.sandBase and not wetSand[family] then
-                        strokes=strokes or {}
-                        collectSand(self,strokes,r,x0,y0,x1,y1)
+                        if r.routeID==1 then firstStroke=collectSand(self,1,firstStroke,r,x0,y0,x1,y1)
+                        else secondStroke=collectSand(self,2,secondStroke,r,x0,y0,x1,y1) end
                     elseif kind then
                         if swat(self,family,i,r,clock) then mass=force*.15 else kind=nil end
                     else
@@ -335,13 +384,13 @@ function Overhang:brush(s,surface,x0,y0,x1,y1,force,reduced,clock,check)
                         local site=r.brushShape and s.sites[name][i]
                         local id=r.routeID or i
                         local token=wetSand[family] and r.sandPatch or r.parcelSerial
-                        local source=name..":"..id..":"..(r.parcelSerial or "")
-                        local tag=wetSand[family] and source..token or source
-                        if not (seen and seen[tag]) and (not site or
+                        local patch=wetSand[family] and token
+                        if not alreadyMoved(seen,name,id,r.parcelSerial,patch) and (not site or
                             site.shape==r.brushShape and (not r.brushZone or site.zone==r.brushZone)) then
                             kind,mass=A.displace(s,self.key,"outer",name,id,force,token)
                             if kind then
-                                seen=seen or {}; seen[tag]=true; seen[source]=true
+                                seen=seen+1
+                                names[seen],ids[seen],serials[seen],patches[seen]=name,id,r.parcelSerial,patch
                             end
                         end
                     end
@@ -354,9 +403,10 @@ function Overhang:brush(s,surface,x0,y0,x1,y1,force,reduced,clock,check)
             end
         end
     end
-    if strokes then
+    if firstStroke or secondStroke then
         for id=1,2 do
-            local stroke=strokes[id]
+            local stroke=firstStroke
+            if id==2 then stroke=secondStroke end
             if stroke then
                 local moved=A.carveFurrow(s.runoff[self.key][id],stroke,force)
                 if moved then
@@ -367,7 +417,7 @@ function Overhang:brush(s,surface,x0,y0,x1,y1,force,reduced,clock,check)
             end
         end
     end
-    if surface and surface.active and surface:brush(s,self,x0,y0,x1,y1,force,reduced,clock) then
+    if surface and surface.active and surface:brush(s,self,x0,y0,x1,y1,force,reduced,clock,tick,check and check.ui) then
         self.brushSurface=surface; hit=true
     end
     return hit

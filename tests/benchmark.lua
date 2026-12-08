@@ -1,5 +1,10 @@
 local C=dofile("tests/client.lua")
 local A=C.load()
+C_AddOns={GetAddOnMetadata=function(name,field)
+    assert(name=="Skycoat" and field=="Version")
+    return "test-build"
+end}
+C.loadAddon("Skycoat_Benchmark")
 local function printed(text)
     for _,message in ipairs(C.messages) do
         if message:find(text,1,true) then return true end
@@ -50,6 +55,7 @@ assert(not printed("Material simulation"))
 C.messages={}
 C.command("benchmark report")
 assert(printed("Benchmark finished") and printed(">1 ms 4 · >5 ms unavailable"))
+assert(printed("build test-build"),"the saved report must identify the tested core build")
 
 C.messages={}
 C.command("benchmark detail 5")
@@ -57,13 +63,21 @@ assert(A.advance~=advance and edge.draw~=draw and A.countBenchmark)
 A.countBenchmark("Example starts",2)
 A.sampleBenchmarkPeak("Example regions",3)
 A.sampleBenchmarkPeak("Example regions",1)
+local textureAPI=getmetatable(edge.pool.flakes[1].t)
+local setTexture,setOffset=textureAPI.SetTexture,textureAPI.SetVertexOffset
+local swaps,offsets=0,0
+textureAPI.SetTexture=function(...) swaps=swaps+1; return setTexture(...) end
+textureAPI.SetVertexOffset=function(...) offsets=offsets+1; return setOffset(...) end
 C.run(5,20)
+textureAPI.SetTexture,textureAPI.SetVertexOffset=setTexture,setOffset
 assert(A.advance==advance and edge.draw==draw and rawget(edge,"draw")==nil)
 assert(not A.countBenchmark and not A.sampleBenchmarkPeak)
 assert(printed("Material simulation") and printed("Edge minimap"))
 assert(printed("Inspect UI / DaylightUI · 0 · 0.00/s"))
 assert(printed("Visible effect regions · peak") and not printed("Visible effect regions · peak 0"))
 assert(printed("Example starts · 2 · 0.40/s") and printed("Example regions · peak 3"))
+assert(offsets>0 and printed("Edge vertex offsets · "..offsets.." ·"),"the report must count actual vertex writes")
+assert(swaps>0 and printed("Effect texture assignments · "..swaps.." ·"),"the report must count actual artwork assignments")
 
 C.command("benchmark")
 assert(printed("started for 30 s"))
@@ -90,9 +104,11 @@ assert(printed("p95 >250.00 ms"))
 
 local wake
 C=dofile("tests/client.lua")
+C_AddOns=nil
 SkycoatDB={effectSetupComplete=true}
 SkycoatSurface={}
 A=C.load()
+C.loadAddon("Skycoat_Benchmark")
 C_Timer={NewTimer=function(_,callback)
     wake=callback
     return {Cancel=function() wake=nil end}
