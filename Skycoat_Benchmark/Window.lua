@@ -90,18 +90,15 @@ local function build()
     ui.detail=button(window,"",212,45,148,function() detailed=not detailed; B.refresh() end)
     ui.stop=button(window,"Stop",492,45,90,B.stop)
 
-    local function run(renderer)
+    local function run(scene)
         ui.duration:ClearFocus()
-        B.start(renderer,ui.duration:GetText(),detailed)
+        B.start(scene,ui.duration:GetText(),detailed)
     end
-    label(window,"GameFontNormal","Visible snow",16,84)
-    label(window,"GameFontHighlightSmall","10 s warm-up per renderer. Keep the Blizzard quest tracker visible.",122,85)
-    ui.runButtons={}
-    for i,renderer in ipairs({"legacy","lua","native","all"}) do
-        local caption=({legacy="Legacy",lua="Lua",native="Native",all="Run all three"})[renderer]
-        ui.runButtons[i]=button(window,caption,16+(i-1)*110,104,105,function() run(renderer) end)
-    end
-    ui.runButtons[5]=button(window,"Current scene",462,104,120,function() run("current") end)
+    label(window,"GameFontHighlightSmall","Visible snow uses a 10 s warm-up. Keep the Blizzard quest tracker visible.",16,85)
+    ui.runButtons={
+        button(window,"Visible snow",16,104,120,function() run("snow") end),
+        button(window,"Current scene",142,104,120,function() run("current") end),
+    }
     ui.status=label(window,"GameFontHighlightSmall","",16,141)
     ui.status:SetWidth(566)
     ui.status:SetJustifyH("LEFT")

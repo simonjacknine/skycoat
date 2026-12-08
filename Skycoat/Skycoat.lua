@@ -748,7 +748,6 @@ local function runEffectsDue(now)
 end
 local function sleepUntilDraw(now)
     if (R.mode~="live" and R.effectRate~=0) or R.layoutPending or R.layoutBatch or R.climatePending or pendingLayout() or A.liveWorkPending()
-        or (A.hasTrackerFlights and A.hasTrackerFlights())
         or not (C_Timer and C_Timer.NewTimer) or R.nextDraw-now<.055 then return end
     local map=R.edges.minimap
     local surface=R.surfaces.minimap
@@ -769,7 +768,6 @@ local function sleepUntilDraw(now)
 end
 local function onUpdate()
     local now=GetTime()
-    if A.guardTrackerFlights then A.guardTrackerFlights() end
     beginBudget(now)
     if first then drainPending(now) end
     if EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive() then
@@ -845,10 +843,10 @@ end
 local function benchmarkContext()
     local state=R.mode=="live" and R.real or R.sim
     local _,kind,level=sceneAt(R.play)
-    return ("%s/%s/%s · seed %s · effect %s · motion %s · brush %s · snowfall %s · Skycoat %s")
+    return ("%s/%s/%s · seed %s · effect %s · motion %s · brush %s · snowfall lua · Skycoat %s")
         :format(R.mode,kind or "unknown",level or "-",state.seed or "-",db.effekt,
             db.reduced and "reduced" or "normal",db.wischen and "on" or "off",
-            db.snowfallBackend or "legacy",db.enabled and "on" or "off").." · speed "..db.effectSpeed.."%"
+            db.enabled and "on" or "off").." · speed "..db.effectSpeed.."%"
 end
 
 function A.deferLayoutRefresh()
@@ -951,8 +949,7 @@ local function initialize()
     for _,key in ipairs({"reduced","blitz","seedRandom","wischen"}) do if type(db[key])~="boolean" then db[key]=false end end
     if not A.finite(db.seed) or db.seed<1 or db.seed>2147483646 then db.seed=1729 end
     if type(db.calibration)~="table" then db.calibration={} end
-    if db.snowfallBackend~="lua" and db.snowfallBackend~="native" then db.snowfallBackend="legacy" end
-    R.nativeTrackerRequested=db.snowfallBackend=="native"
+    db.snowfallBackend=nil -- Retire the renderer preference from earlier saved settings.
     R.real=A.restoreState(SkycoatSurface.world,newSeed())
     if R.real.kind then restorePending(SkycoatSurface.pending) end
     for _,key in ipairs(A.moduleKeys) do
@@ -1234,7 +1231,6 @@ local function help()
     say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
     say("/skycoat on · off · icon <on|off> · brush <on|off> · speed <0-300> · motion <reduced|normal> · lightning <on|off>")
     say("/skycoat module <minimap|tracker|player|target|actionbar|xp|next|nextbar> <on|off>")
-    say("/skycoat snowfall [legacy|lua|native] · Select the outer quest tracker snow renderer.")
     if benchmark then say("/skybench · Open benchmark controls and results.") end
     say("/skycoat seed <number|fixed|random> · measure [light|moderate|heavy] · Capture a live weather reference.")
 end
@@ -1285,17 +1281,6 @@ local function command(input)
         R.effectRate,db.effectSpeed=percent/100,percent
         SkycoatDB.effectSpeed=percent
         refresh()
-        return
-    end
-    if cmd=="snowfall" then
-        if #words==2 and (arg=="legacy" or arg=="lua" or arg=="native") then
-            local native=arg=="native"
-            local rebind=native~=R.nativeTrackerRequested
-            db.snowfallBackend=arg
-            R.nativeTrackerRequested=native
-            refresh(rebind)
-        end
-        say("Tracker snowfall: "..(db.snowfallBackend or "legacy").." (legacy, lua, native)")
         return
     end
     if modes[cmd] and cmd~="test" and #words==1 then
@@ -1393,13 +1378,11 @@ function Skycoat_RegisterBenchmark(controller)
         local previousSim,previousPlay,previousTicks=R.sim,R.play,R.ticks
         db=setmetatable(overrides,{__index=previousDB})
         R.manual=scene
-        R.nativeTrackerRequested=db.snowfallBackend=="native"
         activate("test")
         return function()
             db,R.manual,R.mode=previousDB,previousManual,previousMode
             R.sim,R.play,R.ticks=previousSim,previousPlay,previousTicks
             R.light,R.lightAt,R.playAt={},nil,GetTime()
-            R.nativeTrackerRequested=db.snowfallBackend=="native"
             clearBrush()
             refresh(true)
         end

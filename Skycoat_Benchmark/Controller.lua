@@ -1,6 +1,6 @@
 local _, B = ...
 local warmup=CreateFrame("Frame")
-local sequence,restoreScene,index,seconds,detail
+local sceneName,restoreScene,seconds,detail
 local warmupSeconds=10
 B.history={}
 B.status="Ready"
@@ -32,20 +32,18 @@ local function measure()
     else ok=B.profiler:command(seconds,nil,true) end
     if not ok then
         cleanup()
-        sequence=nil
+        sceneName=nil
         B.running=false
         status("Could not start the measurement.")
     end
 end
 
-local function nextRun()
-    local renderer=sequence[index]
-    if renderer=="current" then measure(); return end
+local function warmUpSnow()
     restoreScene=B.beginPreview({
         enabled=true,tracker=true,player=true,reduced=false,wischen=false,
-        snowfallBackend=renderer,seed=1729,seedRandom=false,
+        seed=1729,seedRandom=false,
     },{minute=1170,kind="snow",level=3,thermal="cold"})
-    status(("Warming up %s snow · %d s · %d/%d"):format(renderer,warmupSeconds,index,#sequence))
+    status(("Warming up visible snow · %d s"):format(warmupSeconds))
     local started=GetTime()
     warmup:RegisterEvent("PLAYER_LEAVING_WORLD")
     warmup:SetScript("OnUpdate",function()
@@ -53,29 +51,28 @@ local function nextRun()
     end)
 end
 
-function B.start(renderer,duration,detailed)
-    if B.running or not B.enabled() then return end
+function B.start(scene,duration,detailed)
+    if B.running or not B.enabled() or (scene~="snow" and scene~="current") then return end
     duration=tonumber(duration)
     if not duration or duration%1~=0 or duration<5 or duration>120 then
         status("Enter a whole number of seconds from 5 to 120.")
         return
     end
     if not B.clockAvailable() then status("Client profiling clock unavailable."); return end
-    sequence=renderer=="all" and {"legacy","lua","native"} or {renderer}
-    index,seconds,detail=1,duration,detailed
+    sceneName,seconds,detail=scene=="snow" and "Visible snow" or "Current scene",duration,detailed
     B.running=true
-    nextRun()
+    if scene=="snow" then warmUpSnow() else measure() end
 end
 
 function B.started(message)
     B.running=true
-    if sequence then
-        status(("Measuring %s · %d s · %d/%d"):format(sequence[index],seconds,index,#sequence))
+    if sceneName then
+        status(("Measuring %s · %d s"):format(sceneName,seconds))
     else status(message) end
 end
 
 function B.completed(result,lines)
-    local name=sequence and sequence[index] or "current"
+    local name=sceneName or "Current scene"
     local history=B.history
     history[#history+1]={
         title=("%s · %s · %.1f s · %s"):format(name,result.mode,result.seconds,result.reason),
@@ -84,20 +81,15 @@ function B.completed(result,lines)
     if #history>12 then table.remove(history,1) end
     B.selected=#history
     cleanup()
-    if sequence and index<#sequence and result.reason=="finished" then
-        index=index+1
-        nextRun()
-    else
-        sequence=nil
-        B.running=false
-        status("Benchmark "..result.reason..".")
-    end
+    sceneName=nil
+    B.running=false
+    status("Benchmark "..result.reason..".")
 end
 
 local function stop(reason)
     if B.profiler:stop(reason) then return end
     cleanup()
-    sequence=nil
+    sceneName=nil
     B.running=false
     status("Warm-up "..reason..".")
 end
@@ -120,7 +112,7 @@ function B.command(arg,duration)
     if arg=="menu" and not duration then B.open(); return end
     if arg=="report" and not duration then return B.profiler:command(arg) end
     if not B.enabled() then B.say("Benchmark disabled. Open /skybench to enable it."); return end
-    if sequence then
+    if sceneName then
         if arg=="stop" and not duration then B.stop()
         else B.say("Benchmark already running. Use /skycoat benchmark stop.") end
         return

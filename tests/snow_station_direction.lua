@@ -69,7 +69,11 @@ air.effectSprite=function(self,family,i,layer,asset,face,u,...)
     return drawFlake(self,family,i,layer,asset,face,u,...)
 end
 state.fall,state.flow,state.windX,state.fallSeed=1,.5,.4,1234
-local function snow(loop) A.renderEdgeSnowfall(air,state,1,false,loop) end
+local function snow(loop)
+    C.clock=C.clock+.05
+    A.drawEdgeSnowfall(air,state,options,1,loop,C.clock)
+end
+options.reduced=false
 snow(false)
 local n=reads
 assert(n>1 and firstU and firstV)

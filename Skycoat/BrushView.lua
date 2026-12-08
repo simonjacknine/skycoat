@@ -357,14 +357,13 @@ function Overhang:brush(s,surface,x0,y0,x1,y1,force,reduced,clock,check,tick)
     for _,family in ipairs(families) do
         local group=self.pool[family]
         if group then
+            local instance=family=="flakes" and self.snowfallInstance
             -- Sparse pools can be allocated in a different order by earlier
             -- weather. A fixed station order gives replayed bursts the same seed.
             for i=1,table.maxn(group) do
                 local r=group[i]
-                local instance=family=="flakes" and self.snowfallInstance
                 local current=r and (instance and r.effectPass==instance.pass or not instance and r.pass==self.pass)
                 local contact=current and r.shown and r.owner:IsShown()
-                    and (not instance or not A.nativeSnowflakeHit or A.nativeSnowflakeHit(r))
                     and hitPaint(r,x0,y0,x1,y1)
                 if contact and self:clearQuad(r.x,r.y,r.nx,r.ny,r.w,r.h) then
                     if not checked then

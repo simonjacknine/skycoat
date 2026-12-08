@@ -4,7 +4,6 @@ local ui={}
 local mh,ma,arcs=A.findSurface("minimap",ui)
 local th,ta=A.findSurface("tracker",ui)
 assert(ma and ta)
-A.runtime.nativeTrackerRequested=true
 local function scratch() return A.newEdgeScratch and A.newEdgeScratch() or {} end
 local first,second=scratch(),scratch()
 local function map(slot,mask)
@@ -14,8 +13,7 @@ local function tracker(slot)
     return A.resolveEdges("tracker",th,ta,nil,ui,nil,slot)
 end
 
--- Keep the validation result independent of the active renderer and of public
--- snapshots that did not volunteer their own reusable buffer.
+-- Reusable buffers and independent public snapshots validate the same geometry.
 local plain=assert(map())
 local original=assert(map(first))
 local contacts=#original.segments
@@ -35,29 +33,13 @@ assert(A.sameEdges(assert(map(second)),plain),"a failed probe poisoned the next 
 
 local held=assert(tracker(first))
 local separate=assert(tracker())
-assert(held.trackerGuard and A.sameEdges(held,separate))
+assert(A.sameEdges(held,separate))
 local headerText=th.Text
 headerText.visible=false
 local fewer=assert(tracker(second))
-assert(not A.sameEdges(held,fewer) and #held.blocks==#separate.blocks)
-for _,entry in ipairs(fewer.trackerGuard) do
-    if entry.object==headerText then assert(not entry.box,"a hidden watched region retained its previous collision box") end
-end
+assert(not A.sameEdges(held,fewer) and #fewer.blocks<#held.blocks and #held.blocks==#separate.blocks)
 headerText.visible=true
 assert(A.sameEdges(held,assert(tracker(second))))
-A.runtime.nativeTrackerRequested=false
-assert(not tracker(second).trackerGuard)
-A.runtime.nativeTrackerRequested=true
-assert(A.sameEdges(held,assert(tracker(second))))
-
-local flight={geom=held}
-assert(A.trackerFlightGeometryReady(flight))
-headerText.visible=false
-flight.geom=assert(tracker(first))
-local oldY=headerText.y
-headerText.visible,headerText.y=true,ta.y+.35*ta.h+4
-assert(not A.trackerFlightGeometryReady(flight),"a refreshed tracker reused the prior layout's flight guard from this tick")
-headerText.y=oldY
 
 local nested
 local originalRect=headerText.GetRect

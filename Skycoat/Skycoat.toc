@@ -28,7 +28,6 @@ Surface.lua
 SandWind.lua
 Overhang.lua
 EffectRegistry.lua
-SnowAnimation.lua
 EffectSnowfall.lua
 BrushView.lua
 BrushInput.lua

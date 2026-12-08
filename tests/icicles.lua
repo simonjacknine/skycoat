@@ -80,6 +80,7 @@ local humidity=A.climateCatalog.ambientByMap[1426]
 local firstBreak,secondBreak,firstHeight,lastY,regrown
 local snowSeen={}
 for i=1,1600 do
+    C.clock=i*.1
     local weather=i<=800 and "clear" or "snow"
     A.advance(s,720,weather,1,1,.1,true,-8,humidity)
     c=s.runoff.actionbar[1]

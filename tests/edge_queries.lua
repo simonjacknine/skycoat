@@ -88,6 +88,25 @@ local function check(geometry)
 end
 check(g)
 check(source) -- callers can also pass a plain, mutable collision description
+for _,contact in ipairs({
+    {x=6,y=9,ny=1},    -- lower side of the quad touches the top edge of the box
+    {x=0,y=-25,ny=-1}, -- upper side of the quad touches the bottom edge of the box
+}) do
+    local geometry={owner=anchor,anchor=anchor,segments=source.segments,blocks={
+        {left=-12,right=12,top=contact.y-contact.ny,bottom=contact.y-contact.ny},
+        {left=40,right=44,top=50,bottom=-50},
+    }}
+    local ordered=assert(A.resolveEdges("tracker",nil,nil,nil,{tracker={geometry=geometry,obstacles={}}}))
+    for _,offset in ipairs({-1e-9,0,1e-9}) do
+        local y=contact.y+offset*contact.ny
+        for _,nx in ipairs({0,.6}) do
+            local ny=(nx==0 and 1 or .8)*contact.ny
+            assert(A.edgeClear(ordered,contact.x,y,nx,ny,2,1)==A.edgeClear(geometry,contact.x,y,nx,ny,2,1))
+        end
+        assert(A.edgeClear(ordered,contact.x,y,0,contact.ny,2,1)==(offset>=0),
+            "an ordered scan must preserve touching and crossing on both sides")
+    end
+end
 local square={blocks={{left=-2,right=2,bottom=-2,top=2}}}
 local readAligned=countReads(square.blocks,"left")
 assert(not A.edgeClear(square,0,0,0,-1,3,1) and readAligned()==1,

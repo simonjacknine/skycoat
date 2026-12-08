@@ -41,12 +41,12 @@ local function equal(a,b)
 end
 s.flow=.35
 tracker:draw(s,l,db,0,false)
-local legacy=pose()
-assert(next(legacy))
-db.snowfallBackend="lua"
-tracker:draw(s,l,db,0,false)
+local firstPose=pose()
+assert(next(firstPose))
 local instance=assert(tracker.snowfallInstance)
-equal(legacy,pose())
+local map=A.runtime.edges.minimap
+map:draw(s,l,db,0,false)
+assert(map.snowfallInstance and map.snowfallInstance~=instance)
 local group=tracker.pool.flakes
 local region
 for _,r in pairs(group) do if r.shown then region=r; break end end
@@ -67,16 +67,14 @@ tracker:clearBrush()
 db.reduced=false
 local sizes={}
 for i,r in pairs(group) do sizes[i]=r.t end
-db.snowfallBackend="legacy"
-tracker:draw(s,l,db,0,false)
-assert(instance.released and not tracker.snowfallInstance)
-equal(legacy,pose())
-for i,t in pairs(sizes) do assert(group[i].t==t) end
-db.snowfallBackend="lua"
-tracker:draw(s,l,db,0,false)
 tracker:hide()
-assert(not tracker.snowfallInstance)
+assert(instance.released and not tracker.snowfallInstance)
+assert(map.snowfallInstance and not map.snowfallInstance.released)
 for _,r in pairs(group) do assert(not r.shown and not r.flight) end
+tracker:bind(tracker.geom)
+tracker:draw(s,l,db,0,false)
+equal(firstPose,pose())
+for i,t in pairs(sizes) do assert(group[i].t==t) end
 tracker:bind(tracker.geom)
 s.fall=0
 tracker:draw(s,l,db,0,false)
@@ -91,7 +89,7 @@ local function replay(fps,jump)
         if not jump or tick==0 or tick>=2*fps then
             C.clock=tick/fps
             s.flow=tick/fps
-            A.drawTrackerSnowfall(tracker,s,db,A.effectGain[2],false,C.clock)
+            A.drawEdgeSnowfall(tracker,s,db,A.effectGain[2],false,C.clock)
         end
     end
     return pose()
@@ -101,12 +99,12 @@ equal(replay(60),replay(144,true))
 local inst=tracker.snowfallInstance
 inst.tokens,inst.frameLimit=0,0
 s.flow=100
-A.drawTrackerSnowfall(tracker,s,db,A.effectGain[2],false,C.clock)
+A.drawEdgeSnowfall(tracker,s,db,A.effectGain[2],false,C.clock)
 assert(not next(pose()))
 inst.frameLimit=12
 C.clock=C.clock+1
 s.flow=101
-A.drawTrackerSnowfall(tracker,s,db,A.effectGain[2],false,C.clock)
+A.drawEdgeSnowfall(tracker,s,db,A.effectGain[2],false,C.clock)
 assert(next(pose()))
 print("Tracker snowfall registry, family ownership, brush, replay and budget passed.")
 

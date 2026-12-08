@@ -8,7 +8,7 @@ local frameBucketMs,frameBucketCount,longFrameMs=.25,1000,1000/30
 local nativeCounters={"CountTimeOver1Ms","CountTimeOver5Ms"}
 local nativeMetrics={"RecentAverageTime","SessionAverageTime","PeakTime",nativeCounters[1],nativeCounters[2]}
 local detailCounters={"New textures","SetPoint","SetSize","Edge vertex offsets","Effect texture assignments","Changed layouts","Tracker snowfall updates",
-    "Snowfall starts","Snowfall skipped starts","Snow animation starts","Snow animation groups"}
+    "Snowfall starts","Snowfall skipped starts"}
 
 local function clock()
     if type(GetTimePreciseSec)=="function" then return function() return GetTimePreciseSec()*1000 end end
@@ -336,7 +336,7 @@ function B.install(profiler,detail)
         profiler:watch("Resolve edges",A,"resolveEdges")
         profiler:watch("Material simulation",A,"advance")
         profiler:watch("Runoff simulation",A,"advanceRunoff")
-        if A.drawTrackerSnowfall then profiler:watch("Tracker snowfall",A,"drawTrackerSnowfall") end
+        profiler:watch("Edge snowfall",A,"drawEdgeSnowfall")
         for id,definition in pairs(A.effects or {}) do profiler:watch("Effect "..id,definition,"update") end
         for key,surface in pairs(R.surfaces) do profiler:watch("Surface "..key,surface,"draw") end
         for key,edge in pairs(R.edges) do profiler:watch("Edge "..key,edge,"draw") end
