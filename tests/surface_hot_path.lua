@@ -150,13 +150,17 @@ do
         light.x=i%2*.25
         tracker:draw(state,light,options,i,true,true)
     end
-    for i=1,30 do redraw(i) end
+    local function redrawBatch(count)
+        for i=1,count do redraw(i) end
+    end
+    redrawBatch(30)
     collectgarbage("collect")
     collectgarbage("stop")
-    -- Lua 5.1 can shrink its call stack during a full collection.
-    redraw(1); redraw(2)
+    -- Warm the same loop and renderer call depth after Lua 5.1 shrinks its
+    -- stack during collection. The measurement covers steady-state redraws.
+    redrawBatch(4)
     local before=collectgarbage("count")
-    for i=1,200 do redraw(i) end
+    redrawBatch(200)
     local allocated=collectgarbage("count")-before
     collectgarbage("restart")
     print(("200 warm surface resets and light changes: %.2f KiB"):format(allocated))

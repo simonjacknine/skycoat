@@ -44,7 +44,7 @@ end
 local function spriteInk(r,x,y)
     local dx,dy=x-r.x,y-r.y
     local c,s=math.cos(r.angle),math.sin(r.angle)
-    return alpha(r.asset,.5+(dx*c+dy*s)/r.size,.5+(dx*s-dy*c)/(r.height or r.size))
+    return alpha(r.texture.path,.5+(dx*c+dy*s)/r.size,.5+(dx*s-dy*c)/(r.height or r.size))
 end
 local function assertContact(key,r,kind,direction)
     local surface,hit=surfaces[key],assert(hits[#hits])

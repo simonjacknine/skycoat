@@ -75,7 +75,7 @@ local function paint(r,asset,alpha,red,green,blue,x,y,size,angle,height)
     local move,resize
     if x and alpha>=.004 then
         local h,oldH=height or size,r.height or r.size
-        if self.drawLoop then
+        if self.drawLoop or self.resetPose or r.alpha==0 then
             -- Every sampling rate must reproduce the same pose at the loop seam.
             move=x~=r.x or y~=r.y
             resize=size~=r.size or h~=oldH
@@ -100,14 +100,32 @@ local function paint(r,asset,alpha,red,green,blue,x,y,size,angle,height)
         end
     end
     alpha=math.floor(min(1,max(0,alpha))*4096+.5)/4096
+    if r.shineOffset then
+        r.shineBase=alpha
+        if alpha>=.004 then
+            local step=self.shineStep
+            if r.heatShimmer then step=self.heatStep end
+            alpha=max(.004,A.shineAlpha(alpha,step,r.shineOffset,4096,r.heatShimmer))
+        end
+    end
     if alpha<.004 then
         if r.alpha>0 then r.texture:Hide(); r.alpha=0 end
         return
     end
     local t=r.texture or acquire(r)
-    if r.asset~=asset then
-        t:SetTexture(texturePaths[asset]); r.asset=asset
-        if A.countBenchmark then A.countBenchmark("Effect texture assignments") end
+    local g=r.artGroup
+    if r.asset~=asset or r.paletteGroup~=g or g and (r.paletteSeed~=(r.seed or self.paletteSeed) or r.paletteCycle~=r.artCycle) then
+        local path=texturePaths[asset]
+        if g then
+            path=A.weatherTexture(r,g,r.seed or self.paletteSeed,self.salt+(r.artSlot or r.index),r.artCycle)
+        else
+            r.paletteGroup,r.paletteMask,r.palettePath=nil,nil,nil
+        end
+        r.asset=asset
+        if r.appliedTexture~=path then
+            t:SetTexture(path); r.appliedTexture=path
+            if A.countBenchmark then A.countBenchmark("Effect texture assignments") end
+        end
     end
     if x then
         if move then
@@ -147,10 +165,11 @@ function Surface:hide()
     self.active=false
 end
 local families={"wet","snow","lighting","heat","condensation","crust","haze","drops","flakes","grains","glints","stars","flash"}
-local function group(self,n,sub,blend,swattable)
+local function group(self,n,sub,blend,swattable,artGroup)
     local rows={}
     for i=1,n do
         local row=region(self,sub,false,blend)
+        row.artGroup,row.artSlot=artGroup,i
         if swattable then
             row.swatRecord={seed=false,cycle=false,at=false}
             self.swatRows[row]=false
@@ -184,20 +203,23 @@ function Surface:allocate(host)
     end
     self.heatPatina=region(self,-5,true)
     self.heatHighlight=region(self,-5,true)
-    self.dust=group(self,A.slots,-4)
+    local art=A.weatherPalettes
+    self.heatPatina.artGroup,self.heatHighlight.artGroup=art.heatPatina,art.heatPatina
+    self.heatHighlight.shineOffset,self.heatHighlight.heatShimmer=self.salt%128,true
+    self.dust=group(self,A.slots,-4,nil,nil,art.dust)
     self.condensate=group(self,A.slots,-3)
     self.wet=group(self,A.slots,-3)
     self.glaze=group(self,A.slots,-2)
-    self.snow=group(self,A.slots,-2)
-    self.crust=group(self,A.slots,-2)
-    self.frost=group(self,A.slots,-1)
+    self.snow=group(self,A.slots,-2,nil,nil,art.powder)
+    self.crust=group(self,A.slots,-2,nil,nil,art.crust)
+    self.frost=group(self,A.slots,-1,nil,nil,art.frost)
     self.haze=group(self,3,0)
     self.drops=group(self,10,1,nil,true)
-    self.flakes=group(self,8,1,nil,true)
-    self.grains=group(self,6,1,nil,true)
-    self.glints=group(self,5,2)
+    self.flakes=group(self,8,1,nil,true,art.flakes)
+    self.grains=group(self,6,1,nil,true,art.dust)
+    self.glints=group(self,5,2,nil,nil,art.glints)
     self.stars=group(self,5,2)
-    self.flash=group(self,1,3,"ADD")[1]
+    self.flash=group(self,1,3,"ADD",nil,art.flash)[1]
 end
 -- The cutout and compass guard share one normalized drawing. Fit both to
 -- the painted rim, while the Blizzard alpha mask stays on the full atlas.
@@ -445,6 +467,7 @@ local function releaseSwat(self,row)
     self.swatCount=self.swatCount-1
 end
 local function moving(self,rows,seed,amount,zone,assets,s,fx,reduced,loop,style,clock)
+    local air=s.frozenAir or s
     for i,r in ipairs(rows) do
         local density=A.smooth(amount*(#rows+1)*self.motionDensity-(i-1)*.92)
         local sourceSeed,sourceZone=seed,zone
@@ -460,6 +483,7 @@ local function moving(self,rows,seed,amount,zone,assets,s,fx,reduced,loop,style,
             local u=reduced and r.phase or (s.flow*speed+r.phase)%1
             local swat=self.swats and self.swats[r]
             if self.brushEnabled then r.cycle=not reduced and floor(s.flow*speed+r.phase) end
+            if r.artGroup then r.artCycle=not reduced and not loop and floor(s.flow*speed+r.phase) or 0 end
             if swat then
                 if swat.cycle==r.cycle and swat.seed==sourceSeed and clock>=swat.at
                     and (not reduced or clock<swat.at+.65) then
@@ -468,12 +492,12 @@ local function moving(self,rows,seed,amount,zone,assets,s,fx,reduced,loop,style,
             end
             local opacity=reduced and .7 or envelope(u)
             local t=u-.5
-            local crosswind=s.windX*(self.map and -r.sinTheta or 1)
+            local crosswind=air.windX*(self.map and -r.sinTheta or 1)
             local travel,span,tint
             if style=="drops" then
                 local downhill=self.map and (r.cosTheta>0 and -1 or 1) or 1
-                travel=t*((.10+.15*s.wind)*downhill+.073*crosswind)
-                span=.044+.055*amount; tint=.83
+                travel=t*((.10+.15*air.wind)*downhill+.073*crosswind)
+                span=.044+.055*max(air.rain,air.melt*.88); tint=.83
             elseif style=="flakes" then
                 travel=t*(.046+.12*crosswind); span=.021+.032*r.variation; tint=.91
             else
@@ -526,9 +550,39 @@ end
 
 local depositScale={.73,1,1.42}
 local motionDensity={.54,1,1.55}
-function Surface:draw(s,l,options,clock,loop,visibilityChecked)
+local function reflect(rows,step)
+    local shown=false
+    for i=1,#rows do
+        local r=rows[i]
+        if r.shineOffset and r.alpha>0 then
+            shown=true
+            local alpha=max(.004,A.shineAlpha(r.shineBase,step,r.shineOffset,4096))
+            if alpha~=r.alpha then r.texture:SetAlpha(alpha); r.alpha=alpha end
+        end
+    end
+    return shown
+end
+local function reflectSurface(self)
+    local stars=reflect(self.stars,self.shineStep)
+    local glints=reflect(self.glints,self.shineStep)
+    local hot=self.heatHighlight
+    if hot.alpha>0 then
+        local alpha=max(.004,A.shineAlpha(hot.shineBase,self.heatStep,hot.shineOffset,4096,true))
+        if alpha~=hot.alpha then hot.texture:SetAlpha(alpha); hot.alpha=alpha end
+    end
+    self.hasReflection=stars or glints
+end
+function Surface:draw(s,l,options,clock,loop,visibilityChecked,plan)
     if not visibilityChecked and not self:sourceVisible() then self:hide(); return end
-    self.brushEnabled=options.wischen
+    if plan and plan.reflectionsOnly and self.drawnState==s then
+        if plan.shimmer then
+            self.shineStep,self.heatStep=plan.shineStep,plan.heatMoving and plan.shineStep or nil
+            reflectSurface(self)
+        end
+        self.drawnClock=clock
+        return
+    end
+    self.brushEnabled,self.paletteSeed=options.wischen,s.seed
     if self.swats and (self.drawnState~=s or not self.brushEnabled or self.drawnClock and clock<self.drawnClock) then
         self:clearBrush()
     end
@@ -543,14 +597,23 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked)
         or self.drawLoop~=loop or self.drawBrush~=brushActive or self.drawWiping~=options.wischen
     self.drawTier,self.drawReduced,self.drawLoop,self.drawBrush,self.drawWiping=options.effekt,reduced,loop,brushActive,options.wischen
     local cache=self.familyInputs
+    self.resetPose=self.drawnState~=s
     cache.reset=reset
-    local dustDirty=sitesChanged(self,s,"dust",reset)
-    local wetDirty=sitesChanged(self,s,"wet",reset)
-    local snowDirty=sitesChanged(self,s,"snow",reset)
-    local frostDirty=sitesChanged(self,s,"frost",reset)
-    local wetStyle=changed(cache,"wet",l.sun,film)
-    local snowStyle=changed(cache,"snow",l.sun,l.moon)
-    if changed(cache,"lighting",l.x,l.y,l.power,l.r,l.g,l.b,s.wet*film) then
+    if reset then plan=nil end
+    if not plan or plan.shimmer then
+        self.shineStep=not reduced and (plan and plan.shineStep or A.shineStep(clock)) or nil
+        self.heatStep=(plan and plan.heatMoving or not plan and s.wet+(s.steam or 0)>.004) and self.shineStep or nil
+    end
+    local sites=not plan or plan.sites
+    local metal=not plan or plan.metal
+    local air=not plan or plan.air
+    local dustDirty=sites and sitesChanged(self,s,"dust",reset)
+    local wetDirty=sites and sitesChanged(self,s,"wet",reset)
+    local snowDirty=(sites or plan.snowSlide) and sitesChanged(self,s,"snow",reset)
+    local frostDirty=sites and sitesChanged(self,s,"frost",reset)
+    local wetStyle=sites and changed(cache,"wet",l.sun,film)
+    local snowStyle=sites and changed(cache,"snow",l.sun,l.moon)
+    if (not plan or plan.light) and changed(cache,"lighting",l.x,l.y,l.power,l.r,l.g,l.b,s.wet*film) then
         for i,r in ipairs(self.lights) do
             local direction=i<=2 and l.x or l.y
             if i%2==0 then direction=-direction end
@@ -559,12 +622,12 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked)
         end
     end
     local glow=s.glow or 0
-    if changed(cache,"heat",glow) then
+    if metal and changed(cache,"heat",glow) then
         paint(self.heatPatina,"LightSouth",fx*glow*.52,.79+.13*glow,.16+.15*glow,.048+.045*glow)
         paint(self.heatHighlight,"LightNorth",fx*glow*.38,1,.25+.20*glow,.06+.06*glow)
     end
-    local filmDirty=changed(cache,"condensation",s.condensation,s.seed)
-    if brushActive and (s.condensation or 0)>.004 then
+    local filmDirty=metal and changed(cache,"condensation",s.condensation,s.seed)
+    if metal and brushActive and (s.condensation or 0)>.004 then
         for i,row in ipairs(self.condensate) do
             local amount=A.brushedSite(s,self.key,"inner","condensation",i)
             if amount~=row.localMass then row.localMass=amount; filmDirty=true end
@@ -583,13 +646,14 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked)
     if frostDirty then
         deposits(self,s,self.frost,"frost",iceAssets,"edges",fx,l)
     end
-    if changed(cache,"crust",s.melt) or snowDirty then
+    if sites and changed(cache,"crust",s.melt) or snowDirty then
         -- Thin bridges between powder islands disappear first during thaw. Each pair
         -- shares the same position, orientation and design throughout the episode.
         for i,r in ipairs(self.crust) do
             local cap=self.snow[i]
             local mass=brushActive and cap.localMass or s.sites.snow[i].mass
             if mass>0 then
+                r.seed=cap.seed
                 local x,y,angle=point(self,cap,snowTravel(self,s.sites.snow[i],reduced))
                 local size=self.w*(.024+.166*mass^.72)*cap.variation*.84*self.depositScale
                 local intact=A.smooth((mass-.16)/.60)*(1-.86*s.melt)
@@ -598,9 +662,10 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked)
         end
     end
     local seed=s.pattern or s.seed
-    if changed(cache,"haze",s.mist,s.mist>0 and (s.mistSeed or seed),s.mist>0 and s.blow,s.mist>0 and not reduced and s.flow) then
+    if (not plan or plan.haze) and changed(cache,"haze",s.mist,s.mist>0 and (s.mistSeed or seed),s.mist>0 and s.blow,s.mist>0 and not reduced and s.flow) then
         for i,r in ipairs(self.haze) do
             locate(self,r,s.mistSeed or seed,i*2,"edges")
+            r.artGroup=s.blow>0 and A.weatherPalettes.sandRibbon or nil
             local oscillation=reduced and 0 or sin((loop and 2*pi*s.flow or .31*s.flow)+r.phase*2*pi)
             local x,y,angle=point(self,r,oscillation*.038)
             local sand=s.blow
@@ -611,25 +676,25 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked)
     local drops=max(s.rain,s.melt*.88)
     local raining=drops>0
     local dropSeed=s.rainSeed or s.seed
-    if changed(cache,"drops",drops,raining and motion and s.flow,raining and dropSeed,
+    if air and (changed(cache,"drops",drops,raining and motion and s.flow,raining and dropSeed,
         raining and s.rain,raining and s.wind,raining and s.windX)
-        or (s.melt*.88>s.rain and wetDirty) or self.swats then
+        or (s.melt*.88>s.rain and wetDirty) or self.swats) then
         moving(self,self.drops,dropSeed,drops,"edges",trails,s,fx,reduced,loop,"drops",clock)
     end
     local snowing=s.fall>0
     local fallSeed=s.fallSeed or seed
-    if changed(cache,"flakes",s.fall,snowing and motion and s.flow,snowing and fallSeed,snowing and s.windX)
-        or self.swats then
+    if air and (changed(cache,"flakes",s.fall,snowing and motion and s.flow,snowing and fallSeed,snowing and s.windX)
+        or self.swats) then
         moving(self,self.flakes,fallSeed,s.fall,"top",powder,s,fx,reduced,loop,"flakes",clock)
     end
     local blowing=s.blow>0
     local blowSeed=s.blowSeed or seed
-    if changed(cache,"grains",s.blow,blowing and motion and s.flow,blowing and blowSeed,blowing and s.windX)
-        or self.swats then
+    if air and (changed(cache,"grains",s.blow,blowing and motion and s.flow,blowing and blowSeed,blowing and s.windX)
+        or self.swats) then
         moving(self,self.grains,blowSeed,s.blow,"edges",silt,s,fx,reduced,loop,"grains",clock)
     end
     if self.swatCount==0 then self.swats=nil end
-    if changed(cache,"glints",l.sun,l.dusk,l.moon,l.x,l.y,film,s.seed) or wetDirty or snowDirty then
+    if sites and changed(cache,"glints",l.sun,l.dusk,l.moon,l.x,l.y,film,s.seed) or wetDirty or snowDirty then
         local lightAngle=2*l.x-l.y
         if self.glintAngle~=lightAngle then
             self.glintAngle=lightAngle
@@ -643,6 +708,7 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked)
             local onSnow=snow>wet
             local amount=max(wet,snow)
             local material=onSnow and cap or site
+            r.shineOffset=amount>0 and (self.salt+23*i)%128 or nil
             if locate(self,r,material.shape~=0 and material.shape or s.seed,i*2-1,onSnow and "top" or (site.zone or "edges")) then
                 local phase=r.phase*2*pi
                 r.cosPhase,r.sinPhase=cos(phase),sin(phase)
@@ -656,19 +722,23 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked)
             paint(r,"Gleam",fx*reflective*(.22+.23*sheen),1,.86+.13*l.moon,.63+.37*l.moon,x,y,self.w*(.039+.022*sheen),angle)
         end
     end
-    if changed(cache,"stars",l.moon,l.moon>0 and s.seed,l.moon>0 and s.fall,l.moon>0 and s.mist) then
+    if (not plan or plan.light) and changed(cache,"stars",l.moon,l.moon>0 and s.seed,l.moon>0 and s.fall,l.moon>0 and s.mist) then
         for i,r in ipairs(self.stars) do
             locate(self,r,s.seed+17,i*2,"top")
+            r.shineOffset=(self.salt+41*i)%128
             local x,y=point(self,r)
             paint(r,"Star",fx*l.moon*(.26+.15*r.phase)*(1-.90*s.fall)*(1-.55*s.mist),.74,.84,1,x,y,self.w*(.019+.013*r.variation),0)
         end
     end
+    if not plan or plan.shimmer or sites or plan.light then
+        reflectSurface(self)
+    end
     local flash=0
-    if options.blitz and not reduced and s.kind=="storm" then
+    if (not plan or plan.flash) and options.blitz and not reduced and s.kind=="storm" then
         local p=(clock+A.unit(s.seed,17)*13)%11.3
         if p<.45 then flash=.47*s.charge*envelope(p/.45) end
     end
-    if changed(cache,"flash",flash,flash>0 and seed) then
+    if (not plan or plan.flash) and changed(cache,"flash",flash,flash>0 and seed) then
         locate(self,self.flash,seed,5,"top")
         local x,y,angle=point(self,self.flash)
         paint(self.flash,"Haze",fx*flash,.81,.89,1,x,y,self.w*.32,angle)
@@ -738,6 +808,7 @@ end
 local function surfaceContact(self,edge,r,x0,y0,x1,y1,dx,dy,length,cx,cy,w,h,halfW,halfH)
     local rows=inkRows[r.asset]
     if not rows then return end
+    rows=r.paletteMask or rows
     local first,count=rows[1],#rows-1
     -- SetRotation rotates the ink inside the fixed texture quad. First clip
     -- the stroke to its occupied rows in the texture's oriented coordinates.

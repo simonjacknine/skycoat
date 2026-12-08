@@ -108,7 +108,7 @@ local function impacts(amount,wind)
         draw("actionbar")
         for _,family in ipairs({"sandStrike","sandBounce"}) do
             for i,r in pairs(visible(edge,family)) do
-                assert(r.t.path:match("^SandStrike") and r.x*wind<0,"only the windward corner can be struck")
+                assert(r.t.path:match("SandStrike%d+$") and r.x*wind<0,"only the windward corner can be struck")
                 n=n+1
                 if family=="sandStrike" then
                     assert(r.ny*wind>0,"incoming streaks must point downwind")

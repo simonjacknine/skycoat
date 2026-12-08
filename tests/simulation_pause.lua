@@ -56,7 +56,7 @@ A.advance=function(s,m,k,n,g,dt,day,thermal,ambient,materialOnly)
     local oldFlow,oldSand=s.flow,s.sandTravel
     advance(s,m,k,n,g,dt,day,thermal,ambient,materialOnly)
     if materialOnly then
-        replayed=replayed+1
+        if dt==pending.dt then replayed=replayed+1 end
         assert(s.flow==oldFlow and s.sandTravel==oldSand,"replayed material moved particles twice")
     end
 end
@@ -66,23 +66,28 @@ assert(replayed==23 and not A.liveWorkPending())
 close(state.age,age+23*.4+40*.03125)
 A.advance=advance
 
--- Master playback and simulation speed compose, including a master pause.
+-- Both sliders count real seconds independently, including while effects pause.
 C.command("simulation 50")
 C.command("speed 200")
 age=state.age
 local clock=A.effectClock(C.clock)
 for i=1,2 do C.clock=C.clock+.125; C.event("WEATHER_CHANGED") end
-close(state.age-age,.25)
+close(state.age-age,.125)
 close(A.effectClock(C.clock)-clock,.5)
 C.clock=C.clock+.0625
 C.event("WEATHER_CHANGED")
 C.command("speed 0")
-close(state.age-age,.3125)
+close(state.age-age,.125)
 age,flow=state.age,state.flow
 C.clock=C.clock+2
 C.event("WEATHER_CHANGED")
 C.event("PLAYER_LOGOUT")
-assert(state.age==age and state.flow==flow)
+local credited=state.age-age
+for _,entry in ipairs(SkycoatSurface.pending and SkycoatSurface.pending.entries or {}) do
+    credited=credited+entry.steps*entry.dt
+end
+close(credited,1.03125)
+assert(state.flow==flow)
 
 C.command("speed 100")
 C.command("on")
@@ -115,4 +120,4 @@ assert(R.manual.kind=="snow" and R.sim.kind=="rain" and R.sim.film==nil)
 C.command("simulation 100")
 C.run(.1,20)
 assert(R.sim.kind=="snow")
-print("Simulation pause, weather boundaries, reload, queued steps, master playback and scripted previews passed.")
+print("Simulation pause, weather boundaries, reload, queued steps, independent effect playback and scripted previews passed.")

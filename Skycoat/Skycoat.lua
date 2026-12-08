@@ -1,7 +1,7 @@
 local addonName, A = ...
 local driver=CreateFrame("Frame")
 local R={mode="live", live={}, manual={minute=1170,kind="rain",level=2}, light={}, surfaces={}, edges={},
-    events=0, nextDraw=0, nextBind=0, nextRead=0, play=0, modelPlay=0, ticks=0, nonce=0, brushPointer={}}
+    events=0, nextDraw=0, nextBind=0, nextRead=0, play=0, modelPlay=0, scenePlay=0, ticks=0, nonce=0, brushPointer={}}
 A.runtime=R
 local db,ready,weatherEvent,nextLoaded
 local targetAbsent=false
@@ -9,6 +9,11 @@ local function readTargetPresence()
     -- A private or unavailable answer leaves normal visibility checks in charge.
     local ok,exists=pcall(UnitExists,"target")
     targetAbsent=ok and not (issecretvalue and issecretvalue(exists)) and not exists
+end
+local function targetOwner()
+    if not UnitGUID or InCombatLockdown and InCombatLockdown() then return end
+    local ok,guid=pcall(UnitGUID,"target")
+    if ok and not (issecretvalue and issecretvalue(guid)) and type(guid)=="string" then return guid end
 end
 local function say(msg) DEFAULT_CHAT_FRAME:AddMessage("|cffdfb780Skycoat|r  "..msg) end
 local function newSeed()
@@ -19,7 +24,7 @@ end
 
 -- Queue each interval with its original inputs when its steps exceed the frame budget.
 local first,last,freeEntry
-function A.liveWorkPending() return first~=nil and R.effectRate~=0 and R.simulationRate~=0 end
+function A.liveWorkPending() return first~=nil and R.simulationRate~=0 end
 
 local function frameMilliseconds()
     if debugprofilestop then return debugprofilestop() end
@@ -48,7 +53,10 @@ local function integrate(input,dt,materialOnly)
     A.advance(R.real,input.minute,input.kind,input.level,1,dt,input.day,input.thermal or "unlocated",input.ambient,materialOnly)
 end
 local function drainPending(now)
-    if not A.liveWorkPending() then return end
+    -- Login callbacks share the restored frame. Show its saved state before
+    -- advancing the backlog on the first new frame, as on uninterrupted play.
+    if not A.liveWorkPending() or R.restoredAt==now then return end
+    R.restoredAt=nil
     beginBudget(now)
     while first and modelTimeLeft() do
         local entry=first
@@ -78,8 +86,25 @@ end
 local function liveClock(now)
     return R.clockBase+(now-R.clockAt)*R.effectRate
 end
+local function liveMotion(now)
+    local elapsed=math.max(0,now-(R.realMotionAt or now))
+    R.realMotionAt=now
+    if elapsed>0 and R.effectRate>0 then A.advanceMotion(R.real,elapsed*R.effectRate) end
+end
+function A.refreshMotion(now)
+    if R.mode=="live" then return liveMotion(now) end
+    local elapsed=math.max(0,now-(R.motionAt or now))
+    R.motionAt=now
+    if R.mode=="loop" then
+        if elapsed>0 and R.effectRate>0 then R.sim.frozenAir=nil end
+        R.sim.flow=A.loopPhase(A.effectClock(now))
+    elseif elapsed<=2 and elapsed>0 and R.effectRate>0 then
+        A.advanceMotion(R.sim,elapsed*R.effectRate)
+    end
+end
 function A.effectClock(now)
     if R.mode=="live" then return liveClock(now) end
+    if R.previewAsleep then return R.play end
     return R.play+math.max(0,now-R.playAt)*R.effectRate
 end
 
@@ -90,7 +115,12 @@ local function runLiveSteps(now,steps,dt,materialOnly)
         modelSteps=modelSteps+1
         steps=steps-1
     end
-    if steps>0 then queueLive(R.live,steps,dt,materialOnly) end
+    if steps>0 then
+        -- Flights that are visible now must sample the entire wall interval.
+        -- A later CPU slice or slider change only gets the material still due.
+        if not materialOnly then A.advanceMotion(R.real,steps*dt) end
+        queueLive(R.live,steps,dt,true)
+    end
 end
 
 -- Count hundredths of the ordinary live steps. Carry their actual duration
@@ -101,14 +131,17 @@ local function flushLiveRemainder(now)
     liveCredit,liveRemainder=0,0
 end
 local function advanceReal(now)
-    local elapsed=(now-(R.realAt or now))*R.effectRate
+    local previous=R.realAt or now
+    local elapsed=now-previous
     R.realAt=now
     if first then drainPending(now) end
     if not R.live.kind or elapsed<=0 then return end
-    if R.simulationRate==0 then return A.advanceAirMotion(R.real,elapsed) end
+    local coupled=R.simulationRate==1 and R.effectRate==1 and (R.realMotionAt or previous)==previous
+    if coupled then R.realMotionAt=now else liveMotion(now) end
+    if R.simulationRate==0 then return end
     local steps=R.targetIdle and 1 or math.min(80,math.ceil(elapsed/.4))
     local dt=elapsed/steps
-    if R.simulationRate==1 then return runLiveSteps(now,steps,dt) end
+    if R.simulationRate==1 then return runLiveSteps(now,steps,dt,not coupled or nil) end
     local duration=liveRemainder+elapsed*R.simulationRate
     if R.targetIdle then
         -- Only the state on the next wake-up will be visible.
@@ -126,7 +159,6 @@ local function advanceReal(now)
             liveRemainder=duration
         end
     end
-    A.advanceAirMotion(R.real,elapsed)
 end
 
 local function readClimate(now,canContinue)
@@ -195,11 +227,16 @@ local function restorePending(data)
             or (entry.thermal~=nil and not A.finite(entry.thermal))
             or (entry.ambient~=nil and type(entry.ambient)~="table") then return end
     end
-    for _,entry in ipairs(data.entries) do queueLive(entry,entry.steps,entry.dt,entry.materialOnly) end
+    for _,entry in ipairs(data.entries) do
+        -- Older saves could defer motion together with material. Consume their
+        -- outstanding effect time once before the first restored presentation.
+        if not entry.materialOnly then A.advanceMotion(R.real,entry.steps*entry.dt) end
+        queueLive(entry,entry.steps,entry.dt,true)
+    end
 end
 
 local function sceneAt(t)
-    if R.mode=="demo" then return A.demoScene(t) end
+    if R.mode=="demo" then return A.demoScene(t,R.sim.seed) end
     if R.mode=="schmelze" then return A.thawScene(t) end
     if R.mode=="schmiede" then return A.forgeScene(t) end
     if R.mode=="klimawechsel" then return A.ambientScene(t) end
@@ -220,33 +257,45 @@ local function simulation(now)
     -- Loading screens or a sleeping client can return minutes in a single frame.
     -- The analytic loop is seekable. Other demos resume at the suspended tick.
     if elapsed>2 and R.mode~="loop" then elapsed=0 end
-    elapsed=elapsed*R.effectRate
-    R.play=R.play+elapsed
+    local previousScene,previousModel=R.scenePlay,R.modelPlay
+    A.refreshMotion(now)
+    R.scenePlay=R.scenePlay+elapsed
+    R.play=R.play+elapsed*R.effectRate
     local rate=R.mode=="test" and R.manual.simulationRate or R.simulationRate
     R.modelPlay=R.modelPlay+elapsed*rate
     local finish=math.floor(R.modelPlay*20+.000001)
     if R.mode=="loop" then
         -- The loop can sample the material directly at the destination time.
         local sampled=R.sim.loopSampledAt
-        if not sampled or finish>R.ticks or rate==1 and R.modelPlay~=sampled then
-            A.sampleLoop(R.sim,R.modelPlay,R.modelPlay-(sampled or 0))
+        if not sampled or finish>R.ticks or (rate==1 or R.sim.loopRefill) and R.modelPlay~=sampled then
+            A.sampleLoop(R.sim,R.modelPlay,R.modelPlay-(sampled or 0),R.play)
             R.sim.loopSampledAt=R.modelPlay
+        elseif rate==0 then
+            R.sim.loopMotionSampledAt=R.play
         end
-        R.sim.flow=(R.play%5)/5
+        R.sim.flow=A.loopPhase(R.play)
         R.ticks=finish
         return R.sim
     end
     -- Sample scripted weather at a fixed 20 Hz in simulation time.
     local sceneSpeed=simulationSpeeds[R.mode] or 1
     local dt=sceneSpeed/20
-    local materialOnly=rate~=1 or R.modelPlay~=R.play
     for i=R.ticks+1,finish do
-        local minute,kind,level,gain,day,thermal,_,ambient=sceneAt((i-.5)/20)
-        A.advance(R.sim,minute,kind,level,gain,dt,day,thermal,ambient,materialOnly)
+        local sample=(i-.5)/20
+        if R.mode=="demo" then sample=previousScene+(sample-previousModel)/rate end
+        local minute,kind,level,gain,day,thermal,_,ambient=sceneAt(sample)
+        A.advance(R.sim,minute,kind,level,gain,dt,day,thermal,ambient,true)
     end
-    if materialOnly and elapsed>0 then A.advanceAirMotion(R.sim,elapsed*sceneSpeed) end
     R.ticks=finish
     return R.sim
+end
+
+local function suspendPreview(now)
+    if R.mode~="live" and not R.previewAsleep then
+        simulation(now)
+        R.previewAsleep=true
+    end
+    R.playAt,R.motionAt=now,now
 end
 
 local function hidden()
@@ -683,6 +732,7 @@ local function hideLayers(layers,locked)
     end
 end
 
+local renderPlan={}
 local function paint(now,force,touched,layoutNow,tick)
     if layoutNow==nil then layoutNow=force end
     local locked=R.combat or (InCombatLockdown and InCombatLockdown())
@@ -696,13 +746,16 @@ local function paint(now,force,touched,layoutNow,tick)
         clearBrush()
         hideLayers(R.surfaces,locked)
         hideLayers(R.edges,locked)
-        R.playAt=now
+        suspendPreview(now)
         R.paused=true
         return
     end
+    if R.previewAsleep then
+        R.playAt,R.motionAt,R.previewAsleep=now,now,nil
+    end
     if R.targetIdle then
         if R.realAt~=now or now>=R.nextRead then readLive(now) end
-        R.playAt=now
+        R.playAt,R.motionAt=now,now
         R.targetIdle=nil
     end
     local editing=EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive()
@@ -738,12 +791,19 @@ local function paint(now,force,touched,layoutNow,tick)
         return
     end
     R.paused=false
-    local s=simulation(now)
-    local minute,_,_,_,day=sceneAt(R.modelPlay)
+    local loop=R.mode=="loop"
+    local sample=force or loop or now+.000001>=(R.nextModelAt or 0)
+    local s
+    if sample then s=simulation(now)
+    else A.refreshMotion(now); s=R.mode=="live" and R.real or R.sim end
+    if R.effectRate==0 then A.freezeFlightAir(s) end
+    local minute,_,_,_,day=sceneAt(loop and R.play or R.mode=="demo" and R.scenePlay or R.modelPlay)
     local l=R.light
     local oldPower,oldX,oldY,oldR,oldG=l.power,l.x,l.y,l.r,l.g
-    local clock=R.mode=="live" and liveClock(now) or R.play
-    A.mixLight(l,minute,day,R.mode=="live" and (clock-(R.lightAt or clock)) or nil)
+    local clock=A.effectClock(now)
+    if loop or clock~=R.lightAt or not l.ready then
+        A.mixLight(l,minute,day,not loop and (clock-(R.lightAt or clock)) or nil)
+    end
     R.lightAt=clock
     local glowStep=math.floor((s.glow or 0)*1024+.5)
     local steaming=(s.steam or 0)>.0005
@@ -762,15 +822,28 @@ local function paint(now,force,touched,layoutNow,tick)
         or steaming or heatChanged or coating~=R.drawnCoating or drift~=R.drawnDrift
         or (s.sandImpact or 0)>.0005 or brushDraw
     if A.hasRegisteredEdgeEffects then A.beginEffectPublication(s) end
-    local moving=dynamic and (R.effectRate~=0 or R.lastPaintClock~=clock or brushDraw or touched)
-    local materialChanged=observeWeather(s,l)
-    if moving or materialChanged or force or (R.edges.minimap.active and R.edges.minimap.compassDirty)
-        or l.power~=oldPower or l.x~=oldX or l.y~=oldY or l.r~=oldR or l.g~=oldG then
+    local lightChanging=l.power~=oldPower or l.x~=oldX or l.y~=oldY or l.r~=oldR or l.g~=oldG
+    local changed=sample and observeWeather(s,l)
+    local compass=R.edges.minimap.active and R.edges.minimap.compassDirty
+    local seam=loop and math.floor((clock+.000001)/5)~=renderPlan.cycle
+    if loop then renderPlan.cycle=math.floor((clock+.000001)/5) end
+    local invalid=force or touched or compass or seam or R.hadDynamic and not dynamic
+    R.hadDynamic=dynamic
+    local due=A.planWeatherRender(renderPlan,s,R.edges,db,now,clock,R.simulationRate,R.effectRate,
+        sample,invalid,brushDraw,lightChanging,loop)
+    local lighting=lightChanging or renderPlan.lightPending or renderPlan.light
+    local animated=dynamic or renderPlan.shimmerActive or lighting
+    renderPlan.reflectionsOnly=s.kind=="clear" and not (invalid or dynamic or changed or lighting)
+        and coating==0 and drift==0 and glowStep==0 and not s.brush
+    if invalid or due and (animated or changed) and (not renderPlan.reflectionsOnly or renderPlan.shimmer) then
         for _,surface in pairs(R.surfaces) do
-            if surface.active then surface:draw(s,l,db,clock,R.mode=="loop",true) end
+            if surface.active then surface:draw(s,l,db,clock,loop,true,renderPlan) end
         end
         for _,edge in pairs(R.edges) do
-            if edge.active then edge:draw(s,l,db,clock,R.mode=="loop",true) end
+            if edge.active then edge:draw(s,l,db,clock,loop,true,renderPlan) end
+        end
+        if R.mode=="demo" and not locked and A.journeyStroke(s,R.scenePlay,R.edges,db.reduced,clock) then
+            R.brushPending=true
         end
         R.drawnGlow,R.drawnSteam=glowStep,steaming
         R.drawnCoating,R.drawnDrift=coating,drift
@@ -781,11 +854,18 @@ local function paint(now,force,touched,layoutNow,tick)
     end
     if A.hasRegisteredEdgeEffects then A.endEffectPublication() end
     R.lastPaintClock=clock
-    local interval=.24
-    if moving then
-        interval=db.reduced and .16 or (R.mode=="live" and .10 or .049)
+    if sample then
+        local interval=dynamic and (db.reduced and .16 or R.mode=="live" and .10 or .05) or .24
+        R.nextModelAt=now+interval
     end
-    R.nextDraw=now+interval
+    if renderPlan.reflectionsOnly and renderPlan.shimmerActive then
+        R.nextDraw=math.min(renderPlan.softAt,R.nextModelAt)
+    else
+        R.nextDraw=animated and math.min(renderPlan.nextDue,R.nextModelAt) or R.nextModelAt
+    end
+    if loop and R.effectRate>0 then
+        R.nextDraw=math.min(R.nextDraw,now+(5*(renderPlan.cycle+1)-clock)/R.effectRate)
+    end
 end
 
 local refresh,requestOptions,openRequestedOptions,update
@@ -810,7 +890,7 @@ local function runEffectsDue(now)
 end
 local function sleepUntilDraw(now)
     if (R.mode~="live" and R.effectRate~=0) or R.layoutPending or R.layoutBatch or R.climatePending or pendingLayout() or A.liveWorkPending()
-        or not (C_Timer and C_Timer.NewTimer) or R.nextDraw-now<.055 then return end
+        or not (C_Timer and C_Timer.NewTimer) or R.nextDraw-now<.024 then return end
     local map=R.edges.minimap
     local surface=R.surfaces.minimap
     if map.active and map.geom.rotating or surface.active and surface.rotating then return end
@@ -819,10 +899,11 @@ local function sleepUntilDraw(now)
         s.condensation+s.drift+(s.runoffActive or 0)>.0005 then return end
     local due=A.nextEdgeEffectDue and A.nextEdgeEffectDue()
     local delay=math.min(R.nextDraw,R.nextRead,due or math.huge)-now
-    if delay<.055 then return end
-    -- Reinstall OnUpdate ahead of a short animation deadline. A timer firing
-    -- just after the target frame would change the trajectory of live weather.
-    if delay<.12 then delay=delay-.025 end
+    if not R.combat then delay=math.min(delay,(R.nextLayoutCheck or now)-now,R.nextBind-now) end
+    if delay<.024 then return end
+    -- One timer covers all effects. Leave a small lead for the first native
+    -- OnUpdate after wake-up, including the next flight deadline.
+    if delay<.12 then delay=delay-.006 end
     if sleepTimer then sleepTimer:Cancel() end
     sleepDeadline=now+delay
     sleepTimer=C_Timer.NewTimer(delay,driverTimer)
@@ -852,9 +933,10 @@ local function onUpdate()
         if not R.layoutBatch then return end
     end
     if R.climatePending and timeLeft() then readClimate(now,timeLeft) end
-    local changed,worked
+    local changed,worked,polled
     if not locked and not R.layoutPending and (R.layoutBatch or pendingLayout() or now>=R.nextBind
         or now>=(R.nextLayoutCheck or 0)) and timeLeft() then
+        polled=true
         if not R.layoutBatch and now>=R.nextBind then queueFallback(now) end
         if not R.layoutBatch and now>=(R.nextLayoutCheck or 0) and timeLeft() then probeAnchors(now) end
         if R.layoutBatch or pendingLayout() then
@@ -869,10 +951,10 @@ local function onUpdate()
         -- A native rotating compass can move between ordinary material ticks.
         R.surfaces.minimap:guardCompass()
         runEffectsDue(now)
-        if worked then sleepUntilDraw(now) end
+        if worked or polled then sleepUntilDraw(now) end
         return
     end
-    if now>=R.nextRead then readLive(now,timeLeft) end
+    if now+.000001>=R.nextRead and now+.000001>=(R.nextModelAt or 0) then readLive(now,timeLeft) end
     paint(now,changed,touched,false,R.visibilityTick)
     runEffectsDue(now)
     if not hidden() then sleepUntilDraw(now) end
@@ -904,7 +986,7 @@ end
 
 local function benchmarkContext()
     local state=R.mode=="live" and R.real or R.sim
-    local _,kind,level=sceneAt(R.modelPlay)
+    local _,kind,level=sceneAt(R.mode=="demo" and R.scenePlay or R.modelPlay)
     return ("%s/%s/%s · seed %s · effect %s · motion %s · brush %s · snowfall lua · Skycoat %s")
         :format(R.mode,kind or "unknown",level or "-",state.seed or "-",db.effekt,
             db.reduced and "reduced" or "normal",db.wischen and "on" or "off",
@@ -981,7 +1063,7 @@ end
 
 local function activate(mode)
     clearBrush()
-    R.mode=mode; R.play,R.modelPlay=0,0; R.playAt=GetTime(); R.ticks=0; R.light={}; R.lightAt=nil
+    R.mode=mode; R.play,R.modelPlay,R.scenePlay=0,0,0; R.playAt=GetTime(); R.motionAt=R.playAt; R.ticks=0; R.light={}; R.lightAt=nil
     if mode=="live" then readLive(R.playAt)
     else
         local seed=db.seedRandom and newSeed() or db.seed
@@ -1016,7 +1098,16 @@ local function initialize()
     if type(db.calibration)~="table" then db.calibration={} end
     db.snowfallBackend=nil -- Retire the renderer preference from earlier saved settings.
     R.real=A.restoreState(SkycoatSurface.world,newSeed())
+    R.realMotionAt=R.clockAt
+    R.targetOwner=SkycoatSurface.targetOwner
     if R.real.kind then restorePending(SkycoatSurface.pending) end
+    if UnitGUID then
+        local owner=targetOwner()
+        if not owner or owner~=R.targetOwner then A.retireTargetRunoff(R.real) end
+        R.targetOwner=owner
+    end
+    if R.effectRate==0 then A.freezeFlightAir(R.real) end
+    if first then R.restoredAt=R.clockAt end
     for _,key in ipairs(A.moduleKeys) do
         if type(db[key])~="boolean" then db[key]=true end
     end
@@ -1072,12 +1163,22 @@ driver:SetScript("OnEvent",function(_,event,arg)
     if event=="PLAYER_TARGET_CHANGED" or event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_LOGIN" then
         readTargetPresence()
     end
+    if event=="PLAYER_TARGET_CHANGED" or event=="PLAYER_ENTERING_WORLD" then
+        local owner=targetOwner()
+        if event=="PLAYER_TARGET_CHANGED" or not owner or R.targetOwner~=owner then
+            A.retireTargetRunoff(R.real)
+            A.retireTargetRunoff(R.sim)
+        end
+        R.targetOwner=owner
+    end
     if event=="PLAYER_LOGOUT" then
         advanceReal(now)
         flushLiveRemainder(now)
         SkycoatSurface.world=A.saveState(R.real)
         SkycoatSurface.pending=savePending()
+        SkycoatSurface.targetOwner=R.targetOwner
     elseif event=="PLAYER_LEAVING_WORLD" then
+        suspendPreview(now)
         R.leavingWorld=true
         resetLayout(now)
         if sleepTimer then sleepTimer:Cancel(); sleepTimer=nil end
@@ -1208,7 +1309,11 @@ local function manual(m,k,n,thermal,copyWeather,place,base,humidity)
         else R.sim=A.newState(db.seedRandom and newSeed() or db.seed) end
     end
     R.sim.film=nil
-    if R.mode~="test" then clearBrush(); R.ticks=0; R.play,R.modelPlay=0,0; R.playAt=now end
+    if R.mode~="test" then
+        clearBrush()
+        R.ticks,R.play,R.modelPlay,R.scenePlay=0,0,0,0
+        R.playAt,R.motionAt,R.light,R.lightAt=now,now,{},nil
+    end
     R.mode="test"
     t.minute,t.kind,t.level,t.thermal,t.place=m,k,n,thermal,place
     t.zoneAmbient,t.humidityOverride=base,humidity
@@ -1225,7 +1330,7 @@ local function currentSelection()
         local t=R.manual
         return t.minute,t.kind,t.level,1,t.day,t.thermal,t.place,t.zoneAmbient,t.humidityOverride
     end
-    return sceneAt(R.modelPlay)
+    return sceneAt(R.mode=="demo" and R.scenePlay or R.modelPlay)
 end
 local function nameKey(text)
     -- Lua 5.1 lowercases bytes using the host locale. Keep UTF-8 bytes intact.
@@ -1260,9 +1365,13 @@ local function measurements()
 end
 local function status()
     readLive(GetTime())
-    local m,k,n,_,_,thermal,place,ambient=sceneAt(R.modelPlay)
+    local m,k,n,_,_,thermal,place,ambient=sceneAt(R.mode=="demo" and R.scenePlay or R.modelPlay)
     say(modes[R.mode].." · "..timeText(m).." · "..label(k,n).." · Effect "..A.effectProfileNames[db.effekt]
         ..(R.mode~="live" and (" · Seed "..R.sim.seed.." · Air "..airText(thermal,place)..ambientText(ambient)..metalText(R.sim.surfaceC)) or ""))
+    if R.mode=="demo" then
+        local chapter=A.demoChapter(R.scenePlay,R.sim.seed)
+        say(("Weather journey · %s · %d / %d s"):format(chapter,R.scenePlay%A.period.demo,A.period.demo))
+    end
     say("Client · "..signal().." · WEATHER_CHANGED "..(weatherEvent and (R.events.." received") or "unavailable"))
     describeClimate()
     local parts={}
@@ -1296,7 +1405,7 @@ local function help()
     say("/skycoat temperature <cold|mild|auto> · humidity <0–100|auto>")
     say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
     say("/skycoat on · off · icon <on|off> · brush <on|off> · motion <reduced|normal> · lightning <on|off>")
-    say("/skycoat simulation <0-200> · Weather development. /skycoat speed <0-300> · Overall playback.")
+    say("/skycoat simulation <0-200> · Material development. /skycoat speed <0-300> · Effect motion.")
     say("/skycoat module <minimap|tracker|player|target|actionbar|xp|next|nextbar> <on|off>")
     if benchmark then say("/skybench · Open benchmark controls and results.") end
     say("/skycoat seed <number|fixed|random> · measure [light|moderate|heavy] · Capture a live weather reference.")
@@ -1341,18 +1450,19 @@ local function command(input)
             say(("Usage: /skycoat %s <0-%d>"):format(cmd,limit))
             return
         end
-        if cmd=="simulation" and percent==db.simulationSpeed then return end
+        if percent==(cmd=="simulation" and db.simulationSpeed or db.effectSpeed) then return end
         local now=GetTime()
         advanceReal(now)
-        if cmd=="simulation" or percent~=db.effectSpeed then flushLiveRemainder(now) end
+        if cmd=="simulation" then flushLiveRemainder(now) end
         if R.mode~="live" and not R.paused then simulation(now) end
-        R.playAt=now
+        R.playAt,R.motionAt=now,now
         if cmd=="simulation" then
             R.simulationRate,db.simulationSpeed=percent/100,percent
             SkycoatDB.simulationSpeed=percent
         else
             R.clockBase,R.clockAt=liveClock(now),now
             R.effectRate,db.effectSpeed=percent/100,percent
+            if percent==0 then A.freezeFlightAir(R.real); A.freezeFlightAir(R.sim) end
             SkycoatDB.effectSpeed=percent
         end
         refresh()
@@ -1450,14 +1560,15 @@ function Skycoat_RegisterBenchmark(controller)
     benchmark=controller
     return A,wrapDriver,benchmarkContext,say,function(overrides,scene)
         local previousDB,previousMode,previousManual=db,R.mode,R.manual
-        local previousSim,previousPlay,previousModelPlay,previousTicks=R.sim,R.play,R.modelPlay,R.ticks
+        local previousSim,previousPlay,previousModelPlay,previousTicks,previousScene=R.sim,R.play,R.modelPlay,R.ticks,R.scenePlay
         db=setmetatable(overrides,{__index=previousDB})
         R.manual=scene
         activate("test")
         local function restoreScene()
             db,R.manual,R.mode=previousDB,previousManual,previousMode
-            R.sim,R.play,R.modelPlay,R.ticks=previousSim,previousPlay,previousModelPlay,previousTicks
+            R.sim,R.play,R.modelPlay,R.ticks,R.scenePlay=previousSim,previousPlay,previousModelPlay,previousTicks,previousScene
             R.light,R.lightAt,R.playAt={},nil,GetTime()
+            R.motionAt=R.playAt
             clearBrush()
             refresh(true)
         end

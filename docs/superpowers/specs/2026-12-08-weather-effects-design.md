@@ -18,6 +18,8 @@ Physikalische Landungen werden genau einmal verrechnet. Bei eingefrorener Materi
 
 ## Aktualisierungsklassen
 
+Die folgende Tabelle dokumentiert die ursprüngliche Auslegung für 0.18.1. Ab 0.18.2 gelten für Aufbau und Abbau 2 ms bei 100 % Simulation, für sanfte Bewegung 200 ms und für schnelle Bewegung 15 Aktualisierungen pro Sekunde. [Aktuelle Fristen](../../effect-architecture.md)
+
 | Klasse | Normale Frist | Familien und Zustandswechsel |
 | --- | --- | --- |
 | Ruhend | Ereignisgesteuert | Fertige Eiszapfen, ruhender Reif, gefrorene Pfützen und Tropfen, gesetzte Schnee-/Staubflächen, trockene Sandrücken und Wischspuren, konstantes Licht. Wecken durch Material-, Licht-, Geometrie- und Sichtbarkeitsänderung. |
@@ -44,3 +46,15 @@ Eine gemeinsame Liste benennt die tatsächlich gezeichneten Familien. Der Demote
 Zeitmatrizen testen 0, 50, 100 und 200 % Simulation bei identischer Animation sowie 0, 100 und 300 % Bewegung bei identischer Materialzeit. Die Prüfungen umfassen Reglerwechsel während eines Falls, Timer-Schlaf, Zielverlust, Speicherstand, reduzierte Bewegung und die genaue Naht des separaten Loops. Für ruhende Zapfen müssen nach dem Aufbau weitere Zeichenaufrufe und Widget-Schreibzugriffe ohne Änderung ausbleiben. Die Zufallsauswahl darf im stabilen Zeichenpfad keine neuen Tabellen oder Texturen erzeugen.
 
 Vorhermessung mit Lua 5.1 und dem ZIP von `9702068`, 15 Sekunden je Szene, drei Wiederholungen und 120 simulierte Bilder/s. Die mittlere Zeit pro Bild lag bei klarem Wetter bei 0,0134 ms, bei starkem Schnee bei 0,1192 ms und mit Wischen bei 0,2750 ms. Für die Abnahme beide ZIPs alternierend auf demselben Rechner messen, inklusive P95, Spitzen und Lua-Speicherzunahme. Die verbleibende Ingame-Prüfung übernimmt der Nutzer.
+
+## Abnahmestand des lokalen Testbuilds 0.18.1
+
+| Aufgabe | Geprüftes Verhalten |
+| --- | --- |
+| Zeitachsen | Alle zwölf Kombinationen aus den vier Simulationsraten und drei Effektraten sind getestet. Bereits sichtbare Partikel behalten bei pausierter Bewegung ihre Position, auch wenn der Wind weiter zunimmt. Separate Prüfungen decken den Loop, einen Reglerwechsel im Flug, Speichern und Laden sowie die Zuordnung einer Landung nach einem Zielwechsel ab. [Zeitmatrix](../../../tests/independent_clocks.lua) · [Vorschau und sichtbare Positionen](../../../tests/preview_clocks.lua) |
+| Neue und bestehende Effektmodule | Registrierte Module können zwischen allen vier Klassen wechseln. Ein ruhender Zapfen und ein gefrorener Tropfen bleiben während benachbarter Flüge stehen, ohne ihren Körper erneut einzureichen. Dampf und Reflexionen haben eigene Zeichenfristen. [Modulregistrierung](../../../tests/module_cadence.lua) · [Zapfen und Flüge](../../../tests/render_cadence.lua) · [Gefrorene Tropfen](../../../tests/frozen_packet_cadence.lua) · [Dampf](../../../tests/vapor_cadence.lua) |
+| Wetterreise | Eine Reise dauert 129 Sekunden. Der Test beobachtet die sichtbaren Familien auf dem Standard-HUD, darunter den Lua-Schneefall, Schmelztropfen und Wischpartikel. Er verfolgt denselben Zapfen vom Aufbau bis zum Fall. Beide Seeds zeigen alle Familien. Eine Wiederholung bei anderer Bildrate prüft das gewählte Motiv. [Wetterreise](../../../tests/weather_journey.lua) |
+| Paletten | Alle neun Paletten enthalten je 100 unterschiedliche sichtbare Bilder. Der Auswahltest erreicht alle 900 Texturpfade und prüft die Trefferflächen bei Zuschnitt und Spiegelung. Eine stabile Auswahl verursachte im Wiederholungstest 0 neue Texturzuweisungen. [Auswahltest](../../../tests/weather_palettes.lua) · [Bildprüfung](../../../dev/make_weather_palettes.py) |
+| Leistung und Auslieferung | Der Vergleich enthält die gepackten Stände von `9702068`, `affd39c`, 0.18.0 und 0.18.1. Die Werte für mittlere Zeit, P95, Spitzen und Allokationen stehen im [Messbericht](../../performance-0.18.1.md). |
+
+Die technische Prüfung erfolgt im Lua-5.1-Testclient. Die Sichtprüfung in WoW Forever und die CPU-Anzeige auf dem Spielrechner gehören zum anschließenden Spieltest.

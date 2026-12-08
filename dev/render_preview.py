@@ -142,6 +142,9 @@ class Native:
 
 @lru_cache(maxsize=2400)
 def patch(asset,w,h,angle,expand,flip,uv=()):
+    if asset not in TEX:
+        with Image.open(MEDIA/(asset+".tga")) as image:
+            TEX[asset]=image.convert("RGBA")
     source=TEX[asset]
     box=None
     if uv:

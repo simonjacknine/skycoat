@@ -205,30 +205,34 @@ local function loopExposure(first,last)
     local span=last-first
     return math.max(0,min(.62*span,.62*(span*.5+periodicRain(last)-periodicRain(first))))
 end
-local function parcelExposure(entry,first,last,rain)
+local function parcelExposure(entry,first,last,rain,motionFirst,motionLast)
     -- A struck traveller finishes its current pass. New water collects at
     -- the inlet and joins a later bead when its route phase next wraps to zero.
     local p=entry.source.p
-    local launch=(floor(last/A.period.loop+p)-p)*A.period.loop
-    if launch<=first then
+    local launch=(floor(motionLast/A.period.loop+p)-p)*A.period.loop
+    if motionLast<=motionFirst or launch<=motionFirst then
         entry.collected=(entry.collected or 0)+rain
         return 0
     end
-    local after=loopExposure(launch,last)
+    -- Route position uses effect time. Rain is integrated in material time.
+    -- Both rates are constant across this sample, including after a slider change.
+    local materialLaunch=first+(last-first)*(launch-motionFirst)/(motionLast-motionFirst)
+    local after=loopExposure(materialLaunch,last)
     local available=(entry.collected or 0)+math.max(0,rain-after)
     entry.collected=after
     return available
 end
 local catchRate={feed=.15,pool=.075,water=.12}
-function A.refillBrushLoop(s,t,dt)
+function A.refillBrushLoop(s,t,dt,motionFirst,motionLast)
     if not A.finite(dt) or dt<=0 then return end
     local first=t-dt
+    motionFirst,motionLast=motionFirst or first,motionLast or t
     local rain=loopExposure(first,t)
     local pending=s.loopRefill
     for i=#pending,1,-1 do
         local entry=pending[i]
         local source,field=entry.source,entry.field
-        local added=entry.packets and parcelExposure(entry,first,t,rain) or rain
+        local added=entry.packets and parcelExposure(entry,first,t,rain,motionFirst,motionLast) or rain
         if added>0 then
             if field=="wet" then source.wet=A.approach(source.wet,entry.full,.28,added)
             else source[field]=min(entry.full,source[field]+catchRate[field]*added) end

@@ -39,6 +39,12 @@ local attached=assert(shown("icicle",2))
 assert(attached.h>small*1.7 and attached.w==w)
 local h,y=attached.h,attached.y
 assert(shown("rimSnow",1) and shown("rimSnow",2),"side and lower ledge must both carry snow")
+for i=1,2 do
+    local base=shown("rimSnow",i)
+    assert(base.paletteGroup.name=="OverBank" and base.paletteSeed==s.sites.snow[i].shape)
+    local face=shown("rimSnowFront",i)
+    if face then assert(face.paletteGroup.name=="SnowLip" and face.paletteIndex==base.paletteIndex and face.paletteMask) end
+end
 local sideY=shown("rimSnow",1).y
 s.sites.snow[1].shedRemaining=1
 draw()

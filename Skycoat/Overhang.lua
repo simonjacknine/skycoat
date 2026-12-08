@@ -194,6 +194,10 @@ local function getSprite(self,family,index,layer,add,owner)
     if owner==self.contactFrame then t:AddMaskTexture(self.contactMask) end
     t:SetBlendMode(add and "ADD" or "BLEND"); t:Hide()
     r={t=t,owner=owner,uvLeft=0,uvRight=1,uvDown=false}; group[index]=r
+    r.heatShimmer=family=="heatRim" or family=="heatContact" or nil
+    if r.heatShimmer or family=="stars" or family=="snowlight" or family=="waterlight" or family=="driftGlint" then
+        r.shineOffset=(self.salt+37*index)%128
+    end
     return r
 end
 local function slots(g,face,spacing,limit)
@@ -304,8 +308,8 @@ function Overhang:guardCompass()
     for _,route in ipairs(self.routes) do
         local base,crest=route.sandBase,route.sandCrestPose
         if base then
-            base.occluded=base.pass~=self.pass or not compassClear(self,base.x,base.y,base.w,base.h)
-            base.crestOccluded=not crest or crest.pass~=self.pass or not compassClear(self,crest.x,crest.y,crest.w,crest.h)
+            base.occluded=base.pass~=self.terrainPass or not compassClear(self,base.x,base.y,base.w,base.h)
+            base.crestOccluded=not crest or crest.pass~=self.terrainPass or not compassClear(self,crest.x,crest.y,crest.w,crest.h)
         end
     end
     for _,group in pairs(self.pool) do
@@ -331,6 +335,28 @@ local function clearQuad(self,x,y,nx,ny,w,height,maskedRim)
 end
 Overhang.clearQuad=clearQuad
 
+-- A square that cleared every mask, section and obstacle also clears any
+-- subsequent quad wholly contained in it. Near an obstruction use the exact
+-- check and retry the larger window only after the station has moved.
+local function flightClear(self,r,x,y,nx,ny,w,h)
+    if not r or self.bearing then return clearQuad(self,x,y,nx,ny,w,h) end
+    local ax,ay=abs(nx),abs(ny)
+    local hw,hh=(ay*w+ax*h)*.5,(ax*w+ay*h)*.5
+    local version=self.geometryVersion
+    if r.clearVersion==version and r.clearBlocks==self.geom.blocks and r.clearCount==#self.geom.blocks then
+        if abs(x-r.clearX)+hw<=r.clearHW and abs(y-r.clearY)+hh<=r.clearHH then return true end
+        if abs(x-r.clearX)<2 and abs(y-r.clearY)<2 then return clearQuad(self,x,y,nx,ny,w,h) end
+    end
+    r.clearX,r.clearY=x,y
+    r.clearVersion,r.clearBlocks,r.clearCount=version,self.geom.blocks,#self.geom.blocks
+    if clearQuad(self,x,y,0,1,2*hw+8,2*hh+6) then
+        r.clearHW,r.clearHH=hw+4,hh+3
+        return true
+    end
+    r.clearHW,r.clearHH=-1,-1
+    return clearQuad(self,x,y,nx,ny,w,h)
+end
+
 -- Bound the displacement of every corner against the last submitted quad.
 -- The current pose still has to pass clipping, even when its size hardly changed.
 local function keepFrostPose(self,r,seed,x,y,nx,ny,w,h)
@@ -347,6 +373,12 @@ end
 
 local function shade(self,family,r,alpha,red,green,blue)
     local t=r.t
+    if r.shineOffset then
+        r.shineBase=alpha
+        local step=self.shineStep
+        if r.heatShimmer then step=self.heatStep end
+        alpha=max(15/2048,A.shineAlpha(alpha,step,r.shineOffset,2048,r.heatShimmer))
+    end
     if r.red~=red or r.green~=green or r.blue~=blue then
         t:SetVertexColor(red,green,blue); r.red,r.green,r.blue=red,green,blue
     end
@@ -361,9 +393,20 @@ local function shade(self,family,r,alpha,red,green,blue)
     r.pass=self.pass
 end
 
-local function loadAsset(r,asset)
-    r.t:SetTexture(media..asset..".tga")
+local function loadAsset(self,family,i,r,asset,seed,flight)
+    local g=A.edgePalette(family,asset)
+    local path
+    if g then
+        path=A.weatherTexture(r,g,seed,(self.salt or 0)+i,flight)
+    else
+        if r.asset==asset and not r.paletteGroup then return end
+        r.paletteGroup,r.palettePath,r.paletteMask=nil,nil,nil
+        path=media..asset..".tga"
+    end
     r.asset=asset
+    if path==r.appliedTexture then return end
+    r.t:SetTexture(path)
+    r.appliedTexture=path
     if A.countBenchmark then A.countBenchmark("Effect texture assignments") end
 end
 
@@ -380,13 +423,17 @@ end
 
 local function quad(self,family,i,layer,asset,x,y,nx,ny,w,height,alpha,red,green,blue,add,flip,owner,flight,seed,u0,u1,instance,seat)
     if not (alpha>=firstVisibleOpacity) or w<.25 or height<.15 then return end
+    local group=self.pool[family]
+    local r=group and group[i]
     if seat==true then
         x,y=seatQuad(self,x,y,nx,ny,w,height)
         if not x then return end
+    elseif family=="flakes" then
+        if not flightClear(self,r,x,y,nx,ny,w,height) then return end
     elseif not clearQuad(self,x,y,nx,ny,w,height,seat=="masked") then return end
     if instance and not A.admitEffectRegion(instance,i,layer,add) then return end
-    local group=self.pool[family]
-    local r=group and group[i] or getSprite(self,family,i,layer,add,owner or self.frame)
+    r=r or getSprite(self,family,i,layer,add,owner or self.frame)
+    r.terrainOwner=self.drawingTerrain
     if flight then
         r.flight,r.flightSeed=flight,seed
         if self.swats and self:isSwatted(family,i,flight,seed) then return end
@@ -397,7 +444,10 @@ local function quad(self,family,i,layer,asset,x,y,nx,ny,w,height,alpha,red,green
         end
         r.frostVersion,r.frostSeed=self.geometryVersion,seed
     else setQuad(r,x,y,nx,ny,w,height) end
-    if r.asset~=asset then loadAsset(r,asset) end
+    if r.asset~=asset or r.paletteGroup and
+        (r.paletteSeed~=(seed or self.paletteSeed or 0) or r.paletteCycle~=(self.paletteLoop and 0 or flight)) then
+        loadAsset(self,family,i,r,asset,seed or self.paletteSeed or 0,self.paletteLoop and 0 or flight)
+    end
     setUV(r,flip,u0,u1)
     shade(self,family,r,alpha>=1 and 1 or floor(alpha*2048+.5)/2048,red,green,blue)
     return r
@@ -560,7 +610,7 @@ function Overhang:vapor(family,i,seed,x,y,nx,ny,width,depth,room,side,rate,fx)
     y=y+ny*rootN-nx*rootT
     local alpha=fx*rate^.70*(phase and (.36+.055*billow) or .35)
     return quad(self,family,i,3,"HeatVapor"..variant,x+dx*h*.5,y+dy*h*.5,dx,dy,w,h,alpha,
-        .97,.97,1,false,q<.5)
+        .97,.97,1,false,q<.5,nil,nil,seed)
 end
 
 local function sectorRoom(g,x,y)
@@ -639,8 +689,10 @@ local function sandstorm(self,s,fx,reduced)
     -- Reduced motion keeps a cluster at the impact point. Its density follows
     -- the sustained sand load while individual gusts pass.
     if reduced and (s.blow or 0)>.015 then amount=s.blow end
-    local wind=s.windX
-    if abs(wind)<.015 then wind=s.windBearing or 1 end
+    local air=s.frozenAir or s
+    local strength=reduced and (air.blow or 0)>.015 and air.blow or air.sandImpact
+    local wind=air.windX
+    if abs(wind)<.015 then wind=air.windBearing or 1 end
     wind=wind<0 and -1 or 1
     local route
     for _,r in ipairs(self.routes) do
@@ -660,25 +712,47 @@ local function sandstorm(self,s,fx,reduced)
                 visible=x and (abs(nx)<.12 or nx*wind<0)
                 if visible then room=sectorRoom(self.geom,x,y) end
             end
-            if visible then sandStrike(self,s,i,x,y,nx,ny,room,wind,amount,density,fx,reduced) end
+            if visible then sandStrike(self,s,i,x,y,nx,ny,room,wind,strength,density,fx,reduced) end
         end
     end
 end
 
 local function siteVapor(self,family,i,site,face,count,width,depth,fx,slide)
+    local sources=self.siteVaporSources
+    local rows=sources and sources[family]
+    local anchor=rows and rows[i]
+    if anchor then anchor.epoch=nil end
     if not site.steam or i>count then return end
     local seed=site.steamShape or site.shape
     local u=placement(self,seed,i,count,family)
     local x,y,nx,ny,w,clearance=A.edgePoint(self.geom,face,u,width,slide)
     if not x or clearance and depth>clearance then return end
     local room=sectorRoom(self.geom,x,y)
+    if not sources then sources={}; self.siteVaporSources=sources end
+    if not rows then rows={}; sources[family]=rows end
+    if not anchor then anchor={}; rows[i]=anchor end
+    anchor.epoch,anchor.site,anchor.seed=self.vaporEpoch,site,seed
+    anchor.x,anchor.y,anchor.nx,anchor.ny=x,y,nx,ny
+    anchor.width,anchor.depth,anchor.room,anchor.fx=w,depth,room,fx*.88
     self:vapor(family,i,seed,x,y,nx,ny,w,depth,room,nil,site.steam,fx*.88)
 end
+local function animateSiteVapor(self)
+    if not self.siteVaporSources then return end
+    for family,rows in pairs(self.siteVaporSources) do
+        for i,a in pairs(rows) do
+            if a.epoch==self.vaporEpoch and a.site.steam then
+                self:vapor(family,i,a.seed,a.x,a.y,a.nx,a.ny,a.width,a.depth,a.room,nil,a.site.steam,a.fx)
+            end
+        end
+    end
+end
 
-local function sprite(self,family,i,layer,asset,face,u,width,height,lift,alpha,red,green,blue,add,flight,seed,slide)
+local function sprite(self,family,i,layer,asset,face,u,width,height,lift,alpha,red,green,blue,add,flight,seed,slide,station)
     if not (alpha>=firstVisibleOpacity) then return end
     local seam=not self.sectionBounds and A.edgeSeam or nil
-    local x,y,nx,ny,w=A.edgePoint(self.geom,face,u,width,slide,seam)
+    local x,y,nx,ny,w
+    if station then x,y,nx,ny,w=A.flightPoint(self.geom,face,u,width,station,seam)
+    else x,y,nx,ny,w=A.edgePoint(self.geom,face,u,width,slide,seam) end
     if not x then return end
     local distance=min(max(0,lift),A.maxOverhang-height)+height*.5
     if self.geom.uiShape=="round" then
@@ -739,7 +813,9 @@ local function drawCrust(self,i,variant,base,opacity,red,green)
     local r=getSprite(self,"bridges",i,-1,false,self.frame)
     setQuad(r,base.x,base.y,base.nx,base.ny,base.w,base.h)
     local asset="OverBridge"..variant
-    if r.asset~=asset then loadAsset(r,asset) end
+    if r.asset~=asset or r.paletteSeed~=base.paletteSeed then
+        loadAsset(self,"bridges",i,r,asset,base.paletteSeed,self.paletteLoop and 0 or nil)
+    end
     setUV(r)
     shade(self,"bridges",r,opacity>=1 and 1 or floor(opacity*2048+.5)/2048,red,green,.97)
 end
@@ -757,7 +833,7 @@ function Overhang:frontDeposit(family,i,patch,asset,depth,width,opacity)
         local offset=(outside-depth)*.5
         local x,y=rootX+nx*offset,rootY+ny*offset
         local face=quad(self,family,i,1,asset,x,y,nx,ny,width,h,opacity,
-            patch.red,patch.green,patch.blue,false,patch.flip,self.coatingFrame,nil,nil,nil,nil,nil,"masked")
+            patch.red,patch.green,patch.blue,false,patch.flip,self.coatingFrame,nil,patch.paletteSeed,nil,nil,nil,"masked")
         if face then
             face.brushShape,face.brushZone=patch.brushShape,patch.brushZone
             return face
@@ -812,20 +888,45 @@ local function drawSnowSite(self,s,l,fx,reduced,i,snow,snowFace,snowCount,top)
         local r=.78+.20*l.sun+.15*l.dusk
         local gr=.84+.14*l.sun+.025*l.moon
         local cover=fx*min(1,12*m)*min(1,.19+.83*m^.50+.25*pack)
-        local patch=sprite(self,"bank",i,-2,"OverBank"..v,snowFace,u,w,h,0,cover,r,gr,.97,nil,nil,nil,slide)
+        local patch=sprite(self,"bank",i,-2,"OverBank"..v,snowFace,u,w,h,0,cover,r,gr,.97,nil,nil,site.shape,slide)
         if patch then
-            patch.brushShape=site.shape
+            patch.brushShape,patch.sliding=site.shape,site.shedRemaining~=nil
             self:frontDeposit("snowFront",i,patch,"SnowLip"..v,
                 1.8+(3.8+3*q)*m*(1+pack),patch.w*.95,cover)
             drawCrust(self,i,v,patch,fx*A.smooth((m-.18)/.56)*(1-.96*s.melt),r,gr)
         end
         local shine=fx*m*l.sun*(.18+.18*s.melt)
-        sprite(self,"snowlight",i,2,"OverGlint",snowFace,u,7+7*q,2.2+h*.25,h*.43,shine,1,.92,.72,nil,nil,nil,slide)
+        sprite(self,"snowlight",i,2,"OverGlint",snowFace,u,7+7*q,2.2+h*.25,h*.43,shine,1,.92,.72,nil,nil,site.shape,slide)
     end
     siteVapor(self,"snowSteam",i,site,snowFace,snowCount,width,depth,fx,slide)
 end
 
 local snowLayers={"bank","bridges","snowlight","snowFront"}
+-- A shedding cap is the only settled-site slot which can move between two
+-- material publications. Submit (or clear) just that cap and its attached art.
+local slideLayers={"bank","bridges","snowlight","snowSteam","snowFront"}
+local function clearOldSlot(self,layers,i)
+    for _,family in ipairs(layers) do
+        local r=self.pool[family] and self.pool[family][i]
+        if r and r.shown and r.pass~=self.pass then r.t:Hide(); r.shown=false end
+    end
+end
+local function drawSlides(self,s,l,fx,reduced)
+    local g=self.geom
+    local top=slots(g,"top",24,A.slots)
+    local face=g.groups.snow and "snow" or "top"
+    local count=face=="top" and top or slots(g,face,18,A.slots)
+    for i=1,count do
+        local site=s.sites.snow[i]
+        local bank=self.pool.bank and self.pool.bank[i]
+        if site.shedRemaining or bank and bank.sliding then
+            local snow=self.hasLocalBrushMass and A.brushedSite(s,self.key,"outer","snow",i) or site.mass
+            drawSnowSite(self,s,l,fx,reduced,i,snow,face,count,top)
+            clearOldSlot(self,slideLayers,i)
+            if bank then bank.sliding=site.shedRemaining~=nil end
+        end
+    end
+end
 
 local function settledSnowSamples(self,s,l,fx,loop)
     if s.kind~="snow" or self.geom.rotating or loop then
@@ -843,18 +944,18 @@ end
 local function retainSnowSite(self,samples,sameStyle,phase,i,site,snow)
     local sample=samples[i]
     if snow<=.12 or snow~=site.mass or site.shedRemaining or site.steam then
-        if sample then sample.period=nil end
+        if sample then sample.period=nil; sample.mass=nil end
         return false
     end
     -- Measure cumulative growth since the last actual draw. Stagger stable
     -- deposits across five sampling intervals per second on each edge.
     local period=math.floor(phase+i*.618)
-    if sameStyle and sample and sample.period==period and sample.shape==site.shape
-        and abs(snow-sample.mass)<=.001 then
+    if sameStyle and sample and sample.mass and sample.shape==site.shape and (snow==sample.mass
+        or sample.period==period and abs(snow-sample.mass)<=.001) then
         for _,family in ipairs(snowLayers) do
             local group=self.pool[family]
             local r=group and group[i]
-            if r and r.shown and r.pass==self.pass-1 then r.pass=self.pass end
+            if r and r.shown then r.pass=self.pass end
         end
         return true
     end
@@ -867,14 +968,14 @@ local function retainSlot(self,layers,i)
     for _,family in ipairs(layers) do
         local group=self.pool[family]
         local r=group and group[i]
-        if r and r.shown and r.pass==self.pass-1 then r.pass=self.pass end
+        if r and r.shown then r.pass=self.pass end
     end
 end
 local frostLayers,dustLayers,waterLayers={"ice","rimeFront"},{"silt","dustFront"},{"water","frozenBead","waterlight","waterFront"}
 local function stableSite(self,rows,layers,i,style,shape,mass,ice,zone)
     local row=rows[i]
     if not row then row={}; rows[i]=row end
-    local reuse=style and row.pass==self.pass-1 and row.shape==shape and row.mass==mass
+    local reuse=style and row.pass==self.lastSitesPass and row.shape==shape and row.mass==mass
         and row.ice==ice and row.zone==zone
     row.pass=self.pass
     if reuse then retainSlot(self,layers,i); return true end
@@ -884,7 +985,7 @@ end
 -- Four small overhangs reuse the existing snow sites and shedding clock.
 -- Exposed side rails and undersides can carry powder after a long freeze.
 local rimSnowLayers={"rimSnow","rimSnowFront"}
-local function rimSnow(self,s,fx,reduced,loop,stable)
+local function rimSnow(self,s,fx,reduced,loop,stable,slidesOnly)
     local pack=self.snowPack
     if pack==0 then return end
     local samples=self.siteSamples.rimSnow
@@ -895,8 +996,10 @@ local function rimSnow(self,s,fx,reduced,loop,stable)
         local site=s.sites.snow[i]
         local mass=self.hasLocalBrushMass and A.brushedSite(s,self.key,"outer","snow",i) or site.mass
         local release=not reduced and not loop and site.shedRemaining or nil
-        if group and group[1] and mass>.025 and not stableSite(self,samples,rimSnowLayers,i,
-            stable,site.shape,mass,release) then
+        local old=self.pool.rimSnow and self.pool.rimSnow[i]
+        local moving=release or old and old.sliding
+        if group and group[1] and mass>.025 and (not slidesOnly or moving) and
+            (slidesOnly or not stableSite(self,samples,rimSnowLayers,i,stable,site.shape,mass,release)) then
             local u,v,q=placement(self,site.shape,i,4,"rimSnow")
             local x,y,nx,ny,w=A.edgePoint(self.geom,face,u,5+(10+9*q)*mass)
             local h=1+(2+5*q)*mass*pack
@@ -913,14 +1016,18 @@ local function rimSnow(self,s,fx,reduced,loop,stable)
                 abs(ny)*w+abs(nx)*h,abs(nx)*w+abs(ny)*h+fall)
             if clear then
                 local row=quad(self,"rimSnow",i,-2,"OverBank"..v,x,y-fall,nx,ny,w,h,
-                    fx*pack*min(1,2.4*mass),.94,.96,1)
+                    fx*pack*min(1,2.4*mass),.94,.96,1,nil,nil,nil,nil,site.shape)
                 if row then
-                    row.brushShape=site.shape
+                    row.brushShape,row.sliding=site.shape,release~=nil
                     if fall<1 then
                         self:frontDeposit("rimSnowFront",i,row,"SnowLip"..v,2+4*mass*pack,w,row.alpha*(1-fall))
                     end
                 end
             end
+        end
+        if slidesOnly and moving then
+            clearOldSlot(self,rimSnowLayers,i)
+            if old then old.sliding=release~=nil end
         end
     end
 end
@@ -970,7 +1077,7 @@ local function deposits(self,s,l,fx,reduced,loop)
         if dust>0 and not stableSite(self,cache.dust,dustLayers,i,stable,grit.shape,dust) then
             local u,_,q=placement(self,grit.shape,i,all,"silt")
             local patch=sprite(self,"silt",i,-4,"OverGrain","all",u,12+32*dust,2+6*q,0,
-                fx*dust^.6*.93,1,.94,.77)
+                fx*dust^.6*.93,1,.94,.77,nil,nil,grit.shape)
             if patch then
                 patch.brushShape=grit.shape
                 self:frontDeposit("dustFront",i,patch,"OverGrain",1.4+3*dust,patch.w,.78*patch.alpha)
@@ -1000,7 +1107,7 @@ local function deposits(self,s,l,fx,reduced,loop)
                 sprite(self,"frozenBead",i,1,"FlowLens"..(i%2+1),face,u,w,h,0,
                     fx*frozen*m^.48,.85,.96,1)
                 sprite(self,"waterlight",i,2,"OverGlint",face,u,5+(7+6*q)*m,2+3.1*m,.6,
-                    fx*m^.6*(1-.72*frozen)*(.09+.42*l.sun+.21*l.dusk+.16*l.moon),1,.86+.13*l.moon,.66+.34*l.moon)
+                    fx*m^.6*(1-.72*frozen)*(.09+.42*l.sun+.21*l.dusk+.16*l.moon),1,.86+.13*l.moon,.66+.34*l.moon,nil,nil,wet.shape)
             end
         end
         if wet.steam then
@@ -1035,6 +1142,13 @@ local function measureRainStations(self)
     return stations
 end
 
+local function meltingCap(self,s,i)
+    if s.melt<=.012 then return end
+    local site=s.sites.snow[i]
+    if site.mass>0 and (not self.hasLocalBrushMass or A.brushedSite(s,self.key,"outer","snow",i)>0) then
+        return site.shape
+    end
+end
 local function rainOutlets(self,s,l,fx,reduced,loop)
     if max(s.rain,s.melt)<.012 then return end
     self.rainStations=self.rainStations or measureRainStations(self)
@@ -1042,7 +1156,9 @@ local function rainOutlets(self,s,l,fx,reduced,loop)
     for i,station in ipairs(self.rainStations) do
         local site=station.site
         local wet=self.hasLocalBrushMass and A.brushedSite(s,self.key,"outer","wet",site) or s.sites.wet[site].mass
-        local supply=max(s.rain*(.34+.66*wet),s.melt*wet)
+        -- Melt from a snow site has its own drip below the deposit.
+        local melt=(loop or s.melt<=.012 or not meltingCap(self,s,site)) and s.melt*wet or 0
+        local supply=max(s.rain*(.34+.66*wet),melt)
         if station.seed~=seed then
             station.seed=seed
             station.q=A.unit(seed,self.salt+83*i)
@@ -1105,28 +1221,30 @@ local function precipitation(self,s,l,fx,reduced,loop)
             local u,_,q=placement(self,s.rainSeed or s.seed,i,rainCount,"incoming")
             local flight=s.flow*(loop and 2 or (1.03+.49*q))+q
             local p=reduced and q or flight%1
-            sprite(self,"incoming",i,1,"OverDrop","top",u+.016*(1-p)*s.windX,1.2+1.4*q,3.8+3.8*q,(1-p)*11,
+            sprite(self,"incoming",i,1,"OverDrop","top",u+.016*(1-p)*(s.frozenAir or s).windX,1.2+1.4*q,3.8+3.8*q,(1-p)*11,
                 fx*fresh*(reduced and .42 or sin(pi*p)*.80),.75,.88,1,nil,math.floor(flight),s.rainSeed or s.seed)
         end
     end
-    if self.effectTier==3 then
-        rainOutlets(self,s,l,fx,reduced,loop)
-        return
+    local fallbackRain=s.rain
+    local snowmeltOnly=self.effectTier==3 or not loop and #self.routes>0
+    if self.effectTier==3 then rainOutlets(self,s,l,fx,reduced,loop) end
+    if snowmeltOnly then
+        if s.melt<=.012 or loop then return end
+        -- Rain drains through measured outlets. A thawing cap also sheds a
+        -- drop at its own seeded station as soon as its film turns liquid.
+        fallbackRain=0
     end
-    -- The periodic capture has a pre-wetted film. During real playback the
-    -- corner basins release measured overflow instead of spawning detached
-    -- drops at unrelated positions along the bottom of every frame.
-    if not loop and #self.routes>0 then return end
     local bottom=slots(g,"bottom",27,A.slots)
     if self.effectTier==1 then bottom=min(2,bottom) end
     for i=1,bottom do
         local wet=self.hasLocalBrushMass and A.brushedSite(s,self.key,"outer","wet",i) or s.sites.wet[i].mass
-        local melt=s.melt*min(1,wet*5)
-        local amount=max(s.rain,melt)
+        local cap=snowmeltOnly and meltingCap(self,s,i)
+        local melt=(not snowmeltOnly or cap) and s.melt*min(1,wet*5) or 0
+        local amount=max(fallbackRain,melt)
         local density=A.smooth(amount*(bottom+1)-(i-1)*.80)
-        if melt>s.rain then density=min(1,melt*2.7) end
+        if melt>fallbackRain then density=min(1,melt*2.7) end
         if density>0 then
-            local seed=melt>s.rain and s.sites.wet[i].shape or (s.rainSeed or s.seed)
+            local seed=cap or melt>fallbackRain and s.sites.wet[i].shape or (s.rainSeed or s.seed)
             local u,_,q=placement(self,seed,i,bottom,"drips")
             local flight=s.flow*(loop and (1+i%2) or (.44+.48*q))+q
             local p=reduced and (.33+.15*q) or flight%1
@@ -1136,29 +1254,33 @@ local function precipitation(self,s,l,fx,reduced,loop)
             local alpha=min(1,p/.12, (1-p)/.17)
             local w=(1.8+3.9*fill)*(1-.26*detached)
             local h=(1.4+8.0*fill)*(1-.48*detached)
-            sprite(self,"drips",i,1,"OverDrop","bottom",u+.011*s.windX*detached,w,h,lift,
+            sprite(self,"drips",i,1,"OverDrop","bottom",u+.011*(s.frozenAir or s).windX*detached,w,h,lift,
                 fx*density*alpha*(.87+.13*l.sun),.81+.16*l.sun,.94,1,nil,math.floor(flight),seed)
         end
     end
 end
 
-local function sky(self,s,l,fx,reduced,loop,clock,blitz)
-    local n=(s.mist>0 or s.blow>0) and slots(self.geom,"all",58,6) or 0
+local function sky(self,s,l,fx,reduced,loop,clock,blitz,plan)
+    local mist=(not plan or plan.haze) and s.mist>0
+    local sand=(not plan or plan.air) and s.blow>0
+    local n=(mist or sand) and slots(self.geom,"all",58,6) or 0
     for i=1,n do
         local u,_,q=placement(self,s.mistSeed or s.seed,i,n,"mist")
-        local wave=reduced and 0 or sin((loop and 2*pi*s.flow or .53*s.flow)+2*pi*q)
-        sprite(self,"mist",i,-5,"OverMist","all",u+.014*wave,34+32*q,8+7*q,1+.8*wave,
-            fx*s.mist*(.78+.12*wave),.76+.18*s.blow,.84-.14*s.blow,.94-.36*s.blow)
-        local dust=A.smooth(s.blow*(n+1)-(i-1))
+        if mist then
+            local wave=reduced and 0 or sin((loop and 2*pi*s.flow or .53*s.flow)+2*pi*q)
+            sprite(self,"mist",i,-5,"OverMist","all",u+.014*wave,34+32*q,8+7*q,1+.8*wave,
+                fx*s.mist*(.78+.12*wave),.76+.18*s.blow,.84-.14*s.blow,.94-.36*s.blow)
+        end
+        local dust=sand and A.smooth(s.blow*(n+1)-(i-1)) or 0
         if dust>0 then
             local flight=s.flow*(.5+.26*q)+q
             local p=reduced and q or flight%1
-            sprite(self,"sand",i,1,"OverGrain","all",u+.039*(p-.5)*s.windX,13+17*q,4+6*q,1+2*p,
+            sprite(self,"sand",i,1,"OverGrain","all",u+.039*(p-.5)*(s.frozenAir or s).windX,13+17*q,4+6*q,1+2*p,
                 fx*dust*(reduced and .6 or sin(pi*p)^2),1,.83,.62,nil,math.floor(flight),s.blowSeed or s.seed)
         end
     end
     local top=0
-    if l.moon>0 then
+    if (not plan or plan.light) and l.moon>0 then
         if not self.geom.rotating and self.starGeometry==self.geometryVersion and self.starSeed==s.seed
             and self.starFx==fx and self.starMoon==l.moon and self.starMist==s.mist and self.starFall==s.fall then
             self:retainFamily("stars")
@@ -1167,13 +1289,13 @@ local function sky(self,s,l,fx,reduced,loop,clock,blitz)
             self.starGeometry,self.starSeed,self.starFx=self.geometryVersion,s.seed,fx
             self.starMoon,self.starMist,self.starFall=l.moon,s.mist,s.fall
         end
-    else self.starGeometry=nil end
+    elseif not plan or plan.light then self.starGeometry=nil end
     for i=1,top do
         local u,_,q=placement(self,s.seed+17,i,top,"stars")
         sprite(self,"stars",i,2,"OverGlint","top",u,3+3*q,3+q,1.8+3.2*q,
             fx*l.moon*(.25+.16*q)*(1-.94*s.fall)*(1-.72*s.mist),.70,.83,1)
     end
-    if blitz and not reduced and s.kind=="storm" then
+    if (not plan or plan.flash) and blitz and not reduced and s.kind=="storm" then
         local p=(clock+A.unit(s.seed,17)*13)%11.3
         if p<.45 then
             sprite(self,"flash",1,3,"OverGlint","top",.38,29,8,.3,fx*.55*s.charge*sin(pi*p/.45)^2,.82,.91,1,true)
@@ -1181,8 +1303,33 @@ local function sky(self,s,l,fx,reduced,loop,clock,blitz)
     end
 end
 
-function Overhang:draw(s,l,db,clock,loop,visibilityChecked)
+local reflections={"stars","waterlight","snowlight","driftGlint","heatRim","heatContact"}
+local function reflect(self)
+    for i=1,#reflections do
+        local group=self.visibleGroups[reflections[i]]
+        if group then
+            for _,r in pairs(group) do
+                if r.shown then
+                    local step=self.shineStep
+                    if r.heatShimmer then step=self.heatStep end
+                    local alpha=max(15/2048,A.shineAlpha(r.shineBase,step,r.shineOffset,2048,r.heatShimmer))
+                    if alpha~=r.alpha then r.t:SetAlpha(alpha); r.alpha=alpha end
+                end
+            end
+        end
+    end
+end
+function Overhang:draw(s,l,db,clock,loop,visibilityChecked,plan)
     if not visibilityChecked and not self:sourceVisible() then self:hide(); return end
+    if plan and plan.reflectionsOnly and self.drawnState==s and not self.geom.rotating then
+        if plan.shimmer then
+            self.shineStep,self.heatStep=plan.shineStep,plan.heatMoving and plan.shineStep or nil
+            reflect(self)
+        end
+        self.brushClock=clock
+        if A.hasRegisteredEdgeEffects then A.publishEdgeEffects(self,s,db,clock,loop,GetTime()) end
+        return
+    end
     self.bearing=nil
     if self.geom.rotating then
         local ok,angle=pcall(GetPlayerFacing)
@@ -1195,38 +1342,71 @@ function Overhang:draw(s,l,db,clock,loop,visibilityChecked)
     if self.drawnState~=s then
         self.snowSamples,self.siteSamples,self.starGeometry,self.metalPass=nil,nil,nil,nil
     end
+    if self.drawnState~=s or self.compassDirty then
+        self.presentationVersion=(self.presentationVersion or 0)+1
+        plan=nil
+    end
     self.brushClock,self.drawnState=clock,s
+    self.paletteLoop,self.paletteSeed=loop,s.seed
     self.hasLocalBrushMass=s.brush and A.hasBrushedSites(s,self.key,"outer")
     self.pass=self.pass+1
     self.compassDirty=nil
     self.effectTier=db.effekt or 2
     self.exactFrost=loop or self.geom.rotating
     local fx=A.effectGain[self.effectTier]
-    self.vaporFlow=not db.reduced and s.flow or nil
-    local face
-    if not self.geom.uiShape and not self.geom.standby and self.geom.anchorAtlas
-        and (self.key=="player" or self.key=="target" or self.key=="actionbar")
-        and (s.snow>0 or s.frost>0 or s.wet>0 or s.ice>0 or s.dust>0) then
-        face=contactLayer(self)
+    if not plan or plan.vapor then self.vaporFlow=not db.reduced and s.flow or nil end
+    if not plan or plan.shimmer then
+        self.shineStep=not db.reduced and (plan and plan.shineStep or A.shineStep(clock)) or nil
+        self.heatStep=(plan and plan.heatMoving or not plan and s.wet+(s.steam or 0)>.004) and self.shineStep or nil
     end
-    if face~=self.coatingFrame then
-        self.siteSamples,self.snowSamples=nil,nil
-        self.coatingFrame=face
+    if not plan or plan.sites or plan.terrain then
+        local face
+        if not self.geom.uiShape and not self.geom.standby and self.geom.anchorAtlas
+            and (self.key=="player" or self.key=="target" or self.key=="actionbar")
+            and (s.snow>0 or s.frost>0 or s.wet>0 or s.ice>0 or s.dust>0) then
+            face=contactLayer(self)
+        end
+        if face~=self.coatingFrame then
+            self.siteSamples,self.snowSamples=nil,nil
+            self.coatingFrame=face
+            plan=nil
+        end
     end
-    light(self,s,l,fx); surfaceMetal(self,s,fx); deposits(self,s,l,fx,db.reduced,loop)
-    A.drawRunoff(self,s,l,fx,db.reduced,loop,quad)
-    sandstorm(self,s,fx,db.reduced)
-    if A.drawSandWind then A.drawSandWind(self,s,fx,db.reduced,quad) end
-    if s.fall>0 or self.snowfallInstance then A.drawEdgeSnowfall(self,s,db,fx,loop,clock) end
-    precipitation(self,s,l,fx,db.reduced,loop); sky(self,s,l,fx,db.reduced,loop,clock,db.blitz)
-    if self.brushUntil then self:drawBrush(clock,fx,quad) end
+    if not plan or plan.light then light(self,s,l,fx) end
+    if not plan or plan.metal then surfaceMetal(self,s,fx) end
+    if not plan or plan.sites then
+        self.vaporEpoch=(self.vaporEpoch or 0)+1
+        deposits(self,s,l,fx,db.reduced,loop)
+        self.lastSitesPass=self.pass
+    elseif plan.snowSlide then
+        drawSlides(self,s,l,fx,db.reduced)
+        rimSnow(self,s,fx,db.reduced,loop,false,true)
+    end
+    if plan and plan.siteVapor and not plan.sites then animateSiteVapor(self) end
+    if not plan or plan.terrain then self.terrainPass=self.pass end
+    if not plan or plan.terrain or plan.pendant or plan.transit or plan.vapor then
+        A.drawRunoff(self,s,l,fx,db.reduced,loop,quad,plan)
+    end
+    if not plan or plan.air then
+        if (s.sandImpact or 0)>.012 then sandstorm(self,s,fx,db.reduced) end
+        if s.fall>0 or self.snowfallInstance then A.drawEdgeSnowfall(self,s,db,fx,loop,clock) end
+        if s.rain>0 or s.melt>0 then precipitation(self,s,l,fx,db.reduced,loop) end
+    end
+    if (not plan or plan.air or plan.eddy) and s.blow>0 and A.drawSandWind then A.drawSandWind(self,s,fx,db.reduced,quad,plan) end
+    sky(self,s,l,fx,db.reduced,loop,clock,db.blitz,plan)
+    if not plan or plan.shimmer then reflect(self) end
+    if self.brushUntil and (not plan or plan.brush) then self:drawBrush(clock,fx,quad) end
     if A.hasRegisteredEdgeEffects then A.publishEdgeEffects(self,s,db,clock,loop,GetTime()) end
     for family,group in pairs(self.visibleGroups) do
-        if self.retained[family]~=self.pass and (family~="flakes" or not self.snowfallInstance) and not (self.effectFamilies and self.effectFamilies[family]) then
+        local owner=A.renderFamilies.edge[family]
+        if (not plan or not owner or plan[owner.key]) and self.retained[family]~=self.pass and (family~="flakes" or not self.snowfallInstance) and not (self.effectFamilies and self.effectFamilies[family]) then
             local visible=false
             for _,r in pairs(group) do
                 if r.shown then
-                    if r.pass==self.pass then visible=true else r.t:Hide(); r.shown=false end
+                    if r.pass==self.pass or r.terrainOwner and r.terrainOwner.retainedTerrain==self.pass then
+                        r.pass=self.pass
+                        visible=true
+                    else r.t:Hide(); r.shown=false end
                 end
             end
             if not visible then self.visibleGroups[family]=nil end

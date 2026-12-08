@@ -95,7 +95,7 @@ for _,key in ipairs({"player","target"}) do
     assert(edge.active and edge.frame:IsVisible())
     local bank=false
     for _,sprite in ipairs(edge.frame.textures) do
-        if sprite.shown and sprite.path:match("^OverBank") and sprite.y>24 then bank=true end
+        if sprite.shown and sprite.path:match("OverBank%d+$") and sprite.y>24 then bank=true end
     end
     assert(bank,"outer snow missing on "..key)
 end

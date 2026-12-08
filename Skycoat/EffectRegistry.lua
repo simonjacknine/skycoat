@@ -39,6 +39,7 @@ function A.registerEffect(def)
     assert(def.layer=="edge","only edge effect modules are supported")
     assert(not def.key or targetOrder[def.key],"unknown edge target")
     assert(type(def.isActive)=="function" and type(def.update)=="function" and type(def.release)=="function")
+    assert(def.cadence==nil or type(def.cadence)=="function" or A.renderIntervals[def.cadence]~=nil,"unknown effect cadence")
     local wakes=names(def.activation)
     local channels=names(def.channels)
     names(def.requires)
@@ -251,6 +252,12 @@ function A.releaseEdgeEffects(edge)
         edge.effectBinding=nil
     end
 end
+local function cadenceOf(instance)
+    local cadence=instance.definition.cadence
+    local c=instance.context
+    if type(cadence)=="function" then return cadence(c.state,c.geometry,c.db) end
+    return cadence
+end
 local function run(instance,now,reason)
     local c=instance.context
     c.now,c.reason=now,reason
@@ -260,6 +267,12 @@ local function run(instance,now,reason)
     instance.retry=nil
     needsRegion[instance]=nil
     A.updateEffect(instance,c,true)
+    if instance.definition.cadence and not instance.released then
+        local cadence=cadenceOf(instance)
+        instance.cadence=cadence
+        local interval=A.renderInterval(cadence,A.runtime.simulationRate,A.runtime.effectRate,c.reduced)
+        if interval then instance.nextDue=math.min(now+interval,instance.nextDue or math.huge) end
+    end
     for _,ticket in pairs(instance.tickets) do
         if ticket.pass~=instance.pass then removeTicket(ticket) end
     end
@@ -334,8 +347,9 @@ function A.publishEdgeEffects(edge,state,db,clock,loop,now)
         end
     end
     local options=binding.reduced~=db.reduced or binding.tier~=db.effekt or binding.brush~=db.wischen
-        or binding.loop~=loop
+        or binding.loop~=loop or binding.simulationRate~=A.runtime.simulationRate or binding.effectRate~=A.runtime.effectRate
     binding.state,binding.reduced,binding.tier,binding.brush,binding.loop=state,db.reduced,db.effekt,db.wischen,loop
+    binding.simulationRate,binding.effectRate=A.runtime.simulationRate,A.runtime.effectRate
     if options then
         for _,def in ipairs(byLayer.edge) do queue(binding,def,true) end
     end
@@ -359,7 +373,12 @@ function A.publishEdgeEffects(edge,state,db,clock,loop,now)
             c.state,c.geometry,c.geometryVersion=state,edge.geom,edge.geometryVersion
             c.phases=A.runtime.effectPhases
             c.db,c.clock,c.loop,c.reduced=db,clock,loop,db.reduced
-            run(instance,now,initial and "bind" or options and "options" or "material")
+            -- Scalar changes accumulate in the shared material until the
+            -- family's own sample. Attachment and class changes wake now.
+            if not def.cadence or options or not instance.nextDue or instance.nextDue<=now
+                or instance.cadence~=cadenceOf(instance) then
+                run(instance,now,initial and "bind" or options and "options" or "material")
+            end
         end
     end
     -- Deadline callbacks sample the last published material and the current

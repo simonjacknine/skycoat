@@ -19,8 +19,8 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 | `/skycoat module <frame> <on\|off>` | Toggle `minimap`, `tracker`, `player`, `target`, `actionbar`, `xp`, `next`, or `nextbar`. The action bar switch covers visible numbered bars 1–8. The experience bar has its own switch. |
 | `/skycoat icon <on\|off>` | Toggle the minimap button. |
 | `/skycoat motion <reduced\|normal>` | Set the animation level. Reduced motion also suppresses lightning reflections. |
-| `/skycoat speed <0-300>` | Set effect speed in percent for live weather and previews. 0 pauses playback, 100 is normal, and 300 runs at triple speed. |
-| `/skycoat simulation <0-200>` | Set **Simulation speed (%)** for live weather and previews. At 100, deposits and wind develop at the original rate. At 50 they take twice as long. At 0 the material holds its state and airborne particles keep moving at the selected playback speed. |
+| `/skycoat speed <0-300>` | Set **Effect speed (%)** for live weather and previews. 0 holds particle positions, falling ice, slides and ripples. 100 is normal and 300 runs motion at triple speed. Deposits keep evolving at the selected simulation rate. |
+| `/skycoat simulation <0-200>` | Set **Simulation speed (%)** for live weather and previews. At 100, deposits and wind develop at the original rate. At 50 they take twice as long. At 0 buildup and thaw pause, released material can finish its trip, and landed runoff enters its original basin when the simulation resumes. |
 | `/skycoat lightning <on\|off>` | Toggle lightning reflections. |
 | `/skycoat brush <on\|off>` | Toggle brushing. Move the cursor across deposits without pressing a mouse button. |
 | `/skycoat test dusk rain heavy` | Start a manual test. Optional intensity defaults to `light`. |
@@ -39,7 +39,9 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 | `/skycoat benchmark stop` or `/skycoat benchmark report` | End the current run or show the last result from this session. |
 | `/skycoat live` | Return to your current zone, time, and weather. |
 
-Run `/skycoat demo` for the short weather cycle. Other demos are `extended`, `edges`, `loop`, `thaw`, `forge`, `climate-tour`, `sandstorm`, and `material`. Earlier German commands still work in saved macros.
+**Weather journey** runs for 129 seconds. Set `/skycoat seed 1729` and start it with `/skycoat demo`. The seed determines chapter order and visual variations. Each lap visits winter and the forge, desert dunes and rainfall, a thunderstorm, and mist and sunlight. Local brush strokes displace snow, sand and water. The current chapter appears in `/skycoat status`. Choose `/skycoat live` to return to the game weather.
+
+The journey clock uses real preview time. Both speed sliders, the effect profile, frame visibility, reduced motion and lightning preferences apply during the journey. For the full motion preview choose Immersive, both speeds at 100%, normal motion and lightning enabled. Thawing wet snow can drip from an exposed lower edge in every profile. Balanced and Subtle also use this drip style for rain on disconnected edges. Other demos are `extended`, `edges`, `loop`, `thaw`, `forge`, `climate-tour`, `sandstorm`, and `material`. Earlier German commands still work in saved macros.
 
 For slower buildup, leave **Effect speed (%)** at 100 and lower **Simulation speed (%)**. This spaces out Lua material updates for accumulation, melting, drying, and wind changes. The renderer continues to animate existing airborne effects between updates. The optional `/skycoat benchmark detail 30` reports material simulation calls separately from rendering and records the selected percentage.
 

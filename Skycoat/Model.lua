@@ -122,15 +122,16 @@ function A.snowSlide(cap)
     local phase=1-cap.shedRemaining/cap.shedDuration
     return cap.shedDirection*phase^2
 end
-local function settleSnow(cap,snow,age,dt,sticking)
-    if cap.shedRemaining then
-        local remaining=max(0,cap.shedRemaining-dt)
-        local retained=remaining/cap.shedRemaining
-        cap.mass=cap.mass*retained
-        cap.shedRemaining=remaining>0 and remaining or nil
-        if remaining==0 then cap.nextShape=A.hash(cap.shape,437) end
-        return 0,nil,retained
-    end
+local function slideSnow(cap,dt)
+    local remaining=max(0,cap.shedRemaining-dt)
+    local retained=remaining/cap.shedRemaining
+    cap.mass=cap.mass*retained
+    cap.shedRemaining=remaining>0 and remaining or nil
+    if remaining==0 then cap.nextShape=A.hash(cap.shape,437) end
+    return retained
+end
+local function settleSnow(cap,snow,age,dt,sticking,materialOnly)
+    if cap.shedRemaining then return 0,nil,materialOnly and 1 or slideSnow(cap,dt) end
     local melt,load=grow(cap,snow,age,dt,.16,nil,sticking)
     if load and cap.mass>=.65*load then
         cap.loadedFor=(cap.loadedFor or 0)+dt
@@ -301,10 +302,37 @@ local function bareSites(s)
 end
 
 -- Between material ticks the renderer uses the latest wind and airborne load.
+local function flightAir(s)
+    return {wind=s.wind,windX=s.windX,windBearing=s.windBearing,fall=s.fall,
+        blow=s.blow,sandImpact=s.sandImpact,rain=s.rain,melt=s.melt}
+end
+function A.freezeFlightAir(s)
+    if s and not s.frozenAir then s.frozenAir=flightAir(s) end
+end
 function A.advanceAirMotion(s,dt,airborne)
+    if dt>0 then s.frozenAir=nil end
     s.flow=(s.flow+dt*(.24+.78*s.wind))%10000
     local travel=airborne or dt*s.blow
     if travel>0 then s.sandTravel=(s.sandTravel+.33*travel)%sandPeriod end
+end
+
+function A.advanceMotion(s,dt)
+    if dt<=0 then return end
+    A.advanceAirMotion(s,dt)
+    if s.snow>0 then
+        local phases=s.brush and s.brush.phases
+        for i,cap in ipairs(s.sites.snow) do
+            if cap.shedRemaining then
+                local previous=cap.mass
+                local retained=slideSnow(cap,dt)
+                s.snow=max(0,s.snow+(cap.mass-previous)/A.slots)
+                if phases and phases[i] then
+                    for _,cell in pairs(phases[i]) do cell.snow=cell.snow*retained end
+                end
+            end
+        end
+    end
+    if s.runoff then A.advanceRunoffMotion(s,dt) end
 end
 
 -- The model belongs to the world, not a frame. A hidden/reopened surface samples
@@ -393,7 +421,7 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
         -- Corners can still carry a bead or a pile after all surface deposits have dried.
         s.snow,s.frost,s.dust,s.wet,s.ice,s.siteSteam,s.steam=0,0,0,0,0,nil,0
         s.melt=approach(s.melt,0,.75,dt)
-        if A.advanceRunoff then A.advanceRunoff(s,dt,sun,visible,vaporShare,0) end
+        if A.advanceRunoff then A.advanceRunoff(s,dt,sun,visible,vaporShare,0,materialOnly) end
         return
     end
     local weatherShare=1-(modeled and 1 or s.climateMemory or 0)
@@ -421,7 +449,7 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
         -- to warm metal feeds that site's film immediately.
         local contactMelt,snowTarget,snowRetained=0,nil,1
         if snow>0 or cap.loadedFor or cap.shedRemaining then
-            contactMelt,snowTarget,snowRetained=settleSnow(cap,snow,s.age,dt,sticking)
+            contactMelt,snowTarget,snowRetained=settleSnow(cap,snow,s.age,dt,sticking,materialOnly)
         end
         if contactMelt>snowMelt then snowShape=cap.shape end
         snowMelt=snowMelt+contactMelt
@@ -491,7 +519,7 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
     if brush then A.cleanBrushedSites(s) end
     if A.advanceRunoff then
         local moisture=max(snow,profileFraction(ambient,"humidity"),kind=="frost" and power or 0)
-        A.advanceRunoff(s,dt,sun,visible,vaporShare,frost*moisture)
+        A.advanceRunoff(s,dt,sun,visible,vaporShare,frost*moisture,materialOnly)
     end
 end
 
@@ -505,16 +533,26 @@ function A.primeLoop(seed)
     return s
 end
 
-function A.sampleLoop(s,t,dt)
-    local minute,kind,level,rain=A.loopScene(t)
-    local phase=2*math.pi*(t%5)/5
+function A.loopPhase(t)
+    local offset=t%A.period.loop
+    -- Frames summed from an arbitrary client-time origin can end a fraction
+    -- of a microsecond to either side of the same analytic loop boundary.
+    if offset<.000001 or A.period.loop-offset<.000001 then return 0 end
+    return offset/A.period.loop
+end
+function A.sampleLoop(s,t,dt,motionTime)
+    motionTime=motionTime or t
+    local materialPhase=A.loopPhase(t)
+    local minute,kind,level,rain=A.loopScene(materialPhase*A.period.loop)
+    local phase=2*math.pi*materialPhase
     s.rain=.62*rain
     s.wind=.06+.32*rain
     s.windX=s.wind*s.windBearing
     s.mist=.018+.075*rain
-    s.flow=(t%5)/5
+    s.flow=A.loopPhase(motionTime)
     s.film=.89+.11*math.cos(phase-.9)
-    if s.loopRefill then A.refillBrushLoop(s,t,dt) end
+    if s.loopRefill then A.refillBrushLoop(s,t,dt,s.loopMotionSampledAt or motionTime-(dt or 0),motionTime) end
+    s.loopMotionSampledAt=motionTime
     return minute,kind,level
 end
 
@@ -523,6 +561,7 @@ local savedNumbers={"age","wind","windX","mist","rain","fall","blow","melt","dew
 local ambientFractions={"snowPack","condensation","condenseRate","humidShield","groundSand","sandImpact"}
 function A.saveState(s)
     local data={seed=s.seed,episode=s.episode,kind=s.kind,sandTravel=s.sandTravel,sites={}}
+    if s.frozenAir then data.frozenAir=flightAir(s.frozenAir) end
     for _,key in ipairs(savedNumbers) do data[key]=s[key] end
     for _,key in ipairs(ambientFractions) do data[key]=s[key] end
     for _,name in ipairs(materials) do
@@ -547,6 +586,16 @@ function A.restoreState(data,seed)
     local s=A.newState(data.seed)
     s.episode=data.episode-1
     episode(s,data.kind)
+    local air=data.frozenAir
+    if type(air)=="table" then
+        local valid=true
+        for _,k in ipairs({"wind","windX","windBearing","fall","blow","sandImpact","rain","melt"}) do
+            local v=air[k]
+            local lo=(k=="windX" or k=="windBearing") and -1 or 0
+            if not (k=="windBearing" and v==nil) and (not A.finite(v) or v<lo or v>1) then valid=false; break end
+        end
+        if valid then s.frozenAir=flightAir(air) end
+    end
     for _,key in ipairs(savedNumbers) do
         if A.finite(data[key]) then s[key]=data[key] end
     end
