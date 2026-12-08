@@ -39,15 +39,19 @@ local function measure()
 end
 
 local function warmUpSnow()
-    restoreScene=B.beginPreview({
+    local finishWarmup
+    restoreScene,finishWarmup=B.beginPreview({
         enabled=true,tracker=true,player=true,reduced=false,wischen=false,
         seed=1729,seedRandom=false,
-    },{minute=1170,kind="snow",level=3,thermal="cold"})
+    },{minute=1170,kind="snow",level=3,thermal="cold",simulationRate=1})
     status(("Warming up visible snow · %d s"):format(warmupSeconds))
     local started=GetTime()
     warmup:RegisterEvent("PLAYER_LEAVING_WORLD")
     warmup:SetScript("OnUpdate",function()
-        if GetTime()-started+.000001>=warmupSeconds then measure() end
+        if GetTime()-started+.000001>=warmupSeconds then
+            if finishWarmup then finishWarmup() end
+            measure()
+        end
     end)
 end
 

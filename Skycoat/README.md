@@ -20,6 +20,7 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 | `/skycoat icon <on\|off>` | Toggle the minimap button. |
 | `/skycoat motion <reduced\|normal>` | Set the animation level. Reduced motion also suppresses lightning reflections. |
 | `/skycoat speed <0-300>` | Set effect speed in percent for live weather and previews. 0 pauses playback, 100 is normal, and 300 runs at triple speed. |
+| `/skycoat simulation <0-200>` | Set **Simulation speed (%)** for live weather and previews. At 100, deposits and wind develop at the original rate. At 50 they take twice as long. At 0 the material holds its state and airborne particles keep moving at the selected playback speed. |
 | `/skycoat lightning <on\|off>` | Toggle lightning reflections. |
 | `/skycoat brush <on\|off>` | Toggle brushing. Move the cursor across deposits without pressing a mouse button. |
 | `/skycoat test dusk rain heavy` | Start a manual test. Optional intensity defaults to `light`. |
@@ -39,6 +40,8 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 | `/skycoat live` | Return to your current zone, time, and weather. |
 
 Run `/skycoat demo` for the short weather cycle. Other demos are `extended`, `edges`, `loop`, `thaw`, `forge`, `climate-tour`, `sandstorm`, and `material`. Earlier German commands still work in saved macros.
+
+For slower buildup, leave **Effect speed (%)** at 100 and lower **Simulation speed (%)**. This spaces out Lua material updates for accumulation, melting, drying, and wind changes. The renderer continues to animate existing airborne effects between updates. The optional `/skycoat benchmark detail 30` reports material simulation calls separately from rendering and records the selected percentage.
 
 To try light snowfall, use `/skycoat test day snow light` and `/skycoat climate Dun Morogh`. Watch the exposed edges as deposits build, ice breaks off, and fresh snow replaces earlier drifts. Switch to `/skycoat climate Ironforge` to warm the same deposits. Use `/skycoat live` to resume local conditions.
 

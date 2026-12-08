@@ -14,11 +14,22 @@ local demos=setting("mode").category
 assert(root.name=="Skycoat" and root.registered and not root.parent)
 assert(modules.parent==root and demos.parent==root and demos~=modules)
 assert(#ui.categories==3)
-on(root,{"enabled","effekt","reduced","blitz","wischen","minimapIcon"})
+on(root,{"enabled","effekt","effectSpeed","simulationSpeed","reduced","blitz","wischen","minimapIcon"})
 on(modules,A.moduleKeys)
 on(demos,{"mode","seedRandom","testTime","testWeather","testLevel"})
 
 displayed("effectSpeed",100)
+displayed("simulationSpeed",100)
+local slider=setting("simulationSpeed")
+assert(slider.widget=="slider" and slider.default==100 and slider.options.low==0 and slider.options.high==200 and slider.options.step==1)
+assert(slider.options.right(37)=="37%")
+ui.select("simulationSpeed",37)
+for _,bad in ipairs({"-1","201","10.5","fast","70 extra"}) do
+    C.command("simulation "..bad)
+    assert(db.simulationSpeed==37)
+end
+C.command("simulation 100")
+displayed("simulationSpeed",100)
 C.command("test dusk snow heavy")
 ui.select("effectSpeed",0)
 local paused=R.play

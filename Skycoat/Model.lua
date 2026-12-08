@@ -300,9 +300,16 @@ local function bareSites(s)
     return true
 end
 
+-- Between material ticks the renderer uses the latest wind and airborne load.
+function A.advanceAirMotion(s,dt,airborne)
+    s.flow=(s.flow+dt*(.24+.78*s.wind))%10000
+    local travel=airborne or dt*s.blow
+    if travel>0 then s.sandTravel=(s.sandTravel+.33*travel)%sandPeriod end
+end
+
 -- The model belongs to the world, not a frame. A hidden/reopened surface samples
 -- these very same sites. Geometry is derived from each site's latched shape.
-function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride, ambient)
+function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride, ambient, materialOnly)
     if s.loopRefill~=nil then
         if s.loopRefill then A.leaveBrushLoop(s.loopRefill) end
         s.loopRefill=nil
@@ -353,13 +360,13 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
     s.mist=approach(s.mist,mist,.43,dt)
     s.rain=approach(s.rain,rain,1.30,dt)
     s.fall=approach(s.fall,snow,1.05,dt)
+    local airborne=0
     if sand>0 or s.blow>0 then
         local before=s.blow
         s.blow=approach(before,sand,blowRate,dt)
         -- Integrate the airborne load over the step, including the tail as
         -- the wind subsides. Changing reports never restarts a grain's flight.
-        local airborne=max(0,sand*dt+(before-s.blow)/blowRate)
-        s.sandTravel=(s.sandTravel+.33*airborne)%sandPeriod
+        if not materialOnly then airborne=max(0,sand*dt+(before-s.blow)/blowRate) end
     end
     local impact=0
     if sand>0 then
@@ -370,7 +377,7 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
     s.sandGust=s.sandImpact
     s.dew=approach(s.dew,dew,.20,dt)
     s.charge=approach(s.charge,storm,.61,dt)
-    s.flow=(s.flow+dt*(.24+.78*s.wind))%10000
+    if not materialOnly then A.advanceAirMotion(s,dt,airborne) end
 
     local wetIncoming=max(rain,.82*dew,.68*condense)
     if snow==0 and frost==0 and sand==0 and wetIncoming==0 and not brush and bareSites(s) then
