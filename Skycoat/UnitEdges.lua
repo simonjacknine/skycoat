@@ -28,7 +28,7 @@ local function playerSegments()
         segment(-39,24,88,24,0,1,"top"),
         segment(-24,-23,89,-23,0,-1,"bottom"),
         segment(-67,-31,-53,-31,0,-1,"bottom"),
-        segment(95,-16,95,5,1,0,"side"),
+        segment(96.25,-18,96.25,19,1,0,"side"),
     }
 end
 local function targetSegments()
@@ -39,7 +39,7 @@ local function targetSegments()
         segment(-89,-22.5,23,-22.5,0,-1,"bottom"),
         segment(55,32.5,66,32.5,0,1,"top"),
         segment(54,-29.5,67,-29.5,0,-1,"bottom"),
-        segment(-95,-15,-95,5,-1,0,"side"),
+        segment(-96.25,-18,-96.25,18,-1,0,"side"),
     }
 end
 
@@ -169,7 +169,7 @@ local function obstacle(g,seen,obj,pad)
     assert(b)
     if b.right<=b.left or b.top<=b.bottom then return end
     -- Effects are confined to the unit edges, including their short drips.
-    if b.right < -160 or b.left > 160 or b.top < -100 or b.bottom > 100 then return end
+    if b.right < -160 or b.left > 160 or b.top < -40-A.iceFallDepth-4 or b.bottom > 100 then return end
     pad=pad or 1
     addBlock(g,seen,b.left-pad,b.bottom-pad,b.right+pad,b.top+pad)
 end

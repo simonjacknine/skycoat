@@ -1,13 +1,15 @@
 local _, A = ...
 
 A.weatherNames = {
-    clear="Clear", rain="Rain", snow="Snow", sand="Sandstorm", misc="Other",
+    indoors="Indoors", clear="Clear", rain="Rain", snow="Snow", sand="Sandstorm", misc="Other",
     unknown="Unknown", storm="Storm", fog="Fog", frost="Frost", dew="Dew", wind="Wind",
 }
 A.levelNames = { "Light", "Moderate", "Heavy" }
 A.effectGain = { .30, .68, 1 }
 A.period = { demo=28, loop=5, schmelze=48 }
 A.slots = 10
+A.edgeSeam = .75
+A.iceFallDepth = 66
 
 local function smooth(x)
     x = math.max(0, math.min(1, x))

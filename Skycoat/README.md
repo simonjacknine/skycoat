@@ -47,6 +47,10 @@ To try light snowfall, use `/skycoat test day snow light` and `/skycoat climate 
 
 ## Technical notes and test scenarios (German)
 
+### Innenräume
+
+Im Live-Modus liest Skycoat bei Gebietswechseln und bei der regulären Wetterabfrage `IsIndoors()`. In Innenräumen klingt der Niederschlag ab. Schnee taut auf den Rahmen, Wasser trocknet und Sand rieselt langsam ab. Das Modell verwendet mindestens 20 °C und übernimmt höhere lokale Temperaturen wie die Schmiedehitze in Ironforge. Beim Hinausgehen wirken das aktuelle Außenwetter und das Zonenklima wieder auf die vorhandenen Beläge. `/skycoat status` zeigt den Innenraumzustand und das vom Client gemeldete Wetter.
+
 ### Mit der Maus wischen
 
 `/skycoat brush on` eingeben. Den Mauszeiger ohne gedrückte Taste quer über eine sichtbare Ablagerung bewegen. Schnee löst sich in kleinen Flocken. Wasser spritzt in Tropfen weg. Im Sand verdrängt der Strich lose Körner bis zu seinem Endpunkt, wo ein Wall entsteht. Ein dunkler, feuchter Fleck hält besser zusammen. Mit `/skycoat motion reduced` bleiben Furche und Wall auch ohne umherfliegende Körner sichtbar.

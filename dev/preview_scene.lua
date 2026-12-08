@@ -127,6 +127,8 @@ function P.art(key)
     local b=box(owner);local art=box(anchor)
     if key=="minimap" or key=="tracker" then b=art end
     extra={art=art,nativeWidth=anchor:GetWidth(),nativeHeight=anchor:GetHeight(),atlas=anchor:GetAtlas()}
+    if key=="player" then extra.nameBox=box(PlayerName)
+    elseif key=="target" then extra.nameBox=box(TargetFrame.TargetFrameContent.TargetFrameContentMain.Name) end
     if key=="actionbar" then
         extra.rects={}; extra.caps={}
         for _,button in ipairs(bar.buttons) do
