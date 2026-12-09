@@ -98,6 +98,15 @@ for _,key in ipairs(C.nativeModuleKeys) do
             end
         end
         check(snow,"lighttop","flakes","bank")
+        if shape=="segments" then
+            assert(not edge.snowRim[1] and not edge.snowRim[2],"a horizontal rail has no side wall")
+        else
+            for side=1,2 do
+                local flank=edge.pool.rimSnow and edge.pool.rimSnow[side]
+                local shoulder=edge.pool.shoulderSnow and edge.pool.shoulderSnow[side]
+                assert(flank and flank.shown or shoulder and shoulder.shown,key.." "..shape.." missing side "..side)
+            end
+        end
         check(rain,"incoming","water","rainOutlets")
         check(sand,"silt","sand")
         if #edge.routes>0 then assert(shown(edge,"sandDrift")) end

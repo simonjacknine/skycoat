@@ -47,25 +47,41 @@ local coverage={
     Condensate1="0c3effffffffff7f", Condensate2="08feffffffff7f7f",
 }
 local masks={}
+local function appendRuns(runs,bits,row,resolution,first)
+    local left
+    for col=first,resolution do
+        if col<resolution and math.floor(bits/2^col)%2==1 then
+            left=left or col
+        elseif left then
+            runs[#runs+1]={left/resolution,col/resolution,row/resolution,(row+1)/resolution}
+            left=nil
+        end
+    end
+end
 local function paintedRuns(asset)
+    local frame=A.paletteArtwork[asset]
+    if frame and frame.ink then
+        -- Thin puffs and crests can leave transparent sky inside an 8x8
+        -- cell. Reuse the conservative native-brush ink at full resolution.
+        if not frame.brushRuns then
+            local runs={}
+            for i=2,#frame.ink do
+                appendRuns(runs,frame.ink[i],frame.ink[1]+i-2,32,0)
+            end
+            frame.brushRuns=runs
+        end
+        return frame.brushRuns
+    end
     if masks[asset] then return masks[asset] end
     local variant,stage=asset:match("^FlowFreeze(%d)(%d)$")
-    local rows=coverage[asset] or variant and coverage["FlowPuddle"..variant]
+    local rows=frame and frame.coverage or coverage[asset] or variant and coverage["FlowPuddle"..variant]
     if not rows then return end
     local runs={}
     -- The crystal front advances from atlas-left. Preserve its bonded end.
     local first=stage and 2*tonumber(stage) or 0
     for row=0,7 do
         local bits=tonumber(rows:sub(row*2+1,row*2+2),16)
-        local left
-        for col=0,8 do
-            if col<8 and col>=first and math.floor(bits/2^col)%2==1 then
-                left=left or col
-            elseif left then
-                runs[#runs+1]={left/8,col/8,row/8,(row+1)/8}
-                left=nil
-            end
-        end
+        appendRuns(runs,bits,row,8,first)
     end
     masks[asset]=runs
     return runs
@@ -273,7 +289,7 @@ function Overhang:clearBrush()
     end
 end
 
-local material={bank="snow",silt="dust",water="wet",condensate="condensation",rimCondensate="condensation",
+local material={bank="snow",bankFold="snow",rimSnow="snow",rimFold="snow",shoulderSnow="snow",shoulderFold="snow",silt="dust",water="wet",condensate="condensation",rimCondensate="condensation",
     cornice="bank",toe="footSnow",sandDrift="drift",sandCrest="drift",sandToe="drift",sandSlide="drift",
     sandWet="drift",sandDryRim="drift",sandWash="packetWater",sandWashPool="pool",
     feed="feed",feedIce="feed",basin="pool",glaze="pool",
@@ -288,7 +304,7 @@ local function collectSand(edge,strokes,r,x,y,xx,yy)
     end
     hitPaint(r,x,y,xx,yy,stroke)
 end
-local families={"bank","silt","water","condensate","rimCondensate","cornice","toe","sandWet","sandDryRim","sandFurrowWet","sandFurrowRim","sandDrift","sandCrest","sandFurrowBase","sandFurrowCrest","sandToe","sandSlide","sandBerm","feed","feedIce","basin","glaze","sandWash","sandWashPool",
+local families={"bank","bankFold","rimSnow","rimFold","shoulderSnow","shoulderFold","silt","water","condensate","rimCondensate","cornice","toe","sandWet","sandDryRim","sandFurrowWet","sandFurrowRim","sandDrift","sandCrest","sandFurrowBase","sandFurrowCrest","sandToe","sandSlide","sandBerm","feed","feedIce","basin","glaze","sandWash","sandWashPool",
     "sliding","snowTrail","runnel","rill","lipWater","icicleTip","overflow","flakes","incoming","drips","rainOutlets","sand","sandStrike","sandBounce",
     "sandRibbon","sandCurl","sandHop","sandEddy"}
 local function currentLayout(self,check)
