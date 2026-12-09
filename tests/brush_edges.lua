@@ -227,9 +227,7 @@ local function twoPatches(order)
     end
     s.sites.snow[2].mass,s.sites.snow[3].mass=1,1
     draw(edge)
-    local bank=assert(shown(edge,"bank",2))
-    local throughPowder=bank.y-.20*bank.h
-    assert(edge:brush(s,nil,-145,throughPowder,30,throughPowder,1,false,0))
+    assert(edge:brush(s,nil,-145,rail+.8,30,rail+.8,1,false,0))
     draw(edge,.06)
     local positions={}
     for _,r in ipairs(edge.pool.brushSpray) do
