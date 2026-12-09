@@ -163,70 +163,6 @@ local function onRail(g,unit,x,y,nx,ny)
     end
 end
 
--- Two flanks, two lower returns and the upper bends. Classify by the measured normal: a
--- portrait's outer flank belongs to an arc tagged "top" in the snow sampler.
--- Compute the candidates only when binding a different layout.
-function A.snowRimStations(g,routes)
-    local stations={}
-    local function consider(x,y,nx,ny,width)
-        if width<2.5 then return end
-        local side=x<0 and -1 or 1
-        local id,score
-        if ny>.38 and ny<.94 and abs(nx)>.32 then
-            side=nx<0 and -1 or 1
-            id=side<0 and 5 or 6
-            score=side*x+.60*y+.3*min(width,20)
-        elseif abs(nx)>.68 then
-            side=nx<0 and -1 or 1
-            id=side<0 and 1 or 2
-            score=side*x+.18*y+.40*min(width,20)
-        elseif ny<-.75 then
-            id=side<0 and 3 or 4
-            score=.45*side*x+min(width,20)
-        else return end
-        if stations[id] and stations[id].score>=score then return end
-        if not A.edgeClear(g,x+nx*2,y+ny*2,nx,ny,min(5,width*.5),2) then
-            -- The stock unit bars reserve one pixel of interactive padding
-            -- beyond the measured metal. Seat powder on its outer bevel.
-            if g.uiShape or not (g.owner==PlayerFrame or g.owner==TargetFrame) then return end
-            x,y=x+nx*1.6,y+ny*1.6
-            if not A.edgeClear(g,x+nx*2,y+ny*2,nx,ny,min(5,width*.5),2) then return end
-        end
-        stations[id]={x=x,y=y,nx=nx,ny=ny,width=width,score=score}
-    end
-    for _,seg in ipairs(g.segments) do
-        if seg.len then
-            for i=1,3 do
-                local u=(i-.5)/3
-                local width=2*min(u,1-u)*seg.len
-                if seg.r then
-                    local a=seg.a+u*(seg.b-seg.a)
-                    local nx,ny=math.cos(a),math.sin(a)
-                    consider(seg.cx+seg.r*nx,seg.cy+seg.r*ny,nx,ny,min(width,seg.r*.64))
-                else
-                    consider(seg.x1+u*(seg.x2-seg.x1),seg.y1+u*(seg.y2-seg.y1),seg.nx,seg.ny,width)
-                end
-            end
-        end
-    end
-    -- Native ornamental shoulders bridge the gap between the agreed rails.
-    -- External adapters own their section endpoints and cutouts.
-    if not g.uiShape and not g.standby then
-        for _,route in ipairs(routes) do
-            for _,part in ipairs(route.parts) do
-                for i=1,3 do
-                    local u=(i-.5)/3
-                    local x,y,nx,ny,visible,room=A.runoffPoint(route,(part.from+u*part.length)/route.length)
-                    if visible then
-                        consider(x,y,nx,ny,2*min(room,part.length*min(u,1-u),part.radius and part.radius*.32 or 20))
-                    end
-                end
-            end
-        end
-    end
-    return stations
-end
-
 local contactInsets={1.85,1.45,1.20,1.00,.70,.42}
 local function contactStrip(g,rows,x,y,nx,ny,w)
     if w<1 then return end
@@ -700,12 +636,6 @@ local function sandDrift(self,put,r,c,fx,reduced)
     if crest then sandFace(self,put,r,c,crest,"sandCrest",r.id,-1,asset,alpha,.98,.92) end
     if crest and r.sandToeP and c.slipMass>.001 and not reduced then rollingSand(self,put,r,c,variant,cw,ch,fx) end
 end
-local function settledSnowArt(self,kind,mass)
-    local palettes=A.paletteSequences
-    if self.runoffSnowThaw then return A.depositStage(palettes.thaw,mass) end
-    -- A supported bank releases at roughly half a site load.
-    return A.depositStage(palettes[kind],2*mass) or A.depositStage(palettes.snow,mass)
-end
 local function deposits(self,put,r,c,s,l,fx,reduced,loop)
     local id=r.id
     local snowRoute=r.snowRoute or r
@@ -714,8 +644,7 @@ local function deposits(self,put,r,c,s,l,fx,reduced,loop)
     local m=min(1,c.bank)
     if m>.003 then
         local w,h=snowSize(self,snowRoute,true,m)
-        local asset=settledSnowArt(self,"drift",m) or "FlowDrift"..v
-        onEdge(self,put,snowRoute,0,"cornice",id,0,asset,w,h,0,fx*min(1,.11+1.43*sqrt(m)),
+        onEdge(self,put,snowRoute,0,"cornice",id,0,"FlowDrift"..v,w,h,0,fx*min(1,.11+1.43*sqrt(m)),
             .85+.15*l.sun,.91+.08*l.sun,1)
         onEdge(self,put,snowRoute,0,"driftGlint",id,2,"OverGlint",w*.36,h*.34,h*.38,
             fx*m*l.sun*.32,1,.95,.78)
@@ -724,8 +653,7 @@ local function deposits(self,put,r,c,s,l,fx,reduced,loop)
         local snow=min(1,c.footSnow)
         local w,h=snowSize(self,snowRoute,false,snow)
         local toeVariant=1+math.floor(A.unit(c.site,77)*2)
-        local asset=settledSnowArt(self,"heap",snow) or "FlowSlip"..toeVariant
-        onEdge(self,put,snowRoute,1,"toe",id,-2,asset,w,h,0,
+        onEdge(self,put,snowRoute,1,"toe",id,-2,"FlowSlip"..toeVariant,w,h,0,
             fx*min(.92,1.3*sqrt(snow)),.88,.93,1)
     end
     basin(self,put,r,c,0,true,fx)
@@ -738,13 +666,11 @@ local function deposits(self,put,r,c,s,l,fx,reduced,loop)
         local reach=sqrt(density)
         local dry=1-.70*min(1,c.feed+c.headIce+c.bank*.60)
         local variant=1+math.floor(A.unit(c.site,681)*2)
-        local asset=self.coldPalette~=A.paletteSequences.thaw and A.depositStage(A.paletteSequences.rimFrost,density)
-        asset=asset or A.depositStage(self.coldPalette,s.frost)
-        onEdge(self,put,r,.025,"hoar",id,1,asset or "FlowHoar"..variant,8+21*reach,6+14*reach,0,
+        onEdge(self,put,r,.025,"hoar",id,1,"FlowHoar"..variant,8+21*reach,6+14*reach,0,
             fx*dry*min(1,1.27*reach),.87,.96,1)
         -- Frost branches occupy the flank, leaving the hanging tip at the
         -- outlet distinct even when both have accumulated on a short route.
-        onEdge(self,put,r,.80,"lipRime",id,1,asset or "FlowHoar"..(3-variant),6+12*reach,3+7*reach,0,
+        onEdge(self,put,r,.80,"lipRime",id,1,"FlowHoar"..(3-variant),6+12*reach,3+7*reach,0,
             fx*.71*max(0,reach-.09)*(1-.67*min(1,c.pool+c.glaze)),.83,.93,1)
     end
 end
@@ -805,9 +731,7 @@ local function parcel(self,put,r,b,slot,progress,fx)
                 fx*m*.95,.83,.92,1)
             if trail then trail.routeID,trail.parcelSerial=r.id,b.serial end
         end
-        local frames=A.paletteSequences[snowRoute.round and "arcSlide" or "slide"]
-        local asset=A.depositStage(frames,progress) or "FlowSlip"..variant
-        local quad=onEdge(self,put,snowRoute,snowP,"sliding",slot,1,asset,w,h,0,
+        local quad=onEdge(self,put,snowRoute,snowP,"sliding",slot,1,"FlowSlip"..variant,w,h,0,
             fx*min(1,.19+2.55*m),.91,.96,1)
         if quad then quad.token,quad.routeID,quad.parcelSerial=token,r.id,b.serial end
     end
@@ -849,19 +773,6 @@ end
 local function pendantLength(mass)
     return 17.4*(mass/.27)^.42
 end
-local function pendantArt(c,mass)
-    -- Imported pendants hang from the top of the image. Native pendants
-    -- have their root at the bottom, so their quad faces down instead.
-    local asset=A.depositStage(A.paletteSequences.icicle,mass/c.fractureMass)
-    if asset then
-        local ink=A.paletteArtwork[asset].ink
-        -- The source rows include vertical registration. A young tip can
-        -- end near the middle of the canvas long before it fills the quad.
-        if ink and #ink>1 then return asset,1,.5-ink[1]/32,(#ink-1)/32 end
-        return asset,1,.44,.905
-    end
-    return "Icicle"..(1+math.floor(A.unit(c.site,311)*2)),-1,.44,.905
-end
 local function hangingIce(self,put,r,c,fx)
     local scale=r.pendantScale
     if not scale or c.icicle+c.tipWater+c.outlet==0 then return end
@@ -875,12 +786,11 @@ local function hangingIce(self,put,r,c,fx)
             fx*min(1,2.1*size),.92,.98,1)
         if wet then wet.routeID,wet.brushNX,wet.brushNY=r.id,nx,ny end
     end
-    local depth=0
+    local tip=y-.905*h
     local body
     if c.icicle>0 then
-        local asset,up,center,span=pendantArt(c,c.icicle)
-        depth=span*h
-        body=put(self,"icicle",r.id,1,asset,x,y-center*h,0,up,w,h,
+        local v=1+math.floor(A.unit(c.site,311)*2)
+        body=put(self,"icicle",r.id,1,"Icicle"..v,x,y-.44*h,0,-1,w,h,
             fx*min(.99,12*sqrt(c.icicle)),.90,.97,1)
         if not body then return end
         body.routeID=r.id
@@ -889,13 +799,13 @@ local function hangingIce(self,put,r,c,fx)
         local size=min(1,sqrt(c.tipWater/.004))
         local bw,bh=scale*(1.6+3.2*size),scale*(1.6+3.5*size)
         if bw<=2*room then
-            local bead=put(self,"icicleTip",r.id,2,"OverBead",x,y-depth-.22*bh,0,-1,bw,bh,
+            local bead=put(self,"icicleTip",r.id,2,"OverBead",x,tip-.22*bh,0,-1,bw,bh,
                 fx*min(1,2.1*size),.92,.98,1)
             if bead then bead.routeID,bead.pendant,bead.brushNX,bead.brushNY=r.id,body,nx,ny end
         end
     end
     if c.tipSteam and h>0 then
-        local plume=self:vapor("icicleSteam",r.id,c.site,x,y,0,-1,w,depth,room,r.side,c.tipSteam,fx)
+        local plume=self:vapor("icicleSteam",r.id,c.site,x,y,0,-1,w,.905*h,room,r.side,c.tipSteam,fx)
         if plume then plume.routeID,plume.pendant=r.id,body end
     end
 end
@@ -908,9 +818,9 @@ local function outlet(self,put,r,c,fx)
         local w=1.3*r.pendantScale+.38*h
         local p=c.dropP
         local travel=21.4*r.pendantScale-h
-        local asset,up,center=pendantArt(c,c.drop)
-        local y=r.pendantY-h*center-travel*p*p
-        put(self,"fallingIce",r.id,1,asset,r.pendantX,y,0,up,w,h,
+        local y=r.pendantY-h*.44-travel*p*p
+        local variant=1+math.floor(A.unit(c.site,311)*2)
+        put(self,"fallingIce",r.id,1,"Icicle"..variant,r.pendantX,y,0,-1,w,h,
             fx*.99*min(1,(1-p)/.30),.90,.97,1)
         return
     end
@@ -918,8 +828,7 @@ local function outlet(self,put,r,c,fx)
         local scale=r.pendantScale
         if not scale then return end
         local x,y,nx,ny=r.pendantX,r.pendantY,r.pendantNX,r.pendantNY
-        local _,_,_,span=pendantArt(c,c.tipOrigin)
-        local source=span*pendantLength(c.tipOrigin)*scale
+        local source=.905*pendantLength(c.tipOrigin)*scale
         local m=min(1,sqrt(c.drop/.008))
         local w,h=scale*(1.6+2*m),scale*(2.1+2.6*m)
         local p=c.dropP
