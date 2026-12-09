@@ -23,8 +23,6 @@ FlareUI.lua
 DaylightUI.lua
 Next.lua
 RunoffPaths.lua
-DepositPalette.lua
-PaletteMedia.lua
 RimMaterial.lua
 Surface.lua
 SandWind.lua

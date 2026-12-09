@@ -26,9 +26,7 @@ local function paint(r,asset,alpha,red,green,blue,x,y,size,angle,height)
         return
     end
     local t=r.texture
-    local frame=A.paletteArtwork[asset]
-    if frame and frame.native then asset=frame.native.id end
-    if r.asset~=asset then t:SetTexture(media..A.materialTexture(asset)); r.asset=asset end
+    if r.asset~=asset then t:SetTexture(media..asset..".tga"); r.asset=asset end
     if x then
         if x~=r.x or y~=r.y then t:SetPoint("CENTER",r.owner,"CENTER",x,y); r.x,r.y=x,y end
         if size~=r.size or height~=r.height then t:SetSize(size,height or size); r.size,r.height=size,height end
@@ -265,7 +263,7 @@ local function snowTravel(self,site,reduced)
         return A.snowSlide(site)/(self.map and self.ringWidth*.452 or self.w*.22)
     end
 end
-local function deposits(self,s,rows,name,prefix,zone,fx,l,reduced,palette)
+local function deposits(self,s,rows,name,prefix,zone,fx,l,reduced)
     for i,site in ipairs(s.sites[name]) do
         local r=rows[i]
         local mass,ice=site.mass,site.ice or 0
@@ -286,16 +284,14 @@ local function deposits(self,s,rows,name,prefix,zone,fx,l,reduced,palette)
                 local fraction=ice/m
                 local removed=ice>0 and (site.mass-mass)/m or 0
                 opacity=(.76+.18*l.sun)*m^.52*(self.film or 1)*(1-.68*fraction-removed)
-                local lens=A.depositStage(A.paletteSequences.glaze,fraction) or "Ice"..r.variant
-                paint(self.glaze[i],lens,fx*.88*m^.52*fraction,.84,.96,1,x,y,size,angle)
+                paint(self.glaze[i],"Ice"..r.variant,fx*.88*m^.52*fraction,.84,.96,1,x,y,size,angle)
             elseif name=="snow" then
                 -- A fine bonded layer remains while the outer lip sheds
                 -- loose snow. Keep gaps in this narrow band of metal.
                 size=size*.84; opacity=.68*m^.70
                 green=.88+.12*l.sun; blue=.87+.13*l.moon
             elseif name=="dust" then opacity=.86*m^.64 end
-            local asset=palette and A.depositStage(palette,m) or prefix..r.variant
-            paint(r,asset,fx*opacity,red,green,blue,x,y,size,angle)
+            paint(r,prefix..r.variant,fx*opacity,red,green,blue,x,y,size,angle)
         else
             paint(r,nil,0)
             if name=="wet" then paint(self.glaze[i],nil,0) end
@@ -339,7 +335,6 @@ local function moving(self,rows,seed,amount,zone,asset,s,fx,reduced,loop,style,c
             end
             local x,y,angle=point(self,r,travel)
             local texture=asset..(style=="drops" and "" or r.variant)
-            if style=="flakes" then texture=A.depositStage(A.paletteSequences.flake,r.phase) or texture end
             paint(r,texture,fx*density*envelope*tint,1,1,1,x,y,self.w*span,angle)
         else paint(r,nil,0) end
     end
@@ -369,9 +364,8 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked)
     condensation(self,s,fx)
     deposits(self,s,self.dust,"dust","Silt","edges",fx,l)
     deposits(self,s,self.wet,"wet","Beads","edges",fx,l)
-    local snowPalette,coldPalette=A.depositPalettes(s)
-    deposits(self,s,self.snow,"snow","Powder","top",fx,l,reduced,snowPalette)
-    deposits(self,s,self.frost,"frost","Ice","edges",fx,l,nil,coldPalette)
+    deposits(self,s,self.snow,"snow","Powder","top",fx,l,reduced)
+    deposits(self,s,self.frost,"frost","Ice","edges",fx,l)
     -- Thin bridges between powder islands disappear first during thaw. Each pair
     -- shares the same position, orientation and design throughout the episode.
     for i,r in ipairs(self.crust) do
@@ -385,13 +379,12 @@ function Surface:draw(s,l,options,clock,loop,visibilityChecked)
         else paint(r,nil,0) end
     end
     local seed=s.pattern or s.seed
-    local mist=A.winterAir(s) and A.depositStage(A.paletteSequences.mist,s.mist) or "Haze"
     for i,r in ipairs(self.haze) do
         locate(self,r,s.mistSeed or seed,i*2,"edges")
         local oscillation=reduced and 0 or sin((loop and 2*pi*s.flow or .31*s.flow)+r.phase*2*pi)
         local x,y,angle=point(self,r,oscillation*.038)
         local sand=s.blow
-        paint(r,mist,fx*s.mist*(.45+.07*oscillation),.73+.24*sand,.80-.15*sand,.89-.44*sand,x,y,.34*self.w,angle)
+        paint(r,"Haze",fx*s.mist*(.45+.07*oscillation),.73+.24*sand,.80-.15*sand,.89-.44*sand,x,y,.34*self.w,angle)
     end
     moving(self,self.drops,s.rainSeed or s.seed,max(s.rain,s.melt*.88),"edges","Trail",s,fx,reduced,loop,"drops",clock)
     moving(self,self.flakes,s.fallSeed or seed,s.fall,"top","Powder",s,fx,reduced,loop,"flakes",clock)
@@ -485,9 +478,7 @@ local function nativeNormal(self,x,y)
 end
 
 local function surfaceContact(self,edge,r,x0,y0,x1,y1,dx,dy,length,scale)
-    local frame=A.paletteArtwork[r.asset]
-    local rows=frame and frame.ink or inkRows[r.asset]
-    if not rows or #rows<2 then return end
+    local rows=inkRows[r.asset]
     local first,count=rows[1],#rows-1
     local cx,cy=r.x*scale,r.y*scale
     local w,h=r.size*scale,(r.height or r.size)*scale
