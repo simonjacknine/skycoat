@@ -91,8 +91,7 @@ local function minimap(ui)
         if rotating then
             compass = MinimapCompassTextureUnderlay
             atlas = A.edgeAtlas(compass)
-            if (atlas ~= "ui-hud-minimap-frame-circle" and atlas ~= "ui-hud-minimap-frame-circle-c60")
-                or not GetPlayerFacing or not A.finite(GetPlayerFacing()) then
+            if atlas ~= "ui-hud-minimap-frame-circle" and atlas ~= "ui-hud-minimap-frame-circle-c60" then
                 return nil, true, footprint
             end
         elseif atlas ~= "ui-hud-minimap-frame" and atlas ~= "ui-hud-minimap-frame-c60" then return nil, true, footprint end
@@ -213,7 +212,7 @@ local function actionButton(b, g, slot, container)
         and math.abs(e.top-i.top) <= 1 and math.abs(e.bottom-i.bottom) <= 1
 end
 
-A.registerUIAdapter("FlareUI", function(key)
+local function inspectFlare(key)
     local ui = _G.FlareUI
     if type(ui) ~= "table" then return nil, false end
     if key == "minimap" then return minimap(ui) end
@@ -244,4 +243,12 @@ A.registerUIAdapter("FlareUI", function(key)
         return nil,true,A.edgeVisible(bar) and bar or nil
     end
     return nil, false
-end)
+end
+
+A.registerUIAdapter({
+    id = "FlareUI",
+    addons = {"FlareUI"},
+    keys = A.uiAdapterActionKeys({"minimap", "tracker", "player", "target", "xp"}),
+    inspect = inspectFlare,
+    detect = function() return type(FlareUI) == "table" end,
+})

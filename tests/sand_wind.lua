@@ -37,11 +37,11 @@ local function ring(r)
             local angle=math.atan2(y,x)%(2*math.pi)
             local supported=false
             for _,seg in ipairs(map.geom.segments) do
-                if angle>=seg.a and angle<=seg.b and radius>=seg.r-.001 and radius<=seg.r+22.001 then
+                if angle>=seg.a and angle<=seg.b and radius>=seg.r-.001 and radius<=seg.r+map.profile.reach+.001 then
                     supported=true
                 end
             end
-            assert(supported,"the whole wind quad must fit the current free arc and 22-unit rim")
+            assert(supported,"the whole wind quad must fit the current free arc and profile rim")
         end
     end
 end
@@ -96,7 +96,7 @@ for step=0,300 do
                         for _,b in ipairs({-.5,.5}) do
                             local x=r.x+a*r.w*r.ny+b*r.h*r.nx
                             local y=r.y-a*r.w*r.nx+b*r.h*r.ny
-                            assert(rimDistance(x,y,edge)<=22.001,"wind escaped the measured rim on "..key)
+                            assert(rimDistance(x,y,edge)<=edge.profile.reach+.001,"wind escaped the measured rim on "..key)
                         end
                     end
                 end
@@ -202,7 +202,7 @@ for _,phase in ipairs({.125,.25,.5,.75,.875}) do
     end
 end
 
--- A visual gain change adjusts opacity at the exact same position and event.
+-- The same wind event resizes with the profile and retains its brightness.
 settings.effekt=3
 local r
 for i=0,80 do
@@ -211,9 +211,9 @@ for i=0,80 do
     if r then break end
 end
 assert(r)
-local x,y,shape,full=r.x,r.y,r.asset,r.alpha
+local width,shape,full=r.w,r.asset,r.alpha
 settings.effekt=1; draw("actionbar")
-assert(r.shown and r.x==x and r.y==y and r.asset==shape and r.alpha<full*.5)
+assert(r.shown and r.w<width and r.asset==shape and r.alpha==full)
 local strong=state.sandTravel
 settings.reduced=true; draw("actionbar")
 local still={}

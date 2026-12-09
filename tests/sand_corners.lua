@@ -25,12 +25,12 @@ local toe=assert(shown(action,"sandDrift",2))
 local crest=assert(shown(action,"sandCrest",2),"a storm-sized corner needs its own packed slip face")
 assert(toe.w>44 and crest.h>14 and crest.h>toe.h+3 and crest.w<toe.w,
     "a full sheltered bank must spread along the rail and stack above the low toe")
-assert(not shown(action,"sandCrest",1) and shown(action,"sandDrift",1).h<5,
+assert(not shown(action,"sandCrest",1) and shown(action,"sandDrift",1).h<5*action.profile.scale,
     "a clear-desert dusting remains a single shallow deposit")
 local strongW,strongH=toe.w,crest.h
 right.drift=.55; draw("actionbar")
-assert(shown(action,"sandCrest",2) and toe.w<strongW and crest.h<strongH,
-    "both the width of the toe and the height of the crest must follow the stored mass")
+assert(shown(action,"sandCrest",2) and toe.w<=strongW and crest.h<strongH,
+    "the crest must shrink with stored mass even when the toe fills the available shelf")
 
 local abs,sqrt=math.abs,math.sqrt
 local function fitted(edge,route)
@@ -52,10 +52,10 @@ local function fitted(edge,route)
             for _,side in ipairs({-1,1}) do
                 local px=q.x+q.nx*q.h*.5+q.ny*q.w*.5*side-part.cx
                 local py=q.y+q.ny*q.h*.5-q.nx*q.w*.5*side-part.cy
-                assert(sqrt(px^2+py^2)<=part.radius+A.maxOverhang+.001,"curved crest exceeds the rim band")
+                assert(sqrt(px^2+py^2)<=part.radius+edge.profile.reach+.001,"curved crest exceeds the rim band")
             end
         else
-            assert(q.ny>.999 and abs(q.y-q.h*.5-y)<.001 and q.h<=A.maxOverhang,
+            assert(q.ny>.999 and abs(q.y-q.h*.5-y)<.001 and q.h<=edge.profile.reach,
                 "flat deposits must touch the measured upper lip")
         end
     end

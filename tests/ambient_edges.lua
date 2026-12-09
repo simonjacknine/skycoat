@@ -47,7 +47,8 @@ for _,key in ipairs(C.nativeModuleKeys) do
     for level=1,3 do
         opts.effekt=level; draw(key)
         local n,opacity=film(key)
-        assert(n>0 and opacity>previous*1.3,"visible native condensate missing on "..key)
+        assert(n>0 and opacity>0,"visible native condensate missing on "..key)
+        if surfaces[key] then assert(level==1 or opacity==previous,"condensate brightness changed on "..key) end
         previous=opacity
     end
     assert(not next(visible(edges[key],"heatContact")) and state.rain==0 and state.mist==0)
@@ -87,7 +88,7 @@ for _,key in ipairs(C.nativeModuleKeys) do
         if dune then
             local x,y,nx,ny=A.runoffPoint(r,0)
             assert(math.abs(dune.x-nx*dune.h/2-x)<.001 and math.abs(dune.y-ny*dune.h/2-y)<.001)
-            assert(dune.t.path:match("^SandDrift") and dune.h<A.maxOverhang)
+            assert(dune.t.path:match("^SandDrift") and dune.h<edge.profile.reach)
             assert((dune.t.uv and dune.t.uv[1]==1 or false)==(r.side<0))
         end
     end
@@ -108,7 +109,7 @@ local function impacts(amount,wind)
         draw("actionbar")
         for _,family in ipairs({"sandStrike","sandBounce"}) do
             for i,r in pairs(visible(edge,family)) do
-                assert(r.t.path:match("^SandStrike") and r.x*wind<0,"only the windward corner can be struck")
+                assert(r.t.path:match("SandStrike%d+$") and r.x*wind<0,"only the windward corner can be struck")
                 n=n+1
                 if family=="sandStrike" then
                     assert(r.ny*wind>0,"incoming streaks must point downwind")

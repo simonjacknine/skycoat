@@ -256,10 +256,18 @@ local function actionbar(key)
     return g, true, holder
 end
 
-A.registerUIAdapter("DaylightUI", function(key)
+local function inspectDaylight(key)
     if not (type(DaylightUI) == "table" and type(DaylightUI.GetModule) == "function") then return nil, false end
     if key == "minimap" then return minimap() end
     if key == "tracker" then return tracker() end
     if A.actionBarNames[key] then return actionbar(key) end
     if key=="player" or key=="target" then return unit(key) end
-end)
+end
+
+A.registerUIAdapter({
+    id = "DaylightUI",
+    addons = {"DaylightUI"},
+    keys = A.uiAdapterActionKeys({"minimap", "tracker", "player", "target"}),
+    inspect = inspectDaylight,
+    detect = function() return type(DaylightUI) == "table" end,
+})

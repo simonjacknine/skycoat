@@ -193,7 +193,14 @@ def _unit(im, protected, directory, key, data):
         redband.putalpha(reputation.getchannel("A"))
         _over(im, redband, rect(22, 25, 157, 43))
     _over(im, face, pbox, protected)
-    _over(im, _art(directory, data.get('frame_art', key)), art)
+    bezel = _art(directory, data.get('frame_art', key))
+    _over(im, bezel, art)
+    # Opaque metal drawn over the portrait is an exposed coating surface.
+    # Keep every visible portrait pixel guarded, including translucent edges.
+    if player:
+        left, top, right, bottom = _pixels(art)
+        alpha = bezel.getchannel("A").resize((right-left, bottom-top), RESAMPLE)
+        protected.paste(0, (left, top, right, bottom), alpha.point(lambda a: 255 if a == 255 else 0))
 
     # These bar fills use the geometry of the sampled shared sheets. The native
     # atlas silhouettes include their rounded corners and the target portrait arc.
@@ -215,6 +222,9 @@ def _unit(im, protected, directory, key, data):
     # The shared player atlas has a square lower right corner at the portrait.
     if player:
         _over(im, _art(directory, "corner"), rect(58.5, 53.5, 81.5, 76.5))
+    if "name_box" in data:
+        left, top, right, bottom = data["name_box"]
+        name_xy = ((left+right)/2, (top+bottom)/2)
     _text(im, protected, name_xy, data.get("name", name), 11.6*sy, (255, 222, 147))
     _text(im, protected, point(numeral_x, 50.1), f"{round(hpct*100)} %", 10.6*sy, (250, 249, 235), "number")
     if mpct:

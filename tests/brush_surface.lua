@@ -44,7 +44,7 @@ end
 local function spriteInk(r,x,y)
     local dx,dy=x-r.x,y-r.y
     local c,s=math.cos(r.angle),math.sin(r.angle)
-    return alpha(r.asset,.5+(dx*c+dy*s)/r.size,.5+(dx*s-dy*c)/(r.height or r.size))
+    return alpha(r.texture.path,.5+(dx*c+dy*s)/r.size,.5+(dx*s-dy*c)/(r.height or r.size))
 end
 local function assertContact(key,r,kind,direction)
     local surface,hit=surfaces[key],assert(hits[#hits])
@@ -107,6 +107,20 @@ draw("minimap",s)
 C.facing=angle
 assert(map.rotating and not brush("minimap",s,ax,ay,bx,by),"rotating compass notch")
 C.facing=math.abs((math.deg(angle)+45)%90-45)<22.5 and math.pi/4 or 0
+local facing=GetPlayerFacing
+GetPlayerFacing=function() return nil end
+local rim=edges.minimap
+rim:guardCompass()
+assert(rim.active and not rim.frame:IsShown(),"an unknown heading suspends the outer rim without losing its binding")
+assert(map:guardCompass() and map.active and map.guardTile==0,"missing heading needs a recoverable closed compass mask")
+assert(not brush("minimap",s,ax,ay,bx,by))
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+assert(rim.active and map.active and map.guardTile==0,"a layout pass must retain the guarded compass")
+GetPlayerFacing=facing
+rim:guardCompass()
+assert(rim.compassDirty,"a readable heading makes the outer rim eligible for repaint")
+rim:draw(s,light,options,clock,false)
+assert(rim.frame:IsShown(),"the outer rim returns at the first safe paint")
 assert(brush("minimap",s,ax,ay,bx,by),"the open section of the moving compass ring")
 assertContact("minimap",snow,"snow")
 local hit=hits[#hits]
@@ -166,10 +180,22 @@ for _,source in ipairs({{"rain","drops","water"},{"fall","flakes","snow"},{"blow
     draw("tracker",s)
     row=tracker[source[2]][1]
     local alphaBefore=row.alpha
+    local speed=.7+row.variation*.42
+    s.flow=(2-.01-row.phase)/speed
+    draw("tracker",s)
+    local asset=row.asset
+    row.asset="UnknownBrushArt"
+    assert(not trackerSweep(row),"an asset without a collision mask cannot receive a brush hit")
+    row.asset=asset
     assert(alphaBefore>.08 and trackerSweep(row) and row.alpha==0)
     assertContact("tracker",row,source[3],1)
     assert(wakes[#wakes]==clock+.65,"the idle painter must wake for the next particle")
-    clock=clock+.19; draw("tracker",s); assert(row.alpha==0)
+    s.flow=s.flow+.04/speed
+    clock=clock+.04; draw("tracker",s)
+    assert(row.alpha==0,"the hidden motion cycle must not reveal a static particle early")
+    clock=clock+.59; draw("tracker",s); assert(row.alpha==0)
+    clock=clock+.03; draw("tracker",s); assert(row.alpha==alphaBefore)
+    assert(trackerSweep(row))
     options.wischen=false; draw("tracker",s)
     assert(row.alpha==alphaBefore and not trackerSweep(row))
     options.wischen=true; draw("tracker",s); assert(trackerSweep(row))
@@ -177,6 +203,21 @@ for _,source in ipairs({{"rain","drops","water"},{"fall","flakes","snow"},{"blow
     assert(trackerSweep(row)); tracker:clearBrush(); draw("tracker",s); assert(row.alpha==alphaBefore)
 end
 options.reduced=false
+s=state(); s.rain=.08
+local swept=false
+for i=1,100 do
+    s.flow=i*.01
+    draw("tracker",s)
+    row=tracker.drops[1]
+    if row.alpha>0 and trackerSweep(row) then swept=true; break end
+end
+assert(swept)
+clock=clock+1
+draw("tracker",s)
+assert(row.alpha==0,"a slow moving drop must stay swept for the entire flight")
+s.flow=s.flow+2
+draw("tracker",s)
+assert(not tracker.swats or not tracker.swats[row],"a new flight must be available immediately")
 
 local header=ObjectiveTrackerFrame.Header
 local art=header.Background

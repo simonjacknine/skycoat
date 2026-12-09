@@ -15,7 +15,7 @@ local function count(edge,asset)
     local n,opacity=0,0
     for _,rows in pairs(edge.pool) do
         for _,r in pairs(rows) do
-            if r.shown and r.t.path:match(asset) then
+            if r.shown and r.asset:match(asset) then
                 assert(r.t.shown and A.edgeClear(edge.geom,r.x,r.y,r.nx,r.ny,r.w/2,r.h/2))
                 n=n+1; opacity=opacity+r.alpha
             end
@@ -52,9 +52,11 @@ for _,key in ipairs(C.nativeModuleKeys) do
     for level=1,3 do
         settings.effekt=level; draw(key)
         local n,total=count(e,"^HeatRim$")
-        assert(n>=2 and total>previous*1.30,"missing or indistinct dry metal glow on "..key)
+        assert(n>=2 and total>0,"missing dry metal glow on "..key)
+        local h=e.pool.heatRim[1].h
+        assert(h>previous,"a higher profile should cover more of the rim")
         assert(count(e,"^HeatVapor")==0)
-        previous=total
+        previous=h
     end
     if key=="player" or key=="target" or key=="minimap" then
         local curved=false
@@ -138,7 +140,7 @@ assert(math.abs(vapor.h-h)>.01 or math.abs(vapor.nx-orientation)>.001,"the wisp 
 local previous=0
 for level=1,3 do
     settings.effekt=level; draw("actionbar")
-    assert(vapor.alpha>previous*1.30 and vapor.asset==asset)
+    assert(vapor.alpha>0 and (level==1 or vapor.alpha==previous) and vapor.asset==asset)
     previous=vapor.alpha
 end
 settings.reduced=true; draw("actionbar")

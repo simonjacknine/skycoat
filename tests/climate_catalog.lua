@@ -28,13 +28,13 @@ local function checkPhysicalIDs(lookup, expectedIDs)
     end
     assert(next(remaining) == nil, "Unexpected physical map")
 end
--- 71139 has 39 non-test dungeon, 13 raid and five battleground Map records.
+-- 57 Map rows plus the two raid Instance_ID values in Achievement 63580/63581.
 checkPhysicalIDs(c.instances, {
     30, 33, 34, 36, 43, 47, 48, 70, 90, 109, 129, 169, 189, 209, 229,
     230, 249, 269, 289, 309, 329, 349, 389, 409, 429, 469, 489, 509, 529,
     531, 533, 2720, 2784, 2789, 2791, 2804, 2806, 2807, 2817, 2832, 2853,
     2856, 2875, 2902, 2921, 2959, 2970, 2974, 2994, 2997, 2998, 2999,
-    3001, 3005, 3039, 3065, 3109,
+    2981, 3001, 3005, 3039, 3052, 3065, 3109,
 })
 checkPhysicalIDs(c.worldMaps, {37, 369, 449, 450, 2868, 2980, 2991, 2995, 2996, 3217, 3218})
 
@@ -79,6 +79,12 @@ assert(c.subzoneAreas[1451][3478] == c.outdoorNames["Tore von Ahn'Qiraj"])
 assert(c.subzoneAreas[1416][279] == c.worldMaps[2980])
 assert(c.subzones[1426] == nil and c.subzones[1452] == nil)
 assert(c.worldMaps[2980] and c.instances[2959])
+for _,name in ipairs({"Sommet d’Hyjal","Cima Hyjal","Pico Hyjal","Вершина Хиджала","하이잘 정상","海加爾山之巔","海加尔峰"}) do
+    assert(c.instanceNames[name] and c.names[name]==-8,name)
+end
+for _,name in ipairs({"Les profondeurs des Saisons","Cavernas del Túmulo","Profundezas Tumulares","Глубины курганов","지하 심굴","地深獸穴","深穴"}) do
+    assert(c.instanceNames[name] and c.names[name]==8,name)
+end
 for name, temp in pairs(c.outdoorNames) do assert(temp == c.names[name]) end
 for name, id in pairs(c.instanceNames) do
     if type(id) == "number" then assert(c.instances[id] == c.names[name], name) end

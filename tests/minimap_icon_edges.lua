@@ -70,8 +70,16 @@ surface:draw(snow,light,options,20,false)
 assert(upper.alpha==0 and surface.openArcs~=surface.localArcs)
 -- Move within the same quadrant. The old patch must reappear at its exact
 -- deposited position and every native route must retain its identity.
+local unchangedArcs,unchangedLocalArcs=surface.openArcs,surface.localArcs
+local host,art,arcs,clip=A.findSurface("minimap")
+assert(surface:bind(host,art,arcs,clip) and surface.drawnState==snow,
+    "equivalent clipping rectangles must preserve the rendered state")
 local arc=depositX>60 and 73 or 15
 button.x,button.y=cx+100*math.cos(math.rad(arc)),cy+100*math.sin(math.rad(arc))
+host,art,arcs,clip=A.findSurface("minimap")
+assert(arcs==unchangedArcs and clip.open==unchangedLocalArcs)
+assert(surface:bind(host,art,arcs,clip) and surface.drawnState==nil,
+    "moving the clipping rectangle within an arc must invalidate the rendered state")
 C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 surface:draw(snow,light,options,20,false)
 assert(upper.alpha>0 and upper.x==depositX and upper.y==depositY and #edge.routes==2)

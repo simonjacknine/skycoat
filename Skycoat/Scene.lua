@@ -1,13 +1,30 @@
 local _, A = ...
 
 A.weatherNames = {
-    clear="Clear", rain="Rain", snow="Snow", sand="Sandstorm", misc="Other",
+    indoors="Indoors", clear="Clear", rain="Rain", snow="Snow", sand="Sandstorm", misc="Other",
     unknown="Unknown", storm="Storm", fog="Fog", frost="Frost", dew="Dew", wind="Wind",
 }
 A.levelNames = { "Light", "Moderate", "Heavy" }
-A.effectGain = { .30, .68, 1 }
-A.period = { demo=28, loop=5, schmelze=48 }
+-- Physical presentation relative to the original Immersive profile.
+-- Wetness, lighting, animation envelopes and material opacity come from the scene.
+A.effectProfiles = {
+    { scale=.84, density=.84, reach=22, front=.84, pockets=1 },
+    { scale=1,   density=1,   reach=22, front=1, pockets=2 },
+    { scale=1.42, density=1.5, reach=34, front=1.65, pockets=4 },
+}
+
+-- A slot owns mass and brush history. Its latched shape chooses a location
+-- along the available ledge each time new material starts to accumulate.
+function A.depositLane(shape,salt,index,count)
+    -- Neighbouring model sites come from the same linear random stream.
+    -- Mix the upper bits into the salt before distributing those neighbours.
+    local offset=math.floor(shape/8192)%65521
+    return 1+(index-1+math.floor(A.unit(shape,salt+389+offset)*count))%count
+end
+A.period = { loop=5, schmelze=48 }
 A.slots = 10
+A.edgeSeam = .75
+A.iceFallDepth = 66
 
 local function smooth(x)
     x = math.max(0, math.min(1, x))
@@ -39,18 +56,6 @@ end
 function A.sun(minute, isDay)
     local dawn, day, dusk = A.light(minute, isDay)
     return .33*dawn + day + .17*dusk
-end
-
-local scenes = {
-    {minute=390, kind="clear"}, {minute=780, kind="clear"},
-    {minute=1170, kind="rain", level=2}, {minute=1380, kind="snow", level=3},
-}
-function A.demoScene(t)
-    local part = t%28/7
-    local i = math.floor(part)
-    local here, following = scenes[i+1], scenes[(i+1)%4+1]
-    local blend = smooth(((part-i)-.61)/.39)
-    return (here.minute + ((following.minute-here.minute)%1440)*blend)%1440, here.kind, here.level, 1
 end
 
 function A.loopScene(t)

@@ -14,7 +14,7 @@ assert(map.frame.mouse==false and map.frame.wheel==false and map.frame.strata=="
 assert(shown(map)>8 and shown(tracker)>8)
 local above=false
 for _,r in ipairs(tracker.frame.textures) do
-    if r.shown and r.path:match("^OverBank") and r.y>tracker.geom.anchor:GetHeight()*.45 then above=true end
+    if r.shown and r.path:match("OverBank%d+$") and r.y>tracker.geom.anchor:GetHeight()*.45 then above=true end
 end
 assert(above,"snow must project outside the header")
 local state=A.runtime.sim

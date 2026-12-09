@@ -44,6 +44,9 @@ assert(#waves(1)==0 and edge.pool.runnel[1].shown,"a wave cannot start while its
 tick(s); draw(s)
 local ring=waves(1,second.serial)
 assert(#ring>0,"landing a second liquid parcel in the standing pool must issue its own ring")
+draw(s,true)
+assert(#waves(1,second.serial)==#ring,"the capture pass omitted the same pool impact")
+draw(s)
 local water=assert(edge.pool.basin[1])
 assert(c.pool==.28 and water.shown and #waves(1,first.serial)==0 and #waves(2)==0)
 local phases={}
