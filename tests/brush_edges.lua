@@ -24,10 +24,10 @@ local function shown(e,family,i)
     local r=e.pool[family] and e.pool[family][i or 1]
     return r and r.shown and r
 end
-local function sweep(e,r,height,t,reverse)
+local function sweep(e,r,height,t,reverse,halfSpan)
     local d=((height or .22)-.5)*r.h
     local x,y=r.x+d*r.nx,r.y+d*r.ny
-    local tx,ty=r.ny*r.w*.47,-r.nx*r.w*.47
+    local tx,ty=r.ny*r.w*(halfSpan or .47),-r.nx*r.w*(halfSpan or .47)
     if reverse then tx,ty=-tx,-ty end
     return e:brush(s,nil,x-tx,y-ty,x+tx,y+ty,1,db.reduced,t or 0)
 end
@@ -67,7 +67,7 @@ for _,key in ipairs(C.nativeModuleKeys) do
     draw(e,1)
     local id=shown(e,"cornice",1) and 1 or 2
     local r=assert(shown(e,"cornice",id),"missing shoulder on "..key)
-    assert(sweep(e,r,.19,1) and corners[id].bank==0 and corners[3-id].bank==.17,"wrong shoulder on "..key)
+    assert(sweep(e,r,.19,1,false,.18) and corners[id].bank==0 and corners[3-id].bank==.17,"wrong shoulder on "..key)
     corners[3-id].bank=0
     e:clearBrush()
 end
@@ -163,7 +163,7 @@ for i=0,13 do
             local dy=r.y+.012*map.geom.height
             local distance=math.sqrt(r.x*r.x+dy*dy)-map.geom.width*.456
             local radius=math.sqrt(r.w*r.w+r.h*r.h)*.5
-            assert(distance-radius>=-.001 and distance+radius<=22.001,"spray must stay in the exposed map band")
+            assert(distance-radius>=-.001 and distance+radius<=map.profile.reach+.001,"spray must stay in the exposed map band")
         end
     end
 end

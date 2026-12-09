@@ -95,7 +95,7 @@ for _,key in ipairs({"player","target"}) do
     assert(edge.active and edge.frame:IsVisible())
     local bank=false
     for _,sprite in ipairs(edge.frame.textures) do
-        if sprite.shown and sprite.path:match("^OverBank") and sprite.y>24 then bank=true end
+        if sprite.shown and sprite.path:match("OverBank%d+$") and sprite.y>24 then bank=true end
     end
     assert(bank,"outer snow missing on "..key)
 end
@@ -103,7 +103,7 @@ C.unitTargetExists=false
 C.event("PLAYER_TARGET_CHANGED")
 assert(not A.runtime.edges.target.active and A.runtime.edges.player.active)
 C.unitTargetExists=true
-C.event("PLAYER_TARGET_CHANGED")
+C.layout("PLAYER_TARGET_CHANGED")
 assert(A.runtime.edges.target.active)
 units.move("player",84,456)
 units.scale("player",.78)
@@ -227,6 +227,10 @@ assert(not A.unitEdges("player"))
 pa.rotation=nil
 pa.uv={1,0,1,1,0,0,0,1}
 assert(not A.unitEdges("player"))
+pa.uv={.0006,0,.0006,1,.9994,0,.9994,1}
+pa.w=198.9
+assert(edges("player"),"subpixel sampling and size rounding must preserve the native rim")
+pa.w=198
 pa.uv=nil
 pa.x=pa.x+8
 assert(not A.unitEdges("player"))
@@ -235,6 +239,21 @@ pm.HealthBarsContainer.HealthBar.forbidden=true
 assert(not A.unitEdges("player"))
 pm.HealthBarsContainer.HealthBar.forbidden=nil
 pc.LeaderIcon.visible=true
+local secret={}
+local prevSecret=issecretvalue
+issecretvalue=function(value) return rawequal(value,secret) or (prevSecret and prevSecret(value)) end
+pc.LeaderIcon.IsVisible=function() return secret end
+assert(guards(edges("player"),pc.LeaderIcon),"an unreadable visibility flag can use public bounds")
+pc.LeaderIcon.IsVisible=nil
+pc.GroupIndicator.IsVisible=function() return secret end
+C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+assert(A.runtime.edges.player.active and guards(edges("player"),pc.GroupIndicator),
+    "private group visibility must reserve the public indicator bounds and keep the player active")
+pc.GroupIndicator.IsVisible=nil
+PlayerCastingBarFrame.IsVisible=function() return secret end
+assert(guards(edges("player"),PlayerCastingBarFrame),"a private cast bar can reserve its public footprint")
+PlayerCastingBarFrame.IsVisible=nil
+issecretvalue=prevSecret
 pc.LeaderIcon.GetRect=function() return 0/0,0,18,18 end
 assert(not A.unitEdges("player"))
 pc.LeaderIcon.visible=false

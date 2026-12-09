@@ -2,8 +2,17 @@ local _, A = ...
 local names={Clear="clear", Rain="rain", Snow="snow", Sandstorm="sand", Miscellaneous="misc"}
 
 local function readable(v) return not issecretvalue or not issecretvalue(v) end
+function A.readIndoors(previous)
+    if type(IsIndoors)=="function" then
+        local ok,value=pcall(IsIndoors)
+        if ok and readable(value) and type(value)=="boolean" then return value end
+    end
+    return previous
+end
+
+local infinity=math.huge
 function A.finite(v)
-    return readable(v) and type(v)=="number" and v==v and math.abs(v)<math.huge
+    return (not issecretvalue or not issecretvalue(v)) and type(v)=="number" and v>-infinity and v<infinity
 end
 
 -- References are explicitly taken in the live client for this one weather type.

@@ -176,7 +176,12 @@ instance(2806, 10, ambient(78, 0), "Shadow Hold", "Schattenfeste")
 instance(2807, 29, ambient(35, 0), "Burning of Andorhal", "The Burning of Andorhal", "Brand von Andorhal")
 instance(2817, -7, ambient(72, 0), "Starfall Barrow Den", "Grabhügel von Starfall")
 instance(2832, 10, ambient(86, 0), "Nightmare Grove", "Alptraumhain")
-c.instances[2853], c.ambientByInstance[2853] = c.maps[1430], c.ambientByMap[1430]  -- instanced Deadwind Pass
+-- Some instances share the name and climate of an outdoor zone. Keep its
+-- ordinary map aliases available outdoors and use them inside a confirmed copy.
+c.instancedZones = {[1430] = 2853}
+for zoneID,instanceID in pairs(c.instancedZones) do
+    c.instances[instanceID], c.ambientByInstance[instanceID] = c.maps[zoneID], c.ambientByMap[zoneID]
+end
 instance(2856, 12, ambient(63, 0), "Scarlet Enclave", "Scharlachrote Enklave")
 instance(2875, 5, ambient(86, 0), "Karazhan Crypts", "Karazhangruften", "Krypten von Karazhan")
 instance(2902, 37, ambient(17, 90), "The Scarab Dais", "Die Skarabäushöhe")
@@ -184,11 +189,13 @@ c.instances[2921], c.ambientByInstance[2921] = c.instances[533], c.ambientByInst
 instance(3109, 12, ambient(75, 0), "Manor Mistmantle", "Anwesen der Mistmantles")
 instance(3005, 11, ambient(84, 0), "Battle for Gilneas", "Die Schlacht um Gilneas", "Schlacht um Gilneas")
 
--- Announced raid names are useful even when a new realm patch supplies the
--- Map record. A true entry means name-only. Assigning a foreign ID would
--- confuse Hyjal Summit with an unrelated instance (or Mount Hyjal outside).
-addNames(-8, ambient(62, 0), c.instanceNames, true, "Hyjal Summit", "Hyjalgipfel")
-addNames(8, ambient(86, 0), c.instanceNames, true, "The Barrow Deeps", "Barrow Deeps", "Tiefengrabhügel", "Die Tiefengrabhügel")
+-- Forever Achievement.Instance_ID, builds 71139 and 71309: boss-kill
+-- statistics 63580 (The Wild King) and 63581 (Sonya Darkhallow).
+instance(2981, -8, ambient(62, 0), "Hyjal Summit", "Hyjalgipfel",
+    "Sommet d’Hyjal", "Sommet d'Hyjal", "Cima Hyjal", "Pico Hyjal", "Вершина Хиджала", "하이잘 정상", "海加爾山之巔", "海加尔峰")
+instance(3052, 8, ambient(86, 0), "The Barrow Deeps", "Barrow Deeps", "Tiefengrabhügel", "Die Tiefengrabhügel",
+    "Les profondeurs des Saisons", "Profondeurs des Saisons", "Cavernas del Túmulo", "Profundezas Tumulares",
+    "Глубины курганов", "지하 심굴", "地深獸穴", "深穴")
 -- Half-Pint Tavern has an AreaTable row and encounter rows in 71139. The
 -- physical Map record is absent. Only the exact instance name is used.
 addNames(21, ambient(55, 0), c.instanceNames, true, "Half-Pint Tavern", "Taverne zur halben Maß")

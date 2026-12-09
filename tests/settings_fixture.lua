@@ -64,6 +64,13 @@ return function(C)
         setting:NotifyUpdate()
         return setting
     end
+    MinimalSliderWithSteppersMixin={Label={Right="right"}}
+    function api.CreateSliderOptions(low, high, step)
+        local options={low=low,high=high,step=step}
+        function options:SetLabelFormatter(side,formatter) self[side]=formatter end
+        return options
+    end
+    function api.CreateSlider(page, setting, options) return control(page, setting, "slider", options) end
     function api.CreateCheckbox(page, setting, tooltip)
         assert(setting.kind==api.VarType.Boolean)
         return control(page, setting, "checkbox")
@@ -90,7 +97,7 @@ return function(C)
             end
             error("missing dropdown choice for "..key..": "..tostring(value))
         end
-        assert(setting.widget=="checkbox")
+        assert(setting.widget=="checkbox" or setting.widget=="slider")
         setting:SetValue(value)
     end
 end

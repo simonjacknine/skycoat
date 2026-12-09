@@ -4,7 +4,7 @@ A.effectProfileNames = {"Subtle", "Balanced", "Immersive"}
 A.modeCommands = {lang="extended", kanten="edges", schmelze="thaw", schmiede="forge",
     klimawechsel="climate-tour", sandsturm="sandstorm"}
 A.modeNames = {
-    live = "Live", demo = "Demo", lang = "Extended weather study", loop = "Five-second loop",
+    live = "Live", demo = "Weather journey", lang = "Extended weather study", loop = "Five-second loop",
     schmelze = "Snow to sunshine", kanten = "Weathered edges", schmiede = "Forge heat",
     klimawechsel = "Jungle and desert", sandsturm = "Tanaris sandstorm",
     material = "Surface deposits", test = "Manual test",
@@ -47,9 +47,9 @@ end
 
 local function profileOptions()
     local options = Settings.CreateControlTextContainer()
-    local tips = {"Scattered drops, shallow puddles, and thin deposits.",
-        "Moderate puddles and deposits. This is the default.",
-        "More drops, larger puddles, thicker snow, and taller sand drifts."}
+    local tips = {"Slightly smaller deposits and fewer particles.",
+        "Classic Immersive size and density. This is the default.",
+        "Larger deposits, more particles, and deeper coverage across frame edges."}
     for level, name in ipairs(A.effectProfileNames) do options:Add(level, name, tips[level]) end
     return options:GetData()
 end
@@ -142,7 +142,19 @@ function A.registerOptions(db)
         true, "on", "off")
     local profile = proxy(category, "effekt", Settings.VarType.Number, "Effect intensity", 2,
         function() return db.effekt end, function(value) A.runOptionCommand("effect " .. value) end)
-    Settings.CreateDropdown(category, profile, profileOptions, "Controls how visible lighting, drops, and deposits are on frames.")
+    Settings.CreateDropdown(category, profile, profileOptions, "Adjusts effect size, particle count, and how far deposits extend across frame edges. All profiles use the same brightness.")
+    local speed = proxy(category, "effectSpeed", Settings.VarType.Number, "Effect speed (%)", 100,
+        function() return db.effectSpeed end, function(value) A.runOptionCommand("speed " .. value) end)
+    Settings.CreateSlider(category, speed, Settings.CreateSliderOptions(0, 300, 1),
+        "Set the speed of particles, slides, falling ice and ripples. At 0% motion pauses while deposits can grow or melt.")
+    local simulation = proxy(category, "simulationSpeed", Settings.VarType.Number, "Simulation speed (%)", 100,
+        function() return db.simulationSpeed end, function(value) A.runOptionCommand("simulation " .. value) end)
+    local range = Settings.CreateSliderOptions(0, 200, 1)
+    if range.SetLabelFormatter and MinimalSliderWithSteppersMixin then
+        range:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value) return ("%d%%"):format(value) end)
+    end
+    Settings.CreateSlider(category, simulation, range,
+        "Set how quickly snow accumulates, surfaces get wet, and wind builds. 100% is the original rate. Lower values run fewer material updates. At 0% deposits hold and airborne particles keep moving.")
     checkbox(category, db, "reduced", "Reduce motion", "Reduces the motion of drops, flakes, and vapor and disables lightning reflections.",
         false, "motion reduced", "motion normal")
     checkbox(category, db, "blitz", "Lightning reflections", "Shows a brief reflection on frames during thunderstorms.",

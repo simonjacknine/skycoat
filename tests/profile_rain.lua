@@ -24,12 +24,12 @@ local function inBand(edge,r)
             local x,y=r.x+dx*r.w,r.y+dy*r.h
             local normal=(x-station.x)*station.nx+(y-station.y)*station.ny
             local tangent=(x-station.x)*station.ny-(y-station.y)*station.nx
-            assert(normal>=-.00001 and normal<=22.00001)
+            assert(normal>=-.00001 and normal<=edge.profile.reach+.00001)
             assert(math.abs(tangent)<=station.room+.00001)
             if edge.key=="minimap" then
                 local radius=edge.geom.width*.456
                 local radial=math.sqrt(x*x+(y+.012*edge.geom.height)^2)
-                assert(radial>=radius and radial<=radius+22.00001)
+                assert(radial>=radius and radial<=radius+edge.profile.reach+.00001)
             end
         end
     end
@@ -58,7 +58,6 @@ for _,key in ipairs(C.nativeModuleKeys) do
                 for id,r in pairs(visible(edge,family)) do
                     total=total+1
                     if family=="rainOutlets" then
-                        assert(tier==3)
                         inBand(edge,r)
                         sites[id]=true
                         side=side or r.rainOutlet.ny==0

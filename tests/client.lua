@@ -67,7 +67,7 @@ function Region:SetTexture(path)
     if self.owner==C.minimapButton and path:match("^Interface\\") then
         self.path=path
     else
-        self.path=assert(path:match("Media\\([%w]+)%.tga$"))
+        self.path=assert(path:match("Media\\([%w\\]+)%.tga$")):gsub("\\","/")
     end
     self.atlas=nil
 end
@@ -100,6 +100,7 @@ function Frame:SetParent(p)
     self.parent=p
 end
 function Frame:RegisterEvent(k) self.events[k]=true; return true end
+function Frame:UnregisterEvent(k) self.events[k]=nil end
 function Frame:SetScript(k,v) self.scripts[k]=v end
 function Frame:GetScript(k) return self.scripts[k] end
 function Frame:Hide()
@@ -189,21 +190,31 @@ end
 function C.layout(event)
     C.event(event)
     C.advance(0)
+    for i=1,17 do
+        if not C.runtime.layoutBatch then return end
+        C.advance(0)
+    end
+    error("layout did not settle")
 end
 function C.run(seconds,rate)
     rate=rate or 20
     for i=1,math.floor(seconds*rate+.5) do C.advance(1/rate) end
 end
-function C.load()
-    local A={}
-    local toc=assert(io.open("Skycoat/Skycoat.toc"))
+function C.loadAddon(name)
+    local namespace={}
+    local toc=assert(io.open(name.."/"..name..".toc"))
     for line in toc:lines() do
         local path=line:match("^([%w]+%.lua)%s*$")
-        if path then assert(loadfile("Skycoat/"..path))("Skycoat",A) end
+        if path then assert(loadfile(name.."/"..path))(name,namespace) end
     end
     toc:close()
-    C.event("ADDON_LOADED","Skycoat")
+    C.event("ADDON_LOADED",name)
+    return namespace
+end
+function C.load()
+    local A=C.loadAddon("Skycoat")
     C.event("PLAYER_LOGIN")
+    C.runtime=A.runtime
     return A
 end
 function C.command(msg) SlashCmdList.SKYCOAT(msg) end

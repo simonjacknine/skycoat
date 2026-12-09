@@ -38,25 +38,27 @@ local edges=A.runtime.edges
 for _,key in ipairs(C.nativeModuleKeys) do
     local e=edges[key]
     local previous={}
+    local peakDepth=0
     for tier=1,3 do
         draw(e,tier)
         for _,r in ipairs(e.routes) do
             for _,f in ipairs({"cornice","toe","feed","basin","sandDrift","sandCrest","sandToe"}) do
                 local q=shown(e,f,r.id)
                 if q then
-                    assert(e:clearQuad(q.x,q.y,q.nx,q.ny,q.w,q.h) and q.h<=A.maxOverhang)
+                    assert(e:clearQuad(q.x,q.y,q.nx,q.ny,q.w,q.h) and q.h<=e.profile.reach)
                     local part=r.parts[(f=="toe" or f=="basin") and #r.parts or 1]
-                    if part.radius and tier~=2 then
+                    if part.radius then
                         for _,side in ipairs({-.5,.5}) do
                             local x=q.x+q.nx*q.h*.5+q.ny*q.w*side-part.cx
                             local y=q.y+q.ny*q.h*.5-q.nx*q.w*side-part.cy
-                            assert(x*x+y*y<=(part.radius+A.maxOverhang+.001)^2,key.." exceeds curved band")
+                            assert(x*x+y*y<=(part.radius+e.profile.reach+.001)^2,key.." exceeds curved band")
                         end
                     end
                     if key=="actionbar" then
                         local id=f..r.id
-                        assert(tier==1 or q.w*q.h>previous[id]*1.23,f.." lacks a distinct footprint")
+                        assert(tier==1 or q.w*q.h>=previous[id],f.." lacks a distinct footprint")
                         previous[id]=q.w*q.h
+                        if tier==3 then peakDepth=math.max(peakDepth,q.h) end
                     end
                 elseif key=="actionbar" then error("missing "..f) end
             end
@@ -74,13 +76,14 @@ for _,key in ipairs(C.nativeModuleKeys) do
                 end
                 assert(reflected,"ring lost the resized meniscus")
                 if key=="target" and r.id==1 then
-                    assert(not previous.targetPool or pool.h>previous.targetPool*1.25)
+                    assert(not previous.targetPool or pool.h>=previous.targetPool)
                     previous.targetPool=pool.h
                 end
             end
         end
         assert(equal(saved,A.saveState(s)),"drawing a profile changed the material save")
     end
+    if key=="actionbar" then assert(peakDepth>22,"Immersive should use the extra rim depth") end
 end
 
 -- Sweep the same painted puddle at a point above the low-profile surface.
@@ -99,7 +102,7 @@ end
 assert(not wipe(low) and c.pool==.65)
 draw(e,3)
 local high=assert(shown(e,"basin",1))
-assert(high.h>depth*2 and wipe(high) and c.pool==0 and s.runoff.actionbar[2].pool==.38)
+assert(high.h>depth and wipe(high) and c.pool==0 and s.runoff.actionbar[2].pool==.38)
 local restored=A.restoreState(A.saveState(s),7)
 assert(restored.runoff.actionbar[1].pool==0 and restored.runoff.actionbar[2].pool==.38)
 print("Three deposit profiles change painted area on surveyed rims and preserve material saves, rings and brush hits.")

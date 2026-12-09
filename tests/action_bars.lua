@@ -28,6 +28,87 @@ local function xpBar()
 end
 
 local container,track=xpBar()
+do
+    local slot=A.newEdgeScratch and A.newEdgeScratch()
+    local other=A.newEdgeScratch and A.newEdgeScratch()
+    local ui={}
+    local function inspect() return A.experienceEdges(slot) end
+    local function resolve(buffer) return A.resolveEdges("xp",nil,nil,nil,ui,false,buffer) end
+    local function buffered() return resolve(slot) end
+    local originalBox=A.edgeBox
+    local unbuffered=0
+    A.edgeBox=function(obj,anchor,pad,ax,ay,scale,out)
+        if not out then unbuffered=unbuffered+1 end
+        return originalBox(obj,anchor,pad,ax,ay,scale,out)
+    end
+    local function measure(scan)
+        for i=1,4 do assert(scan()) end
+        collectgarbage("collect")
+        collectgarbage("stop")
+        assert(scan())
+        local before=collectgarbage("count")
+        unbuffered=0
+        for i=1,100 do assert(scan()) end
+        local kb=collectgarbage("count")-before
+        collectgarbage("restart")
+        return kb,unbuffered
+    end
+    local rawKB,rawBoxes=measure(inspect)
+    local resolvedKB,resolvedBoxes=measure(buffered)
+    A.edgeBox=originalBox
+    print(("100 unchanged XP scans: native %.2f KiB (%d unbuffered boxes), resolved %.2f KiB (%d)"):format(
+        rawKB,rawBoxes,resolvedKB,resolvedBoxes))
+    assert(rawKB<2 and resolvedKB<2 and rawBoxes==0 and resolvedBoxes==0,"native XP queries allocated warm geometry")
+    local standalone=assert(resolve())
+    local published=assert(buffered())
+    local art=container.BarFrameTexture
+    assert(published==slot.geometry and A.sameEdges(published,standalone) and #published.segments==4)
+    local rim,line,interior=published.rim,published.segments[1],published.blocks[1]
+    assert(rim~=standalone.rim and line~=standalone.segments[1] and interior~=standalone.blocks[1])
+    local corner=A.uiOuterEdge(track,art,"rect",4)
+    local original=A.uiOuterEdge(track,art,"rect",4)
+    corner.rim.top,corner.segments[1].x1,corner.blocks[1].left=0,0,0
+    assert(original.rim.top==art.h/2 and original.segments[1].x1<0 and original.blocks[1].left<0)
+    track.w=320
+    track.OverlayFrame.Text.visible=false
+    local narrow=assert(resolve(other))
+    assert(narrow==other.geometry and narrow.anchor==track and narrow.width==320)
+    assert(A.sameEdges(narrow,assert(resolve())) and not A.sameEdges(narrow,published))
+    assert(A.sameEdges(standalone,published) and published.anchor==art and #narrow.blocks<#published.blocks)
+    track.ExhaustionTick.forbidden=true
+    assert(not resolve(other),"an unreadable XP tick reused old geometry")
+    local secondary=C.native(UIParent,"Frame",230,640,120,7)
+    local secondTrack=C.native(secondary,"Frame",230,640,120,7)
+    local secondArt=C.native(secondary,"Texture",230,640,124,11,"UI-HUD-ExperienceBar-Frame")
+    secondTrack.isExpBar=true
+    secondary.BarFrameTexture,secondary.bars=secondArt,{secondTrack}
+    SecondaryStatusTrackingBarContainer=secondary
+    local fallback=assert(resolve(other))
+    assert(fallback.owner==secondTrack and fallback.anchor==secondArt and A.sameEdges(fallback,assert(resolve())))
+    SecondaryStatusTrackingBarContainer=nil
+    track.ExhaustionTick.forbidden=false
+    track.w=540
+    track.OverlayFrame.Text.visible=true
+    local getShownBar=container.GetShownBar
+    local nested
+    container.GetShownBar=function(owner)
+        if not nested then
+            nested=true
+            nested=assert(A.experienceEdges(slot))
+        end
+        return getShownBar(owner)
+    end
+    local restored=assert(buffered())
+    container.GetShownBar=getShownBar
+    assert(nested~=restored and nested.owner==track and nested.segments[1]~=line)
+    assert(restored.rim==rim and restored.segments[1]==line and restored.blocks[1]==interior)
+    assert(A.sameEdges(restored,standalone))
+    art.w=5
+    local centerReads=0
+    art.GetCenter=function() centerReads=centerReads+1; return art.x,art.y end
+    assert(not A.uiOuterEdge(track,art,"rect",4,other) and centerReads==0,"undersized XP art read its transform")
+    art.w,art.GetCenter=548,nil
+end
 C.command("test night snow heavy")
 local function snowCoverage(key)
     local area,low,high=0,math.huge,0

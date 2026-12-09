@@ -1,5 +1,42 @@
 local C=dofile("tests/client.lua")
 local A=C.load()
+do
+    local surface=A.newSurface("minimap")
+    local host,art=MinimapBackdrop,MinimapCompassTexture
+    local dry=A.newState(72)
+    local light={x=0,y=0,r=1,g=1,b=1,power=1,sun=0,moon=0,dusk=0}
+    local opts={effekt=2,reduced=true,wischen=true}
+    assert(surface:bind(host,art,14,{open=15,blocks={}}))
+    assert(#surface.frame.textures==0 and not surface.frame.mouse and not surface.frame.wheel)
+    surface:draw(dry,light,opts,0,false)
+    assert(#surface.frame.textures==4 and not surface.heatPatina.texture and not surface.wet[1].texture)
+    assert(surface.lights[1].texture.masks[3]==surface.wideGuard)
+    dry.glow=.9
+    dry.sites.wet[1].mass=.25
+    surface:draw(dry,light,opts,1,false)
+    local patina,wet,film=surface.heatPatina.texture,surface.wet[1].texture,surface.condensate[1].texture
+    assert(patina.shown and patina.all==surface.frame and patina.masks[3]==surface.wideGuard)
+    assert(wet.shown and wet.masks[1]==surface.nativeMask and wet.masks[2]==surface.cutout and wet.masks[3]==surface.guard)
+    assert(film and not film.shown)
+    local order={}
+    for i,t in ipairs(surface.frame.textures) do order[t]=i end
+    assert(order[film]<order[wet] and film.sub==wet.sub)
+    dry.condensation=.95
+    surface:draw(dry,light,opts,2,false)
+    assert(film.shown and surface.condensate[1].texture==film)
+    assert(surface:bind(host,art,15))
+    assert(#patina.masks==2 and #wet.masks==2 and #film.masks==2)
+    assert(surface:bind(host,art,14))
+    assert(patina.masks[3]==surface.guard and wet.masks[3]==surface.guard and film.masks[3]==surface.guard)
+    local count=#surface.frame.textures
+    dry.glow,dry.sites.wet[1].mass,dry.condensation=0,0,0
+    surface:draw(dry,light,opts,3,false)
+    assert(not patina.shown and not wet.shown and not film.shown)
+    dry.glow,dry.sites.wet[1].mass,dry.condensation=.9,.25,.95
+    surface:draw(dry,light,opts,4,false)
+    assert(#surface.frame.textures==count and patina.shown and wet.shown and film.shown)
+    surface:hide()
+end
 C.command("seed 445")
 C.command("test nacht schnee stark"); C.run(19,20)
 local s=A.runtime.sim
@@ -8,13 +45,13 @@ local tracker=A.runtime.surfaces.tracker
 local mass,shape=s.snow,s.sites.snow[1].shape
 local function measure()
     local sum=0
-    for _,r in ipairs(surf.frame.textures) do if r.shown then sum=sum+r.alpha end end
+    for _,r in ipairs(surf.snow) do if r.alpha>0 then sum=sum+r.size*r.size end end
     return sum
 end
 C.command("effekt leicht"); local light=measure()
 C.command("effekt mittel"); local medium=measure()
 C.command("effekt stark"); local strong=measure()
-assert(medium>light*1.5 and strong>medium*1.32 and s.snow==mass)
+assert(medium>light*1.35 and strong>medium*1.4 and s.snow==mass)
 local function bandX() return tracker.snow[1].u end
 local x=bandX()
 local primary=ObjectiveTrackerFrame.Header

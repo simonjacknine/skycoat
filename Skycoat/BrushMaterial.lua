@@ -10,6 +10,16 @@ owners.outer.xp=15
 for i=2,8 do owners.outer["actionbar"..i]=14+i end
 owners.outer.actioncapleft,owners.outer.actioncapright=23,24
 local lastOwner=24
+-- SavedVariables and the physical model enumerate every entry in the brush.
+-- Keep the index outside that representation and release it with the brush.
+local ownerMasks=setmetatable({},{__mode="k"})
+local ownerBits={}
+for id=1,lastOwner do ownerBits[id]=2^(id-1) end
+local function withOwner(mask,id)
+    local bit=ownerBits[id]
+    if floor(mask/bit)%2==0 then return mask+bit end
+    return mask
+end
 local banks={"phases","dust","condensation"}
 local family={snow="snow",dust="sand",wet="water",condensation="water"}
 local phases={snow=true,wet=true,glaze=true}
@@ -30,6 +40,23 @@ end
 local function owner(key,layer)
     return owners[layer] and owners[layer][key]
 end
+function A.hasBrushedSites(s,key,layer)
+    local brush=s.brush
+    local id=owner(key,layer)
+    if type(brush)~="table" or not id then return false end
+    local mask=ownerMasks[brush]
+    if mask then return floor(mask/ownerBits[id])%2==1 end
+    -- Unindexed legacy or caller-built tables can be edited in place.
+    for _,kind in ipairs(banks) do
+        local bank=brush[kind]
+        if type(bank)=="table" then
+            for _,cells in pairs(bank) do
+                if type(cells)=="table" and cells[id]~=nil then return true end
+            end
+        end
+    end
+    return false
+end
 function A.brushedSite(s,key,layer,kind,index)
     local mass=massAt(s,kind,index)
     if not s.brush or (not family[kind] and kind~="glaze") then return mass end
@@ -43,7 +70,12 @@ end
 -- Only touched sites have local mass. All other layers continue to sample
 -- their original shared site, including its shape and any bonded ice.
 local function store(brush,kind,index,id,value)
-    brush=brush or {}
+    if not brush then
+        brush={}
+        ownerMasks[brush]=ownerBits[id]
+    elseif ownerMasks[brush] then
+        ownerMasks[brush]=withOwner(ownerMasks[brush],id)
+    end
     local bank=brush[kind]
     if not bank then bank={}; brush[kind]=bank end
     local cells=bank[index]
@@ -158,7 +190,11 @@ function A.displace(s,key,layer,kind,index,force,token)
         end
     elseif layer=="outer" and index<=2 then
         local pair=s.runoff and s.runoff[key]
-        if pair and pair[index] then return displaceCorner(s,pair[index],kind,force,token) end
+        local corner=pair and pair[index]
+        if corner and token and (kind=="outlet" or kind=="tipWater" or kind=="drop") then
+            corner=corner.iceBranches and corner.iceBranches[token]
+        end
+        if corner then return displaceCorner(s,corner,kind,force,token) end
     end
 end
 
@@ -173,30 +209,34 @@ local function loopExposure(first,last)
     local span=last-first
     return math.max(0,min(.62*span,.62*(span*.5+periodicRain(last)-periodicRain(first))))
 end
-local function parcelExposure(entry,first,last,rain)
+local function parcelExposure(entry,first,last,rain,motionFirst,motionLast)
     -- A struck traveller finishes its current pass. New water collects at
     -- the inlet and joins a later bead when its route phase next wraps to zero.
     local p=entry.source.p
-    local launch=(floor(last/A.period.loop+p)-p)*A.period.loop
-    if launch<=first then
+    local launch=(floor(motionLast/A.period.loop+p)-p)*A.period.loop
+    if motionLast<=motionFirst or launch<=motionFirst then
         entry.collected=(entry.collected or 0)+rain
         return 0
     end
-    local after=loopExposure(launch,last)
+    -- Route position uses effect time. Rain is integrated in material time.
+    -- Both rates are constant across this sample, including after a slider change.
+    local materialLaunch=first+(last-first)*(launch-motionFirst)/(motionLast-motionFirst)
+    local after=loopExposure(materialLaunch,last)
     local available=(entry.collected or 0)+math.max(0,rain-after)
     entry.collected=after
     return available
 end
 local catchRate={feed=.15,pool=.075,water=.12}
-function A.refillBrushLoop(s,t,dt)
+function A.refillBrushLoop(s,t,dt,motionFirst,motionLast)
     if not A.finite(dt) or dt<=0 then return end
     local first=t-dt
+    motionFirst,motionLast=motionFirst or first,motionLast or t
     local rain=loopExposure(first,t)
     local pending=s.loopRefill
     for i=#pending,1,-1 do
         local entry=pending[i]
         local source,field=entry.source,entry.field
-        local added=entry.packets and parcelExposure(entry,first,t,rain) or rain
+        local added=entry.packets and parcelExposure(entry,first,t,rain,motionFirst,motionLast) or rain
         if added>0 then
             if field=="wet" then source.wet=A.approach(source.wet,entry.full,.28,added)
             else source[field]=min(entry.full,source[field]+catchRate[field]*added) end
@@ -224,6 +264,7 @@ end
 -- material has filled the patch. Dry residue retains even a partial stroke.
 function A.cleanBrushedSites(s)
     local brush=s.brush
+    local removed=false
     for kind,bank in pairs(brush) do
         for index,cells in pairs(bank) do
             if kind=="phases" then
@@ -232,19 +273,30 @@ function A.cleanBrushedSites(s)
                     cell.snow=min(snow,cell.snow)
                     cell.wet=min(wet.mass,cell.wet)
                     cell.glaze=min(wet.ice,cell.glaze)
-                    if cell.snow==snow and cell.wet==wet.mass and cell.glaze==wet.ice then cells[id]=nil end
+                    if cell.snow==snow and cell.wet==wet.mass and cell.glaze==wet.ice then cells[id]=nil; removed=true end
                 end
             else
                 local raw=massAt(s,kind,index)
                 for id,mass in pairs(cells) do
-                    if mass>=raw then cells[id]=nil end
+                    if mass>=raw then cells[id]=nil; removed=true end
                 end
             end
             if not next(cells) then bank[index]=nil end
         end
         if not next(bank) then brush[kind]=nil end
     end
-    if not next(brush) then s.brush=nil end
+    if not next(brush) then
+        s.brush=nil
+        ownerMasks[brush]=nil
+    elseif removed and ownerMasks[brush] then
+        local mask=0
+        for _,bank in pairs(brush) do
+            for _,cells in pairs(bank) do
+                for id in pairs(cells) do mask=withOwner(mask,id) end
+            end
+        end
+        ownerMasks[brush]=mask
+    end
 end
 
 -- Clone the same sparse representation for SavedVariables and manual mode.

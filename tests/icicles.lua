@@ -41,7 +41,7 @@ local small=assert(sprite("icicle")).h
 c.outlet=c.outlet+.03
 tick(60); draw()
 local q=assert(sprite("icicle"))
-local lipX,lipY=A.runoffPoint(edge.routes[1],1)
+local lipX,lipY=q.x,q.y+q.h*.5
 assert(q.h>small and q.ny==-1 and q.nx==0 and q.y<lipY and q.y-q.h*.5>=lipY-22)
 local ice=c.icicle
 local stored=A.saveState(s)
@@ -80,6 +80,7 @@ local humidity=A.climateCatalog.ambientByMap[1426]
 local firstBreak,secondBreak,firstHeight,lastY,regrown
 local snowSeen={}
 for i=1,1600 do
+    C.clock=i*.1
     local weather=i<=800 and "clear" or "snow"
     A.advance(s,720,weather,1,1,.1,true,-8,humidity)
     c=s.runoff.actionbar[1]

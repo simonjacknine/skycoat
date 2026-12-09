@@ -6,7 +6,9 @@ Skycoat adds lighting, rain, snow, and sand to the UI frames in WoW Forever.
 
 Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOns/Skycoat/Skycoat.toc`. Open **Settings → AddOns → Skycoat** with the minimap button or `/skycoat options`.
 
-**Balanced** is the default effect profile. **Subtle** shows fewer drops and thinner deposits. **Immersive** shows more drops, larger puddles, and thicker deposits where the layout allows. The **Frames** page controls individual surfaces, and **Demos** selects live weather, a demo, or a manual test.
+**Balanced** is the default and uses the size and density of the Immersive profile from 0.18.2. **Subtle** uses slightly smaller effects and fewer particles. **Immersive** adds larger, denser effects and lets deposits extend farther across exposed frame edges. All three profiles use the same material opacity and lighting strength. The **Frames** page controls individual surfaces, and **Demos** selects live weather, a demo, or a manual test.
+
+Each snowflake gets a seeded flight and landing point. Snowbanks, puddles, and dunes form at seeded sites and stay anchored while they grow. Effect intensity allows up to one, two, or four additional deposits of each kind per exposed ledge. Icicles form at surveyed points on the underside of a frame, and mature frost crystals can break away and grow back elsewhere. Live weather and previews share these renderers. Use `/skycoat seed 1729` followed by `/skycoat demo` to replay the same weather journey.
 
 ## Commands
 
@@ -19,6 +21,8 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 | `/skycoat module <frame> <on\|off>` | Toggle `minimap`, `tracker`, `player`, `target`, `actionbar`, `xp`, `next`, or `nextbar`. The action bar switch covers visible numbered bars 1–8. The experience bar has its own switch. |
 | `/skycoat icon <on\|off>` | Toggle the minimap button. |
 | `/skycoat motion <reduced\|normal>` | Set the animation level. Reduced motion also suppresses lightning reflections. |
+| `/skycoat speed <0-300>` | Set **Effect speed (%)** for live weather and previews. 0 holds particle positions, falling ice, slides and ripples. 100 is normal and 300 runs motion at triple speed. Deposits keep evolving at the selected simulation rate. |
+| `/skycoat simulation <0-200>` | Set **Simulation speed (%)** for live weather and previews. At 100, deposits and wind develop at the original rate. At 50 they take twice as long. At 0 buildup and thaw pause, released material can finish its trip, and landed runoff enters its original basin when the simulation resumes. |
 | `/skycoat lightning <on\|off>` | Toggle lightning reflections. |
 | `/skycoat brush <on\|off>` | Toggle brushing. Move the cursor across deposits without pressing a mouse button. |
 | `/skycoat test dusk rain heavy` | Start a manual test. Optional intensity defaults to `light`. |
@@ -31,13 +35,25 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 | `/skycoat status` | Show the mode, climate, frames, and live readings. The numbers after **Action Bars** identify the bars currently carrying weather. |
 | `/skycoat measure [light\|moderate\|heavy]` | Show calibration values or record a weather reference in Live mode. |
 | `/skycoat seed <number\|fixed\|random>` | Set demo repeatability. A seed change restarts the running demo. |
+| `/skybench` | Open the optional Skycoat Benchmark companion. Its controls and results share one window. All benchmark commands below require the companion. |
+| `/skycoat benchmark [seconds]` | Measure Skycoat callback time and client frame intervals. Defaults to 30 seconds. Accepts whole numbers from 5 to 120. |
+| `/skycoat benchmark detail [seconds]` | Add inclusive timings and counters for effects, layout, and rendering. |
+| `/skycoat benchmark stop` or `/skycoat benchmark report` | End the current run or show the last result from this session. |
 | `/skycoat live` | Return to your current zone, time, and weather. |
 
-Run `/skycoat demo` for the short weather cycle. Other demos are `extended`, `edges`, `loop`, `thaw`, `forge`, `climate-tour`, `sandstorm`, and `material`. Earlier German commands still work in saved macros.
+**Weather journey** runs for 129 seconds. Set `/skycoat seed 1729` and start it with `/skycoat demo`. The seed determines chapter order and visual variations. Each lap visits winter and the forge, desert dunes and rainfall, a thunderstorm, and mist and sunlight. Local brush strokes displace snow, sand and water. The current chapter appears in `/skycoat status`. Choose `/skycoat live` to return to the game weather.
+
+The journey clock uses real preview time. Both speed sliders, the effect profile, frame visibility, reduced motion and lightning preferences apply during the journey. For the full motion preview choose Immersive, both speeds at 100%, normal motion and lightning enabled. Thawing wet snow can drip from an exposed lower edge in every profile. Rain in every profile drains through exposed outlets. Other demos are `extended`, `edges`, `loop`, `thaw`, `forge`, `climate-tour`, `sandstorm`, and `material`. Earlier German commands still work in saved macros.
+
+For slower buildup, leave **Effect speed (%)** at 100 and lower **Simulation speed (%)**. This spaces out Lua material updates for accumulation, melting, drying, and wind changes. The renderer continues to animate existing airborne effects between updates. The optional `/skycoat benchmark detail 30` reports material simulation calls separately from rendering and records the selected percentage.
 
 To try light snowfall, use `/skycoat test day snow light` and `/skycoat climate Dun Morogh`. Watch the exposed edges as deposits build, ice breaks off, and fresh snow replaces earlier drifts. Switch to `/skycoat climate Ironforge` to warm the same deposits. Use `/skycoat live` to resume local conditions.
 
 ## Technical notes and test scenarios (German)
+
+### Innenräume
+
+Im Live-Modus liest Skycoat bei Gebietswechseln und bei der regulären Wetterabfrage `IsIndoors()`. In Innenräumen klingt der Niederschlag ab. Schnee taut auf den Rahmen, Wasser trocknet und Sand rieselt langsam ab. Das Modell verwendet mindestens 20 °C und übernimmt höhere lokale Temperaturen wie die Schmiedehitze in Ironforge. Beim Hinausgehen wirken das aktuelle Außenwetter und das Zonenklima wieder auf die vorhandenen Beläge. `/skycoat status` zeigt den Innenraumzustand und das vom Client gemeldete Wetter.
 
 ### Mit der Maus wischen
 
