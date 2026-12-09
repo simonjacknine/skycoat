@@ -456,6 +456,22 @@ local function advanceCorner(c,s,step,seconds,round)
     return c.bank+c.loose+c.footSnow+c.feed+c.headIce+c.pool+c.glaze+c.outlet+c.icicle+c.tipWater+c.spill+c.drop+#c.packets+steam+c.poolSediment,steam
 end
 
+local function runoffFactors(s)
+    local cold=s.cold or 0
+    local freeze=max(0,(cold-.34)/.66)
+    local warmth=max(0,(.58-cold)/.58)
+    if s.surfaceC then return A.surfaceFactors(s.surfaceC,s.climateMemory,freeze,warmth) end
+    return freeze,warmth,0,0,1
+end
+
+function A.runoffSnowThawing(s)
+    if s.runoffSnowThaw~=nil then return s.runoffSnowThaw end
+    -- A restored basin may be warm before it has taken another runoff step.
+    if (s.runoffActive or 0)<epsilon and s.melt<=0 then return false end
+    local _,warmth=runoffFactors(s)
+    return warmth>0
+end
+
 function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime)
     if dt<=0 then return end
     s.steam=s.siteSteam or 0
@@ -469,12 +485,8 @@ function A.advanceRunoff(s,dt,sun,visible,vaporShare,rime)
     local span=min(dt,60)
     local n=min(16,math.ceil(span/.3))
     local d=span/n
-    local freeze=max(0,(cold-.34)/.66)
-    local warmth=max(0,(.58-cold)/.58)
-    local heat,dryingHeat,sticking=0,0,1
-    if s.surfaceC then
-        freeze,warmth,heat,dryingHeat,sticking=A.surfaceFactors(s.surfaceC,s.climateMemory,freeze,warmth)
-    end
+    local freeze,warmth,heat,dryingHeat,sticking=runoffFactors(s)
+    s.runoffSnowThaw=warmth>0
     local rainShield=1-.85*s.rain
     local humidity=s.humidShield or 0
     if not visible then

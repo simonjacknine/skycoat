@@ -25,21 +25,39 @@ local function brush(key,s,x0,y0,x1,y1,force)
     return surfaces[key]:brush(s,edges[key],x0,y0,x1,y1,force or 1,options.reduced,clock)
 end
 
--- Read the packaged, bottom-up uncompressed TGAs in the test client. Check
--- actual sprite and cutout ink at a reported contact independently of hit code.
+-- Sample the alpha actually shipped to WoW independently of the brush masks.
 local textures={}
+local function uint32(data,pos)
+    local a,b,c,d=data:byte(pos,pos+3)
+    return a+256*b+65536*c+16777216*d
+end
 local function alpha(asset,u,v)
     if u<0 or v<0 or u>=1 or v>=1 then return 0 end
     local image=textures[asset]
     if not image then
-        local f=assert(io.open("Skycoat/Media/"..asset..".tga","rb"))
+        local path=A.materialTexture(asset):gsub("\\","/")
+        local f=assert(io.open("Skycoat/Media/"..path,"rb"))
         local data=f:read("*a"); f:close()
-        assert(data:byte(1)==0 and data:byte(3)==2 and data:byte(17)==32 and data:byte(18)==8)
-        image={w=data:byte(13)+256*data:byte(14),h=data:byte(15)+256*data:byte(16),data=data}
+        if data:sub(1,4)=="BLP2" then
+            assert(data:byte(9)==2 and data:byte(11)==7,"expected BC3")
+            image={w=uint32(data,13),h=uint32(data,17),offset=uint32(data,21)+1,data=data}
+        else
+            assert(data:byte(3)==2 and data:byte(17)==32 and data:byte(18)==8)
+            image={w=data:byte(13)+256*data:byte(14),h=data:byte(15)+256*data:byte(16),data=data}
+        end
         textures[asset]=image
     end
-    local ix,iy=math.floor(u*image.w),image.h-1-math.floor(v*image.h)
-    return image.data:byte(22+4*(iy*image.w+ix))
+    local x,y=math.floor(u*image.w),math.floor(v*image.h)
+    if not image.offset then return image.data:byte(22+4*((image.h-1-y)*image.w+x)) end
+    local block=image.offset+16*(math.floor(y/4)*math.ceil(image.w/4)+math.floor(x/4))
+    local lo,hi=image.data:byte(block,block+1)
+    local bit=3*((y%4)*4+x%4)
+    local byte=block+2+math.floor(bit/8)
+    local code=math.floor((image.data:byte(byte)+256*image.data:byte(byte+1))/2^(bit%8))%8
+    if code==0 then return lo elseif code==1 then return hi end
+    if lo>hi then return ((8-code)*lo+(code-1)*hi)/7 end
+    if code<6 then return ((6-code)*lo+(code-1)*hi)/5 end
+    return code==6 and 0 or 255
 end
 local function spriteInk(r,x,y)
     local dx,dy=x-r.x,y-r.y

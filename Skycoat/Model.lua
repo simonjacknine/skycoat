@@ -113,7 +113,7 @@ end
 function A.snowSlide(cap)
     if not cap.shedRemaining then return 0 end
     local phase=1-cap.shedRemaining/shedDuration(cap.shape)
-    return (A.unit(cap.shape,852)<.5 and -8 or 8)*phase^2
+    return (A.unit(cap.shape,852)<.5 and -8 or 8)*phase^2,phase
 end
 local function settleSnow(cap,snow,age,dt,sticking)
     if cap.shedRemaining then
@@ -284,6 +284,7 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
         coldAir=freezing>0
         if modeled then s.cold=freezing end
     end
+    s.depositWarmth=warmth
     local filmTarget,shield=humidEdge(s,thermalOverride,modeled,ambient)
     local filmDrying=.055+.055*heat
     s.condensation=condenseFilm(s.condensation,filmTarget,filmDrying,dt)
@@ -336,6 +337,9 @@ function A.advance(s, minute, kind, level, gain, dt, nativeDay, thermalOverride,
     local weatherShare=1-(modeled and 1 or s.climateMemory or 0)
     local insulation=1-.98*snow*weatherShare
     local snowWarmth=max(warmth,coldAir and 0 or .45*sun*weatherShare)
+    -- This weather-only solar term can melt powder while rime stays frozen.
+    -- The time of day and the last thermal override are absent from old saves.
+    s.solarSnowThaw=snowWarmth>0 and warmth==0 or nil
     local thaw=exp(-dt*(.004+.103*sun+.037*rain)*insulation*snowWarmth-dt*.070*heat)
     local defrost=exp(-dt*(.006+.087*sun+.041*rain)*warmth-dt*.075*heat)
     local scour=exp(-dt*(.004+.22*rain+.025*snow))
@@ -452,7 +456,7 @@ local savedNumbers={"age","wind","windX","mist","rain","fall","blow","melt","dew
     "rainSeed","fallSeed","blowSeed","mistSeed"}
 local ambientFractions={"condensation","condenseRate","humidShield","groundSand","sandImpact"}
 function A.saveState(s)
-    local data={seed=s.seed,episode=s.episode,kind=s.kind,sandTravel=s.sandTravel,sites={}}
+    local data={seed=s.seed,episode=s.episode,kind=s.kind,sandTravel=s.sandTravel,solarSnowThaw=s.solarSnowThaw,sites={}}
     for _,key in ipairs(savedNumbers) do data[key]=s[key] end
     for _,key in ipairs(ambientFractions) do data[key]=s[key] end
     for _,name in ipairs(materials) do
@@ -475,6 +479,7 @@ function A.restoreState(data,seed)
     if type(data)~="table" or not A.finite(data.seed) or not A.weatherNames[data.kind]
         or not A.finite(data.episode) or data.episode<1 or type(data.sites)~="table" then return A.newState(seed) end
     local s=A.newState(data.seed)
+    s.solarSnowThaw=data.solarSnowThaw==true or nil
     s.episode=data.episode-1
     episode(s,data.kind)
     for _,key in ipairs(savedNumbers) do
