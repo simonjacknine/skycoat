@@ -47,7 +47,7 @@ small=font("/usr/share/fonts/truetype/open-sans/OpenSans-Regular.ttf",11)
 contour_title=font("/usr/share/fonts/truetype/dejavu/DejaVuSerif.ttf",27)
 contour_copy=font("/usr/share/fonts/truetype/open-sans/OpenSans-Regular.ttf",16)
 gold=(219,190,135); milk=(242,237,221); grey=(172,185,180)
-TEX={p.stem:Image.open(p).convert("RGBA") for p in MEDIA.glob("*.tga")}
+TEX={p.stem:Image.open(p).convert("RGBA") for p in (*MEDIA.glob("*.tga"), *MEDIA.glob("Palette/*/*.blp"))}
 
 def rect(table):return tuple(float(table[i]) for i in range(1,5))
 def boxes(rows):return tuple(rect(rows[i]) for i in range(1,len(rows)+1))

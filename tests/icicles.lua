@@ -42,7 +42,8 @@ c.outlet=c.outlet+.03
 tick(60); draw()
 local q=assert(sprite("icicle"))
 local lipX,lipY=A.runoffPoint(edge.routes[1],1)
-assert(q.h>small and q.ny==-1 and q.nx==0 and q.y<lipY and q.y-q.h*.5>=lipY-22)
+local upright=A.paletteSequences.icicle and 1 or -1
+assert(q.h>small and q.ny==upright and q.nx==0 and q.y<lipY and q.y-q.h*.5>=lipY-22)
 local ice=c.icicle
 local stored=A.saveState(s)
 local clone=A.restoreState(stored,99).runoff.actionbar[1]

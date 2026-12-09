@@ -58,6 +58,9 @@ function Overhang:bind(g)
         self.rainStations=nil
         self.routes=A.runoffPaths(self.key,g)
         A.measureRunoff(self.key,self.routes,g)
+        self.snowRim=not g.standby and A.snowRimStations(g,self.routes) or nil
+        self.canFold=not g.standby and not g.uiShape and g.anchorAtlas
+            and (self.key=="player" or self.key=="target" or self.key=="actionbar")
         self.heatStrokes,self.contactStrokes,self.contactGeometry=nil,nil,nil
     end
     self.active=true
@@ -72,6 +75,7 @@ function Overhang:useTargetStandby(g)
     if old~=g then
         self:clearBrush()
         self.geom,self.routes=g,{}
+        self.snowRim,self.canFold=nil,nil
         self.sectionBounds,self.rainStations,self.drawnState=nil,nil,nil
         self.heatStrokes,self.contactStrokes,self.contactGeometry=nil,nil,nil
     end
@@ -259,7 +263,7 @@ local function quad(self,family,i,layer,asset,x,y,nx,ny,w,height,alpha,red,green
     end
     setQuad(r,x,y,nx,ny,w,height)
     local t=r.t
-    if r.asset~=asset then t:SetTexture(media..asset..".tga"); r.asset=asset end
+    if r.asset~=asset then t:SetTexture(media..A.materialTexture(asset)); r.asset=asset end
     local left,right=u0 or 0,u1 or 1
     if flip then left,right=1-left,1-right end
     if left~=(r.uvLeft or 0) or right~=(r.uvRight or 1) then t:SetTexCoord(left,right,0,1) end
@@ -270,16 +274,20 @@ local function quad(self,family,i,layer,asset,x,y,nx,ny,w,height,alpha,red,green
     if r.alpha~=alpha then t:SetAlpha(alpha); r.alpha=alpha end
     if not r.shown then t:Show(); r.shown=true end
     r.pass=self.pass
+    if owner and owner==self.contactFrame then self.contactPaint=self.pass end
     return r
 end
 
 local function contactLayer(self)
     local g=self.geom
     local f=self.contactFrame
+    if self.contactCheck==self.pass then return self.paintFrame end
+    self.contactCheck,self.paintFrame=self.pass,nil
     -- Keep using an existing mask in combat. A newly hot or humid frame
     -- can draw its outer rim until it is safe to anchor a new contact layer.
     if InCombatLockdown and InCombatLockdown() then
-        return self.contactGeometry==g and f or nil
+        self.paintFrame=self.contactGeometry==g and f or nil
+        return self.paintFrame
     end
     if not f then
         f=CreateFrame("Frame",nil,UIParent)
@@ -301,10 +309,11 @@ local function contactLayer(self)
     local strata,level=artParent:GetFrameStrata(),artParent:GetFrameLevel()+1
     if f:GetFrameStrata()~=strata then f:SetFrameStrata(strata) end
     if f:GetFrameLevel()~=level then f:SetFrameLevel(level) end
+    self.paintFrame=f
     return f
 end
 local function condensedMetal(self,s,film,fx,strokes,f,family)
-    local index,seen=0,false
+    local index=0
     for _,stroke in ipairs(strokes) do
         -- Wide, continuous rails retain the grain size of small painted
         -- patches. Their long atlas-masked contact strip supplies the clearance.
@@ -323,24 +332,18 @@ local function condensedMetal(self,s,film,fx,strokes,f,family)
                 local variant=1+math.floor(A.unit(s.seed,self.salt+index*141)*2)
                 local h=stroke.h or 2.4
                 if not f then x,y=x+nx*h*.5,y+ny*h*.5 end
-                if quad(self,family,index,1,"Condensate"..variant,x,y,nx,ny,
-                    width*(.83+.17*cover),h,fx*cover*(.22+.73*amount),.92,.98,1,false,q<.5,f) then
-                    seen=true
-                end
+                quad(self,family,index,1,"Condensate"..variant,x,y,nx,ny,
+                    width*(.83+.17*cover),h,fx*cover*(.22+.73*amount),.92,.98,1,false,q<.5,f)
             end
         end
     end
-    return seen
 end
 local function surfaceMetal(self,s,fx)
     local glow=s.glow or 0
     -- The map and tracker already have their own guarded native material pass.
     local outer=self.geom.uiShape
     local film=(outer or self.key~="minimap" and self.key~="tracker") and s.condensation or 0
-    if glow<.006 and film<.006 then
-        if self.contactFrame and self.contactFrame:IsShown() then self.contactFrame:Hide() end
-        return
-    end
+    if glow<.006 and film<.006 then return end
     if not self.heatStrokes then
         self.heatStrokes,self.contactStrokes=A.heatStrokes(self.key,self.geom,self.routes)
     end
@@ -358,20 +361,14 @@ local function surfaceMetal(self,s,fx)
     if hasContact then
         local f=contactLayer(self)
         if not f then return end
-        local seen=false
         if glow>=.006 then
             for i,stroke in ipairs(self.contactStrokes) do
-                if quad(self,"heatContact",i,0,"HeatContact",stroke.x,stroke.y,stroke.nx,stroke.ny,
-                    stroke.w,stroke.h,fx*glow*.75,1,.64-.32*glow,.33-.25*glow,false,false,f) then
-                    seen=true
-                end
+                quad(self,"heatContact",i,0,"HeatContact",stroke.x,stroke.y,stroke.nx,stroke.ny,
+                    stroke.w,stroke.h,fx*glow*.75,1,.64-.32*glow,.33-.25*glow,false,false,f)
             end
         end
-        if film>=.006 then seen=condensedMetal(self,s,film,fx,self.contactStrokes,f,"condensate") or seen end
-        if seen and not f:IsShown() then f:Show()
-        elseif not seen and f:IsShown() then f:Hide() end
+        if film>=.006 then condensedMetal(self,s,film,fx,self.contactStrokes,f,"condensate") end
     else
-        if self.contactFrame and self.contactFrame:IsShown() then self.contactFrame:Hide() end
         if outer and film>=.006 then condensedMetal(self,s,film,fx,self.heatStrokes,nil,"rimCondensate") end
     end
 end
@@ -518,20 +515,21 @@ local function siteVapor(self,family,i,site,face,count,width,depth,fx,slide)
     if not site.steam or i>count then return end
     local seed=site.steamShape or site.shape
     local u=placement(self,seed,i,count)
-    local x,y,nx,ny,w,room=A.edgePoint(self.geom,face,u,width,slide)
+    local x,y,nx,ny,w,clearance=A.edgePoint(self.geom,face,u,width,slide)
     if not x then return end
-    if room then
-        height=min(height,room)
-        lift=min(lift,room-height)
-    end
+    if clearance then depth=min(depth,clearance) end
     local room=sectorRoom(self.geom,x,y)
     self:vapor(family,i,seed,x,y,nx,ny,w,depth,room,nil,site.steam,fx*.88)
 end
 
-local function sprite(self,family,i,layer,asset,face,u,width,height,lift,alpha,red,green,blue,add,flight,seed,slide)
+local function sprite(self,family,i,layer,asset,face,u,width,height,lift,alpha,red,green,blue,add,flight,seed,slide,flip)
     if alpha<.0068 then return end
-    local x,y,nx,ny,w=A.edgePoint(self.geom,face,u,width,slide)
+    local x,y,nx,ny,w,clearance=A.edgePoint(self.geom,face,u,width,slide)
     if not x then return end
+    if clearance then
+        height=min(height,clearance)
+        lift=min(lift,clearance-height)
+    end
     local distance=min(max(0,lift),A.maxOverhang-height)+height*.5
     if self.geom.uiShape=="round" then
         local radius=self.geom.segments[1].r
@@ -540,7 +538,7 @@ local function sprite(self,family,i,layer,asset,face,u,width,height,lift,alpha,r
         w=min(w,2*sqrt(max(0,(outer-far)*(outer+far))))
     end
     return quad(self,family,i,layer,asset,x+nx*distance,y+ny*distance,nx,ny,w,height,alpha,red,green,blue,add,
-        nil,nil,flight,seed)
+        flip,nil,flight,seed)
 end
 
 local function light(self,s,l,fx)
@@ -558,6 +556,83 @@ local function light(self,s,l,fx)
     end
 end
 
+-- The outer plate sits behind the native HUD. Fold the painted base of
+-- that same plate over the gilt using the HUD atlas as the foreground mask.
+local function fold(self,family,i,patch,depth)
+    if not patch or not self.canFold then return end
+    local f=contactLayer(self)
+    if not f then return end
+    local nx,ny=patch.nx,patch.ny
+    local rootX,rootY=patch.x-nx*patch.h*.5,patch.y-ny*patch.h*.5
+    local overlap=.6
+    local width=patch.w
+    for attempt=1,3 do
+        local offset=(overlap-depth)*.5
+        local front=quad(self,family,i,1,patch.asset,rootX+nx*offset,rootY+ny*offset,
+            -nx,-ny,width,depth+overlap,patch.alpha,patch.red*.94,patch.green*.97,patch.blue,
+            false,not patch.flip,f)
+        if front then
+            front.brushShape,front.brushNX,front.brushNY=patch.brushShape,nx,ny
+            return
+        end
+        depth=depth*.5
+        width=width*.82
+    end
+end
+
+local function rimDeposits(self,s,fx,reduced)
+    if not self.snowRim then return end
+    for station=1,6 do
+        local rail=self.snowRim[station]
+        -- A curved shoulder shares its adjacent flank's load and brush slot.
+        local shoulder=station>4
+        local i=shoulder and station-4 or station
+        local site=s.sites.snow[i]
+        local mass=s.brush and A.brushedSite(s,self.key,"outer","snow",i) or site.mass
+        if rail and mass<=.025 and not shoulder then
+            local frost=s.sites.frost[i].mass
+            if frost>.025 and self.coldPalette then
+                local width=min(rail.width,4+22*frost)
+                local depth=min(width*.32,1+5*frost)
+                local nx,ny=rail.nx,rail.ny
+                local patch=quad(self,"rimRime",i,0,A.depositStage(self.coldPalette,frost),
+                    rail.x+nx*depth*.5,rail.y+ny*depth*.5,nx,ny,width,depth,fx*frost^.65,.77,.94,1)
+                fold(self,"rimRimeFold",i,patch,.7+1.6*frost)
+            end
+        elseif rail and mass>.025 then
+            local nx,ny=rail.nx,rail.ny
+            local width=min(rail.width,4+26*mass^.65)
+            -- Preserve the shallow profile of the snow plates even on a
+            -- narrow, curved bevel. Thick near-square patches look detached.
+            local depth=min(1.2+8*mass^.75,width*(shoulder and .55 or .37))
+            local x,y=rail.x+nx*depth*.5,rail.y+ny*depth*.5
+            local fall,phase=0,nil
+            if not reduced and site.shedRemaining then
+                local offset
+                offset,phase=A.snowSlide(site)
+                fall=min(abs(offset)*1.5,A.maxOverhang-depth-1)
+            end
+            -- Release follows gravity even on a vertical wall. Check the
+            -- swept bounds so snow cannot pass through a label or a button.
+            if fall==0 or clearQuad(self,x,y-fall*.5,nx,ny,
+                width+abs(nx)*fall,depth+abs(ny)*fall) then
+                local thaw=self.snowPalette==A.paletteSequences.thaw
+                local sequence,load=self.snowPalette,mass
+                if phase and not thaw and A.paletteSequences.fracture then
+                    sequence,load=A.paletteSequences.fracture,phase
+                end
+                local asset=A.depositStage(sequence,load) or "OverBank1"
+                local patch=quad(self,shoulder and "shoulderSnow" or "rimSnow",i,-2,asset,x,y-fall,nx,ny,width,depth,
+                    fx*min(1,mass*4),.90,.96,1)
+                if patch then
+                    patch.brushShape=site.shape
+                    if fall<.1 then fold(self,shoulder and "shoulderFold" or "rimFold",i,patch,1.3+3.4*mass) end
+                end
+            end
+        end
+    end
+end
+
 local function deposits(self,s,l,fx,reduced)
     local g=self.geom
     local top=slots(g,"top",24,A.slots)
@@ -566,7 +641,8 @@ local function deposits(self,s,l,fx,reduced)
     if snowFace=="top" then snowCount=top end
     for i=1,snowCount do
         local site=s.sites.snow[i]
-        local slide=not reduced and site.shedRemaining and A.snowSlide(site) or nil
+        local slide,release
+        if not reduced and site.shedRemaining then slide,release=A.snowSlide(site) end
         local snow=s.brush and A.brushedSite(s,self.key,"outer","snow",i) or site.mass
         local width,depth=7,.8
         if snow>0 then
@@ -598,8 +674,13 @@ local function deposits(self,s,l,fx,reduced)
             local r=.78+.20*l.sun+.15*l.dusk
             local gr=.84+.14*l.sun+.025*l.moon
             local cover=fx*min(1,12*m)*(.19+.83*m^.50)
-            local patch=sprite(self,"bank",i,-2,"OverBank"..v,snowFace,u,w,h,0,cover,r,gr,.97,nil,nil,nil,slide)
-            if patch then patch.brushShape=site.shape end
+            local asset=release and self.snowPalette~=A.paletteSequences.thaw and A.depositStage(A.paletteSequences.fracture,release)
+            asset=asset or A.depositStage(self.snowPalette,snow) or "OverBank"..v
+            local patch=sprite(self,"bank",i,-2,asset,snowFace,u,w,h,0,cover,r,gr,.97,nil,nil,nil,slide)
+            if patch then
+                patch.brushShape=site.shape
+                fold(self,"bankFold",i,patch,.8+3.6*snow)
+            end
             sprite(self,"bridges",i,-1,"OverBridge"..v,snowFace,u,w,h,0,
                 fx*A.smooth((m-.18)/.56)*(1-.96*s.melt),r,gr,.97,nil,nil,nil,slide)
             local shine=fx*m*l.sun*(.18+.18*s.melt)
@@ -613,7 +694,9 @@ local function deposits(self,s,l,fx,reduced)
         if ice.mass>0 then
             local u,v=placement(self,ice.shape,i,all)
             local m=ice.mass
-            sprite(self,"ice",i,0,"OverRime"..v,"all",u,4+19*m,2+9*m,0,fx*m^.63*.9,.77,.94,1)
+            local asset=self.coldPalette and A.depositStage(self.coldPalette,m) or "OverRime"..v
+            local rime=sprite(self,"ice",i,0,asset,"all",u,4+19*m,2+9*m,0,fx*m^.63*.9,.77,.94,1)
+            fold(self,"rimeFold",i,rime,.6+2*m)
         end
         local iceMass=ice.steamShape and ice.steamShape~=ice.shape and 0 or ice.mass
         siteVapor(self,"frostSteam",i,ice,"all",all,4+19*iceMass,2+9*iceMass,fx)
@@ -643,7 +726,8 @@ local function deposits(self,s,l,fx,reduced)
                 local patch=sprite(self,"water",i,0,"OverBead",face,u,w,h,0,
                     fx*(s.film or 1)*m^.48*(1-.32*frozen),.78+.20*l.sun,.91,1)
                 if patch then patch.brushShape,patch.brushZone=wet.shape,wet.zone end
-                sprite(self,"frozenBead",i,1,"FlowLens"..(i%2+1),face,u,w,h,0,
+                local lens=A.depositStage(A.paletteSequences.glaze,frozen) or "FlowLens"..(i%2+1)
+                sprite(self,"frozenBead",i,1,lens,face,u,w,h,0,
                     fx*frozen*m^.48,.85,.96,1)
                 sprite(self,"waterlight",i,2,"OverGlint",face,u,5+(7+6*q)*m,2+3.1*m,.6,
                     fx*m^.6*(1-.72*frozen)*(.09+.42*l.sun+.21*l.dusk+.16*l.moon),1,.86+.13*l.moon,.66+.34*l.moon)
@@ -739,6 +823,7 @@ local function precipitation(self,s,l,fx,reduced,loop)
             -- the ledge, with separate arrival times along the same edge.
             local station=i%2==1 and (i+1)/2 or math.ceil(count/2)+i/2
             local u,v,q=placement(self,s.fallSeed or s.seed,station,count)
+            local asset=A.depositStage(A.paletteSequences.flake,q) or "OverFlake"..v
             local stagger=(q+.382*i)%1
             local flight=s.flow*(loop and (1+i%2) or (.57+.41*q))+stagger
             local phase=reduced and stagger or flight%1
@@ -750,10 +835,10 @@ local function precipitation(self,s,l,fx,reduced,loop)
                 local side=ny==0
                 local extent=min(w,side and A.maxOverhang or room)
                 local rise=(1-phase)*min(12+3*q,side and 12 or room-extent)
-                quad(self,"flakes",i,1,"OverFlake"..v,x+nx*(extent*.5+.08),y+ny*extent*.5+rise,
+                quad(self,"flakes",i,1,asset,x+nx*(extent*.5+.08),y+ny*extent*.5+rise,
                     0,1,extent,extent,fx*amount*envelope*.98,.87,.94,1,nil,nil,nil,math.floor(flight),s.fallSeed or s.seed)
             else
-                sprite(self,"flakes",i,1,"OverFlake"..v,"top",u+drift,size,size,(1-phase)*(12+3*q),
+                sprite(self,"flakes",i,1,asset,"top",u+drift,size,size,(1-phase)*(12+3*q),
                     fx*amount*envelope*.98,.87,.94,1,nil,math.floor(flight),s.fallSeed or s.seed)
             end
         end
@@ -800,11 +885,13 @@ local function precipitation(self,s,l,fx,reduced,loop)
 end
 
 local function sky(self,s,l,fx,reduced,loop,clock,blitz)
+    local winter=A.winterAir(s)
+    local mist=winter and A.depositStage(A.paletteSequences.mist,s.mist) or "OverMist"
     local n=slots(self.geom,"all",58,6)
     for i=1,n do
         local u,_,q=placement(self,s.mistSeed or s.seed,i,n)
         local wave=reduced and 0 or sin((loop and 2*pi*s.flow or .53*s.flow)+2*pi*q)
-        sprite(self,"mist",i,-5,"OverMist","all",u+.014*wave,34+32*q,8+7*q,1+.8*wave,
+        sprite(self,"mist",i,-5,mist,"all",u+.014*wave,34+32*q,8+7*q,1+.8*wave,
             fx*s.mist*(.78+.12*wave),.76+.18*s.blow,.84-.14*s.blow,.94-.36*s.blow)
         local dust=A.smooth(s.blow*(n+1)-(i-1))
         if dust>0 then
@@ -812,6 +899,17 @@ local function sky(self,s,l,fx,reduced,loop,clock,blitz)
             local p=reduced and q or flight%1
             sprite(self,"sand",i,1,"OverGrain","all",u+.039*(p-.5)*s.windX,13+17*q,4+6*q,1+2*p,
                 fx*dust*(reduced and .6 or sin(pi*p)^2),1,.83,.62,nil,math.floor(flight),s.blowSeed or s.seed)
+        end
+    end
+    local gusts=A.paletteSequences.wind
+    local airborne=min(s.wind,max(s.fall,s.snow))
+    if gusts and winter and not reduced and airborne>.025 then
+        local count=slots(self.geom,"top",135,2)
+        for i=1,count do
+            local u,_,q=placement(self,s.fallSeed or s.seed,i,count)
+            local p=(s.flow*(loop and 1 or .59)+q)%1
+            sprite(self,"snowWind",i,0,A.depositStage(gusts,p),"top",u,25+16*q,3+4*q,4+4*q,
+                fx*.63*airborne*sin(pi*p)^2,.86,.93,1,false,nil,nil,nil,s.windX<0)
         end
     end
     local top=slots(self.geom,"top",40,4)
@@ -842,8 +940,11 @@ function Overhang:draw(s,l,db,clock,loop,visibilityChecked)
     end
     self.effectTier=db.effekt or 2
     local fx=A.effectGain[self.effectTier]
+    self.snowPalette,self.coldPalette=A.depositPalettes(s)
+    self.runoffSnowThaw=A.paletteSequences.thaw and s.runoff and A.runoffSnowThawing(s)
     self.vaporFlow=not db.reduced and s.flow or nil
     light(self,s,l,fx); surfaceMetal(self,s,fx); deposits(self,s,l,fx,db.reduced)
+    rimDeposits(self,s,fx,db.reduced)
     A.drawRunoff(self,s,l,fx,db.reduced,loop,quad)
     sandstorm(self,s,fx,db.reduced)
     if A.drawSandWind then A.drawSandWind(self,s,fx,db.reduced,quad) end
@@ -855,4 +956,9 @@ function Overhang:draw(s,l,db,clock,loop,visibilityChecked)
         end
     end
     if not self.frame:IsShown() then self.frame:Show() end
+    if self.contactFrame then
+        if self.contactPaint==self.pass then
+            if not self.contactFrame:IsShown() then self.contactFrame:Show() end
+        elseif self.contactFrame:IsShown() then self.contactFrame:Hide() end
+    end
 end
