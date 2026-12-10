@@ -289,5 +289,22 @@
     ]
   },
   "cycleSite": 2,
-  "cycleChoice": 2
+  "cycleChoice": 2,
+  "sourceFit": {
+    "source": "imagegen-source.png",
+    "generator": "OpenAI ImageGen",
+    "prompt": "Original hand-painted fantasy MMORPG inventory-quality environmental sprite. Single isolated snow deposit only, full silhouette within frame on true transparent background. Front elevation with just enough top surface visible to read the volume. Width about 5 times the height. Warm ivory crust illuminated from upper left, rich glacial blue in the shadow, soft powdery wind-carved striations, one or two crisp scalloped lips, bold painterly value grouping clearly legible at 65 pixels wide. Quiet broad planes and sparse grain, physical settled snow. No rocks, platform, frame, outline, floating flakes, text, icicles, background or cast shadow. One very shallow wind-carved snow tongue with a long thin taper pointing left and a small curled rounded crest at the right. One continuous load of snow on a straight horizontal contact edge.",
+    "sourceCropPx": [
+      14,
+      175,
+      2161,
+      549
+    ],
+    "sizePx": [
+      72,
+      12
+    ],
+    "leftPx": 91,
+    "contactYPx": 30.8
+  }
 }

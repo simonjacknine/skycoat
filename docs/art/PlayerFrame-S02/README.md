@@ -27,6 +27,12 @@ Die Varianten V02–V06 enthalten jeweils ein eigenes Materialbild, editierbare 
 
 Mit `python dev/proof_playerframe_snow.py` (Pillow) lassen sich alle sechs Exporte prüfen. Mit den zusätzlichen Argumenten Original-Screenshot und Ausgabeverzeichnis entstehen der Kontaktbogen und eine einmalige Bewegungsvorschau auf der Referenz. Für einen reproduzierbaren Spieltest zuerst `/skycoat seed 1729`, dann `/skycoat test night snow heavy` verwenden. Die Ingame-Abnahme der neuen Varianten und die aktuelle CPU-Messung sind offen.
 
+## Bildquellen V02 bis V06
+
+Jeder Variantenordner enthält das hochauflösende, transparente KI-Original als `imagegen-source.png` und die auf dem PlayerFrame platzierte Fassung als `material.png`. Der Abschnitt `sourceFit` in der jeweiligen `master.json` enthält den vollständigen ImageGen-Prompt, den Quellausschnitt und die Platzierung in Masterpixeln. V02 schließt an den vermessenen Porträtbogen an. Die vier Leistenmotive liegen auf der oberen Rahmenkante.
+
+Zur erneuten Einpassung im Repository `python dev/fit_playerframe_snow.py` mit Pillow ausführen. Dieser Offline-Schritt schreibt die fünf Materialbilder und ihre Wachstums- und Taumasken neu. Anschließend erzeugt `powershell -NoProfile -File dev/export_playerframe_snow.ps1` daraus die Spieltexturen, Bruchbilder und Bewegungsatlanten. Der Seed wählt im Spiel weiterhin unter den vorbereiteten Decken.
+
 ## Normaler Verlauf
 
 Das [Materialbild](PlayerFrame-S02-V01-Full.png), die [Wachstumsmaske](growth-mask.png) und die [Taumaske](thaw-mask.png) teilen Leinwand und Ursprung. Dunklere Maskenbereiche kommen in der jeweiligen Reihenfolge zuerst. Der Export erzeugt je zwölf Wachstums- und Taustufen. Bei Masse null blendet Skycoat die Auflage aus. Das Vollbild ist für Wachstum und Tauen identisch.
