@@ -80,6 +80,26 @@ public static class SnowMasterExport {
         return pose;
     }
 
+    public static Bitmap Rebuild(Bitmap visibleRest,Bitmap material,Bitmap growthMask,double amount) {
+        if(amount<=0) return (Bitmap)visibleRest.Clone();
+        if(amount>=1) return new Bitmap(material);
+        var pose=Canvas(material.Width,material.Height);
+        for(int y=0;y<material.Height;y++) for(int x=0;x<material.Width;x++) {
+            var rest=visibleRest.GetPixel(x,y);
+            var full=material.GetPixel(x,y);
+            if(full.A==0) continue;
+            double fill=Clamp((amount-growthMask.GetPixel(x,y).R/255.0)*2+amount);
+            int alpha=(int)Math.Round(rest.A+(full.A-rest.A)*fill);
+            if(alpha==0) continue;
+            if(rest.A==0) pose.SetPixel(x,y,Color.FromArgb(alpha,full.R,full.G,full.B));
+            else pose.SetPixel(x,y,Color.FromArgb(alpha,
+                (int)Math.Round(rest.R+(full.R-rest.R)*fill),
+                (int)Math.Round(rest.G+(full.G-rest.G)*fill),
+                (int)Math.Round(rest.B+(full.B-rest.B)*fill)));
+        }
+        return pose;
+    }
+
     public static Bitmap Atlas(Bitmap fragment,int columns,int rows,int frames,int size,
             int offsetX,int offsetY,double pixelsPerUI,double[] pivot,int hold,double[][] path) {
         var atlas=Canvas(columns*size,rows*size);
@@ -166,6 +186,8 @@ for($i=1;$i -le $master.thaw.count;$i++){
 
 $branches=@($master.breaks | Where-Object enabled)
 if($branches.Count -gt 1){throw 'This palette exporter supports one active preview branch per profile.'}
+$states=Join-Path $art 'states'
+New-Item -ItemType Directory -Force -Path $states | Out-Null
 $fracture=''
 if($branches.Count -eq 1){
     $branch=$branches[0]
@@ -180,6 +202,21 @@ if($branches.Count -eq 1){
     }
     foreach($stage in $branch.eligibleGrowthPhases){
         $images=[SnowMasterExport]::Break($growth[[int]$stage],$branch.cutColumnPx)
+        $sourceStem=$branch.id+('-{0:00}' -f $stage)
+        $variants=@('crack','rest','fragment')
+        for($i=0;$i -lt $variants.Count;$i++){
+            $images[$i].Save((Join-Path $states ($sourceStem+'-'+$variants[$i]+'.png')),[Drawing.Imaging.ImageFormat]::Png)
+        }
+        $rebuild=$master.rebuildPreview
+        if($rebuild.branch -eq $branch.id -and $rebuild.breakPhase -eq $stage){
+            $restSource=[SnowMasterExport]::ThawRest($images[1],$thaw[[int]$rebuild.exampleVisibleRestThawPhase])
+            for($i=0;$i -le $rebuild.steps;$i++){
+                $snapshot=[SnowMasterExport]::Rebuild($restSource,$material,$growthMask,$i/$rebuild.steps)
+                $snapshot.Save((Join-Path $states ($sourceStem+('-rebuild-{0:00}.png' -f $i))),[Drawing.Imaging.ImageFormat]::Png)
+                $snapshot.Dispose()
+            }
+            $restSource.Dispose()
+        }
         $stem=$branch.effect+$master.variant+$branch.id+('Stage{0:00}' -f $stage)
         $atlas=[SnowMasterExport]::Atlas($images[2],$motion.columns,$motion.rows,$motion.frames,
             $motion.cellPx,$motion.canvasOffsetPx[0],$motion.canvasOffsetPx[1],$pixelRatio,
