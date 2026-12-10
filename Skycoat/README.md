@@ -8,7 +8,7 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 
 **Balanced** is the default and uses the size and density of the Immersive profile from 0.18.2. **Subtle** uses slightly smaller effects and fewer particles. **Immersive** adds larger, denser effects and lets deposits extend farther across exposed frame edges. All three profiles use the same material opacity and lighting strength. The **Frames** page controls individual surfaces, and **Demos** selects live weather, a demo, or a manual test.
 
-**Weather effects** controls individual prepared-palette effects and their update rates. The experience bar displays weather when its active layout has a matching artwork profile. The native XP artwork is awaiting production in issue #5.
+**Weather effects** controls individual prepared-palette effects and their update rates. The player frame, minimap and experience bar display weather when their active layouts have matching artwork. The production textures are tracked in issue #5. [Supported layout IDs](../docs/effect-architecture.md)
 
 Each snowflake gets a seeded flight and landing point. Snowbanks, puddles, and dunes form at seeded sites and stay anchored while they grow. Effect intensity allows up to one, two, or four additional deposits of each kind per exposed ledge. Icicles form at surveyed points on the underside of a frame, and mature frost crystals can break away and grow back elsewhere. Live weather and previews share these renderers. Use `/skycoat seed 1729` followed by `/skycoat demo` to replay the same weather journey.
 
@@ -143,9 +143,10 @@ Jede Fassung besitzt getrennte Abläufe an beiden Seiten. Die Windrichtung besti
 
 | Blizzard-Modul | Fläche und Aussparungen |
 |---|---|
-| **Minimap** | Schnee und Wasser gleiten auf den beiden Seiten des runden Metallrings. Die Kompassspitzen unterbrechen die sichtbare Spur. Die Kompassmaske folgt der Drehung. Minimap-Buttons bleiben bedienbar und beeinflussen die Wetterspur nicht. |
+| **Minimap** | Die feste Karte und die rotierende Karte haben eigene Wetterprofile. Bei Rotation sitzt die Auflage auf dem stillstehenden Ring. Die Buttons bleiben bedienbar und beeinflussen die Profilwahl nicht. |
 | **Questtracker** | Der Belag bleibt an der Hauptüberschrift „All Objectives“, auch beim Aus- und Einklappen der Quests. Text, Schalter und benachbarte Questzeilen bleiben frei. |
-| **Spieler und Ziel** | Am Spielerporträt gleitet Schnee auf beiden Seiten des Metallrings ab. In der inneren Ecke zur Balkenfassung sammelt er sich. Namen, Ressourcen, Stufenplaketten und Zauberleisten bleiben frei. Beim Zielrahmen wird Platz für die geschützte Aurazeile reserviert. |
+| **Spieler** | Vorgefertigte Auflagen folgen der originalen Rahmentextur für das Spielerporträt. Bei einem unbekannten Layout oder fehlender Grafik bleibt der Rahmen frei. |
+| **Ziel** | Das Kantenwetter folgt der Fassung und hält Platz für die geschützte Aurazeile frei. |
 | **Aktionsleisten** | Schnee sammelt sich an den freien Kanten jeder sichtbaren Leiste. Bei direkt gestapelten Reihen können schmale Ablagerungen an den äußeren Enden entstehen. Eingeblendete Greifen und Wyvern tragen eigenen Schnee auf Kopf und Flügeln. |
 
 Die Effektebenen lassen Maus und Mausrad durch. Im Kampf zeichnet Skycoat auf bereits erkannten Rahmen weiter. Geschützte Layouts werden nach Kampfende neu eingelesen. Änderungen aus dem HUD-Editor übernimmt Skycoat nach dem Schließen. Unbekannte Vorlagen und unlesbare Schutzbereiche werden übersprungen. Blendet man alle sichtbaren Module aus, pausiert die Demo und setzt anschließend am selben Zustand fort.
@@ -158,14 +159,16 @@ Skycoat wählt für Minimap, Questtracker, Spielerrahmen, Zielrahmen und Hauptak
 
 | Adapter | Unterstützte Flächen |
 |---|---|
-| **FlareUI 7.2.7** | Die runde und die eingefasste quadratische Minimap, der eingerahmte Questtracker, Porträtringe und rechteckige Spieler- und Zielrahmen sowie die sichtbare Fassung der Hauptaktionsleiste. [FlareUI-Quellstand](https://github.com/malkkav/FlareUI/tree/0dad274a941449801c8bebf98e97ddc9b0886724) |
-| **DaylightUI 2.6.3** | Die äußere Fassung des Infopanels bei eckiger oder runder Karte, der freistehende Kartenring, der Questtracker mit Rahmen oder sichtbarer Kopfzeilenlinie, Spieler- und Zielrahmen sowie die Hauptleiste mit gemeinsamer Fassung oder sichtbaren rechteckigen Tastenrändern. [DaylightUI-Quellstand](https://github.com/dayightt/DaylightUI/tree/fb12c7f2307644f7e246e84dcc68e7119cfe3fee) |
+| **FlareUI 7.2.7** | Vorbereitete Profile für den linken Spielerporträtring und die quadratische 244er-Minimap mit Bronzefassung. Der Konturpfad unterstützt weiterhin Questtracker, Zielrahmen und Hauptaktionsleiste. [FlareUI-Quellstand](https://github.com/malkkav/FlareUI/tree/0dad274a941449801c8bebf98e97ddc9b0886724) |
+| **DaylightUI 2.6.3** | Vorbereitete Profile für das linke Spielerporträtband und den freistehenden runden Kartenring. Questtracker, Zielrahmen und Hauptleiste verwenden weiterhin den Konturpfad. [DaylightUI-Quellstand](https://github.com/dayightt/DaylightUI/tree/fb12c7f2307644f7e246e84dcc68e7119cfe3fee) |
 
 Bei schrägen DaylightUI-Rahmen werden die messbaren geraden Abschnitte verwendet. Auf einzelnen Kanten sammeln sich Tropfen und Schnee. Umlaufende Schmelzwasserspuren benötigen eine zusammenhängende Fassung. Bei ausgeblendeter Zierkante und bei freistehenden polygonalen DaylightUI-Tasten ruht der betreffende Effekt.
 
-Mit `/skycoat status` lässt sich die Zuordnung außerhalb des Kampfes prüfen. Bei einem erkannten Ersatzrahmen steht der Name des Adapters hinter „aktiv“. Zum Sichttest ein Ziel anwählen und `/skycoat test night snow heavy` eingeben. Nach einem Wechsel des Layouts sollte die Schneekante am neuen Rahmen sitzen. Mit `/skycoat live` endet der Test.
+Mit `/skycoat status` lässt sich die Zuordnung außerhalb des Kampfes prüfen. Für eine gebundene Palette nennt die Ausgabe die Layout-ID. Bei einem aktiven Konturadapter steht dort sein Name. Zum Sichttest ein Ziel anwählen und `/skycoat test night snow heavy` eingeben. Nach einem Wechsel des Layouts sollte die Schneekante am neuen Rahmen sitzen. Mit `/skycoat live` endet der Test.
 
-Weitere UI-Suiten lassen sich wie [FlareUI.lua](FlareUI.lua) und [DaylightUI.lua](DaylightUI.lua) über [UIAdapters.lua](UIAdapters.lua) anbinden. Jeder Adapter identifiziert die sichtbare Fassung und meldet deren nutzbare Kanten und Aussparungen. Beanspruchen zwei Suiten gleichzeitig dasselbe Modul, pausiert dessen Wetter.
+Weitere Palettenprofile können über `SkycoatWeatherProfiles` einen Anker und eine Bildfolge registrieren. Die Profilwahl und die Maße der unterstützten Layouts sind in der [Effektarchitektur](../docs/effect-architecture.md) dokumentiert.
+
+Weitere Adapter für den Konturpfad lassen sich wie [FlareUI.lua](FlareUI.lua) und [DaylightUI.lua](DaylightUI.lua) über [UIAdapters.lua](UIAdapters.lua) anbinden. Jeder Adapter identifiziert die sichtbare Fassung und meldet deren nutzbare Kanten und Aussparungen. Beanspruchen zwei Suiten gleichzeitig dasselbe Modul, pausiert dessen Wetter.
 
 ## Next!
 

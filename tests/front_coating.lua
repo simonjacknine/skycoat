@@ -3,7 +3,7 @@ dofile("tests/unit_fixture.lua")(C)
 local A=C.load()
 local state=A.newState(60432)
 for i=1,900 do A.advance(state,720,"snow",3,1,.1,true,-12) end
-local e=A.runtime.edges.player
+local e=A.runtime.edges.target
 local light,options={},{effekt=3,reduced=false,blitz=false}
 A.mixLight(light,720,true)
 local function draw() e:draw(state,light,options,0,false) end
@@ -31,7 +31,11 @@ end
 draw()
 assert(e.contactFrame:IsVisible() and not e.contactFrame.mouse and not e.contactFrame.wheel)
 check("snowFront","bank")
-local front=e.pool.snowFront
+-- Exercise the curved portrait artwork separately from the active target bezel.
+local portrait=A.newOverhang("player")
+assert(portrait:bind(A.resolveEdges("player")))
+portrait:draw(state,light,options,0,false)
+local front=portrait.pool.snowFront
 local gold=false
 for _,face in pairs(front) do
     if face.shown and math.abs(face.nx)>.1 then gold=true end

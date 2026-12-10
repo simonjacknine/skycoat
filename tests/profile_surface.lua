@@ -10,24 +10,22 @@ for i,site in ipairs(s.sites.snow) do
 end
 local before=s.sites.snow[chosen].mass
 assert(before>.1)
-local surfaces=A.runtime.surfaces
+local tracker=A.runtime.surfaces.tracker
 local function widths(level)
     C.command("effekt "..level)
     assert(A.runtime.sim==s and s.sites.snow[chosen].mass==before)
-    return surfaces.minimap.snow[chosen].size,surfaces.tracker.snow[chosen].size
+    return tracker.snow[chosen].size
 end
-local a,d=widths("leicht")
-local b,e=widths("mittel")
-local c,f=widths("stark")
-assert(a<b*.85 and c>b*1.25 and d<e*.85 and f>e*1.25,
-    "profiles should change the footprint of snow on both masked frame surfaces")
-local x,y=widths("mittel")
-assert(x==b and y==e,"reselecting Balanced must restore the exact same painted deposit")
+local a=widths("leicht")
+local b=widths("mittel")
+local c=widths("stark")
+assert(a<b*.85 and c>b*1.25,
+    "profiles should change the footprint of snow on the tracker surface")
+assert(widths("mittel")==b,"reselecting Balanced must restore the exact same painted deposit")
 -- Count the actual drawn regions on an unobstructed tracker at identical
 -- weather, phase, and brightness. An intensity change must also retire and reuse extra slots.
 local scene=A.newState(1701)
 scene.fall,scene.rain,scene.blow=1,1,1
-local tracker=surfaces.tracker
 local families={"flakes","drops","grains"}
 local counts={{7,8,5},{8,10,6},{12,15,9}}
 local opacity,peakRows,peakTextureCount={}

@@ -26,7 +26,7 @@ end}
 
 C.command("test 19:30 snow heavy")
 local advance=A.advance
-local edge=A.runtime.edges.minimap
+local edge=A.runtime.edges.tracker
 local draw=edge.draw
 C.command("benchmark 4")
 assert(printed("Usage: /skycoat benchmark"))
@@ -72,7 +72,7 @@ C.run(5,20)
 textureAPI.SetTexture,textureAPI.SetVertexOffset=setTexture,setOffset
 assert(A.advance==advance and edge.draw==draw and rawget(edge,"draw")==nil)
 assert(not A.countBenchmark and not A.sampleBenchmarkPeak)
-assert(printed("Material simulation") and printed("Edge minimap"))
+assert(printed("Material simulation") and printed("Edge tracker"))
 assert(printed("Inspect UI / DaylightUI · 0 · 0.00/s"))
 assert(printed("Visible effect regions · peak") and not printed("Visible effect regions · peak 0"))
 assert(printed("Example starts · 2 · 0.40/s") and printed("Example regions · peak 3"))

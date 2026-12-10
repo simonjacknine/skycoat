@@ -218,7 +218,7 @@ assert(close(source.water,water*.5) and close(source.sediment,silt*.5))
 -- the ochre stroke must fit on this actual tangent in the 22-unit band.
 local poses=A.newState(1701)
 A.restoreRunoff(poses,nil)
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs(C.nativeContourKeys) do
     local e=edges[key]
     for _,corner in ipairs(poses.runoff[key]) do
         corner.packets={{p=0,water=.16,ice=0,snow=0,sediment=.12,shape=10,serial=1}}

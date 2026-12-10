@@ -41,12 +41,12 @@ end
 
 -- A hot zone name or an aggregate steam value cannot paint a dry surface.
 s.steam=1; s.glow=0
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs(C.nativeContourKeys) do
     draw(key)
     assert(count(edges[key],"^Heat")==0)
 end
 s.glow=1
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs(C.nativeContourKeys) do
     local e=edges[key]
     local previous=0
     for level=1,3 do
@@ -58,7 +58,7 @@ for _,key in ipairs(C.nativeModuleKeys) do
         assert(count(e,"^HeatVapor")==0)
         previous=h
     end
-    if key=="player" or key=="target" or key=="minimap" then
+    if key=="target" then
         local curved=false
         for _,pass in ipairs({"heatRim","heatContact"}) do
             for _,r in pairs(e.pool[pass] or {}) do
@@ -67,7 +67,7 @@ for _,key in ipairs(C.nativeModuleKeys) do
         end
         assert(curved,"heat must follow the rounded native metal on "..key)
     end
-    if key=="player" or key=="target" or key=="actionbar" then
+    if key=="target" or key=="actionbar" then
         local face=assert(e.contactFrame,"opaque native metal needs a protected front contact pass on "..key)
         assert(face:IsVisible() and face:GetParent()==UIParent and face.mouse==false and face.wheel==false
             and face.anchor==e.geom.anchor)
@@ -84,7 +84,7 @@ for _,key in ipairs(C.nativeModuleKeys) do
     end
 end
 
-local map=edges.minimap
+local edge=edges.tracker
 local sources={
     {"snow","bank","snowSteam"}, {"frost","ice","frostSteam"}, {"wet","water","wetSteam"},
 }
@@ -92,22 +92,22 @@ for _,row in ipairs(sources) do
     local site=s.sites[row[1]][1]
     site.mass,site.shape,site.steam,site.steamShape=.63,9281,.8,9281
     if row[1]=="wet" then site.zone,site.steamZone="top","top" end
-    draw("minimap")
-    local deposit=assert(shown(map,row[2],1))
-    local plume=assert(shown(map,row[3],1),"missing local evaporation from "..row[1])
+    draw("tracker")
+    local deposit=assert(shown(edge,row[2],1))
+    local plume=assert(shown(edge,row[3],1),"missing local evaporation from "..row[1])
     assert(plume.w<plume.h*.70 and plume.alpha<=.32 and plume.t.blend=="BLEND",
         "even the highest effect level keeps evaporation thin and translucent")
     local x,y=root(deposit)
     overlapsSource(plume,x,y,deposit.nx,deposit.ny,deposit.w,deposit.h)
-    assert(count(map,"^HeatVapor")==1)
+    assert(count(edge,"^HeatVapor")==1)
     if row[1]=="wet" then
-        site.mass=.001; draw("minimap")
-        local beforeX,beforeY=root(assert(shown(map,"wetSteam",1)))
+        site.mass=.001; draw("tracker")
+        local beforeX,beforeY=root(assert(shown(edge,"wetSteam",1)))
         -- The model can clear the film and choose an unrelated site for the
         -- next episode while the last visible strand is still dispersing.
         site.mass,site.shape,site.zone=0,17493,"edges"
-        draw("minimap")
-        local afterX,afterY=root(assert(shown(map,"wetSteam",1)))
+        draw("tracker")
+        local afterX,afterY=root(assert(shown(edge,"wetSteam",1)))
         assert(math.abs(afterX-beforeX)<.02 and math.abs(afterY-beforeY)<.02,
             "a fading film must retain its own steam shape and zone")
     end
@@ -167,7 +167,7 @@ assert(not shown(action,"footSteam",1),"a neighbouring HUD frame must occlude th
 MainStatusTrackingBarContainer.visible=false
 C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 c.footSteam=0; s.glow=0
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs(C.nativeContourKeys) do
     draw(key); assert(count(edges[key],"^Heat")==0,"residual heat sprites on "..key)
 end
 
@@ -175,24 +175,24 @@ end
 -- over a dry, settled glow. The guard hides that previously safe quad now.
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.facing=0; C.layout("EDIT_MODE_LAYOUTS_UPDATED")
-s.glow=1; draw("minimap")
+C.facing=0
+local map=dofile("tests/contour_reference_fixture.lua")(A)
+s.glow=1; map:draw(s,light,settings,0,false)
 assert(map.geom.rotating)
 local spoke
 for _,r in pairs(map.pool.heatRim) do if r.shown then spoke=r; break end end
 assert(spoke)
 C.facing=math.atan2(spoke.y+.012*map.geom.height,spoke.x)
-C.advance(.001)
+map:guardCompass()
 assert(not spoke.t.shown and map.compassDirty,"a turning marker must hide stale outer heat between draws")
-C.facing=0; C.run(.3)
-assert(not map.compassDirty,"a settled heading should return the HUD to its normal idle schedule")
-draw("minimap"); assert(spoke.shown)
-for _,key in ipairs({"actionbar","player","target"}) do
+C.facing=0; map:draw(s,light,settings,0,false)
+assert(spoke.shown and not map.compassDirty,"a fresh draw must restore the exposed glow")
+for _,key in ipairs({"actionbar","target"}) do
     draw(key); assert(edges[key].contactFrame:IsVisible())
 end
 C.combat=true; C.event("PLAYER_REGEN_DISABLED")
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs(C.nativeContourKeys) do
     local e=edges[key]
     assert(e.active and e.frame:IsVisible())
 end
-print("Five native heated contours, source-local rising vapour, pocket clearance, effect levels and reduced motion verified")
+print("Native heated contours, source-local rising vapour, pocket clearance, effect levels and reduced motion verified")

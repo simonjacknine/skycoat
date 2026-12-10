@@ -4,8 +4,8 @@ TargetFrame.visible=false
 C.unitTargetExists=false
 local A=C.load()
 C.command("test day snow moderate")
-local player=A.runtime.edges.player
-assert(player.active)
+local tracker=A.runtime.edges.tracker
+assert(tracker.active)
 assert(not A.runtime.edges.target.active)
 local inspect,scans=A.inspectUI,0
 A.inspectUI=function(...)
@@ -38,13 +38,13 @@ TargetFrame.visible=false
 C.unitTargetExists=false
 C.event("PLAYER_TARGET_CHANGED")
 assert(not A.runtime.edges.target.frame:IsVisible())
-local before=player.pass
+local before=tracker.pass
 C.run(1)
-assert(player.active and player.frame:IsVisible() and player.pass>before and scans==0)
-C.command("module player off")
-assert(not player.frame:IsVisible())
-C.command("module player on")
-assert(player.frame:IsVisible() and scans==0)
+assert(tracker.active and tracker.frame:IsVisible() and tracker.pass>before and scans==0)
+C.command("module tracker off")
+assert(not tracker.frame:IsVisible())
+C.command("module tracker on")
+assert(tracker.frame:IsVisible() and scans==0)
 C.command("icon off")
 assert(C.minimapButton:IsShown(),"minimap button changes must wait for combat to end")
 C.combat=false
@@ -67,5 +67,5 @@ C.run(.4)
 assert(scans==0 and #C.settings.opened==opened and not C.minimapButton:IsShown())
 editing=false
 C.advance(0)
-assert(scans==#A.edgeKeys and player.active,"refresh each source once after Edit Mode releases the layout")
+assert(scans==#A.edgeKeys and tracker.active,"refresh each source once after Edit Mode releases the layout")
 assert(#C.settings.opened==opened+1 and C.minimapButton:IsShown())

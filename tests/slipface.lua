@@ -96,8 +96,9 @@ local function checkBand(e,r,q)
     end
 end
 local edges=A.runtime.edges
-for _,key in ipairs(C.nativeModuleKeys) do
-    local e=edges[key]
+local circle=dofile("tests/contour_reference_fixture.lua")(A)
+for _,key in ipairs({"minimap","tracker","target","actionbar"}) do
+    local e=key=="minimap" and circle or edges[key]
     for _,corner in ipairs(pictured.runoff[key]) do posed(corner,.12) end
     draw(e)
     local first={}
@@ -168,8 +169,8 @@ end
 
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.facing=0; C.layout("EDIT_MODE_LAYOUTS_UPDATED")
-local map=edges.minimap
+C.facing=0
+local map=dofile("tests/contour_reference_fixture.lua")(A,circle)
 draw(map)
 local base=assert(shown(map,"sandDrift",1))
 C.facing=math.atan2(base.y+.012*map.geom.height,base.x)

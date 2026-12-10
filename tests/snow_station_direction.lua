@@ -1,6 +1,6 @@
 local C=dofile("tests/client.lua")
 local A=C.load()
-local edge=A.runtime.edges.minimap
+local edge=dofile("tests/contour_reference_fixture.lua")(A)
 local state,light=A.newState(1729),{}
 local options={effekt=2,reduced=true}
 A.mixLight(light,720,true)
@@ -158,9 +158,9 @@ local function airClock()
 end
 checkFlights(drawAir,airClock,.65,"edge")
 for _,key in ipairs({"tracker","minimap"}) do
-    local bound=A.runtime.surfaces[key]
+    local host,art,arcs,clip=A.findSurface(key)
     local surface=A.newSurface(key)
-    assert(surface:bind(bound.frame:GetParent(),bound.art,bound.openArcs))
+    assert(surface:bind(host,art,arcs,clip))
     local function drawSurface(flow,loop)
         state.flow=flow
         surface:draw(state,light,options,C.clock,loop,true)

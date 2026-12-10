@@ -19,6 +19,7 @@ A.restoreRunoff(s,nil)
 local l,db={}, {effekt=3,reduced=false,blitz=false}
 A.mixLight(l,720,true)
 local edges=A.runtime.edges
+local ring=dofile("tests/contour_reference_fixture.lua")(A)
 local function draw(e,t) e:draw(s,l,db,t or 0,false) end
 local function shown(e,family,i)
     local r=e.pool[family] and e.pool[family][i or 1]
@@ -60,8 +61,8 @@ draw(action,.9)
 assert(spray(action)==0 and not action:brushAnimating(.9))
 
 -- A single actual shoulder or receiving pocket is independent on each module.
-for _,key in ipairs(C.nativeModuleKeys) do
-    local e=edges[key]
+for _,key in ipairs({"minimap","tracker","target","actionbar"}) do
+    local e=key=="minimap" and ring or edges[key]
     local corners=s.runoff[key]
     corners[1].bank,corners[2].bank=.17,.17
     draw(e,1)
@@ -139,7 +140,7 @@ end
 
 -- A genuine patch of film can be wiped locally from the front contact pass.
 s.condensation=.86; db.reduced=true
-for _,key in ipairs({"player","target","actionbar"}) do
+for _,key in ipairs({"target","actionbar"}) do
     local e=edges[key]
     draw(e,8)
     local id,r
@@ -150,7 +151,7 @@ for _,key in ipairs({"player","target","actionbar"}) do
     assert(not shown(e,"condensate",id) and e.contactFrame.mouse==false and e.contactFrame.wheel==false)
 end
 db.reduced=false
-local map=edges.minimap
+local map=ring
 s.condensation=0; s.fall=1
 draw(map,9)
 assert(not map:brush(s,nil,-10,0,10,0,1,false,9),"the map disk never engages a rim brush")
@@ -238,4 +239,4 @@ local function twoPatches(order)
     return table.concat(positions," ")
 end
 assert(twoPatches({2,3})==twoPatches({3,2}),"replayed spray must be independent of pooled texture allocation order")
-print("Five rims, swept ink, local deposits and parcels, particle swats and clipped feedback verified")
+print("Circular and straight rims, swept ink, local deposits and parcels, particle swats and clipped feedback verified")

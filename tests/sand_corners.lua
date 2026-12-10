@@ -61,7 +61,7 @@ local function fitted(edge,route)
     end
     if part.radius then
         assert(abs(lip.nx-base.nx)>.004,"the denser face must turn with the neighbouring bezel")
-        if edge.key=="player" or edge.key=="target" then
+        if edge.key=="target" then
             assert(lip.w>base.w*.55 and lip.h>base.h+1,
                 "use the exposed top of a portrait when its ornament pinches the outer face")
         end
@@ -70,7 +70,7 @@ local function fitted(edge,route)
     end
     return true
 end
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs(C.nativeContourKeys) do
     for _,c in ipairs(state.runoff[key]) do c.drift=.9 end
     draw(key)
     local count=0
@@ -89,8 +89,10 @@ assert(snapshot(toe)==toePose and snapshot(crest)==crestPose,
 
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.facing=0; C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("minimap")
-local map=edges.minimap
+C.facing=0
+local map=dofile("tests/contour_reference_fixture.lua")(A)
+for _,c in ipairs(state.runoff.minimap) do c.drift=.9 end
+map:draw(state,light,opts,0,false)
 assert(shown(map,"sandCrest",1))
 C.facing=math.rad(7); map:guardCompass()
 assert(not shown(map,"sandDrift",1) and not shown(map,"sandCrest",1),
@@ -129,4 +131,4 @@ for i=1,130 do A.advance(state,780,"rain",3,1,.1,true,30) end
 draw("actionbar")
 assert(not shown(action,"sandCrest",1) and not shown(action,"sandCrest",2) and right.drift<.15,
     "rain must wash the packed faces down with their real local sand")
-print("Layered sand settles on five measured rims, fits gryphons and small bars, and washes down with local mass.")
+print("Layered sand settles on measured rims, fits gryphons and small bars, and washes down with local mass.")

@@ -45,25 +45,29 @@ function renderer:unbind(key)
         if not next(group.views) then active[id], groups[id] = nil, nil end
     end
     slot.player:bind(nil)
-    slot.profile, slot.anchor, slot.parent = nil, nil, nil
+    slot.profile, slot.layout, slot.anchor, slot.parent = nil, nil, nil, nil
     if not next(active) then self.nextDue = huge end
     return true
 end
 
 function renderer:bind(key, enabled)
-    local parent, anchor, profile, width, height
+    local parent, anchor, profile, width, height, layout
     if enabled then
         if A.countBenchmark then A.countBenchmark("Profile resolutions", 1) end
-        parent, anchor, profile, width, height = A.resolveWeatherProfile(key)
+        parent, anchor, profile, width, height, layout = A.resolveWeatherProfile(key)
     end
     local slot = slots[key]
     if not profile then return self:unbind(key) end
     if slot and slot.profile == profile and slot.anchor == anchor and slot.parent == parent
-        and slot.width == width and slot.height == height then return false end
+        and slot.width == width and slot.height == height then
+        slot.layout = layout
+        return false
+    end
     local replaced = self:unbind(key)
     if not slot then slot = {player=A.newProfilePlayback()}; slots[key] = slot end
     if not slot.player:bind(parent, anchor, profile, width, height) then return replaced end
     slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height
+    slot.layout = layout
     for id in pairs(slot.player.classes) do
         local group = groups[id]
         if not group then group = {views={}, at=0}; groups[id] = group end
@@ -79,6 +83,24 @@ end
 
 function renderer:isBound(key)
     return slots[key] and slots[key].profile ~= nil
+end
+
+function renderer:boundLayout(key)
+    return slots[key] and slots[key].layout
+end
+
+-- Detailed benchmark only. Count visible textures using their cached state.
+function renderer:visibleRegionCount()
+    local count = 0
+    for _, slot in pairs(slots) do
+        local player = slot.player
+        if slot.profile and player.frame:IsVisible() then
+            for i = 1, player.used do
+                if player.pool[i].shown then count = count + 1 end
+            end
+        end
+    end
+    return count
 end
 
 function renderer:hasSubscribers()

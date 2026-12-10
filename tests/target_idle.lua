@@ -80,12 +80,12 @@ A.resolveEdges=function(key,host,art,arcs,ui,standby)
     if key=="target" and not standby then targetBuilds=targetBuilds+1 end
     return resolve(key,host,art,arcs,ui,standby)
 end
-C.command("module player on")
+C.command("module tracker on")
 frames(4)
-assert(A.runtime.edges.player.active and A.runtime.edges.player.frame:IsVisible())
+assert(A.runtime.edges.tracker.active and A.runtime.edges.tracker.frame:IsVisible())
 assert(targetBuilds==0,"other visible modules must not rebuild the absent target")
 A.resolveEdges=resolve
-C.command("module player off")
+C.command("module tracker off")
 idleWindow()
 
 -- An adapter can claim the target while Skycoat sleeps. Retire the native

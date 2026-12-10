@@ -2,11 +2,12 @@ local C=dofile("tests/client.lua")
 local A=C.load()
 local function rendered()
     local rows={}
-    for key,s in pairs(A.runtime.surfaces) do
-        for i,r in ipairs(s.frame.textures) do
-            if r.shown then rows[key..i]=("%s/%.7f/%.7f/%.7f/%.7f/%.7f"):format(r.path,r.alpha,r.x or 0,r.y or 0,r.w or 0,r.angle or 0) end
-        end
+    local tracker=A.runtime.surfaces.tracker
+    assert(tracker.active and tracker.frame:IsVisible())
+    for i,r in ipairs(tracker.frame.textures) do
+        if r.shown then rows[i]=("%s/%.7f/%.7f/%.7f/%.7f/%.7f"):format(r.path,r.alpha,r.x or 0,r.y or 0,r.w or 0,r.angle or 0) end
     end
+    assert(next(rows),"the tracker must display the loop")
     return rows
 end
 local function equal(a,b)

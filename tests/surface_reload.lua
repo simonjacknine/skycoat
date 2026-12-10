@@ -20,8 +20,8 @@ C.combat=true; C.event("PLAYER_REGEN_DISABLED")
 assert(C.frames[1].scripts.OnUpdate)
 C.event("ZONE_CHANGED_INDOORS"); C.advance(2)
 C.combat=false; C.event("PLAYER_REGEN_ENABLED")
-local surf=A.runtime.surfaces.minimap
+local surf=A.runtime.surfaces.tracker
 assert(surf.frame:IsVisible())
-MinimapCompassTexture.forbidden=true; C.run(.3)
+ObjectiveTrackerFrame.Header.Background.forbidden=true; C.run(.3)
 assert(not surf.active and not surf.frame:IsVisible())
 print("Übernahme alter Einstellungen, Live-Spuren bei Reload, Sperren und Wiederanbindung geprüft.")

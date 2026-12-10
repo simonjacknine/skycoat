@@ -13,8 +13,7 @@ A.mixLight(light,720,true)
 local edges=A.runtime.edges
 local function surface(key)
     local target=A.newSurface(key)
-    local native=A.runtime.surfaces[key]
-    assert(target:bind(native.frame:GetParent(),native.art,native.openArcs))
+    assert(target:bind(A.findSurface(key)))
     return target
 end
 local tracker=surface("tracker")

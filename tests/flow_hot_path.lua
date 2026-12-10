@@ -53,7 +53,7 @@ local function clipKB(g)
 end
 local smallKB,manyKB=clipKB(single),clipKB(repeated)
 
-local edge=A.runtime.edges.minimap
+local edge=dofile("tests/contour_reference_fixture.lua")(A)
 local route=edge.routes[1]
 local x,y,nx,ny,visible,room=A.runoffPoint(route,1)
 sines,cosines=0,0

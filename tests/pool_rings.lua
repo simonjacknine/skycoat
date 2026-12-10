@@ -148,7 +148,7 @@ assert(math.abs(targetWater.x-tx-tnx*targetWater.h*.5)<.00001
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
 C.facing=0; C.layout("EDIT_MODE_LAYOUTS_UPDATED")
-local map=A.runtime.edges.minimap
+local map=dofile("tests/contour_reference_fixture.lua")(A)
 local rotating=basin(0)
 local west=rotating.runoff.minimap[1]
 west.pool,west.glaze=.34,.095

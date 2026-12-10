@@ -1,20 +1,21 @@
 local C=dofile("tests/client.lua")
+dofile("tests/unit_fixture.lua")(C)
 local A=C.load()
 local R=A.runtime
 local panel=C.native(UIParent,"Frame",485,520,170,90)
 local neighbour=C.native(UIParent,"Frame",560,564,25,25)
 local body=C.native(UIParent,"Frame",405,559,22,22)
 local flyout=C.native(UIParent,"Frame",450,473,18,18)
-local trackerBare=false
+local targetBare=false
 local mode="free"
 A.registerUIAdapter("Example",function(key)
     if mode=="free" then return end
-    if key=="minimap" then
+    if key=="tracker" then
         if mode=="unreadable" then error("protected coordinates") end
         return A.uiOuterEdge(panel,panel,"rect"),true
     end
-    if key=="tracker" then
-        if trackerBare then return nil,true,body end
+    if key=="target" then
+        if targetBare then return nil,true,body end
         local g=A.uiOuterEdge(body,neighbour,"rect")
         g.obstacles={flyout,panel}
         return g,true
@@ -22,49 +23,51 @@ A.registerUIAdapter("Example",function(key)
 end)
 local conflict=false
 A.registerUIAdapter("Other",function(key)
-    if conflict and key=="minimap" then return A.uiOuterEdge(panel,panel,"rect"),true end
+    if conflict and key=="tracker" then return A.uiOuterEdge(panel,panel,"rect"),true end
 end)
 local function refresh() C.layout("UI_SCALE_CHANGED") end
 local function active(key) return R.edges[key].active end
-local function nativeMap() return R.surfaces.minimap.active and not R.edges.minimap.geom.provider end
+local function nativeTracker() return R.surfaces.tracker.active and not R.edges.tracker.geom.provider end
 
-assert(nativeMap())
+assert(nativeTracker())
 mode="bound"; refresh()
-assert(active("minimap") and R.edges.minimap.geom.anchor==panel and not R.surfaces.minimap.active)
-assert(R.edges.tracker.geom.provider=="Example" and not R.surfaces.tracker.active)
-assert(A.edgeClear(R.edges.minimap.geom,0,45,0,1,1,.5),"a shared anchor cannot block its own rim")
-assert(not A.edgeClear(R.edges.minimap.geom,75,47,0,1,1,1),"sibling panel blocks the exposed rim")
-assert(not A.edgeClear(R.edges.minimap.geom,-80,45,0,1,1,1),"owner can extend beyond decoration")
-assert(not A.edgeClear(R.edges.minimap.geom,-35,-48,0,1,1,1),"a sibling's attached panel is occupied")
-trackerBare=true; refresh()
-assert(not active("tracker") and not A.edgeClear(R.edges.minimap.geom,-80,45,0,1,1,1))
-trackerBare=false; refresh()
-C.command("modul tracker aus")
-assert(not active("tracker") and not A.edgeClear(R.edges.minimap.geom,75,47,0,1,1,1))
-C.command("modul tracker an")
+assert(active("tracker") and R.edges.tracker.geom.anchor==panel and not R.surfaces.tracker.active)
+assert(R.edges.target.geom.provider=="Example")
+assert(A.edgeClear(R.edges.tracker.geom,0,45,0,1,1,.5),"a shared anchor cannot block its own rim")
+assert(not A.edgeClear(R.edges.tracker.geom,75,47,0,1,1,1),"sibling panel blocks the exposed rim")
+assert(not A.edgeClear(R.edges.tracker.geom,-80,45,0,1,1,1),"owner can extend beyond decoration")
+assert(not A.edgeClear(R.edges.tracker.geom,-35,-48,0,1,1,1),"a sibling's attached panel is occupied")
+targetBare=true; refresh()
+assert(not active("target") and not A.edgeClear(R.edges.tracker.geom,-80,45,0,1,1,1))
+targetBare=false; refresh()
+C.command("modul target aus")
+assert(not active("target") and not A.edgeClear(R.edges.tracker.geom,75,47,0,1,1,1))
+C.command("modul target an")
 C.command("status")
-assert(table.concat(C.messages," "):find("Minimap active %(Example%)"))
+assert(table.concat(C.messages," "):find("Quest Tracker active %(Example%)"))
 mode="unreadable"; refresh()
-assert(not active("minimap") and not R.surfaces.minimap.active and active("tracker"))
+assert(not active("tracker") and not R.surfaces.tracker.active and active("target"))
 mode="bound"; conflict=true; refresh()
-assert(not active("minimap") and not R.surfaces.minimap.active and active("tracker"))
+assert(not active("tracker") and not R.surfaces.tracker.active and active("target"))
 conflict=false; refresh()
-assert(active("minimap"))
-C.combat=true; C.event("PLAYER_REGEN_DISABLED"); assert(active("minimap"))
-C.combat=false; C.event("PLAYER_REGEN_ENABLED"); assert(active("minimap"))
+assert(active("tracker"))
+C.combat=true; C.event("PLAYER_REGEN_DISABLED"); assert(active("tracker"))
+C.combat=false; C.event("PLAYER_REGEN_ENABLED"); assert(active("tracker"))
 mode="free"; refresh()
-assert(nativeMap() and R.surfaces.tracker.active)
-local floating=C.native(UIParent,"Frame",299,334,30,30)
-A.registerUIAdapter("FloatingUnit",function(key)
-    if key=="player" then return nil,true,floating end
-end)
+assert(nativeTracker() and active("target") and not R.edges.target.geom.provider)
+local floating=C.native(UIParent,"Frame",478,768,30,30)
+local signal
+A.registerUIAdapter({id="FloatingUnit",keys={"player"},
+    inspect=function() return nil,true,floating end,
+    subscribe=function(notify) signal=notify end})
 refresh()
-assert(R.surfaces.minimap.active and R.surfaces.minimap.openArcs<15,"mixed UI must also clip native paint")
+assert(R.surfaces.tracker.active and not A.edgeClear(R.edges.target.geom,-62,28,0,1,3,2),
+    "a migrated module can still publish obstacles for its native neighbours")
 floating.x,floating.y=675,263
-refresh()
-assert(not R.surfaces.tracker.active and R.surfaces.minimap.openArcs==15)
+signal("player"); C.run(.25,60)
+assert(not R.surfaces.tracker.active and A.edgeClear(R.edges.target.geom,-62,28,0,1,3,2))
 floating.visible=false
-refresh()
+signal("player"); C.run(.25,60)
 assert(R.surfaces.tracker.active)
 local ring=C.native(UIParent,"Frame",490,500,130,130)
 local g=A.uiOuterEdge(ring,ring,"round")
@@ -84,46 +87,46 @@ C_AddOns = {IsAddOnLoaded = function()
     return false
 end}
 A.onUIAdapterChanged = function(keys)
-    assert(keys.minimap and not keys.tracker)
+    assert(keys.target and not keys.tracker)
     signals = signals + 1
 end
 A.registerUIAdapter({
-    id="Scoped", addons={"ScopedUI","scopedui","ScopedCore"}, keys={"minimap"},
+    id="Scoped", addons={"ScopedUI","scopedui","ScopedCore"}, keys={"target"},
     subscribe=function(callback)
         invalidate = callback
         return function() stopped = stopped + 1 end
     end,
     inspect=function(key)
-        assert(key=="minimap")
+        assert(key=="target")
         calls = calls + 1
         return nil,true,panel
     end,
 })
-assert(checks==2 and A.inspectUI().minimap==nil and calls==0)
+assert(checks==2 and A.inspectUI().target==nil and calls==0)
 assert(not A.uiAddonLoaded("AnotherUI"))
 local keys=A.uiAddonLoaded("scopedui")
-assert(keys.minimap and not keys.tracker and not A.uiAddonLoaded("ScopedCore"))
+assert(keys.target and not keys.tracker and not A.uiAddonLoaded("ScopedCore"))
 local snapshot=A.inspectUI({tracker=true})
-assert(not snapshot.minimap and calls==0)
-assert(snapshot==A.inspectUI(keys,snapshot) and snapshot.minimap.provider=="Scoped" and calls==1)
+assert(not snapshot.target and calls==0)
+assert(snapshot==A.inspectUI(keys,snapshot) and snapshot.target.provider=="Scoped" and calls==1)
 invalidate("tracker")
 assert(signals==0)
-invalidate("minimap")
+invalidate("target")
 assert(signals==1)
 A.unregisterUIAdapter("Scoped")
-invalidate("minimap")
-assert(signals==2 and stopped==1 and A.inspectUI().minimap==nil and calls==1)
+invalidate("target")
+assert(signals==2 and stopped==1 and A.inspectUI().target==nil and calls==1)
 assert(not A.uiAddonLoaded("ScopedUI"))
 
 local priorNotify=A.onUIAdapterChanged
 A.onUIAdapterChanged=nil
 local present=false
 C_AddOns.IsAddOnLoaded=function(name) return name=="LateUI" and present end
-A.registerUIAdapter({id="Late",addons={"LateUI"},keys={"minimap"},inspect=function() return nil,true,panel end})
-assert(not A.inspectUI({minimap=true}).minimap)
+A.registerUIAdapter({id="Late",addons={"LateUI"},keys={"target"},inspect=function() return nil,true,panel end})
+assert(not A.inspectUI({target=true}).target)
 present=true
 C.clock=C.clock+31
-assert(A.inspectUI({minimap=true}).minimap.provider=="Late","recover a missing load notification")
+assert(A.inspectUI({target=true}).target.provider=="Late","recover a missing load notification")
 A.unregisterUIAdapter("Late")
 A.onUIAdapterChanged=priorNotify
 
@@ -132,7 +135,7 @@ local function registerTemporary()
     local state={}
     weak[1]=state
     A.registerUIAdapter({
-        id="Temporary", addons={"ScopedUI","ScopedCore"}, keys={"minimap"},
+        id="Temporary", addons={"ScopedUI","ScopedCore"}, keys={"target"},
         inspect=function() return state.geometry end,
     })
 end
@@ -146,46 +149,46 @@ assert(not weak[1], "the addon index must release removed providers")
 
 -- A subscriber can unregister itself synchronously and still release its hook.
 A.registerUIAdapter({
-    id="SelfRemoving", keys={"minimap"},
+    id="SelfRemoving", keys={"target"},
     subscribe=function(callback)
         A.unregisterUIAdapter("SelfRemoving")
-        callback("minimap")
+        callback("target")
         return function() stopped = stopped + 1 end
     end,
     inspect=function() error("unregistered inspector called") end,
 })
-assert(stopped==2 and signals==3 and A.inspectUI().minimap==nil)
+assert(stopped==2 and signals==3 and A.inspectUI().target==nil)
 
 local shared=A.uiOuterEdge(panel,panel,"rect")
 local initialBlocks=#shared.blocks
 local fail=false
 A.onUIAdapterChanged=nil
 A.registerUIAdapter({
-    id="Persistent", keys={"minimap"},
+    id="Persistent", keys={"target"},
     inspect=function()
         if fail then error("frame is temporarily unreadable") end
         return shared,true
     end,
 })
-snapshot=A.inspectUI({minimap=true})
-local first=assert(A.resolveEdges("minimap",nil,nil,nil,snapshot))
-assert(A.sameEdges(first,A.resolveEdges("minimap",nil,nil,nil,snapshot)))
+snapshot=A.inspectUI({target=true})
+local first=assert(A.resolveEdges("target",nil,nil,nil,snapshot))
+assert(A.sameEdges(first,A.resolveEdges("target",nil,nil,nil,snapshot)))
 assert(#shared.blocks==initialBlocks and not shared.groups and not shared.segments[1].len)
 fail=true
-A.inspectUI({minimap=true},snapshot)
-assert(not snapshot.minimap.geometry and snapshot.minimap.obstacles[1]==panel)
+A.inspectUI({target=true},snapshot)
+assert(not snapshot.target.geometry and snapshot.target.obstacles[1]==panel)
 fail=false
-A.inspectUI({minimap=true},snapshot)
-assert(A.sameEdges(first,A.resolveEdges("minimap",nil,nil,nil,snapshot)))
+A.inspectUI({target=true},snapshot)
+assert(A.sameEdges(first,A.resolveEdges("target",nil,nil,nil,snapshot)))
 
 shared.disks={{x=0,y=50,r=10}}
-snapshot=A.inspectUI({minimap=true})
-local second=assert(A.resolveEdges("minimap",nil,nil,nil,snapshot))
+snapshot=A.inspectUI({target=true})
+local second=assert(A.resolveEdges("target",nil,nil,nil,snapshot))
 assert(not A.sameEdges(first,second))
 assert(A.edgeClear(first,0,50,0,1,1,1) and not A.edgeClear(second,0,50,0,1,1,1))
 shared.segments[1].room=6
-snapshot=A.inspectUI({minimap=true})
-local third=assert(A.resolveEdges("minimap",nil,nil,nil,snapshot))
+snapshot=A.inspectUI({target=true})
+local third=assert(A.resolveEdges("target",nil,nil,nil,snapshot))
 assert(not A.sameEdges(second,third))
 local _,_,_,_,_,room=A.edgePoint(third,"top",.25,2)
 assert(room==6)
