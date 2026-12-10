@@ -33,48 +33,75 @@ C.command("test night snow heavy")
 C.run(3,60)
 assert(A.profileRenderer:isBound("player"))
 
-local lip=profile.layers[2]
-assert(lip.class=="snowlip" and A.profileFracture(lip)==lip.fracture)
-local split=lip.fracture
-assert(lip.phases[6]==split.intact and lip.phases[8]==split.cracked)
-assert(lip.x==layer.x and lip.y==layer.y and lip.width==layer.width and lip.height==layer.height)
-for _,path in ipairs({split.intact,split.cracked,split.texture,split.rest,unpack(split.after)}) do
-    local file=assert(io.open(path:gsub("^Interface\\AddOns\\",""):gsub("\\","/"),"rb"))
-    file:close()
+assert(#profile.layers==1,"the snow cover must be painted by one continuous texture")
+local split=layer.fracture
+assert(A.profileFracture(layer)==split)
+for i,stage in ipairs(split.stages) do
+    assert(stage.phase==i+8,"only prepared mature stages may break")
+    for _,pose in ipairs(layer.phases) do assert(pose~=stage.cracked and pose~=stage.rest) end
 end
+assert(#split.stages==4)
+
+local group=assert(groups[1],"the native snow break must have a bound animation")
+assert(group.FlipBook and group.Alpha and not group.Translation)
+assert(group.FlipBook.rows==4 and group.FlipBook.columns==8 and group.FlipBook.frames==32)
+assert(group.texture.x==-30.9375 and group.texture.y==12)
+assert(group.texture.w==99 and group.texture.h==99)
 
 C.command("temperature cold")
-C.run(120,30)
+local driver=A.profileRenderer
 local world=A.runtime.sim
-assert(world.snowlipStage=="armed")
-local group=assert(groups[1],"the native snow lip must have a bound animation")
-local plays=group.plays
-local left=profile.layers[3]
-assert(left and left.class=="snowlip", "left portrait snow must have its own breakable overlay")
-assert(A.profileFracture(left)==left.fracture)
-local leftGroup=assert(groups[2],"left snow must have a bound animation")
-assert(leftGroup.FlipBook and leftGroup.Alpha and not leftGroup.Translation)
-assert(leftGroup.FlipBook.rows==4 and leftGroup.FlipBook.columns==8 and leftGroup.FlipBook.frames==32)
-assert(leftGroup.texture.x==-30.9375 and leftGroup.texture.y==12)
-assert(leftGroup.texture.w==99 and leftGroup.texture.h==99)
-local leftPlays=leftGroup.plays
-assert(leftGroup.FlipBook.duration==left.fracture.seconds)
+local now=GetTime()+1
+local function draw()
+    now=now+.25
+    driver:update(world,now,now,true,1)
+end
+local function leaf(name)
+    return name:match("Media\\(.+)%.tga$"):gsub("\\","/")
+end
+local function shown(path)
+    for _,texture in ipairs(group.texture.owner.textures) do
+        if texture.shown and texture.path==leaf(path) then return true end
+    end
+end
+for phase=1,12 do
+    world.snow=phase/12-.015
+    draw()
+    assert(shown(layer.phases[phase]),"no break pose may leak into ordinary growth")
+end
+assert(group.plays==0)
+world.snow=.79
+A.advanceProfileEvents(world,0)
+draw()
+assert(world.snowlipStage=="armed" and shown(layer.phases[10]))
 for _,method in ipairs({"SetPoint","SetSize","ClearAllPoints"}) do
-    leftGroup.texture[method]=function() error("geometry during left playback: "..method) end
+    group.texture[method]=function() error("geometry during left playback: "..method) end
 end
-C.command("weather wind")
-C.run(4,30)
-assert(world.snowlipStage=="broken" and group.plays==plays+1,"the snow lip must slide once")
-assert(group.texture.shown and group.Translation.x>0 and group.Translation.y<0)
-C.run(4,30)
-assert(group.plays==plays+1,"wind must not replay the same break")
-assert(leftGroup.plays==leftPlays+1 and leftGroup.texture.shown,
-    "one wind event must slide the left snow exactly once")
-assert(leftGroup.texture.path=="PlayerFrame/PlayerFrameS04V01LeftFlight")
-local holding
-for _,texture in ipairs(leftGroup.texture.owner.textures) do
-    if texture.path=="PlayerFrame/PlayerFrameS04V01LeftRest" then holding=texture end
+world.kind,world.wind="wind",.8
+A.advanceProfileEvents(world,0)
+draw()
+local selected=split.stages[2]
+assert(group.plays==1 and shown(selected.texture),"the atlas must match growth stage 10")
+assert(shown(selected.rest),"the matching attached snow must stay at the anchor")
+draw()
+assert(group.plays==1)
+group.scripts.OnFinished()
+assert(not group.texture.shown and shown(selected.rest))
+world.snow=.42
+draw()
+assert(shown(selected.after[6]),"the remnant follows its own thaw sequence")
+
+local saved=A.restoreWeatherState(A.saveWeatherState(world),world.seed)
+assert(saved.snowlipBreakAmount==.79)
+local rebound=A.newProfilePlayback()
+assert(rebound:bind(parent,anchor,profile,w,h))
+rebound:setClass("snow",.42,now,true,false,false,.1,true,saved.snowlipBreakAmount)
+assert(rebound.pool[1].path==selected.after[6] and not rebound.pool[1].flight.shown,
+    "restoration must keep the original branch without replaying flight")
+local snowClass
+for _,definition in ipairs(A.profileClasses) do
+    if definition.id=="snow" then snowClass=definition end
 end
-assert(holding and holding.shown,"the left remnant stays on the portrait")
-leftGroup.scripts.OnFinished()
-assert(not leftGroup.texture.shown,"the moving left fragment is released when the flight ends")
+A.runtime.mode="live"
+local _,_,serial=snowClass.sample(world)
+assert(serial==nil,"the preview event must not choose a live-world fracture")

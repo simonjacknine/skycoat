@@ -116,6 +116,8 @@ function A.restoreWeatherState(data,seed)
         local stage,serial=id.."Stage",id.."Breaks"
         if data[stage]=="armed" or data[stage]=="broken" then s[stage]=data[stage] end
         if data[serial]~=nil then s[serial]=restoreCounter(data[serial],0) end
+        local mass=data[id.."BreakAmount"]
+        if s[stage]=="broken" and A.finite(mass) and mass>0 and mass<=1 then s[id.."BreakAmount"]=mass end
     end
     if type(data.sites)=="table" then
         s.snow=oldMean(data.sites,"snow",1)
