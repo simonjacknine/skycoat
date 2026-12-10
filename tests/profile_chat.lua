@@ -207,6 +207,19 @@ local crossing=profile(9,0,4,36)
 crossing.layers[1].fall={x=-7,y=-1,seconds=1,fadeSeconds=.2}
 A.registerWeatherProfile("chat10",undocked,crossing)
 assert(not A.resolveWeatherProfile("chat10"),"a fall swept across the scrollbar")
+local layer=crossing.layers[1]
+local split=layer.fall
+layer.fall=nil
+split.intact,split.texture,split.rest=layer.phases[1],layer.phases[1],layer.phases[1]
+split.after=layer.phases
+layer.fracture=split
+local _,_,safeProfile,_,_,_,_,blocked=A.resolveWeatherProfile("chat10")
+assert(safeProfile==crossing and blocked[layer],"only the obstructed fracture should be skipped")
+assert(A.profileRenderer:bind("chat10",true))
+assert(not A.profileRenderer:bind("chat10",true),"unchanged guard must preserve the binding")
+A.profileRenderer:update({snow=.7},1,1,true)
+assert(A.profileRenderer:visibleRegionCount("chat10")==1,"ordinary material must remain visible")
+A.profileRenderer:unbind("chat10")
 A.registerWeatherProfile("chat10",undocked,painted)
 local function rejected(object,field,value)
     local old=object[field]

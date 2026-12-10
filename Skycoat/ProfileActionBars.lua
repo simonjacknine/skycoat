@@ -44,8 +44,14 @@ local function validStrip(strip)
         and (strip.frameSeconds == nil or A.finite(strip.frameSeconds) and strip.frameSeconds > 0)
 end
 local function addLayer(layers, class, strip, point, relative, x, w, h)
-    layers[#layers+1] = {class=class, phases=strip.phases, thaw=strip.thaw, frameSeconds=strip.frameSeconds,
-        point=point, relativePoint=relative, x=x, y=0, width=w, height=h}
+    local layer = {class=class, phases=strip.phases, thaw=strip.thaw, frameSeconds=strip.frameSeconds,
+        point=point, relativePoint=relative, x=x, y=0, width=w, height=h, fracture=strip.fracture}
+    -- Each strip touches the button canvas. Only tangent or outward
+    -- translation keeps the complete authored strip outside the buttons.
+    local split=A.profileFracture(layer)
+    if split and (point=="BOTTOMLEFT" and split.y<0 or point=="TOPRIGHT" and split.x>0
+        or point=="TOPLEFT" and split.x<0) then layer.fracture=nil end
+    layers[#layers+1]=layer
 end
 local function makeProfile(form, strips)
     if not readable(strips) or type(strips) ~= "table" or #strips == 0 then return end

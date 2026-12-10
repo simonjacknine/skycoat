@@ -63,17 +63,26 @@ function renderer:unbind(key)
         group.views[slot] = nil
         if not next(group.views) then deactivate(id); groups[id] = nil end
     end
+    slot.blocked=nil
     slot.player:bind(nil)
     slot.profile, slot.layout, slot.anchor, slot.parent, slot.side = nil, nil, nil, nil, nil
     if not next(active) then self.nextDue = huge end
     return true
 end
 
+local function sameBlockedLayers(a,b)
+    if a==b then return true end
+    if not a or not b then return false end
+    for layer in pairs(a) do if not b[layer] then return false end end
+    for layer in pairs(b) do if not a[layer] then return false end end
+    return true
+end
+
 function renderer:bind(key, enabled)
-    local parent, anchor, profile, width, height, layout, side
+    local parent, anchor, profile, width, height, layout, side, blocked
     if enabled then
         if A.countBenchmark then A.countBenchmark("Profile resolutions", 1) end
-        parent, anchor, profile, width, height, layout, side = A.resolveWeatherProfile(key)
+        parent, anchor, profile, width, height, layout, side, blocked = A.resolveWeatherProfile(key)
     end
     local slot = slots[key]
     if not profile then return self:unbind(key) end
@@ -81,13 +90,14 @@ function renderer:bind(key, enabled)
     local variant=A.profileVariant(profile, key)
     if variant==nil then return self:unbind(key) end
     if slot and slot.profile == profile and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
-        and slot.width == width and slot.height == height and slot.side == side then
+        and slot.width == width and slot.height == height and slot.side == side and sameBlockedLayers(slot.blocked,blocked) then
         slot.layout = layout
         return false
     end
     local replaced = self:unbind(key)
     if not slot then slot = {player=A.newProfilePlayback()}; slots[key] = slot end
-    if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant) then return replaced end
+    if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant, blocked) then return replaced end
+    slot.blocked=blocked
     slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height
     slot.layout, slot.side, slot.tier, slot.variant = layout, side, tier, variant
     for id in pairs(slot.player.classes) do
@@ -191,10 +201,12 @@ end
 local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     if sample then
         if A.countBenchmark then A.countBenchmark("Profile model samples", 1) end
-        local amount, thaw, serial = group.definition.sample(state)
+        local amount, thaw, serial, broken = group.definition.sample(state)
         group.amount = A.finite(amount) and math.max(0, min(1, amount)) or 0
-        group.isThaw,group.serial = thaw == true, serial
-        if changedWeather then group.paintedSerial=serial end
+        -- Consume any pending event from the previous episode. A new serial
+        -- first observed with the new weather still belongs to this draw.
+        if changedWeather then group.paintedSerial=group.serial or serial end
+        group.isThaw,group.serial,group.broken = thaw == true, serial, broken==true
     end
     local due=huge
     local motion=rate>0
@@ -214,9 +226,11 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     else
         group.darkUntil=nil
     end
-    if not motion then group.paintedSerial=group.serial end
+    if not motion or renderer.fracturesOff then group.paintedSerial=group.serial end
     local fracture = group.serial~=nil and group.paintedSerial~=nil and group.serial>group.paintedSerial
-    local changed = fracture or stageChanged(group, amount, thaw)
+    local broken=group.broken and not renderer.fracturesOff
+    local pose = broken and (thaw and "brokenThaw" or "broken") or thaw
+    local changed = fracture or stageChanged(group, amount, pose)
     -- Pulse edges have their own deadlines. The cadence limits intermediate frames.
     local lit=amount>0
     local ready = now + .000001 >= group.at or group.definition.pulse and lit~=group.lit
@@ -224,21 +238,21 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
         local moving, lower, upper = false, -huge, 1
         local interval = 1 / A.profileCadenceHz(group.definition.category)
         for slot, view in pairs(group.views) do
-            if view.fresh or ready and (fracture or stageChanged(view, amount, thaw) or motion and view.moving) then
+            if view.fresh or ready and (fracture or stageChanged(view, amount, pose) or motion and view.moving) then
                 if A.countBenchmark then A.countBenchmark("Profile playback updates", 1) end
                 view.moving, view.lower, view.upper = slot.player:setClass(id, amount, phaseClock, thaw,
-                    fracture and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval)
-                view.thaw, view.serial, view.fresh = thaw, group.serial, false
+                    fracture and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval, broken)
+                view.thaw, view.serial, view.fresh = pose, group.serial, false
             end
             moving = moving or view.moving
             lower, upper = math.max(lower, view.lower), min(upper, view.upper)
         end
         group.moving, group.lower, group.upper, group.sampleNow = moving, lower, upper, false
         if ready then
-            group.thaw, group.lit, group.paintedSerial = thaw, lit, group.serial
+            group.thaw, group.lit, group.paintedSerial = pose, lit, group.serial
             group.lastDraw, group.at = now, now + interval
             changed = false
-        elseif group.thaw ~= thaw then
+        elseif group.thaw ~= pose then
             -- Only new subscribers painted. Older views still hold the previous thaw state.
             group.thaw = nil
         end
@@ -254,7 +268,8 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
     local changedWeather=self.state~=state or self.episode~=state.episode
     local settings=A.profileSettings or SkycoatDB
     local reduced=settings and settings.reduced==true
-    if changedWeather or reduced and not self.reduced then A.stopProfileFlights() end
+    local fracturesOff=settings and settings.fractures==false
+    if changedWeather or reduced and not self.reduced or fracturesOff and not self.fracturesOff then A.stopProfileFlights() end
     if self.state and self.state~=state then
         -- Live and preview use independent clocks. Retire the previous scene's
         -- pose and paint from the new clock even if motion is paused.
@@ -266,7 +281,8 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
             end
         end
     end
-    local reschedule=self.rate~=rate or self.reduced~=reduced
+    local reschedule=self.rate~=rate or self.reduced~=reduced or self.fracturesOff~=fracturesOff
+    self.fracturesOff=fracturesOff
     self.state,self.episode,self.rate,self.reduced=state,state.episode,rate,reduced
     A.setProfileFlightRate(rate)
     local due=huge
