@@ -125,12 +125,11 @@ local first=snowCoverage("actionbar")
 C.run(16)
 local mature,variation=snowCoverage("actionbar")
 assert(mature>first*2 and variation>1,"main-bar snow must build unevenly over time")
-assert(deposits("actionbar") and deposits("xp"),"main action bar and XP without auxiliary bars")
-assert(R.edges.xp.geom.owner==track and R.edges.xp.geom.anchor==container.BarFrameTexture)
-assert(not A.edgeClear(R.edges.xp.geom,0,10,0,1,4,2),"XP text outside the frame")
+assert(deposits("actionbar"),"main action bar without auxiliary bars")
+assert(not R.edges.xp.active and not R.edges.xp.geom,"XP requires prepared artwork")
 track.w=320
 refresh()
-assert(R.edges.xp.geom.anchor==track and R.edges.xp.geom.width==320,"resized experience bar")
+assert(not R.edges.xp.active,"resized XP must never fall back to procedural edges")
 track.w=540
 track.isExpBar=false
 refresh()
@@ -230,7 +229,7 @@ end
 C.command("module actionbar off")
 for key in pairs(A.actionBarNames) do assert(not R.edges[key].active,key) end
 for key in pairs(A.actionCaps) do assert(not R.edges[key].frame:IsShown(),key) end
-assert(R.edges.xp.active)
+assert(not R.edges.xp.active,"XP still has no registered profile")
 C.command("module actionbar on")
 C.command("status")
 assert(table.concat(C.messages,"\n"):find("Action Bars active [1, 2, 3, 4, 5, 6, 7, 8]",1,true),
@@ -256,4 +255,4 @@ for _,b in ipairs(main.buttons) do
 end
 refresh()
 assert(deposits("actionbar") and R.edges.actionbar.geom.anchor==main.bar)
-print("Numbered bars, single-bar layouts, hidden spacers and independent XP coatings passed.")
+print("Numbered bars, single-bar layouts, hidden spacers and unprofiled XP passed.")

@@ -35,6 +35,10 @@ EffectRegistry.lua
 EffectSnowfall.lua
 BrushView.lua
 BrushInput.lua
+ProfileBindings.lua
+ProfileClasses.lua
+ProfilePlayback.lua
+ProfileDriver.lua
 Options.lua
 MinimapButton.lua
 Skycoat.lua

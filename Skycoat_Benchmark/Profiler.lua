@@ -8,7 +8,8 @@ local frameBucketMs,frameBucketCount,longFrameMs=.25,1000,1000/30
 local nativeCounters={"CountTimeOver1Ms","CountTimeOver5Ms"}
 local nativeMetrics={"RecentAverageTime","SessionAverageTime","PeakTime",nativeCounters[1],nativeCounters[2]}
 local detailCounters={"New textures","SetPoint","SetSize","Edge vertex offsets","Effect texture assignments","Changed layouts","Tracker snowfall updates",
-    "Snowfall starts","Snowfall skipped starts"}
+    "Snowfall starts","Snowfall skipped starts","Profile resolutions","Profile model samples",
+    "Profile playback updates","Profile texture assignments"}
 
 local function clock()
     if type(GetTimePreciseSec)=="function" then return function() return GetTimePreciseSec()*1000 end end
