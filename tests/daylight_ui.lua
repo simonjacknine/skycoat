@@ -44,6 +44,8 @@ map.maskSet=map.MASK
 Minimap.parent=panel.mapArea
 MinimapBackdrop.visible=false
 local mapButton=frame(Minimap,350,249,18,18,"Button")
+local buttonReads=0
+function mapButton:GetRect() buttonReads=buttonReads+1; error("weather measured a docked button") end
 modules.InfoPanel={enabled=true,ns={Panel=panel,Minimap=map}}
 
 local hidden=frame(UIParent,0,0,1,1)
@@ -101,7 +103,7 @@ MainActionBar.visible=false
 C.command("test nacht schnee stark")
 refresh()
 local square=bound("minimap",shells[panel.panel])
-assert(square.uiShape=="rect" and blocked(square,100,7) and blocked(square,0,-101))
+assert(square.uiShape=="rect" and buttonReads==0 and blocked(square,0,-101))
 local p=bound("player",shells[units.frames.player])
 assert(p.uiShape=="segments" and #p.segments==3 and blocked(p,-24,36))
 for _,s in ipairs(p.segments) do assert(s.x1<90 and (s.ny==0 or s.x2<=77)) end

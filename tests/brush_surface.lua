@@ -98,7 +98,7 @@ assert(not brush("minimap",s,ax,ay,mx,my),"map interior inside the sprite square
 local px,py=ringPoint(angle,.456)
 local cx,cy=map.art:GetCenter()
 local pin=C.native(Minimap,"Button",cx+px,cy+py,8,8)
-assert(not brush("minimap",s,ax,ay,bx,by),"a newly visible native pin owns this arc")
+assert(brush("minimap",s,ax,ay,bx,by,.1),"a minimap button must not clip this brushable deposit")
 pin.visible=false
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true

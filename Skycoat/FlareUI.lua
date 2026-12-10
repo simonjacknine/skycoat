@@ -24,47 +24,13 @@ local function blockChildren(g, frame)
     end
 end
 
--- FlareUI installs an anonymous input plane over exactly the minimap. It
--- contains no art or children. Other edge controls keep their normal blockers.
-local function mapInputPlane(child)
-    if child:GetObjectType() ~= "Frame" or child:GetParent() ~= Minimap
-        or child:GetRegions() or child:GetChildren() then return false end
-    local rect = A.edgeBox(child, Minimap)
-    local map = A.edgeBox(Minimap, Minimap)
-    return rect and map and math.abs(rect.left-map.left) < .5 and math.abs(rect.right-map.right) < .5
-        and math.abs(rect.top-map.top) < .5 and math.abs(rect.bottom-map.bottom) < .5
-end
-
-local function blockMapControls(g, mm)
-    blockFields(g, MinimapCluster, "DielFrame", "IndicatorFrame", "Tracking", "ZoneTextButton")
-    blockFields(g, _G, "GameTimeFrame", "TimeManagerClockButton", "AddonCompartmentFrame",
-        "FlareUIFinderEye", "FlareUIVehicleExit", "FlareUIDurability", "FlareUI_DrawerButton",
-        "FlareUI_MinimapBag", "FlareUI_MinimapMenu", "FlareUIMinimapButton", "ExpansionLandingPageMinimapButton")
+local function blockMapArt(g, mm)
+    blockFields(g, MinimapCluster, "DielFrame", "IndicatorFrame")
     block(g, mm.Header, 2)
-    if mm.ButtonHolder then
-        for _, button in ipairs({mm.ButtonHolder:GetChildren()}) do A.mapControl(g, button) end
-    end
     -- The Info Bar is an anonymous frame on the square art or the round
     -- cluster. Its cell plates distinguish it from the full-size click surface.
     for _, child in ipairs({(mm.Frame or MinimapCluster):GetChildren()}) do
         if child.Plates then block(g, child, 2) end
-    end
-    -- Other collectors can leave buttons on the original minimap. Avoid
-    -- unpacking thousands of nodes on a gathering addon's map.
-    for _, parent in ipairs({Minimap, MinimapBackdrop}) do
-        if parent.GetNumChildren and parent:GetNumChildren() > 512 then
-            g.unsafe = true
-            return
-        end
-        for _, child in ipairs({parent:GetChildren()}) do
-            if not A.ownedFrames[child] then
-                if child.IsForbidden and child:IsForbidden() then g.unsafe = true; return end
-                local kind = child:GetObjectType()
-                if kind == "Button" or kind == "CheckButton" or child:IsMouseEnabled() and not mapInputPlane(child) then
-                    A.mapControl(g, child)
-                end
-            end
-        end
     end
 end
 
@@ -103,7 +69,7 @@ local function minimap(ui)
             return nil, true, footprint
         end
         -- The terrain stays stationary even when the pointer rotates. Only
-        -- its outside is used; the control and calendar frames remain clear.
+        -- its outside is used for weather.
         g = A.uiOuterEdge(host, Minimap, "round")
         if g then
             g.rotating = rotating
@@ -117,7 +83,7 @@ local function minimap(ui)
             end
         end
     end
-    if g then blockMapControls(g, mm) end
+    if g then blockMapArt(g, mm) end
     return g, true, footprint
 end
 

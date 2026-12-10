@@ -141,7 +141,7 @@ Jede Fassung besitzt getrennte Abläufe an beiden Seiten. Die Windrichtung besti
 
 | Blizzard-Modul | Fläche und Aussparungen |
 |---|---|
-| **Minimap** | Schnee und Wasser gleiten auf den beiden Seiten des runden Metallrings. Die Kompassspitzen unterbrechen die sichtbare Spur. Überlappende Buttons und der rotierende Kompass erhalten eigene Aussparungen. |
+| **Minimap** | Schnee und Wasser gleiten auf den beiden Seiten des runden Metallrings. Die Kompassspitzen unterbrechen die sichtbare Spur. Die Kompassmaske folgt der Drehung. Minimap-Buttons bleiben bedienbar und beeinflussen die Wetterspur nicht. |
 | **Questtracker** | Der Belag bleibt an der Hauptüberschrift „All Objectives“, auch beim Aus- und Einklappen der Quests. Text, Schalter und benachbarte Questzeilen bleiben frei. |
 | **Spieler und Ziel** | Am Spielerporträt gleitet Schnee auf beiden Seiten des Metallrings ab. In der inneren Ecke zur Balkenfassung sammelt er sich. Namen, Ressourcen, Stufenplaketten und Zauberleisten bleiben frei. Beim Zielrahmen wird Platz für die geschützte Aurazeile reserviert. |
 | **Aktionsleisten** | Schnee sammelt sich an den freien Kanten jeder sichtbaren Leiste. Bei direkt gestapelten Reihen können schmale Ablagerungen an den äußeren Enden entstehen. Eingeblendete Greifen und Wyvern tragen eigenen Schnee auf Kopf und Flügeln. |

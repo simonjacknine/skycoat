@@ -46,7 +46,7 @@ end
 -- Effect callbacks only see the geometry; neither side of this lookup owns a slot.
 local nativeScratch=setmetatable({},{__mode="kv"})
 function A.newEdgeScratch()
-    local scratch={boxes={},arcs={},lines={},obstacles={},lips={},upper={},lower={}}
+    local scratch={boxes={},arcs={},lines={},obstacles={},upper={},lower={}}
     scratch.geometry={segments={},blocks={},groups={top={},bottom={},side={},all={}}}
     nativeScratch[scratch.geometry]=scratch
     return scratch
@@ -78,7 +78,6 @@ function A.nativeEdgeGeometry(host,anchor,scratch,ax,ay,scale,w,h)
     scratch.ax,scratch.ay,scratch.scale=ax,ay,scale
     g.owner,g.anchor,g.width,g.height=host,anchor,w,h
     clearList(scratch.obstacles)
-    clearList(scratch.lips)
     clearList(scratch.upper)
     clearList(scratch.lower)
     clearList(g.segments)
@@ -149,47 +148,6 @@ function A.uiBlock(g,obj,pad)
     end
 end
 
--- Keep the broad texture mask for paint on the native atlas. Outer deposits
--- have individual quads and can use even the free part of an occupied arc.
--- The short upper/lower tangent of an icon also supplies a ledge of its own.
-function A.mapControl(g,obj)
-    local start=#g.blocks
-    A.uiBlock(g,obj,2)
-    local box=g.blocks[start+1]
-    if not box or not (obj.icon or obj.Icon or obj.GetNormalTexture and obj:GetNormalTexture()) then return end
-    local w,h=box.right-box.left,box.top-box.bottom
-    if w<14 or h<14 or w>54 or h>54 or abs(w-h)>4 then return end
-    local x,y=(box.left+box.right)/2,(box.bottom+box.top)/2
-    local aw,ah=anchorSize(g)
-    local round=g.rotating or g.uiShape=="round" or not g.uiShape
-    local dx,dy=2*x/aw,2*y/ah
-    if round then
-        local squared=dx*dx+dy*dy
-        if squared<.73*.73 or squared>1.22*1.22 then return end
-    else
-        local d=max(abs(dx),abs(dy))
-        if d<.73 or d>1.22 then return end
-    end
-    local half=w*.23
-    if y>=-h*.5 then horizontal(g,x-half,x+half,box.top+.05,1,"top") end
-    if y<=h*.5 then
-        horizontal(g,x-half,x+half,box.bottom-.05,-1,"bottom")
-        local scratch=nativeScratch[g]
-        g.mapLips=g.mapLips or scratch and scratch.lips or {}
-        g.mapLips[#g.mapLips+1]=box
-    end
-end
-
-local function mapControls(geom,host,...)
-    for i=1,select("#",...) do
-        local obj=select(i,...)
-        if obj~=host and not A.ownedFrames[obj] then
-            if obj.IsForbidden and obj:IsForbidden() then geom.unsafe=true; return end
-            local kind=obj:GetObjectType()
-            if kind=="Button" or kind=="CheckButton" or obj:IsMouseEnabled() then A.mapControl(geom,obj) end
-        end
-    end
-end
 local function mapRegions(geom,host,...)
     for i=1,select("#",...) do
         local r=select(i,...)
@@ -219,12 +177,7 @@ local function mapLayout(host,anchor,arcs,scratch)
         end
     end
     if #g.segments==0 then return end
-    mapControls(g,host,Minimap:GetChildren()); mapControls(g,host,host:GetChildren())
     mapRegions(g,host,Minimap:GetRegions()); mapRegions(g,host,host:GetRegions())
-    block(g,MinimapCluster.ZoneTextButton,2); block(g,MinimapCluster.Tracking,2)
-    block(g,GameTimeFrame,2); block(g,AddonCompartmentFrame,2)
-    local landing=ExpansionLandingPageMinimapButton
-    if A.edgeVisible(landing) then block(g,landing.AlertText,2); block(g,landing.AlertBG,2) end
     return g
 end
 local function adjacent(g,host,...)
