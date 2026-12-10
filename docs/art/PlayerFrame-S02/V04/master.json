@@ -1,6 +1,6 @@
 {
   "effect": "S02",
-  "purpose": "Flache Schneezunge am Leistenansatz",
+  "purpose": "Doppelwehe",
   "profile": "UI-HUD-UnitFrame-Player-PortraitOn",
   "target": "player",
   "class": "snow",
@@ -42,21 +42,21 @@
         11,
         12
       ],
-      "position": "Flache Schneezunge am Leistenansatz · linke Lippe",
-      "cutColumnPx": 110,
+      "position": "Linker Porträtrand",
+      "cutColumnPx": 28,
       "motion": {
-        "type": "windLift",
+        "type": "slide",
         "pivotUIFromCanvasTopLeft": [
-          81.211,
-          21
+          22,
+          16
         ],
         "columns": 8,
         "rows": 4,
         "frames": 32,
-        "cellPx": 64,
+        "cellPx": 128,
         "canvasOffsetPx": [
-          79,
-          -24
+          -40,
+          0
         ],
         "seconds": 0.84,
         "fadeSeconds": 0.21,
@@ -70,21 +70,21 @@
           },
           {
             "progress": 0.26,
-            "xUI": -2,
-            "yUI": 4,
-            "clockwiseDegrees": -12
+            "xUI": -13,
+            "yUI": -2,
+            "clockwiseDegrees": -14
           },
           {
             "progress": 0.56,
-            "xUI": -4,
-            "yUI": 13,
-            "clockwiseDegrees": -46
+            "xUI": -26,
+            "yUI": -15,
+            "clockwiseDegrees": 45
           },
           {
             "progress": 1.0,
-            "xUI": -4,
-            "yUI": 27,
-            "clockwiseDegrees": -92
+            "xUI": -35,
+            "yUI": -37,
+            "clockwiseDegrees": 115
           }
         ]
       }
@@ -293,18 +293,39 @@
   "sourceFit": {
     "source": "imagegen-source.png",
     "generator": "OpenAI ImageGen",
-    "prompt": "Original hand-painted fantasy MMORPG inventory-quality environmental sprite. Single isolated snow deposit only, full silhouette within frame on true transparent background. Front elevation with just enough top surface visible to read the volume. Width about 5 times the height. Warm ivory crust illuminated from upper left, rich glacial blue in the shadow, soft powdery wind-carved striations, one or two crisp scalloped lips, bold painterly value grouping clearly legible at 65 pixels wide. Quiet broad planes and sparse grain, physical settled snow. No rocks, platform, frame, outline, floating flakes, text, icicles, background or cast shadow. One very shallow wind-carved snow tongue with a long thin taper pointing left and a small curled rounded crest at the right. One continuous load of snow on a straight horizontal contact edge.",
-    "sourceCropPx": [
-      14,
-      175,
-      2161,
-      549
-    ],
-    "sizePx": [
-      72,
-      12
-    ],
-    "leftPx": 91,
-    "contactYPx": 30.8
+    "style": "A · Gemalter Winterschnee",
+    "prompt": "Using the supplied painting as the art direction reference, paint a genuinely distinct original arrangement of the same hand-painted warm ivory/cornflower-shadow powder snow. Match its brushwork, restrained saturation, light direction and warm ridgelines. Transparent game sprite source sheet. Keep the two isolated horizontal pieces in the same TWO ROWS with a generous empty gap: upper half compact arched snow cap for an invisible circular portrait rim; lower half a long, continuous horizontal bank with an absolutely straight bottom and tapered ends. Whole unbroken silhouettes, no cracks, no floating particles, ground, UI, text or outlines. Make a materially DIFFERENT silhouette and spacing from the reference. Twin drifts. The portrait crown has two low round humps embracing a shallow saddle; the long strip has two broad soft crests at one third and two thirds with a long deep saddle and thin but continuous visible snow across the middle.",
+    "portrait": {
+      "sourceCropPx": [
+        693,
+        82,
+        1457,
+        304
+      ],
+      "sizePx": [
+        64,
+        24
+      ],
+      "leftPx": 15,
+      "arcCenterPx": [
+        45.5,
+        59.8
+      ],
+      "radiusPx": 40.5
+    },
+    "ledge": {
+      "sourceCropPx": [
+        29,
+        498,
+        2143,
+        690
+      ],
+      "sizePx": [
+        180,
+        16
+      ],
+      "leftPx": 68,
+      "contactYPx": 30.8
+    }
   }
 }

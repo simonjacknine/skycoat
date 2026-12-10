@@ -1,6 +1,6 @@
 {
   "effect": "S02",
-  "purpose": "Verwehte Porträthaube",
+  "purpose": "Linke Wechte",
   "profile": "UI-HUD-UnitFrame-Player-PortraitOn",
   "target": "player",
   "class": "snow",
@@ -43,7 +43,7 @@
         12
       ],
       "position": "Linker Porträtrand",
-      "cutColumnPx": 30,
+      "cutColumnPx": 27,
       "motion": {
         "type": "slide",
         "pivotUIFromCanvasTopLeft": [
@@ -293,22 +293,39 @@
   "sourceFit": {
     "source": "imagegen-source.png",
     "generator": "OpenAI ImageGen",
-    "prompt": "Original hand-painted fantasy MMORPG inventory-quality environmental sprite. Single isolated snow deposit only, full silhouette within frame on true transparent background. Front elevation with just enough top surface visible to read the volume. Width about 5 times the height. Warm ivory crust illuminated from upper left, rich glacial blue in the shadow, soft powdery wind-carved striations, one or two crisp scalloped lips, bold painterly value grouping clearly legible at 65 pixels wide. Quiet broad planes and sparse grain, physical settled snow. No rocks, platform, frame, outline, floating flakes, text, icicles, background or cast shadow. A single pillowy crescent cap of velvet powder snow, thicker to the upper left and feathering towards the right; resting along the upper outside arc of an invisible round portrait rim. The underside is a shallow concave-up opening below the cap (highest point in the middle, ends lower).",
-    "sourceCropPx": [
-      33,
-      77,
-      2148,
-      665
-    ],
-    "sizePx": [
-      53,
-      21
-    ],
-    "leftPx": 19,
-    "arcCenterPx": [
-      45.5,
-      59.8
-    ],
-    "radiusPx": 40.5
+    "style": "A · Gemalter Winterschnee",
+    "prompt": "Using the supplied painting as the art direction reference, paint a genuinely distinct original arrangement of the same hand-painted warm ivory/cornflower-shadow powder snow. Match its brushwork, restrained saturation, light direction and warm ridgelines. Transparent game sprite source sheet. Keep the two isolated horizontal pieces in the same TWO ROWS with a generous empty gap: upper half compact arched snow cap for an invisible circular portrait rim; lower half a long, continuous horizontal bank with an absolutely straight bottom and tapered ends. Whole unbroken silhouettes, no cracks, no floating particles, ground, UI, text or outlines. Make a materially DIFFERENT silhouette and spacing from the reference. Left-heavy soft cornice. Upper cap has its thickest rounded crest on the left shoulder and a thin taper on its right shoulder. Long bank is high and thick near its left quarter then sweeps down into one long quiet thin right half. No repeated bumps.",
+    "portrait": {
+      "sourceCropPx": [
+        644,
+        21,
+        1458,
+        323
+      ],
+      "sizePx": [
+        64,
+        26
+      ],
+      "leftPx": 15,
+      "arcCenterPx": [
+        45.5,
+        59.8
+      ],
+      "radiusPx": 40.5
+    },
+    "ledge": {
+      "sourceCropPx": [
+        27,
+        462,
+        2146,
+        698
+      ],
+      "sizePx": [
+        180,
+        18
+      ],
+      "leftPx": 68,
+      "contactYPx": 30.8
+    }
   }
 }

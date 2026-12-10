@@ -33,7 +33,7 @@ C.command("test night snow heavy")
 C.run(3,60)
 assert(A.profileRenderer:isBound("player"))
 
-assert(#profile.layers==6)
+assert(#profile.layers==5)
 for i,variant in ipairs(profile.layers) do
     assert(variant.snowSite==math.ceil(i/2) and variant.snowChoice==(i-1)%2+1)
     assert(#variant.phases==12 and #variant.thaw==12 and variant.phases[12]==variant.thaw[12])
@@ -142,7 +142,7 @@ for t=1,600 do
     for variant in paths:gmatch("S02(V%d%d)") do seen[variant]=true end
 end
 assert(peak==3 and handoff,"a new cover grows as its predecessor thaws")
-for i=1,6 do assert(seen[("V%02d"):format(i)]) end
+for i=1,5 do assert(seen[("V%02d"):format(i)]) end
 local fresh=A.newProfilePlayback()
 assert(fresh:bind(parent,anchor,profile,w,h))
 assert(frameAt(seed,600,rebound)==frameAt(seed,600,fresh))
@@ -170,7 +170,8 @@ local released,retained=false,false
 for candidate=1,100 do
     local site=(3-math.floor(3*A.unit(candidate,702)))%3+1
     local roll=A.hash(candidate,site)
-    local idx=(site-1)*2+1+math.floor(2*A.unit(roll,703))
+    local choices=site==3 and 1 or 2
+    local idx=(site-1)*2+1+math.floor(choices*A.unit(roll,703))
     local interval=12+8*A.unit(candidate,701)
     local weather={seed=candidate,coverSeed=candidate,coverTime=1.5*interval,coverBreakTime=1.5*interval}
     fresh:setClass("snow",1,100,false,false,false,.1,false,nil,weather)
@@ -187,3 +188,9 @@ for candidate=1,100 do
     if released and retained then break end
 end
 assert(released and retained)
+
+for candidate=1,32 do
+    local offset=(2+math.floor(3*A.unit(candidate,702)))%3
+    frameAt(candidate,(offset+1.6)*(12+8*A.unit(candidate,701)),fresh)
+    assert(fresh.pool[5].shown,"a slot with one full cover must never select an absent variant")
+end

@@ -1,4 +1,4 @@
-# PlayerFrame S02 · Masterpaletten V01–V06
+# PlayerFrame S02 · Stil A · V01–V05
 
 Refs #5
 
@@ -15,21 +15,25 @@ Refs #5
 
 ## Varianten und Übergabe
 
-| Platz am Rahmen | Varianten |
+Alle fünf Varianten verwenden die gewählte Bildreferenz **A · Gemalter Winterschnee**. Jede Auflage reicht ohne Unterbrechung vom oberen Porträtbogen über die Namensleiste. Die beiden gemalten Bereiche überlappen auf derselben Kontaktkante. Die Masken für Wachstum und Tauen entstehen aus der zusammengefügten Auflage.
+
+| Master | Silhouette |
 | --- | --- |
-| Porträt | V01 klassische Auflage mit flachem Leistensaum, [V02 verwehte Porträthaube](V02/master.json) |
-| Ansatz der Namensleiste | [V03 Doppelwehe](V03/master.json), [V04 flache Schneezunge](V04/master.json) |
-| Ende der Namensleiste | [V05 hohe Wechte](V05/master.json), [V06 geteiltes Schneepolster](V06/master.json) |
+| [V01](master.json) | Ausgewählter Referenzentwurf A mit weich gerundeten Kuppen |
+| [V02](V02/master.json) | Links hohe Wechte mit langem Auslauf nach rechts |
+| [V03](V03/master.json) | Nach rechts ansteigende Decke mit eingerollter Schulter |
+| [V04](V04/master.json) | Zwei breite Kuppen mit einem flachen Sattel |
+| [V05](V05/master.json) | Flacher Mantel mit einem breiten mittleren Windkamm |
 
-Bei weiterem Schneefall beginnt alle 12–20 Simulationssekunden eine Decke. Der Skycoat-Wetter-Seed und die Schneeepisode bestimmen das Intervall, den Startplatz und die Auswahl pro Geburt. Die Plätze wechseln reihum. Jede Decke wächst rund 0,78–1,26 Intervalle und hält bis zum Ende ihres zweiten Intervalls. Sobald die neue Decke beginnt, taut die zwei Geburten ältere in 0,70–1,00 Intervallen aus. So wechseln sich Aufbau, Halten und Tauen bei maximal drei sichtbaren Decken ab. Die lokale Materialmenge folgt weiterhin der wetterbedingten Schneemasse. Ohne weiteren Schneeeintrag ruht die Wechseluhr. Bei Wärme tauen die vorhandenen Decken aus. Der Spielstand speichert Uhr, Seed und Bruchzeitpunkt. Für die Bewegung verwendet WoW die vorbereiteten Atlanten.
+Bei weiterem Schneefall beginnt alle 12–20 Simulationssekunden eine Decke. Der Skycoat-Wetter-Seed und die Schneeepisode bestimmen das Intervall, die erste zeitlich versetzte Decke und die Auswahl pro Geburt. Drei zeitlich versetzte Plätze wechseln reihum. Platz eins wählt V01 oder V02, Platz zwei V03 oder V04 und Platz drei V05. Jede Decke wächst rund 0,78–1,26 Intervalle und hält bis zum Ende ihres zweiten Intervalls. Sobald die neue Decke beginnt, taut die zwei Geburten ältere in 0,70–1,00 Intervallen aus. So wechseln sich Aufbau, Halten und Tauen bei maximal drei sichtbaren Decken ab. Die lokale Materialmenge folgt weiterhin der wetterbedingten Schneemasse. Ohne weiteren Schneeeintrag ruht die Wechseluhr. Bei Wärme tauen die vorhandenen Decken aus. Der Spielstand speichert Uhr, Seed und Bruchzeitpunkt. Für die Bewegung verwendet WoW die vorbereiteten Atlanten.
 
-Die Varianten V02–V06 enthalten jeweils ein eigenes Materialbild, editierbare Masken, zwölf Aufbau- und zwölf Taustufen, vier stufenbezogene Bruchzustände sowie Wiederaufbau-Referenzbilder. Die Leistenvarianten lösen eine Lippe nach oben in den Wind. Für die beiden Porträtvarianten ist der linke Abrutsch vorgesehen.
+Die Varianten V01–V05 enthalten jeweils ein eigenes Materialbild, editierbare Masken, zwölf Aufbau- und zwölf Taustufen, vier stufenbezogene Bruchzustände sowie Wiederaufbau-Referenzbilder. Alle fünf Varianten haben eine mögliche Bruchstelle an der links abfallenden Außenkante des Porträts. Die Namensleiste trägt die Auflage über ihre gesamte Länge.
 
-Mit `python dev/proof_playerframe_snow.py` (Pillow) lassen sich alle sechs Exporte prüfen. Mit den zusätzlichen Argumenten Original-Screenshot und Ausgabeverzeichnis entstehen der Kontaktbogen und eine einmalige Bewegungsvorschau auf der Referenz. Für einen reproduzierbaren Spieltest zuerst `/skycoat seed 1729`, dann `/skycoat test night snow heavy` verwenden. Die Ingame-Abnahme der neuen Varianten und die aktuelle CPU-Messung sind offen.
+Mit `python dev/proof_playerframe_snow.py` (Pillow) lassen sich alle fünf Exporte prüfen. Mit den zusätzlichen Argumenten Original-Screenshot und Ausgabeverzeichnis entstehen der Kontaktbogen und eine einmalige Bewegungsvorschau auf der Referenz. Für einen reproduzierbaren Spieltest zuerst `/skycoat seed 1729`, dann `/skycoat test night snow heavy` verwenden. Die Ingame-Abnahme der neuen Varianten und die aktuelle CPU-Messung sind offen.
 
-## Bildquellen V02 bis V06
+## Bildquellen V01 bis V05
 
-Jeder Variantenordner enthält das hochauflösende, transparente KI-Original als `imagegen-source.png` und die auf dem PlayerFrame platzierte Fassung als `material.png`. Der Abschnitt `sourceFit` in der jeweiligen `master.json` enthält den vollständigen ImageGen-Prompt, den Quellausschnitt und die Platzierung in Masterpixeln. V02 schließt an den vermessenen Porträtbogen an. Die vier Leistenmotive liegen auf der oberen Rahmenkante.
+Jeder Variantenordner enthält das hochauflösende, transparente KI-Original als `imagegen-source.png` und die eingepasste Fassung unter dem in `master.json` angegebenen Materialnamen. Der Abschnitt `sourceFit` in der jeweiligen `master.json` enthält den vollständigen ImageGen-Prompt, den Quellausschnitt und die Platzierung in Masterpixeln. V01 verwendet das gewählte KI-Original. V02 bis V05 sind vier mit diesem Bild als Stilreferenz generierte Motive.
 
 Zur erneuten Einpassung im Repository `python dev/fit_playerframe_snow.py` mit Pillow ausführen. Dieser Offline-Schritt schreibt die fünf Materialbilder und ihre Wachstums- und Taumasken neu. Anschließend erzeugt `powershell -NoProfile -File dev/export_playerframe_snow.ps1` daraus die Spieltexturen, Bruchbilder und Bewegungsatlanten. Der Seed wählt im Spiel weiterhin unter den vorbereiteten Decken.
 

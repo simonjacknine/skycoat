@@ -322,6 +322,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     self.tier,self.variant,self.blocked=tier,variant,blocked
     local sx, sy = width / profile.width, height / profile.height
     self.cyclingSnow=false
+    local siteChoices={}
     local used = 0
     local function prepare(layers)
         for _, layer in ipairs(layers) do
@@ -358,7 +359,12 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 if flight then prepareFlight(self.frame,row,layer,sx,sy,flight) end
                 row.site,row.choice=layer.snowSite,layer.snowChoice
                 row.single=layer.class=="snow" and {row} or nil
-                if row.site then self.cyclingSnow=true end
+                if row.site then
+                    self.cyclingSnow=true
+                    local choices=siteChoices[row.site] or {}
+                    choices[#choices+1]=row.choice
+                    siteChoices[row.site],row.choices=choices,choices
+                end
                 row.generation,row.coverSeed=nil,nil
                 row.frameSeconds = layer.frameSeconds
                 if not row.ready then row.path = nil end
@@ -505,7 +511,7 @@ local function coverPose(row, seed, time)
     if row.generation~=generation then
         local roll=A.hash(seed,3*generation+row.site)
         row.canRelease=A.unit(roll,706)<.5
-        row.activeChoice=1+math.floor(2*A.unit(roll,703))
+        row.activeChoice=row.choices[1+math.floor(#row.choices*A.unit(roll,703))]
         row.growTime=.78+.48*A.unit(roll,704)
         row.thawTime=.70+.30*A.unit(roll,705)
         row.generation=generation

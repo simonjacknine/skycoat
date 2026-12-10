@@ -12,31 +12,41 @@ SAMPLE = 8
 
 
 def contact_y(x, fit):
-    if "arcCenterPx" in fit:
-        cx, cy = fit["arcCenterPx"]
-        return cy - math.sqrt(fit["radiusPx"] ** 2 - (x - cx) ** 2)
-    return fit["contactYPx"]
+    arc, ledge = fit["portrait"], fit["ledge"]
+    cx, cy = arc["arcCenterPx"]
+    radius = arc["radiusPx"]
+    if x >= cx + radius:
+        return ledge["contactYPx"]
+    ring = cy - math.sqrt(max(0, radius**2 - (x-cx)**2))
+    return min(ring, ledge["contactYPx"]) if x >= cx else ring
 
 
 def fitted_material(source, fit, size):
-    cropped = source.crop(fit["sourceCropPx"])
-    width, height = fit["sizePx"]
-    strip = cropped.resize((width * SAMPLE, height * SAMPLE), Image.Resampling.LANCZOS)
-    canvas = Image.new("RGBA", (size[0] * SAMPLE, size[1] * SAMPLE))
-    left = fit["leftPx"]
-    if "arcCenterPx" in fit:
-        # Keep each painted column intact while seating its underside on the ring.
-        alpha = strip.getchannel("A").point(lambda a: 255 if a >= 80 else 0)
+    # Seat both paintings on the same measured contour before feathering the
+    # join. Premultiplied blending preserves the painted fringe on transparency.
+    layers = []
+    for part in (fit["portrait"], fit["ledge"]):
+        width, height = part["sizePx"]
+        strip = source.crop(part["sourceCropPx"]).resize(
+            (width*SAMPLE, height*SAMPLE), Image.Resampling.LANCZOS)
+        opaque = strip.getchannel("A").point(lambda a: 255 if a >= 80 else 0)
+        layer = Image.new("RGBA", (size[0]*SAMPLE, size[1]*SAMPLE))
         for col in range(strip.width):
-            box = (col, 0, col + 1, strip.height)
-            occupied = alpha.crop(box).getbbox()
+            box = (col, 0, col+1, strip.height)
+            occupied = opaque.crop(box).getbbox()
             if occupied:
-                x = left + (col + .5) / SAMPLE
-                y = round(contact_y(x, fit) * SAMPLE) - occupied[3]
-                canvas.paste(strip.crop(box), (left * SAMPLE + col, y))
-    else:
-        canvas.paste(strip, (left * SAMPLE, round(contact_y(left, fit) * SAMPLE) - strip.height))
-    return canvas.resize(size, Image.Resampling.LANCZOS)
+                x = part["leftPx"]*SAMPLE + col
+                y = round(contact_y((x+.5)/SAMPLE, fit)*SAMPLE) - occupied[3]
+                layer.paste(strip.crop(box), (x, y))
+        layers.append(layer.convert("RGBa"))
+    left = fit["ledge"]["leftPx"]
+    right = fit["portrait"]["leftPx"] + fit["portrait"]["sizePx"][0]
+    assert right > left, "The two paintings must overlap on the contact edge"
+    ramp = Image.new("L", (layers[0].width, 1))
+    ramp.putdata([round(255*min(1, max(0, ((x+.5)/SAMPLE-left)/(right-left))))
+                  for x in range(ramp.width)])
+    merged = Image.composite(layers[1], layers[0], ramp.resize(layers[0].size))
+    return merged.convert("RGBA").resize(size, Image.Resampling.LANCZOS)
 
 
 def coverage_masks(material, fit):
@@ -68,7 +78,7 @@ def coverage_masks(material, fit):
 
 
 def main():
-    for path in sorted(ART.glob("V??/master.json")):
+    for path in [ART / "master.json", *sorted(ART.glob("V??/master.json"))]:
         master = json.loads(path.read_text(encoding="utf-8"))
         fit = master["sourceFit"]
         size = master["canvas"]["widthPx"], master["canvas"]["heightPx"]
