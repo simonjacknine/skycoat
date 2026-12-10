@@ -63,6 +63,13 @@ function A.loopScene(t)
     return 1170+210*night, "rain", 2, 1-smooth(night)
 end
 
+-- Five-second capture. The retained film lags behind the rain by a fixed
+-- phase so recording can start at any point, including on the very first frame.
+function A.loopRainPose(t, rain)
+    local phase=2*math.pi*(t%A.period.loop)/A.period.loop
+    return .62*rain,.06+.32*rain,.018+.075*rain,.89+.11*math.cos(phase-.9)
+end
+
 function A.thawScene(t)
     local x=t%48
     if x<12 then return 1370,"snow",3,1 end

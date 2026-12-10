@@ -67,6 +67,13 @@ function A.weatherPhase(celsius,memory,weatherFreeze,weatherWarmth)
     return max(0,-drive),max(0,drive),sticking,remaining
 end
 
+function A.profileWeatherPhase(s)
+    local cold=s.cold or 0
+    local freeze,warmth=max(0,(cold-.42)/.58),max(0,1-cold/.42)
+    if s.surfaceC then return A.weatherPhase(s.surfaceC,s.climateMemory,freeze,warmth) end
+    return freeze,warmth,1
+end
+
 local function updateSurfaceTemperature(s,air,kind,sun,dt)
     if type(air)=="number" and math.abs(air)<math.huge then
         -- The surface takes time to reach the new air temperature. A legacy

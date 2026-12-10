@@ -47,3 +47,21 @@ C.event("PLAYER_LOGOUT")
 assert(SkycoatSurface.world.seed==R.real.seed)
 assert(SkycoatSurface.world.age>preview.age,"live weather must include the disabled interval")
 print("Live and preview material, playback rates, suspension and character storage verified.")
+
+-- The 129 s journey's wall clock can cross chapters while materials are paused.
+-- Its next material tick must use the current chapter, including after a long hold.
+C.command("simulation 0")
+C.command("demo")
+local demoStart=C.clock
+local initialAge=R.sim.age
+C.run(38.25,20)
+C.command("status")
+local report=table.concat(C.messages,"\n")
+local chapter=A.demoChapter(38,R.sim.seed)
+assert(report:find("Weather journey · "..chapter.." · 38 / 129 s",1,true),
+    "a frozen material clock must leave the visible journey clock running")
+close(R.sim.age,initialAge,"frozen journey material")
+C.command("simulation 100")
+C.run(.1,20)
+local _,expected=A.demoScene(C.clock-demoStart,R.sim.seed)
+assert(R.sim.kind==expected,"resuming simulation must enter the current journey weather")

@@ -181,8 +181,6 @@ local lockedProfile = {width=100, height=50, layers={lockedLayer}}
 issecrettable = function(t) return rawequal(t,lockedLayer.phases) end
 assert(not player:bind(host,anchor,lockedProfile,200,150),"a restricted phase table must stay unread")
 issecrettable = nil
-print("Prepared layers fit their anchors, select authored phases, reuse textures and release stale bindings.")
-
 -- Both halves can reuse one painted strip. The overlay moves within the
 -- full native artwork; the button, status track and art remain untouched.
 local split=A.newProfilePlayback()
@@ -205,3 +203,28 @@ assert(split:bind(host,anchor,halfProfile,100,150,"RIGHT"),"the free outer edge 
 crossing.point,crossing.relativePoint="CENTER","LEFT"
 local mirrored={width=100,height=150,layers={crossing}}
 assert(not split:bind(host,anchor,mirrored,100,150,"RIGHT"),"the right-half profile must respect the same inner seam")
+
+-- A rebind may reuse both the native texture and the same authored paths.
+-- Previous loop position and opacity must belong only to the old binding.
+local old = layer("rain", {"A", "B"})
+old.frameSeconds = .25
+local oldProfile = {width=100, height=50, layers={old}}
+assert(player:bind(host, anchor, oldProfile, 200, 150))
+player:setClass("rain", .25, 0, false, false, true, .5)
+player:setClass("rain", .25, .5, false, false, true, .5)
+assert(deposit.path == "Profile/B" and deposit.alpha == .25)
+local joined=A.newProfilePlayback()
+assert(joined:bind(other, other, oldProfile, 100, 50))
+joined:setClass("rain", 1, .5, false, false, false, .5)
+joined:setClass("rain", 1, 1, false, false, false, .5)
+player:setClass("rain", .25, 1, false, false, true, .5)
+assert(deposit.path == joined.pool[1].texture.path, "late subscribers must share the next coarse frame")
+player:setClass("rain", .25, 1.5, false, false, true, .5)
+assert(deposit.path == "Profile/B")
+assert(player:bind(other, other, oldProfile, 100, 50))
+player:setClass("rain", 1, .5, false, false, false, 0)
+assert(player.pool[1].texture == deposit and deposit.path == "Profile/A" and deposit.alpha == 1,
+    "the pooled texture retained its old loop position or faded opacity")
+player:setClass("rain", 1, 50.5, false, false, false, .5)
+assert(deposit.path == "Profile/A", "a long seek must select the current authored frame")
+print("Prepared layers fit their anchors, select authored phases, reuse textures and release stale bindings.")

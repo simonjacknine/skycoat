@@ -489,13 +489,9 @@ function A.sampleLoop(s,t,dt,motionTime)
     motionTime=motionTime or t
     local materialPhase=A.loopPhase(t)
     local minute,kind,level,rain=A.loopScene(materialPhase*A.period.loop)
-    local phase=2*math.pi*materialPhase
-    s.rain=.62*rain
-    s.wind=.06+.32*rain
+    s.rain,s.wind,s.mist,s.film=A.loopRainPose(materialPhase*A.period.loop,rain)
     s.windX=s.wind*s.windBearing
-    s.mist=.018+.075*rain
     s.flow=A.loopPhase(motionTime)
-    s.film=.89+.11*math.cos(phase-.9)
     if s.loopRefill then A.refillBrushLoop(s,t,dt,s.loopMotionSampledAt or motionTime-(dt or 0),motionTime) end
     s.loopMotionSampledAt=motionTime
     return minute,kind,level

@@ -53,16 +53,7 @@ local opacity = {"SetAlpha","SetVertexColor"}
 art.textureChanges = {"SetAtlas","SetTexture","SetColorTexture","SetTexCoord","SetRotation",
     "SetVertexOffset","ClearVertexOffsets","AddMaskTexture","RemoveMaskTexture"}
 
-local function painted(region)
-    if not A.availableWeatherRegion(region) then return false end
-    local alpha = (region.GetEffectiveAlpha or region.GetAlpha)(region)
-    if not A.finite(alpha) or alpha <= .002 then return false end
-    if region.GetVertexColor then
-        local _,_,_,vertex = region:GetVertexColor()
-        return A.finite(vertex) and vertex > .002
-    end
-    return true
-end
+local painted = A.weatherRegionPainted
 
 function art.observer(key,ids)
     local observed = setmetatable({}, {__mode="k"})

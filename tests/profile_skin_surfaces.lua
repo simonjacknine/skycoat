@@ -188,6 +188,8 @@ absent("tracker")
 
 local bars={built=true,holders={},backs={}}
 modules.ActionBars={enabled=true,ns={Bars=bars}}
+DaylightUI.Movers={Unlock=function() DaylightUI.Movers.unlocked=true end,
+    Lock=function() DaylightUI.Movers.unlocked=false end}
 local barKeys={"main","bar2","left","right","bar5","bar6","bar7","bar8"}
 for n,bk in ipairs(barKeys) do
     local k=n==1 and "actionbar" or "actionbar"..n
@@ -199,6 +201,16 @@ for n,bk in ipairs(barKeys) do
     local sh=shell(back,0)
     local id="DaylightUI-2.6.3-ActionBar-Panel-"..(w>h and "Horizontal" or "Vertical")
     resolve(k,id,sh,sh,w+8,h+8)
+    if n==1 then
+        local before=changes[k]
+        DaylightUI.Movers.Unlock()
+        assert(changes[k]>before,"unlocking DaylightUI must retire the action bar palette")
+        absent(k)
+        before=changes[k]
+        DaylightUI.Movers.Lock()
+        assert(changes[k]>before,"locking DaylightUI must restore the action bar palette")
+        resolve(k,id,sh,sh,w+8,h+8)
+    end
     sh.border.TOP.masks=1
     absent(k)
 end

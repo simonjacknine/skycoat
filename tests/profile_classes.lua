@@ -58,6 +58,25 @@ local refrozen,stillThawing=sample("snow")
 assert(s.surfaceC<0 and s.melt>0 and refrozen>0 and not stillThawing,
     "return to cold accumulation even while the last meltwater drains")
 
+-- A loading screen blends the last mapped temperature with the new weather
+-- cue. All frozen palettes must follow the material's actual direction.
+s=A.newWeatherState(29)
+weather("snow",-12,60)
+s.icicle=.5
+local frozenSnow=s.snow
+weather("clear","unlocated",12)
+assert(s.surfaceC<0 and s.snow<frozenSnow and s.melt>0)
+assert(select(2,sample("snow")) and select(2,sample("ice")) and select(2,sample("icicle")),
+    "thawing deposits used growth artwork while the map was unavailable")
+assert((classes.icicle.advance(s,.25) or 0)>0 and s.icicle<.5,
+    "a pendant grew while the other deposits were thawing")
+s=A.newWeatherState(29)
+weather("rain",30,60)
+weather("snow","unlocated",10)
+assert(s.surfaceC>0 and s.ice>0 and s.melt>0)
+assert(not select(2,sample("snow")) and not select(2,sample("ice")),
+    "a refreezing surface kept thaw artwork from the previous climate")
+
 local changes={}
 function A.profileClassChanged(id,enabled)
     assert(A.profileClassEnabled(id)==enabled,"apply the setting before notifying playback")

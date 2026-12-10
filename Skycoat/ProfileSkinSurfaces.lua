@@ -228,10 +228,14 @@ local function dayBacking(key,btn,holder,skin)
     if sh == field(parts,"back") then return sh end
 end
 
+local moverChanges = {"Unlock","Lock"}
 local function dayAction(ns,key)
     local bars = field(ns,"Bars")
     if not S.version("DaylightUI","2.6.3") or not (barArt(key,dayBar) or barArt(key,daySquare)) or not field(bars,"built")
-        or A.specialActionMode() or field(field(DaylightUI,"Movers"),"unlocked") then return end
+        or A.specialActionMode() then return end
+    local movers = field(DaylightUI,"Movers")
+    methodSignals(key,movers,moverChanges)
+    if field(movers,"unlocked") then return end
     local def = action[key]
     local holder = child(key,field(bars,"holders"),def.dayKey)
     local back = child(key,field(bars,"backs"),def.dayKey)

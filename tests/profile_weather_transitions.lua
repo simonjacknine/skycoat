@@ -90,4 +90,62 @@ assert(driver:bind("test",true),"changing the active intensity must reevaluate a
 driver:update(s,strike+2,strike+2,true,1)
 assert(#frame.textures==4 and frame.textures[4].shown and not flash.shown)
 assert(not A.profileClassEnabled("rain") and A.profileCadenceHz("flash")==7 and SkycoatDB.effekt==1)
-print("Authored weather survives quick reversals, fades precipitation, spaces flashes and respects the selected intensity.")
+-- A two-frame strip with quarter-second frames completes exactly one cycle
+-- per tick at 2 Hz (and at 1 Hz with half-speed playback).
+A.profileSettings=nil
+SkycoatDB.blitz=true
+local function checkLoop(hz,rate)
+    driver:clear()
+    A.setProfileCadenceHz("fast",hz)
+    assert(driver:bind("test",true))
+    local state={seed=123,kind="rain",episode=1,rain=1}
+    driver:update(state,0,0,true,rate)
+    local initial=drops.path
+    driver:update(state,1/hz,rate/hz,false,rate)
+    assert(drops.path~=initial,"a whole loop between ticks froze the rain strip")
+    driver:update(state,2/hz,2*rate/hz,false,rate)
+    assert(drops.path==initial,"a throttled rain strip must keep cycling")
+end
+checkLoop(2,1)
+checkLoop(1,.5)
+
+-- Material can keep changing while motion is reduced. Each opacity change
+-- must retain the previously painted frame, including after pool reuse.
+SkycoatDB.reduced=true
+local paused={seed=123,kind="rain",episode=1,rain=.9}
+driver:clear()
+A.setProfileCadenceHz("fast",10)
+assert(driver:bind("test",true))
+driver:update(paused,0,0,true,0)
+local held=drops.path
+paused.rain=.2
+driver:update(paused,.3,.3,true,0)
+assert(drops.alpha<.3 and drops.path==held,"a reduced-motion fade advanced the rain strip")
+SkycoatDB.reduced=false
+driver:update(paused,.61,.61,true,1)
+driver:update(paused,.91,.91,false,1)
+assert(drops.path~=held,"rain failed to resume after reduced motion ended")
+
+-- The 1 Hz preference limits intermediate drawings inside a flash. A storm
+-- still begins and ends each 450 ms strike at its authored pulse boundaries.
+driver:clear()
+assert(driver:bind("test",true))
+local storm={kind="storm",episode=1,charge=1,seed=123}
+local start=11.3-A.unit(storm.seed,17)*13
+if start<.1 then start=start+11.3 end
+driver:update(storm,0,start-.1,true,1)
+assert(not flash.shown)
+driver:update(storm,.11,start+.01,false,1)
+assert(flash.shown,"a fresh 1 Hz binding swallowed the first lightning strike")
+driver:update(storm,.56,start+.46,false,1)
+assert(not flash.shown,"a 1 Hz strike remained visible past its authored end")
+
+-- Selecting a different preview starts an independent weather state and
+-- effect clock. It must paint the new scene even halfway to the next tick.
+A.setProfileCadenceHz("material",1)
+local scene={kind="snow",episode=1,snow=1,rain=1}
+driver:update(scene,2,.3,true,1)
+assert(bank.shown and drops.path=="Far")
+driver:update({kind="rain",episode=1,snow=0,rain=1},2.01,0,true,0)
+assert(not bank.shown and drops.path=="Near","switching scenes retained the old snow or frozen playhead")
+print("Weather transitions preserve authored phases, paused frames and lightning boundaries at low cadences.")

@@ -35,12 +35,22 @@ assert(changes[5]=="chat" and not A.weatherTargets.chat)
 STATUS_BAR_CONTAINER_WIDTH,STATUS_BAR_CONTAINER_HEIGHT,STATUS_BAR_SIZE_ADJUSTMENT=1192,17,3
 StatusTrackingBarInfo={BarsEnum={Experience=4}}
 C_Texture.GetAtlasInfo=function(name)
-    if name==layout then return {width=1192,height=17} end
+    if name==layout then return {width=1020,height=13,file=8141489} end
 end
 local function xpContainer(y)
     local container=C.native(UIParent,"Frame",650,y,1192,17)
-    local art=C.native(container,"Texture",650,y,1192,17,layout)
+    local art=C.native(container,"Texture",650,y,1020,13,layout)
+    function art:SetAtlas(name) self.atlas=name end
+    function art:SetShown(show) self.visible=show end
+    function art:SetAlpha(value) self.alpha=value end
+    function art:GetVertexColor() return 1,1,1,self.vertexAlpha or 1 end
+    function art:SetVertexColor(_,_,_,value) self.vertexAlpha=value end
     local track=C.native(container,"Frame",649.5,y+.5,1189,14)
+    function track:SetPoint(point,relative,relativePoint,dx,dy)
+        assert(point=="BOTTOMLEFT" and relativePoint=="BOTTOMLEFT")
+        local x,y=relative:GetRect()
+        self.x,self.y=x+dx+self.w/2,y+dy+self.h/2
+    end
     track.isExpBar,track.barIndex=true,4
     container.bars={[4]=track}
     container.BarFrameTexture=art
@@ -69,8 +79,8 @@ track.HookScript=function(_,event,callback)
 end
 MainStatusTrackingBarContainer=main
 p,a,s,w,h=A.resolveWeatherProfile("xp")
-assert(p==track and a==art and s==profile and w==1192 and h==17,
-    "native XP must follow the shown track and its named frame artwork")
+assert(p==track and a==art and s==profile and w==1020 and h==13,
+    "native XP must follow the shown track and the dimensions of its C60 atlas tile")
 local before=#changes
 A.resolveWeatherProfile("xp")
 main:ApplyPendingBarToShow()
@@ -193,7 +203,7 @@ local native=C.load()
 local base="Interface\\AddOns\\Skycoat\\Media\\"
 local layers={{class="snow",point="TOP",relativePoint="TOP",x=5,y=2,width=36,height=10,
     phases={base.."OverBank1.tga",base.."OverBank2.tga"}}}
-SkycoatWeatherProfiles.RegisterProfile("xp",layout,{width=1192,height=17,layers=layers})
+SkycoatWeatherProfiles.RegisterProfile("xp",layout,{width=1020,height=13,layers=layers})
 C.command("test night snow heavy")
 C.run(3,60)
 local overlay
@@ -202,6 +212,38 @@ for _,frame in ipairs(C.frames) do
 end
 assert(overlay and overlay.textures[1].shown and native.runtime.edges==nil)
 local deposit=overlay.textures[1]
+-- The rim is a SimpleTexture. A skin can change it without a resize or
+-- switching the active track, and texture visibility has no frame scripts.
+art:SetAtlas("Replacement-Experience-Frame")
+C.run(.2,60)
+assert(not deposit.shown and not native.profileRenderer:isBound("xp"),"replacing the XP rim must retire the live binding")
+art:SetAtlas(layout)
+C.run(.2,60)
+assert(deposit.shown)
+art:SetShown(false)
+C.run(.2,60)
+assert(not deposit.shown,"hiding only the XP rim must retire its sibling overlay")
+art:SetShown(true)
+C.run(.2,60)
+assert(deposit.shown)
+art:SetAlpha(0)
+C.run(.2,60)
+assert(not deposit.shown,"a transparent XP rim must retire its sibling overlay")
+art:SetAlpha(1)
+C.run(.2,60)
+assert(deposit.shown)
+art:SetVertexColor(1,1,1,0)
+C.run(.2,60)
+assert(not deposit.shown,"a skin can hide the rim using its vertex opacity")
+art:SetVertexColor(1,1,1,1)
+C.run(.2,60)
+assert(deposit.shown)
+track:SetPoint("BOTTOMLEFT",main,"BOTTOMLEFT",4,2)
+C.run(.2,60)
+assert(not deposit.shown,"moving the XP track without resizing must revalidate its rim")
+track:SetPoint("BOTTOMLEFT",main,"BOTTOMLEFT",1,2)
+C.run(.2,60)
+assert(deposit.shown)
 for _,scale in ipairs({.75,1.25}) do
     UIParent.scale=scale
     C.layout("UI_SCALE_CHANGED")

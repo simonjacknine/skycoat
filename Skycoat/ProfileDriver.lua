@@ -117,19 +117,24 @@ function renderer:boundLayout(key)
     return slots[key] and slots[key].layout
 end
 
--- Detailed benchmark only. Count visible textures using their cached state.
-function renderer:visibleRegionCount(key)
+-- The companion reads the cached texture state without resolving layout.
+local function visibleRegions(slot)
+    if not slot or not slot.profile then return 0 end
+    local player=slot.player
+    if not A.edgeVisible(player.frame) then return 0 end
     local count = 0
-    for name, slot in pairs(slots) do
-        local player = slot.player
-        if (key==nil or key==name) and slot.profile and player.frame:IsVisible() then
-            for i = 1, player.used do
-                local row=player.pool[i]
-                if row.shown then count=count+1 end
-                if row.flight and row.flight.shown then count=count+1 end
-            end
-        end
+    for i = 1, player.used do
+        local row=player.pool[i]
+        if row.shown then count=count+1 end
+        if row.flight and row.flight.shown then count=count+1 end
     end
+    return count
+end
+
+function renderer:visibleRegionCount(key)
+    if key then return visibleRegions(slots[key]) end
+    local count=0
+    for _,slot in pairs(slots) do count=count+visibleRegions(slot) end
     return count
 end
 
@@ -157,6 +162,7 @@ end
 
 function A.setProfileCadenceHz(id, value)
     if not rates[id] or not A.finite(value) or not SkycoatDB then return end
+    if A.interruptBenchmarkPreview then A.interruptBenchmarkPreview() end
     value = math.max(1, min(60, math.floor(value + .5)))
     if value == A.profileCadenceHz(id) then return end
     if type(SkycoatDB.profileRates) ~= "table" then SkycoatDB.profileRates = {} end
@@ -183,7 +189,6 @@ local function stageChanged(binding, amount, thaw)
 end
 
 local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
-    local previousAmount=group.amount
     if sample then
         if A.countBenchmark then A.countBenchmark("Profile model samples", 1) end
         local amount, thaw, serial = group.definition.sample(state)
@@ -209,46 +214,66 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     else
         group.darkUntil=nil
     end
+    if not motion then group.paintedSerial=group.serial end
     local fracture = group.serial~=nil and group.paintedSerial~=nil and group.serial>group.paintedSerial
     local changed = fracture or stageChanged(group, amount, thaw)
-    -- An explicitly disabled flash must disappear even at the lowest flash Hz.
-    local ready = now + .000001 >= group.at or group.definition.pulse and group.amount == 0 and previousAmount ~= 0
+    -- Pulse edges have their own deadlines. The cadence limits intermediate frames.
+    local lit=amount>0
+    local ready = now + .000001 >= group.at or group.definition.pulse and lit~=group.lit
     if group.sampleNow or ready and (changed or motion and group.moving) then
         local moving, lower, upper = false, -huge, 1
+        local interval = 1 / A.profileCadenceHz(group.definition.category)
         for slot, view in pairs(group.views) do
-            if view.fresh or fracture or stageChanged(view, amount, thaw) or motion and view.moving then
+            if view.fresh or ready and (fracture or stageChanged(view, amount, thaw) or motion and view.moving) then
                 if A.countBenchmark then A.countBenchmark("Profile playback updates", 1) end
                 view.moving, view.lower, view.upper = slot.player:setClass(id, amount, phaseClock, thaw,
-                    fracture and not view.fresh, group.definition.fade)
-                view.thaw, view.fresh = thaw, false
+                    fracture and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval)
+                view.thaw, view.serial, view.fresh = thaw, group.serial, false
             end
             moving = moving or view.moving
             lower, upper = math.max(lower, view.lower), min(upper, view.upper)
         end
-        group.moving, group.lower, group.upper, group.thaw = moving, lower, upper, thaw
-        group.sampleNow, group.lastDraw, group.paintedSerial = false, now, group.serial
-        group.at = now + 1 / A.profileCadenceHz(group.definition.category)
-        changed = false
+        group.moving, group.lower, group.upper, group.sampleNow = moving, lower, upper, false
+        if ready then
+            group.thaw, group.lit, group.paintedSerial = thaw, lit, group.serial
+            group.lastDraw, group.at = now, now + interval
+            changed = false
+        elseif group.thaw ~= thaw then
+            -- Only new subscribers painted. Older views still hold the previous thaw state.
+            group.thaw = nil
+        end
     end
     group.pending=changed
     if changed or motion and group.moving then due = min(due, group.at) end
     return due
 end
 
-function renderer:update(state, now, clock, sample, motionRate)
+function renderer:update(state, now, clock, sample, motionRate, loopRestart)
     -- Accept old boolean callers as well as an explicit effect-clock rate.
     local rate=type(motionRate)=="number" and motionRate or motionRate and 1 or 0
     local changedWeather=self.state~=state or self.episode~=state.episode
     local settings=A.profileSettings or SkycoatDB
     local reduced=settings and settings.reduced==true
     if changedWeather or reduced and not self.reduced then A.stopProfileFlights() end
+    if self.state and self.state~=state then
+        -- Live and preview use independent clocks. Retire the previous scene's
+        -- pose and paint from the new clock even if motion is paused.
+        for id,group in pairs(active) do
+            group.at, group.sampleNow=0, true
+            for slot,view in pairs(group.views) do
+                slot.player:clearClass(id)
+                view.fresh=true
+            end
+        end
+    end
     local reschedule=self.rate~=rate or self.reduced~=reduced
     self.state,self.episode,self.rate,self.reduced=state,state.episode,rate,reduced
     A.setProfileFlightRate(rate)
     local due=huge
-    local sampleAll=sample or changedWeather
+    local sampleAll=sample or changedWeather or loopRestart
     local visit=(sampleAll or reschedule) and active or scheduled
     for id,group in pairs(visit) do
+        if loopRestart then group.at=0 end
         if sampleAll or group.sampleNow or reschedule or now+.000001>=group.deadline then
             group.deadline=updateGroup(id,group,state,now,clock,rate,sampleAll or group.sampleNow,changedWeather)
             scheduled[id]=group.deadline<huge and group or nil

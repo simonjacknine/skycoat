@@ -48,6 +48,8 @@ local function texture(parent,name,uv)
     function t:GetNumMaskTextures() return 0 end
     function t:GetRotation() return 0 end
     function t:GetVertexOffset() return 0,0 end
+    function t:GetVertexColor() return 1,1,1,self.paint or 1 end
+    function t:SetVertexColor(_,_,_,a) self.paint=a end
     return t
 end
 local faceUV=coords(-.5/256,255.5/256,-6.5/256,249.5/256)
@@ -139,6 +141,15 @@ assert(notifications==signalCount+1,"a first plate created without changing the 
 layout({1,2,3,4},60,10,false,0,"DividerWindrose")
 local horizontal="QuestTargets-Plate-H4-60x10-DividerWindrose"
 expect(horizontal,plate,270,60)
+CreateFrame("Frame",nil,UIParent)
+assert(#deferred==0,"unrelated frames must not schedule plate discovery after Next creates its singleton")
+local divider=plate.dividers[1]
+signalCount=notifications
+divider:SetVertexColor(1,1,1,0)
+assert(notifications==signalCount+1,"hiding a painted divider must invalidate the current bar")
+assert(not A.resolveWeatherProfile("nextbar"),"an invisible divider cannot carry the painted divider profile")
+divider:SetVertexColor(1,1,1,1)
+assert(notifications==signalCount+2,"restoring divider paint must wake the bar")
 for _,size in ipairs({.65,1.3}) do
     UIParent.scale=size
     expect(horizontal,plate,270,60)
