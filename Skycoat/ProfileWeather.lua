@@ -112,6 +112,11 @@ function A.restoreWeatherState(data,seed)
     s.surfaceC=A.finite(data.surfaceC) and data.surfaceC or nil
     s.climateMemory=A.finite(data.climateMemory) and normalized(data.climateMemory) or nil
     s.icicleBreaks=restoreCounter(data.icicleBreaks,0)
+    for _,id in ipairs({"iceplate","snowlip"}) do
+        local stage,serial=id.."Stage",id.."Breaks"
+        if data[stage]=="armed" or data[stage]=="broken" then s[stage]=data[stage] end
+        if data[serial]~=nil then s[serial]=restoreCounter(data[serial],0) end
+    end
     if type(data.sites)=="table" then
         s.snow=oldMean(data.sites,"snow",1)
         s.frost=oldMean(data.sites,"frost",1)

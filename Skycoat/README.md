@@ -18,6 +18,7 @@ The **Frames** page controls the player, target, minimap, quest tracker, chat, e
 | `/skycoat icon <on\|off>` | Toggle the minimap button. |
 | `/skycoat motion <reduced\|normal>` | Set the animation level. Reduced motion also suppresses lightning reflections. |
 | `/skycoat speed <0-300>` | Set **Effect speed (%)** for live weather and previews. 0 holds playback and pauses falling ice. 100 is normal and 300 runs motion at triple speed. Deposits keep evolving at the selected simulation rate. |
+| `/skycoat fractures <on\|off>` | Toggle prepared material fractures. When off, deposits use their ordinary growth and thaw phases. |
 | `/skycoat simulation <0-200>` | Set **Simulation speed (%)** for live weather and previews. 100 is the default rate. At 50 the model takes half as many steps. At 0 buildup and thaw pause while playback can continue. |
 | `/skycoat lightning <on\|off>` | Toggle lightning reflections. |
 | `/skycoat test dusk rain heavy` | Start a manual test. Optional intensity defaults to `light`. |

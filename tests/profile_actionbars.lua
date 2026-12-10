@@ -130,6 +130,15 @@ local thaw = {"Interface\\AddOns\\Skycoat\\Media\\SnowLip2.tga"}
 local top = {depth=2,phases=phases,thaw=thaw,frameSeconds=.5}
 local row = {class="snow",top=top}
 local column = {class="snow",top=top,left={depth=3,phases=thaw},right={depth=4,phases=phases}}
+local function strip(dx,dy)
+    return {depth=2,phases=phases,fracture={intact=phases[1],rest=thaw[1],texture=phases[1],
+        after=thaw,x=dx,y=dy,seconds=1,fadeSeconds=.2}}
+end
+local unsafe={class="snowlip",top=strip(0,-2),left=strip(-2,-2),right=strip(-2,0)}
+assert(A.registerActionBarPalette(vertical,{unsafe}))
+local edgeProfile=select(3,A.resolveWeatherProfile(key(6)))
+assert(not edgeProfile.layers[1].fracture and edgeProfile.layers[2].fracture==unsafe.left.fracture
+    and not edgeProfile.layers[3].fracture,"flights must stay off the button canvas")
 assert(A.registerActionBarPalette(horizontal, {row}))
 assert(A.registerActionBarPalette(vertical, {column}))
 assert(not A.registerActionBarPalette(vertical, {row}), "a missing side must preserve the previous three-strip profile")
