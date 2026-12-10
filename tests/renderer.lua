@@ -22,16 +22,16 @@ MinimapCompassTexture.atlas="OtherAddon-Square"; C.run(1); assert(not visible(Mi
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"; MinimapCompassTextureUnderlay.visible=true
 C.run(1); assert(visible(MinimapBackdrop).anchor==MinimapCompassTextureUnderlay)
 local button=C.native(Minimap,"Button",187,322,25,25); button.level=4
-C.run(1); assert(visible(MinimapBackdrop) and A.runtime.surfaces.minimap.openArcs<15)
+C.run(1); assert(visible(MinimapBackdrop) and A.runtime.surfaces.minimap.openArcs==15)
 local cover=C.native(Minimap,"Button",250,250,230,240); cover.level=4
-C.run(1); assert(not visible(MinimapBackdrop))
+C.run(1); assert(visible(MinimapBackdrop))
 cover.visible=false; button.visible=false; C.run(1); assert(visible(MinimapBackdrop))
 C.combat=true; C.event("PLAYER_REGEN_DISABLED"); assert(map:IsVisible() and tracker:IsVisible())
 C.combat=false; C.event("PLAYER_REGEN_ENABLED"); assert(map:IsVisible() and tracker:IsVisible())
 C.layout("UI_SCALE_CHANGED"); C.run(.2); assert(#C.frames==count)
 C.command("aus"); assert(not map:IsVisible() and not tracker:IsVisible())
 C.command("an"); assert(map:IsVisible() and tracker:IsVisible())
--- The settings button is also an obstacle on the minimap. Drag it to the
+-- Drag the settings button over the
 -- first painted arc, then hide it through the same command as the checkbox.
 local icon=assert(C.minimapButton)
 local surface=A.runtime.surfaces.minimap
@@ -45,7 +45,7 @@ function GetCursorPosition()
 end
 icon.scripts.OnDragStart(icon); icon.scripts.OnDragStop(icon)
 C.run(.7)
-assert(surface.openArcs==unobstructed-1, "the button must reserve just its occupied arc")
+assert(surface.openArcs==unobstructed, "dragging the button must leave arc selection alone")
 C.command("symbol aus"); C.run(.7)
-assert(surface.openArcs==unobstructed, "hiding the button must release that arc")
+assert(surface.openArcs==unobstructed, "hiding the button must preserve all arcs")
 print("Native Flächen, Masken, Klickdurchlass, fremde Buttons, Modul-Aus, Skalierung und Kampf geprüft.")

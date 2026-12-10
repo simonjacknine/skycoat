@@ -23,13 +23,13 @@ assert(A.sameEdges(original,plain) and not A.sameEdges(one,plain))
 local pin=C.native(Minimap,"Button",345,252,24,24)
 pin.Icon=true
 local obstacle=assert(map(second))
-assert(not A.sameEdges(original,obstacle) and obstacle.mapLips and #obstacle.mapLips>0)
+assert(A.sameEdges(original,obstacle) and not obstacle.mapLips)
 pin.visible=false
-assert(A.sameEdges(assert(map(second)),plain),"a removed control left a rail or a blocker in the reused geometry")
+assert(A.sameEdges(assert(map(second)),plain),"button visibility changed the reused geometry")
 pin.forbidden=true
-assert(not map(second),"inaccessible native decoration must invalidate the entire probe")
+assert(A.sameEdges(assert(map(second)),plain),"inaccessible minimap buttons must be ignored")
 pin.forbidden=false
-assert(A.sameEdges(assert(map(second)),plain),"a failed probe poisoned the next safe layout")
+assert(A.sameEdges(assert(map(second)),plain),"the button changed a later layout")
 
 local held=assert(tracker(first))
 local separate=assert(tracker())

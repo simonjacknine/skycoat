@@ -117,7 +117,7 @@ check("silent obstacles",function()
     A.unregisterUIAdapter("Floating control")
     local native=C.native(Minimap,"Button",299,334,30,30)
     run(.8)
-    assert(map.openArcs<15,"new minimap controls have no layout event")
+    assert(map.openArcs==15,"new minimap controls must not clip the ring")
     native.x,native.y=390,390
     run(.8)
     assert(map.openArcs==15,"moving minimap control left a stale cutout")
@@ -178,7 +178,7 @@ check("fallback while an adapter is signalling",function()
     A.registerUIAdapter({id="Moving window",keys={"player"},inspect=function() end,
         subscribe=function(notify) signal=notify end})
     C.command("test 19:30 snow heavy")
-    local icon=C.native(Minimap,"Button",299,334,30,30)
+    local icon=C.native(Minimap,"Texture",299,334,30,30)
     cost=2
     reset()
     for i=1,60 do signal("player"); step(1/60) end

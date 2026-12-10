@@ -30,16 +30,6 @@ local function hasBorder(shell)
     return true
 end
 
-local function mapControls(g, ...)
-    for i = 1, select("#", ...) do
-        local obj = select(i, ...)
-        if not A.ownedFrames[obj] then
-            if obj:IsForbidden() then g.unsafe = true; return end
-            if obj:GetObjectType() == "Button" or obj:IsMouseEnabled() then A.mapControl(g, obj) end
-        end
-    end
-end
-
 local function minimap()
     local mod = module("InfoPanel")
     local ns = mod and mod.ns
@@ -73,15 +63,11 @@ local function minimap()
     end
     local g = A.uiOuterEdge(Minimap, anchor, shape)
     if g then
-        if Minimap.GetNumChildren and Minimap:GetNumChildren() > 512 then return nil, true, Minimap end
-        mapControls(g, Minimap:GetChildren())
         fields(g, map, "location", "coords", "fps")
         fields(g, map.ring, "north")
         fields(g, panel, "meterArea", "meterFrame", "dataArea", "xp", "arrow")
         fields(g, ns.Drawer, "glyph", "strip")
-        fields(g, MinimapCluster, "IndicatorFrame", "Tracking")
-        block(g, AddonCompartmentFrame, 2)
-        block(g, QueueStatusButton, 2)
+        fields(g, MinimapCluster, "IndicatorFrame")
     end
     return g, true
 end

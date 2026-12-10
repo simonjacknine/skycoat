@@ -85,16 +85,20 @@ MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame"
 MinimapCompassTextureUnderlay.visible=false
 local pin=C.native(MinimapBackdrop,"Button",154,267,3,3)
 local west,guarded=routes("minimap")
-local blockedAtWest=false
+local visitedPin=false
+pin.visible=false
+local reference=routes("minimap")
+pin.visible=true
 local pinBox=A.edgeBox(pin,guarded.anchor,2)
 for i=0,360 do
     local x,y,_,_,visible=sample(west[1],i/360)
     if x>pinBox.left and x<pinBox.right and y>pinBox.bottom and y<pinBox.top then
-        assert(not visible)
-        blockedAtWest=true
+        local _,_,_,_,expected=sample(reference[1],i/360)
+        assert(visible==expected)
+        visitedPin=true
     end
 end
-assert(blockedAtWest,"native buttons on the newly exposed west metal still occlude the contact")
+assert(visitedPin,"the reference path must pass the button")
 pin.visible=false
 
 local function checkHeader()

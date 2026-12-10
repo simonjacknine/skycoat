@@ -4,6 +4,8 @@
 
 **Reihenfolge:** Original in Forever UI Studio erfassen → Schutz- und Ankerkarte freigeben → Familie gestalten → Phasen aus derselben Variante ableiten → transparent exportieren → Übergang in der UI abnehmen. Ohne verifiziertes Forever-Profil wird für dieses Element kein passgenaues Asset produziert.
 
+Für den Renderer aus [Issue #7](https://github.com/simonjacknine/skycoat/issues/7) gilt eine engere Auswahl aus dieser Produktionsliste. Regen und Schmelzwasser haben eigene Auslöser. Hitzeeffekte und allein durch Luftfeuchtigkeit entstehende Wasserperlen entfallen. Jedes Element benötigt ein freigegebenes Profil und die zugehörigen Texturen aus [Issue #5](https://github.com/simonjacknine/skycoat/issues/5).
+
 ---
 
 ## 1. UI-Matrix: Welche Elemente welche Paletten brauchen
@@ -13,7 +15,7 @@
 | Welle | Element bzw. Geometrieprofil | Schnee / Eis | Regen / Tau / Schmelze | Nebel / Dunst | Wind / Sand | Licht / Blitz | Anker und Schutzflächen |
 |---|---|---|---|---|---|---|---|
 | 1 | PlayerFrame, native Forever-Form | P/S | P/S | K | P/S | P | Portrait, Name, Level, Lebens-/Ressourcenbalken sowie dynamische Buffs schützen. Oberkante, freie Außenlippe und Unterkante separat. |
-| 1 | Minimap, Standardring | P/S | P/S | K | P/S | P | Ring in Bögen segmentieren. Kartenscheibe, Kompass, Zoom, Tracking, Zeit, Zonenname, Pins und angedockte Buttons frei. |
+| 1 | Minimap, Standardring | P/S | P/S | K | P/S | P | Ring in Bögen segmentieren. Kartenscheibe und Kompass schützen. Zoom-, Tracking- und angedockte Minimap-Buttons beeinflussen weder die Profilwahl noch die Wetterspur (#7). |
 | 2 | TargetFrame, Normal / Elite als getrennte Profile | P/S | P/S | K | P/S | P | Portrait, Titel, Level, Elite-Ornament, Status- und Cast-Anzeigen schützen. Eigenes Profil statt PlayerFrame zu spiegeln. |
 | 2 | Nativer Quest Tracker | P/S | P/S | K | P/S | P | Kopfzeile und Randsegmente; Questzeilen, Icons, Buttons, Scrollfläche und Ein-/Ausklappen schützen. |
 | 2 | Hauptaktionsleiste: MainActionBar | P/S | P/S | – | P/S | P | Slotkante, Zwischenräume und äußere Ränder trennen. Icons, Hotkeys, Stacks, Cooldowns und Proc-Glows frei. |

@@ -43,6 +43,7 @@ mm.BorderAbove = frame(mm.Frame, "Frame", 250, 250, 244, 244)
 mm.BorderAbove.Bronze = frame(mm.BorderAbove, "Texture", 250, 250, 260, 260)
 mm.ButtonHolder = frame(mm.Frame, "Frame", 250, 250, 244, 244)
 local button = frame(mm.ButtonHolder, "Button", 249, 373, 24, 24)
+function mm.ButtonHolder:GetChildren() error("weather scanned the button holder") end
 local panel = frame(mm.Frame, "Frame", 250, 111, 190, 18)
 panel.Plates = {}
 local click = frame(Minimap, "Frame", 250, 250, 198, 198)
@@ -50,7 +51,7 @@ local mouse = frame(Minimap, "Frame", 128, 249, 28, 22)
 click.IsMouseEnabled = function() return true end
 mouse.IsMouseEnabled = click.IsMouseEnabled
 local g = binding("minimap")
-assert(g.anchor == mm.Frame and g.uiShape == "rect" and covers(g, button) and covers(g, panel) and covers(g, mouse))
+assert(g.anchor == mm.Frame and g.uiShape == "rect" and not covers(g, button) and covers(g, panel) and not covers(g, mouse))
 mm.mapFaded = true
 claimedOnly("minimap")
 mm.mapFaded = false
@@ -68,7 +69,7 @@ panel = frame(MinimapCluster, "Frame", 250, 137, 180, 18)
 panel.Plates = {}
 g = binding("minimap")
 assert(g.uiShape == "round" and g.anchor == Minimap and g.innerRadius)
-assert(covers(g, panel) and covers(g, mouse) and not covers(g, click))
+assert(covers(g, panel) and not covers(g, mouse) and not covers(g, click))
 for _,art in ipairs({MinimapCompassTexture,MinimapCompassTextureUnderlay}) do art.w,art.h=253,253 end
 g=binding("minimap")
 assert(g.segments[1].r==102 and g.innerRadius==101)

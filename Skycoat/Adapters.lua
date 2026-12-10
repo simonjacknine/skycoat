@@ -86,18 +86,6 @@ local function freeArcs(mask,obj,art)
     return mask
 end
 
-local function freeChildren(mask,art,host,...)
-    for i=1,select("#",...) do
-        local child=select(i,...)
-        if not usable(child) then mask.open,mask.wide=0,0; return mask end
-        if child~=host and not A.ownedFrames[child] and child:IsVisible()
-            and (child:GetObjectType()=="Button" or child:IsMouseEnabled()) then
-            mask=freeArcs(mask,child,art)
-        end
-    end
-    return mask
-end
-
 local function freeRegions(mask,host,art,...)
     for i=1,select("#",...) do
         local obj=select(i,...)
@@ -132,16 +120,6 @@ local function mapTarget(mask)
     mask.scale=k
     if host.GetRegions then mask=freeRegions(mask,host,art,host:GetRegions()) end
     if map.GetRegions then mask=freeRegions(mask,host,art,map:GetRegions()) end
-    mask=freeChildren(mask,art,host,map:GetChildren())
-    mask=freeChildren(mask,art,host,host:GetChildren())
-    mask=freeArcs(mask,MinimapCluster.ZoneTextButton,art)
-    mask=freeArcs(mask,GameTimeFrame,art)
-    mask=freeArcs(mask,MinimapCluster.Tracking,art)
-    local landing=ExpansionLandingPageMinimapButton
-    if visible(landing) then
-        mask=freeArcs(mask,landing.AlertText,art)
-        mask=freeArcs(mask,landing.AlertBG,art)
-    end
     return host,art,mask
 end
 
