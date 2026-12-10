@@ -308,7 +308,7 @@ function A.registerWeatherTarget(key, resolver)
 end
 
 local function resolve(key, resolver, layouts)
-    local layout, parent, anchor, w, h, span
+    local layout, parent, anchor, w, h, span, blocked
     if key == "xp" then
         observeXPBars()
         span = xpSpan()
@@ -324,7 +324,7 @@ local function resolve(key, resolver, layouts)
     end
     if not claimed then
         if resolver == nativeXP and not A.hasWeatherProfile(key, xpLayout .. xpSuffix[span]) then return end
-        if resolver == builtins[key] then layout, parent, anchor, w, h = resolver(key, layouts)
+        if resolver == builtins[key] then layout, parent, anchor, w, h, blocked = resolver(key, layouts)
         else layout, parent, anchor, w, h = resolver(key) end
     end
     if not name(layout) then return end
@@ -334,11 +334,11 @@ local function resolve(key, resolver, layouts)
         or not readable(anchor) or not A.edgeVisible(anchor) or not anchor.GetRect
         or not A.finite(w) or w <= 0 or not A.finite(h) or h <= 0 then return end
     if span and span ~= "FULL" then return parent, anchor, profile, w / 2, h, layout, span end
-    return parent, anchor, profile, w, h, layout
+    return parent, anchor, profile, w, h, layout, nil, blocked
 end
 
 function A.resolveWeatherProfile(key)
     if not name(key) or not profiles[key] or not targets[key] then return end
-    local ok, parent, anchor, profile, w, h, layout, span = pcall(resolve, key, targets[key], profiles[key])
-    if ok and parent then return parent, anchor, profile, w, h, layout, span end
+    local ok, parent, anchor, profile, w, h, layout, span, blocked = pcall(resolve, key, targets[key], profiles[key])
+    if ok and parent then return parent, anchor, profile, w, h, layout, span, blocked end
 end

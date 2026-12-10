@@ -194,6 +194,8 @@ function A.registerOptions()
         "Set how quickly snow accumulates, surfaces get wet, and wind builds. 100% is the original rate. Lower values run fewer material updates. At 0% deposits hold and airborne particles keep moving.")
     checkbox(category, "reduced", "Reduce motion", "Holds weather animations and disables lightning reflections.",
         false, "motion reduced", "motion normal")
+    checkbox(category, "fractures", "Material fractures", "Play authored breaks on supported weather layers.",
+        true, "fractures on", "fractures off")
     checkbox(category, "blitz", "Lightning reflections", "Shows a brief reflection on frames during thunderstorms.",
         false, "lightning on", "lightning off")
     checkbox(category, "minimapIcon", "Show minimap button", "Adds a minimap button that opens these settings.",

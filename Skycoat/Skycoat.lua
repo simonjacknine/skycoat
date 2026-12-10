@@ -546,6 +546,7 @@ local function initialize()
     if not A.effectProfiles[db.effekt] then db.effekt=2 end
     if type(db.enabled)~="boolean" then db.enabled=true end
     if type(db.minimapIcon)~="boolean" then db.minimapIcon=true end
+    if type(db.fractures)~="boolean" then db.fractures=true end
     for _,key in ipairs({"reduced","blitz","seedRandom"}) do if type(db[key])~="boolean" then db[key]=false end end
     if not A.finite(db.seed) or db.seed<1 or db.seed>2147483646 then db.seed=1729 end
     if type(db.calibration)~="table" then db.calibration={} end
@@ -832,7 +833,7 @@ local function help()
     say("Weather · clear, rain, snow, sandstorm, other, unknown, storm, fog, frost, dew, wind")
     say("/skycoat temperature <cold|mild|auto> · humidity <0–100|auto>")
     say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
-    say("/skycoat on · off · icon <on|off> · motion <reduced|normal> · lightning <on|off>")
+    say("/skycoat on · off · icon <on|off> · motion <reduced|normal> · lightning <on|off> · fractures <on|off>")
     say("/skycoat simulation <0-200> · Material development. /skycoat speed <0-300> · Effect motion.")
     say("/skycoat module <minimap|tracker|player|target|actionbar|xp|chat|next|nextbar> <on|off>")
     if benchmark then say("/skybench · Open benchmark controls and results.") end
@@ -960,6 +961,11 @@ local function command(input)
     elseif cmd=="bewegung" and #words==2 and (arg=="weniger" or arg=="normal") then
         interruptBenchmarkPreview()
         db.reduced=arg=="weniger"; refresh(); say("Motion "..(db.reduced and "reduced" or "normal")..".")
+    elseif cmd=="fractures" and #words==2 and (arg=="an" or arg=="aus") then
+        interruptBenchmarkPreview()
+        db.fractures=arg=="an"
+        refresh()
+        say("Material fractures "..(db.fractures and "on" or "off")..".")
     elseif cmd=="blitz" and #words==2 and (arg=="an" or arg=="aus") then
         interruptBenchmarkPreview()
         db.blitz=arg=="an"; refresh(); say("Lightning reflections "..(db.blitz and "on" or "off")..".")
