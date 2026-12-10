@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: Skycoat Fracture Test
+## Notes: Development palette for the native player frame.
+## Dependencies: Skycoat
+
+Palette.lua

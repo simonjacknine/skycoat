@@ -67,6 +67,22 @@ Die Simulationszeit legt die Anzahl der tatsächlich ausgeführten Modellschritt
 
 Ein Profil kann unter `variants` mehrere zusammengehörige Schichtsätze angeben. Zielschlüssel und gespeicherter Seed wählen beim Binden genau einen davon. `layers` enthält die gemeinsamen Schichten. `minEffect` schaltet eine Schicht ab der angegebenen Effektstufe (1–3) frei. Für einen fallenden Eiszapfen verwendet die Klasse `icicle` z. B. `fall={x=2,y=-24,seconds=.8,fadeSeconds=.2}`. Der Modellzustand meldet den Bruch. Eine wiederverwendete WoW-Animationsgruppe führt Versatz und Ausblenden entlang des vorgegebenen Wegs aus. [Varianten](../tests/profile_weather_variants.lua) · [Eiszapfen](../tests/profile_icicle.lua)
 
+### Bruchpaletten für I04, I05 und S04
+
+Eine bruchfähige Materialschicht trägt ein optionales Feld `fracture`. Alle Bilder liegen auf derselben transparenten Leinwand und verwenden den Anker der Schicht. `intact` ist der Pfad zur letzten intakten Wachstumsphase. Ein optionales `cracked` folgt ihr als letzte Phase von `phases`. Beim Abriss ersetzt `rest` das bisherige Bild, während `texture` das passende Fragment am selben Ursprung zeigt. Die beiden Bilder sollen an dieser Stelle zusammen die vorher sichtbare Kontur ergeben. `after` enthält die Anschlussbilder in der Reihenfolge von wenig bis viel verbleibendem Material. Bei Menge null verschwindet auch der Rest. [Vollständige Beispieldeklarationen](../tests/addons/Skycoat_FractureTest/Palette.lua)
+
+`x` und `y` geben die Verschiebung des Fragments in Referenz-UI-Einheiten an, `seconds` die Flugdauer und `fadeSeconds` den letzten Flugabschnitt mit Ausblendung. Die WoW-Animationsgruppe übernimmt diese gerade Bahn beim Binden und behält sie für weitere Brüche. Die Palette deklariert sie nur für einen am Original geprüften freien Weg. Kreuzt die Bahn eine belegte XP-Hälfte, eine geschützte Chatfläche oder die Tastenfläche eines Aktionsleistenstreifens, bleibt nur der zulässige Grundbelag aktiv. Er kann auch bei ungültiger Bruchdeklaration weiter aufbauen und tauen. `/skycoat fractures off` schaltet die Übergänge aus. [Wiedergabe](../Skycoat/ProfilePlayback.lua) · [Layoutprüfung für Chatfenster](../Skycoat/ProfileChat.lua)
+
+Eine bruchfähige Klasse liefert mit `sample(state)` die Werte `amount, thaw, serial, broken`. Die Seriennummer steigt einmal pro Bruch. Das Kennzeichen `broken` wählt die Anschlussbilder auch nach einem Reload. I04 verwendet den bestehenden lastabhängigen Auslöser. I05 und S04 werden ab 75 % Belag bruchbereit. Eine Eisplatte löst sich beim Einsetzen der Tauphase, eine Schneelippe bei Wind- oder Sturmwetter ab Windstärke 0,4 auf der Modellskala von 0 bis 1. Unter 15 % Belag beginnt der nächste Aufbauzyklus. [Modell](../Skycoat/ProfileClasses.lua) · [Integrationstest](../tests/profile_fractures.lua)
+
+**Prüfung in WoW Forever.** Das optionale Addon `tests/addons/Skycoat_FractureTest` neben `Skycoat` installieren und für das native Spielerporträt aktivieren. Für den Test den PlayerFrame mit sichtbarem Porträt, normale Bewegung und 100 % Effekt- und Simulationsgeschwindigkeit verwenden. Eine zweite aktive Palette für dasselbe Layout vorübergehend deaktivieren.
+
+1. Mit `/skycoat test night snow heavy` und `/skycoat temperature cold` warten, bis Eisplatte und Schneelippe ihre volle Kontur zeigen. Beim wachsenden Eiszapfen den Ablösepunkt beobachten.
+2. Mit `/skycoat weather wind` die Schneelippe lösen. Danach mit `/skycoat weather clear` und `/skycoat temperature mild` das Abrutschen der Eisplatte auslösen. Ansatz, verbleibende Kante, Abbau und Bedienbarkeit des darunterliegenden Rahmens prüfen.
+3. Bei UI-Skalierung 0,75 und 1,00 mit gleichem Seed und gleicher Szene wiederholen. Mit dem Benchmark-Addon je einen eigenen Lauf über eine ruhende Auflage und über den ausgelösten Bruch erfassen (`/skycoat benchmark detail 10`). Spitzenzeit, Texturzuweisungen und Layoutauflösungen getrennt protokollieren. Mit `/skycoat live` die Vorschau beenden.
+
+Die Testgrafiken dienen der Funktionsprüfung. Produktionspaletten und visuelle Freigabe werden in [Issue #5](https://github.com/simonjacknine/skycoat/issues/5) geführt.
+
 ### Abnahme von Issue #7
 
 | Prüfung | Stand |

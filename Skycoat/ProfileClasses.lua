@@ -63,6 +63,37 @@ add("wind","Wind","fast",channel("wind"),true)
 add("sand","Settled sand","material",function(s) return min(1,max(0,s.dust or 0,s.drift or 0)),false end)
 add("sandstorm","Sandstorm","fast",channel("blow"),true)
 add("fog","Fog","gentle",channel("mist"),true)
+-- These optional classes use the existing material banks. Only a built-up
+-- deposit can release; the remaining edge must clear before it can build again.
+local function breakableDeposit(id,label,massOf,release)
+    local stageKey,serialKey=id.."Stage",id.."Breaks"
+    A.registerProfileClass({
+        id=id,label=label,category="material",
+        advance=function(s)
+            local mass=massOf(s)
+            local stage=s[stageKey]
+            if mass<.15 then
+                s[stageKey]=nil
+            elseif stage=="armed" and release(s) then
+                s[stageKey]="broken"
+                s[serialKey]=(s[serialKey] or 0)+1
+            elseif not stage and mass>=.75 and not release(s) then
+                s[stageKey]="armed"
+            end
+        end,
+        sample=function(s)
+            local mass,thaw=frozen(s,massOf(s))
+            return mass,thaw,s[serialKey] or 0,s[stageKey]=="broken"
+        end,
+    })
+end
+
+breakableDeposit("iceplate","Breakable ice plates",
+    function(s) return max(s.ice or 0,s.frost or 0) end, thawing)
+breakableDeposit("snowlip","Breakable snow ledges",
+    function(s) return s.snow or 0 end,
+    function(s) return (s.kind=="wind" or s.kind=="storm") and (s.wind or 0)>=.4 end)
+
 -- Frozen moisture at the exposed lip collects until the pendant reaches its
 -- seeded breaking load, the same material trigger as the original runoff lip.
 -- Only this normalized load and its release serial survive a save or rebind.
@@ -90,7 +121,7 @@ A.registerProfileClass({
     id="icicle",label="Hanging and falling icicles",category="material",advance=growIcicle,
     sample=function(s)
         local amount = s.icicle or 0
-        return amount, amount>0 and thawing(s), s.icicleBreaks or 0
+        return amount, amount>0 and thawing(s), s.icicleBreaks or 0, (s.icicleBreaks or 0)>0 and amount<.15
     end,
 })
 

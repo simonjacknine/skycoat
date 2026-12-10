@@ -9,36 +9,7 @@ local function pendant(x)
         point="TOP", relativePoint="BOTTOM", x=x, y=-2, width=5, height=9, fall=fall}
 end
 local profile = {width=100, height=20, layers={pendant(-20), pendant(20)}}
-local groups = {}
-local function animation()
-    return {SetOrder=function(self, order) self.order=order end,
-        SetDuration=function(self, v) self.duration=v end, SetStartDelay=function(self,v) self.delay=v end,
-        SetOffset=function(self,x,y) self.x,self.y=x,y end,
-        SetFromAlpha=function(self,v) self.start=v end, SetToAlpha=function(self,v) self.finish=v end,
-        SetSmoothing=function(self,v) self.smoothing=v end}
-end
-local function newGroup(texture)
-    local group = {texture=texture, plays=0, scripts={}}
-    function group:CreateAnimation(kind) self[kind]=animation(); return self[kind] end
-    function group:SetScript(k, f) self.scripts[k]=f end
-    function group:SetAnimationSpeedMultiplier(v) self.rate=v end
-    function group:Play() self.plays=self.plays+1; self.playing=true end
-    function group:Stop() self.playing=false end
-    function group:Pause() self.playing=false end
-    groups[#groups+1]=group
-    return group
-end
-local makeFrame = CreateFrame
-function CreateFrame(...)
-    local frame = makeFrame(...)
-    local make = frame.CreateTexture
-    function frame:CreateTexture(...)
-        local texture = make(self,...)
-        texture.CreateAnimationGroup = newGroup
-        return texture
-    end
-    return frame
-end
+local groups=dofile("tests/native_flight_fixture.lua")()
 
 local A=C.load()
 local driver=A.profileRenderer
