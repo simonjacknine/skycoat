@@ -84,7 +84,7 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
 end
 
 function A.saveWeatherState(s)
-    local data={version=2}
+    local data={version=3}
     for k,v in pairs(s) do data[k]=v end
     return data
 end
@@ -121,7 +121,10 @@ function A.restoreWeatherState(data,seed)
         and A.finite(data.coverTime) and data.coverTime>=0 then
         s.coverSeed,s.coverTime=math.floor(data.coverSeed),data.coverTime
     end
-    if A.finite(data.coverBreakTime) and data.coverBreakTime>=0 then s.coverBreakTime=data.coverBreakTime end
+    -- A saved fracture from the overlapping covers has no single matching variant.
+    if data.version==3 and A.finite(data.coverBreakTime) and data.coverBreakTime>=0 then
+        s.coverBreakTime=data.coverBreakTime
+    end
     s.surfaceC=A.finite(data.surfaceC) and data.surfaceC or nil
     s.climateMemory=A.finite(data.climateMemory) and normalized(data.climateMemory) or nil
     s.icicleBreaks=restoreCounter(data.icicleBreaks,0)

@@ -288,8 +288,7 @@
       }
     ]
   },
-  "cycleSite": 1,
-  "cycleChoice": 1,
+  "cycle": true,
   "sourceFit": {
     "source": "imagegen-source.png",
     "generator": "OpenAI ImageGen",

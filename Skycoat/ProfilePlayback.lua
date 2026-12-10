@@ -132,9 +132,8 @@ local function validLayer(layer)
     return readable(layer) and type(layer) == "table" and readable(layer.class) and type(layer.class) == "string" and layer.class ~= ""
         and readable(layer.point) and points[layer.point] and readable(layer.relativePoint) and points[layer.relativePoint]
         and A.finite(layer.x) and A.finite(layer.y) and positive(layer.width) and positive(layer.height)
-        and readable(layer.snowSite) and readable(layer.snowChoice)
-        and (layer.snowSite==nil and layer.snowChoice==nil or layer.class=="snow"
-            and integer(layer.snowSite) and layer.snowSite<=3 and integer(layer.snowChoice) and layer.snowChoice<=2)
+        and readable(layer.snowCycle)
+        and (layer.snowCycle==nil or layer.snowCycle==true and layer.class=="snow")
         and readable(layer.minEffect) and (layer.minEffect==nil or positive(layer.minEffect) and layer.minEffect<=3
             and layer.minEffect==math.floor(layer.minEffect))
         and readable(layer.frameSeconds) and (layer.frameSeconds == nil or positive(layer.frameSeconds))
@@ -321,8 +320,9 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     if variant==nil then return false end
     self.tier,self.variant,self.blocked=tier,variant,blocked
     local sx, sy = width / profile.width, height / profile.height
-    self.cyclingSnow=false
-    local siteChoices={}
+    local snowCovers,staticSnow={},{}
+    self.cyclingSnow,self.activeCover=nil,nil
+    self.coverGeneration,self.coverSeed=nil,nil
     local used = 0
     local function prepare(layers)
         for _, layer in ipairs(layers) do
@@ -357,15 +357,12 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 local flight=split or layer.fall
                 row.canFall=flight~=nil
                 if flight then prepareFlight(self.frame,row,layer,sx,sy,flight) end
-                row.site,row.choice=layer.snowSite,layer.snowChoice
-                row.single=layer.class=="snow" and {row} or nil
-                if row.site then
-                    self.cyclingSnow=true
-                    local choices=siteChoices[row.site] or {}
-                    choices[#choices+1]=row.choice
-                    siteChoices[row.site],row.choices=choices,choices
+                if layer.snowCycle then
+                    snowCovers[#snowCovers+1]=row
+                    row.single={row}
+                elseif layer.class=="snow" then
+                    staticSnow[#staticSnow+1]=row
                 end
-                row.generation,row.coverSeed=nil,nil
                 row.frameSeconds = layer.frameSeconds
                 if not row.ready then row.path = nil end
                 local subscribers = self.classes[layer.class]
@@ -377,6 +374,9 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     if profile.layers then prepare(profile.layers) end
     if variant>0 then prepare(profile.variants[variant]) end
     if used == 0 then return false end
+    if #snowCovers>0 then
+        self.cyclingSnow,self.staticSnow=snowCovers,staticSnow
+    end
     self.used, self.profile, self.width, self.height = used, profile, width, height
     return true
 end
@@ -487,39 +487,32 @@ local function paintRows(self, layers, amount, motionClock, isThaw, fracture, fa
     return moving, lower, upper
 end
 
--- Three births spaced a seed-defined interval apart. Each birth is paired
--- with the onset of thaw two births earlier. The slot is free before reuse.
-local function coverEnvelope(row, age)
-    if age<0 then return 0 end
-    if age<2 then return math.min(1,age/row.growTime),false end
-    return math.max(0,1-(age-2)/row.thawTime),true
-end
-
-local function coverPose(row, seed, time)
-    if row.coverSeed~=seed then
-        row.coverSeed=seed
-        row.interval=12+8*A.unit(seed,701)
-        row.startSlot=(row.site-1+math.floor(3*A.unit(seed,702)))%3
-        stopFlight(row.flight)
-        row.selectedSplit=nil
-        row.generation=nil
+-- Select one full cover for the entire growth, hold and thaw cycle.
+-- Retire its texture and any moving fragment before showing its replacement.
+local function activeSnowCover(self, seed, time)
+    if self.coverSeed~=seed then
+        self.coverSeed=seed
+        self.coverInterval=12+8*A.unit(seed,701)
+        self.coverGeneration=nil
     end
-    local beat=time/row.interval
-    local generation=math.floor((beat-row.startSlot)/3)
-    if generation<0 then return 0 end
-    local age=beat-row.startSlot-3*generation
-    if row.generation~=generation then
-        local roll=A.hash(seed,3*generation+row.site)
-        row.canRelease=A.unit(roll,706)<.5
-        row.activeChoice=row.choices[1+math.floor(#row.choices*A.unit(roll,703))]
-        row.growTime=.78+.48*A.unit(roll,704)
-        row.thawTime=.70+.30*A.unit(roll,705)
-        row.generation=generation
-        stopFlight(row.flight)
-        row.selectedSplit=nil
+    local beat=time/self.coverInterval
+    local generation=math.floor(beat/3)
+    if self.coverGeneration~=generation then
+        local previous=self.activeCover
+        if previous then
+            stopFlight(previous.flight)
+            hide(previous)
+        end
+        local roll=A.hash(seed,generation+1)
+        local covers=self.cyclingSnow
+        local row=covers[1+math.floor(#covers*A.unit(roll,703))]
+        self.activeCover,self.coverGeneration=row,generation
+        self.coverGrowTime=.78+.48*A.unit(roll,704)
+        self.coverThawTime=.70+.30*A.unit(roll,705)
+        self.coverCanRelease=A.unit(roll,706)<.5
+        row.selectedSplit,row.restoreSplit=nil,row.stageSplits~=nil
     end
-    if row.activeChoice~=row.choice then return 0 end
-    return coverEnvelope(row,age)
+    return self.activeCover,beat-3*generation
 end
 
 function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, broken, breakAmount, state)
@@ -528,31 +521,25 @@ function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, bro
     if not self.cyclingSnow or class~="snow" then
         return paintRows(self,layers,amount,clock,thaw,fracture,fade,tick,broken,breakAmount)
     end
+    local moving,lower,upper=paintRows(self,self.staticSnow,amount,clock,thaw,fracture,fade,tick,broken,breakAmount)
     local seed=state and (state.coverSeed or state.seed) or 1
-    local time=state and state.coverTime or 0
-    local lower,upper=-math.huge,1
-    for _,row in ipairs(layers) do
-        local scale,localThaw=1,false
-        if row.site then scale,localThaw=coverPose(row,seed,time) end
-        local eligible,releaseMass=broken,breakAmount
-        if row.site and broken then
-            eligible=false
-            if row.generation and scale>0 and state and state.coverBreakTime and breakAmount
-                and (row.canRelease or A.runtime and A.runtime.mode=="test") then
-                local age=state.coverBreakTime/row.interval-row.startSlot-3*row.generation
-                if age>=0 and age<2 then
-                    releaseMass=breakAmount*coverEnvelope(row,age)
-                    eligible=row.stageSplits and row.stageSplits[row.phases[math.ceil(releaseMass*#row.phases)]]~=nil
-                end
-            end
-        end
-        if scale<=0 then stopFlight(row.flight) end
-        local _,lo,hi=paintRows(self,row.single,amount*scale,clock,thaw or localThaw,
-            fracture and eligible,fade,tick,eligible,releaseMass)
-        if scale>0 then
-            lower=math.max(lower,lo/scale)
-            upper=math.min(upper,hi/scale)
+    local row,age=activeSnowCover(self,seed,state and state.coverTime or 0)
+    local localThaw=age>=2
+    local scale=localThaw and math.max(0,1-(age-2)/self.coverThawTime) or math.min(1,age/self.coverGrowTime)
+    local eligible,releaseMass=false,nil
+    if broken and scale>0 and row.stageSplits and state and state.coverBreakTime and breakAmount
+        and (self.coverCanRelease or A.runtime and A.runtime.mode=="test") then
+        local releaseAge=state.coverBreakTime/self.coverInterval-3*self.coverGeneration
+        if releaseAge>=0 and releaseAge<2 then
+            releaseMass=breakAmount*math.min(1,releaseAge/self.coverGrowTime)
+            eligible=row.stageSplits[row.phases[math.ceil(releaseMass*#row.phases)]]~=nil
         end
     end
-    return false,lower,upper
+    if scale*amount<=0 then stopFlight(row.flight) end
+    local rowMoving,lo,hi=paintRows(self,row.single,amount*scale,clock,thaw or localThaw,
+        fracture and eligible,fade,tick,eligible,releaseMass)
+    if scale>0 then
+        lower,upper=math.max(lower,lo/scale),math.min(upper,hi/scale)
+    end
+    return moving or rowMoving,lower,upper
 end

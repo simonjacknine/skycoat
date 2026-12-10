@@ -8,7 +8,7 @@ end
 
 local layers = {
 {
-    snowSite = 1, snowChoice = 1,
+    snowCycle = true,
     class = "snow",
     point = "TOPLEFT",
     relativePoint = "TOPLEFT",
@@ -121,7 +121,7 @@ local layers = {
     },
 },
 {
-    snowSite = 1, snowChoice = 2,
+    snowCycle = true,
     class = "snow",
     point = "TOPLEFT",
     relativePoint = "TOPLEFT",
@@ -234,7 +234,7 @@ local layers = {
     },
 },
 {
-    snowSite = 2, snowChoice = 1,
+    snowCycle = true,
     class = "snow",
     point = "TOPLEFT",
     relativePoint = "TOPLEFT",
@@ -347,7 +347,7 @@ local layers = {
     },
 },
 {
-    snowSite = 2, snowChoice = 2,
+    snowCycle = true,
     class = "snow",
     point = "TOPLEFT",
     relativePoint = "TOPLEFT",
@@ -460,7 +460,7 @@ local layers = {
     },
 },
 {
-    snowSite = 3, snowChoice = 1,
+    snowCycle = true,
     class = "snow",
     point = "TOPLEFT",
     relativePoint = "TOPLEFT",

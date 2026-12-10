@@ -275,11 +275,10 @@ $stages
     }
     $growthLua=TextureList $runtimeGrowing
     $thawLua=TextureList $runtimeThaw
-    $site=$master.cycleSite
-    $choice=$master.cycleChoice
+    $cycle=if($master.cycle){'true'}else{'nil'}
     $layers.Add(@"
 {
-    snowSite = $site, snowChoice = $choice,
+    snowCycle = $cycle,
     class = "$($master.class)",
     point = "$($master.anchor.point)",
     relativePoint = "$($master.anchor.relativePoint)",

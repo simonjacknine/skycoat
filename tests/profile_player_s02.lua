@@ -34,8 +34,8 @@ C.run(3,60)
 assert(A.profileRenderer:isBound("player"))
 
 assert(#profile.layers==5)
-for i,variant in ipairs(profile.layers) do
-    assert(variant.snowSite==math.ceil(i/2) and variant.snowChoice==(i-1)%2+1)
+for _,variant in ipairs(profile.layers) do
+    assert(variant.snowCycle==true)
     assert(#variant.phases==12 and #variant.thaw==12 and variant.phases[12]==variant.thaw[12])
     assert(#assert(A.profileFracture(variant)).stages==4)
 end
@@ -57,9 +57,9 @@ C.command("temperature cold")
 local driver=A.profileRenderer
 local world=A.runtime.sim
 local now=GetTime()+1
-local function draw()
+local function draw(effectRate)
     now=now+.25
-    driver:update(world,now,now,true,1)
+    driver:update(world,now,now,true,effectRate or 1)
 end
 local function leaf(name)
     return name:match("Media\\(.+)%.tga$"):gsub("\\","/")
@@ -72,10 +72,9 @@ end
 -- Put V01 on its intact plateau so all original growth and split checks
 -- exercise its exact authored phases through the production driver.
 for seed=1,100 do
-    if A.unit(A.hash(seed,1),703)<.5 then
+    if A.unit(A.hash(seed,1),703)<1/#profile.layers then
         world.coverSeed=seed
-        local first=math.floor(3*A.unit(seed,702))
-        world.coverTime=(first+1.50)*(12+8*A.unit(seed,701))
+        world.coverTime=1.50*(12+8*A.unit(seed,701))
         break
     end
 end
@@ -114,35 +113,31 @@ rebound:setClass("snow",.42,now,true,false,false,.1,true,saved.snowlipBreakAmoun
 assert(rebound.pool[1].path==selected.after[6] and not rebound.pool[1].flight.shown,
     "restoration must keep the original branch without replaying flight")
 
--- Sample many generations, including catch-up and restoration at unrelated
--- render rates. Never attach a fourth cover during an overlapping handoff.
+-- Sample the five variants through many seeded, non-overlapping cycles.
 local function frameAt(seed,seconds,player)
     local state={coverSeed=seed,coverTime=seconds}
     player:setClass("snow",1,100,false,false,false,.1,false,nil,state)
-    local paths,seen={},{}
-    local growing,melting=false,false
+    local path
     for _,row in ipairs(player.pool) do
         if row.shown then
-            assert(not seen[row.site],"two covers occupy the same authored site")
-            seen[row.site]=true
-            paths[#paths+1]=row.path
-            growing=growing or row.path:find("Grow",1,true)
-            melting=melting or row.path:find("Thaw",1,true)
+            assert(not path,"only one PlayerFrame snow cover may be visible")
+            path=row.path
         end
     end
-    assert(#paths<=3)
-    return table.concat(paths,";"),#paths,growing and melting
+    return path or ""
 end
 local seed=1729
-local seen,peak,handoff={},0,false
-for t=1,600 do
-    local paths,count,overlap=frameAt(seed,t,rebound)
-    peak=math.max(count,peak)
-    handoff=handoff or overlap
-    for variant in paths:gmatch("S02(V%d%d)") do seen[variant]=true end
+local seen={}
+for t=1,2400 do
+    local path=frameAt(seed,t*.5,rebound)
+    local variant=path:match("S02(V%d%d)")
+    if variant then seen[variant]=true end
 end
-assert(peak==3 and handoff,"a new cover grows as its predecessor thaws")
 for i=1,5 do assert(seen[("V%02d"):format(i)]) end
+local interval=12+8*A.unit(seed,701)
+assert(frameAt(seed,2.4*interval,rebound):find("Thaw",1,true))
+assert(frameAt(seed,3*interval,rebound)=="","a replacement starts from zero")
+assert(frameAt(seed,3.15*interval,rebound):find("Grow",1,true))
 local fresh=A.newProfilePlayback()
 assert(fresh:bind(parent,anchor,profile,w,h))
 assert(frameAt(seed,600,rebound)==frameAt(seed,600,fresh))
@@ -164,14 +159,12 @@ A.advanceWeather(restore,0,"clear",3,1,1000,false,16)
 assert(restore.snow==0 and not restore.coverTime)
 
 -- Wind can release a mature live cover only on its seeded branch. Restore
--- a broken rest without replaying the native animation. Other sites are younger.
+-- a broken rest without replaying the native animation.
 A.runtime.mode="live"
 local released,retained=false,false
 for candidate=1,100 do
-    local site=(3-math.floor(3*A.unit(candidate,702)))%3+1
-    local roll=A.hash(candidate,site)
-    local choices=site==3 and 1 or 2
-    local idx=(site-1)*2+1+math.floor(choices*A.unit(roll,703))
+    local roll=A.hash(candidate,1)
+    local idx=1+math.floor(#profile.layers*A.unit(roll,703))
     local interval=12+8*A.unit(candidate,701)
     local weather={seed=candidate,coverSeed=candidate,coverTime=1.5*interval,coverBreakTime=1.5*interval}
     fresh:setClass("snow",1,100,false,false,false,.1,false,nil,weather)
@@ -179,7 +172,8 @@ for candidate=1,100 do
     local row=fresh.pool[idx]
     if A.unit(roll,706)<.5 then
         assert(row.flight.shown and row.selectedSplit==row.split.stages[4])
-        row.flight.group.scripts.OnFinished()
+        frameAt(candidate,3.2*interval,fresh)
+        assert(not row.flight.shown,"a replacement must retire the previous fragment")
         released=true
     else
         assert(not row.flight.shown and row.path==row.phases[12])
@@ -189,8 +183,53 @@ for candidate=1,100 do
 end
 assert(released and retained)
 
-for candidate=1,32 do
-    local offset=(2+math.floor(3*A.unit(candidate,702)))%3
-    frameAt(candidate,(offset+1.6)*(12+8*A.unit(candidate,701)),fresh)
-    assert(fresh.pool[5].shown,"a slot with one full cover must never select an absent variant")
+-- A legacy overlapping save must not attach an old fracture to the new cover.
+local legacy=A.saveWeatherState(world)
+legacy.version=2
+local migrated=A.restoreWeatherState(legacy,world.seed)
+assert(migrated.coverTime==world.coverTime and migrated.snow==world.snow)
+assert(migrated.coverBreakTime==nil)
+
+-- Exercise renderer cadence and the existing class switch on the native target.
+local function drawnCoverCount()
+    local count=0
+    for _,texture in ipairs(group.texture.owner.textures) do
+        if texture.shown and texture.path and texture.path:find("S02",1,true) then count=count+1 end
+    end
+    return count
 end
+world.kind,world.snow,world.snowlipStage="snow",1,nil
+for _,hz in ipairs({1,60}) do
+    A.setProfileCadenceHz("material",hz)
+    for t=1,120 do
+        world.coverTime=t
+        draw()
+        assert(drawnCoverCount()<=1)
+    end
+end
+A.setProfileClassEnabled("snow",false)
+assert(drawnCoverCount()==0)
+A.setProfileClassEnabled("snow",true)
+world.coverTime=interval
+draw()
+assert(drawnCoverCount()==1)
+
+-- At 0% effect speed only native motion pauses. A frozen simulation clock
+-- keeps the currently painted cover even when the renderer is still sampled.
+local before
+for _,texture in ipairs(group.texture.owner.textures) do
+    if texture.shown and texture.path:find("S02",1,true) then before=texture.path end
+    for _,method in ipairs({"SetPoint","SetSize","ClearAllPoints"}) do
+        texture[method]=function() error("geometry during snow playback: "..method) end
+    end
+end
+assert(before)
+for i=1,20 do
+    draw(0)
+    assert(drawnCoverCount()==1)
+end
+local same
+for _,texture in ipairs(group.texture.owner.textures) do
+    if texture.shown and texture.path==before then same=true end
+end
+assert(same,"effect speed and cadence must not advance the material clock")
