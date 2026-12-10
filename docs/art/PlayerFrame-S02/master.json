@@ -1,6 +1,6 @@
 {
   "effect": "S02",
-  "purpose": "Pulverschnee auf dem nativen PlayerFrame",
+  "purpose": "Gemalter Winterschnee",
   "profile": "UI-HUD-UnitFrame-Player-PortraitOn",
   "target": "player",
   "class": "snow",
@@ -43,7 +43,7 @@
         12
       ],
       "position": "Linker Porträtrand",
-      "cutColumnPx": 33,
+      "cutColumnPx": 29,
       "motion": {
         "type": "slide",
         "pivotUIFromCanvasTopLeft": [
@@ -289,5 +289,43 @@
     ]
   },
   "cycleSite": 1,
-  "cycleChoice": 1
+  "cycleChoice": 1,
+  "sourceFit": {
+    "source": "imagegen-source.png",
+    "generator": "OpenAI ImageGen",
+    "style": "A · Gemalter Winterschnee",
+    "prompt": "Create an original transparent sprite source sheet containing exactly TWO separate paintings of fully accumulated resting SNOW, stacked with ample transparent gap between them. UPPER HALF: a single short, thick continuous arched cap of snow hugging the UPPER OUTSIDE ARC of an invisible circular portrait bezel (a shallow arch, underside high at center and descending at both tips). LOWER HALF: a much longer low continuous bank of piled snow sitting on a straight horizontal ledge, undulating top with irregular mass over its whole length, a perfectly level contact edge. Each piece shown complete horizontally, front elevation, NOT perspective landscape. Both isolated on transparent alpha, no surface/support object, no interface, portrait or frame, no ice pendants, no scattered flakes, no labels, letters, drop shadows or backdrop. Do not depict broken pieces or seams. Each silhouette is cohesive and reads at miniature MMORPG HUD scale. Distinct art direction: Classic hand-painted gouache fantasy equipment illustration. Warm bone-white ridgelines brushed with muted golden light, soft cornflower blue underpainting. Group the drifts into broad rhythmic scallops, confident visible brushstrokes and a small turned-under lip. Strongly painted, warm and substantial.",
+    "portrait": {
+      "sourceCropPx": [
+        666,
+        36,
+        1497,
+        338
+      ],
+      "sizePx": [
+        64,
+        29
+      ],
+      "leftPx": 15,
+      "arcCenterPx": [
+        45.5,
+        59.8
+      ],
+      "radiusPx": 40.5
+    },
+    "ledge": {
+      "sourceCropPx": [
+        24,
+        479,
+        2148,
+        691
+      ],
+      "sizePx": [
+        180,
+        14
+      ],
+      "leftPx": 68,
+      "contactYPx": 30.8
+    }
+  }
 }

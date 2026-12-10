@@ -35,6 +35,13 @@ def check(master_path, photo):
     spec = json.loads(master_path.read_text(encoding="utf-8-sig"))
     tag = spec["variant"]
     full = texture(f"S02{tag}Full")
+    # From the crown across the joint to the far ledge, one connected body
+    # of opaque snow must span the full template. A clear seam fails here.
+    mask = full.getchannel("A").point(lambda a: 255 if a >= 80 else 0)
+    crown = mask.crop((45, 0, 46, mask.height)).getbbox()
+    ImageDraw.floodfill(mask, (45, crown[1]), 128)
+    for x in range(45, 242):
+        assert mask.crop((x, 0, x+1, mask.height)).histogram()[128], (tag, x, "disconnected cover")
     grow, thaw = [[texture(f"S02{tag}{state}{i:02}") for i in range(1, 12)] + [full]
                   for state in ("Grow", "Thaw")]
     for series in (grow, thaw):
@@ -104,14 +111,14 @@ def main():
                 x, y = col*440, i*212
                 board.paste(preview.crop((0, 24, 440, 210)), (x, y+22))
                 ImageDraw.Draw(board).text((x+10, y+4), f"V{i+1:02}   {labels[col]}", fill="white")
-        board.save(out / "PlayerFrame-S02-Sechs-Varianten.png")
+        board.save(out / "PlayerFrame-S02-Fuenf-Varianten.png")
         frames = []
         for f in range(32):
             panel = Image.new("RGB", (3*440, 2*194), "#253243")
             for i, (_, clip) in enumerate(rows):
                 panel.paste(clip[f].crop((0, 16, 440, 210)), (i%3*440, i//3*194))
             frames.append(panel)
-        frames[0].save(out / "PlayerFrame-S02-Sechs-Brueche.gif", save_all=True,
+        frames[0].save(out / "PlayerFrame-S02-Fuenf-Brueche.gif", save_all=True,
                        append_images=frames[1:], duration=[30 if i % 8 < 5 else 20 for i in range(32)], disposal=2)
     print(f"{len(rows)} palettes verified")
 
