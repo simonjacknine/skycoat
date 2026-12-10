@@ -99,8 +99,8 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 | Regen → Schnee | Tropfen nehmen ab; Wasserfilm bleibt oder friert; Schnee baut darauf auf | R01 ↓, R03 → optional I02, S01/S02 ↑ |
 | Regen → klar / trocken | Film und Pfützen trocknen nach | R01 aus, R04/R03 auslaufen lassen |
 | Regen → Frost | Wasserperlen und Wasserfilm gefrieren am gleichen Ort | R02/R03 → I02; I03 nur an gültiger Kante |
-| Frost → Regen / warm | Eis wird nass; an freigegebener Kante kann eine Platte anreißen, sich lösen und abrutschen. Die Bruchkante taut danach weiter. | I02 → optional I05 → I02-Restkante → R03/R04; Zapfen separat über I04; R01 setzt ein |
-| Frost → trocken / warm | Reif zieht sich zurück; eine geeignete Eisauflage kann abrutschen. Bruchkante und dünne Restnässe gehen sanft in trocken über. | I01 bzw. I02 → optional I05 → I02-Restkante → R02/R03 → trocken |
+| Frost → Regen / warm | Eis wird nass; an freigegebener Kante kann eine Platte anreißen, sich lösen und abrutschen. Die Bruchkante taut danach weiter. | I01 taut, I02 → optional I05 mit Restkante → R03/R04; I03 taut oder bricht über I04; R01 setzt ein |
+| Frost → trocken / warm | Reif zieht sich zurück; eine geeignete Eisauflage kann abrutschen. Bruchkante und dünne Restnässe gehen sanft in trocken über. | I01 taut direkt; bei I02 optional I05 mit Restkante, dann R02/R03 → trocken |
 | Klar ↔ Nebel | einziehen und sanft ausdünnen, keine Kantenablagerung | H02 |
 | Schneefall ↔ Schneesturm | Wind nimmt zu/ab, lose Schneeschicht driftet; Auflage bleibt | W01/W02, S03/S04; S02 nicht neu würfeln |
 | Ruhig ↔ Wind | Windkurve verändert Richtung und Dichte; vorhandene Auflage nur bei lockerem Material verändern | W01, optional W02/S04 |
