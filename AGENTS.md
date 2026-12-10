@@ -8,7 +8,7 @@ Diese Anleitung gilt für Arbeiten an Wetterpaletten und ihrer Einbindung. **Ein
 - **[#7](https://github.com/simonjacknine/skycoat/issues/7)** beschreibt den Renderer. Einen nachgewiesenen Renderer- oder Adapterblocker dort mit Repro und tatsächlichem Codebezug dokumentieren, statt für ein einzelnes Asset die Architektur zu umgehen.
 - Kein neuer Produktionsumfang ohne Freigabe. Hitze und tropische Feuchtigkeitsperlen entfallen; Regen und Schmelzwasser bleiben. Minimap-Buttons weder in Vorlagen maskieren noch zur Laufzeit als Hindernisse behandeln, Klickbarkeit erhalten. Standalone-Licht und Wischen sind nicht Teil dieser Produktionswelle.
 
-## 2. Simon: Originalreferenz aufnehmen
+## 2. User: Originalreferenz aufnehmen
 
 1. Im WoW-Forever-Client außerhalb des Kampfes `/foreverui` öffnen. Das vereinbarte Element in **Nativer Gesamtzustand** und in der richtigen Layoutvariante wählen. Bei **100 % Vorschau-Skala** **Neu vermessen** wählen. Für native Profile Standard-HUD ohne betroffenen Skin verwenden; für Addon-Profile Namen, Version und tatsächliches Layout nennen.
 2. **Saubere Originalaufnahme:** einfarbiger Kontrasthintergrund, keine Messlinien, über **Screenshot**. Originaldatei unbeschnitten und unskaliert bereitstellen.
