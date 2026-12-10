@@ -1,0 +1,126 @@
+{
+  "target": "chat",
+  "layoutID": null,
+  "candidateLayoutIDs": [
+    "Blizzard-Chat-Docked",
+    "Blizzard-Chat-Undocked"
+  ],
+  "layout": "Rechte Außenkante des nativen ChatFrame1",
+  "studioExport": "studio-export.json",
+  "studioProfileID": "frame.ChatFrame1.native",
+  "studioVariant": "Original vermessen",
+  "client": {
+    "build": "71346",
+    "interface": 16001,
+    "version": "1.60.1"
+  },
+  "capture": {
+    "screenResolutionPx": {
+      "height": 2160,
+      "width": 3840
+    },
+    "previewScale": 1,
+    "effectiveUIScale": 0.639999985694885,
+    "backgroundRGB": "00FF00",
+    "originals": [
+      {
+        "relativeToGameDirectory": "Screenshots/WoWScrnShot_121026_202244.jpg",
+        "filename": "WoWScrnShot_121026_202244.jpg",
+        "sha256": "75acedebccb942a18f3bfdfa8f55c0f0bc5f2ea9edbe7c93f5c99f9d14c3a758"
+      },
+      {
+        "relativeToGameDirectory": "Screenshots/WoWScrnShot_121026_202313.jpg",
+        "filename": "WoWScrnShot_121026_202313.jpg",
+        "sha256": "75acedebccb942a18f3bfdfa8f55c0f0bc5f2ea9edbe7c93f5c99f9d14c3a758"
+      }
+    ],
+    "identicalOriginals": true,
+    "measurement": {
+      "studioRegion": "Gesamtes Element",
+      "filename": "ChatFrame1-Messaufnahme.png",
+      "sha256": "990cc5c329b76ccb954ebf45ab08051b8e1e8046d922fd9e98f9c13bc8f20e5e"
+    }
+  },
+  "rendererAnchor": {
+    "adapter": "Skycoat/ProfileChat.lua",
+    "frame": "ChatFrame1",
+    "region": "ChatFrame1RightTexture",
+    "studioRegion": "ChatFrame1.ChatFrame1RightTexture",
+    "textureFileID": 374190,
+    "point": "TOPLEFT",
+    "widthUI": 16,
+    "measuredHeightUI": 171,
+    "heightFollowsWindow": true,
+    "nativeAnchors": [
+      {
+        "dxUI": 0,
+        "dyUI": 0,
+        "point": "TOPRIGHT",
+        "relative": "ChatFrame1TopRightTexture",
+        "relativePoint": "BOTTOMRIGHT"
+      },
+      {
+        "dxUI": 0,
+        "dyUI": 0,
+        "point": "BOTTOMRIGHT",
+        "relative": "ChatFrame1BottomRightTexture",
+        "relativePoint": "TOPRIGHT"
+      }
+    ],
+    "studioPixelRange": {
+      "bottom": 1234,
+      "height": 308,
+      "left": 2331,
+      "right": 2361,
+      "top": 926,
+      "width": 30
+    }
+  },
+  "chatFrameBounds": {
+    "widthUI": 430,
+    "heightUI": 170,
+    "studioPixelRange": {
+      "bottom": 1231,
+      "height": 307,
+      "left": 1551,
+      "right": 2326,
+      "top": 924,
+      "width": 775
+    }
+  },
+  "studioReferenceBounds": {
+    "anchor": "TOPLEFT",
+    "widthUI": 489.000030517578,
+    "heightUI": 187.000018119812,
+    "studioPixelRange": {
+      "bottom": 1249,
+      "height": 338,
+      "left": 1479,
+      "right": 2361,
+      "top": 911,
+      "width": 882
+    }
+  },
+  "paletteConstraints": {
+    "effectArea": "Rechte Außenkante",
+    "protect": [
+      "Nachrichten und Links",
+      "Tabs und Tab-Überlauf",
+      "Eingabezeile und Caret",
+      "Scrollleiste und Scroll-Schaltfläche",
+      "Resize-Griff",
+      "Chat- und Sprachschaltflächen"
+    ],
+    "keepControlsClickable": true
+  },
+  "verification": {
+    "status": "Studio-Referenz erfasst und rechte Außenkante mit dem Adapter abgeglichen",
+    "dockStateVerified": false,
+    "inputFocusVerified": false,
+    "studioAlphaContour": {
+      "method": "Nativer Screenshot erforderlich",
+      "status": "Nicht verifiziert"
+    },
+    "nativeClientVerified": false
+  }
+}
