@@ -50,8 +50,29 @@ snowLip.fracture = {
     fadeSeconds = .21,
 }
 
+local leftIntact = phase("S04", "LeftIntact")
+local leftCracked = phase("S04", "LeftCracked")
+local left = sequence("S04", "LeftGrow", 8)
+left[9], left[10], left[11], left[12] = leftIntact, leftIntact, leftIntact, leftCracked
+local leftThaw = sequence("S04", "LeftThaw", 11)
+leftThaw[12] = leftCracked
+local leftLip = overlay("snowlip", left, leftThaw)
+local leftRest = phase("S04", "LeftRest")
+leftLip.fracture = {
+    intact = leftIntact,
+    cracked = leftCracked,
+    texture = phase("S04", "LeftFlight"),
+    rest = leftRest,
+    after = {phase("S04", "LeftRestLow"), leftRest},
+    x = 0,
+    y = 0,
+    seconds = .84,
+    fadeSeconds = .21,
+    flipbook = {columns = 8, rows = 4, frames = 32, offsetX = -30.9375, offsetY = 0, width = 99, height = 99},
+}
+
 SkycoatWeatherProfiles.RegisterProfile("player", "UI-HUD-UnitFrame-Player-PortraitOn", {
     width = 198,
     height = 71,
-    layers = {overlay("snow", snow, thaw), snowLip},
+    layers = {overlay("snow", snow, thaw), snowLip, leftLip},
 })
