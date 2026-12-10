@@ -32,3 +32,18 @@ Zwei vorbereitete Möglichkeiten sind in [Bruchoptionen.json](S04-Portraetbogen-
 - **Rechte Oberkante** hat zusätzlich eine vorbereitete Drehbewegung für die dort bereits getestete Schneelippe.
 
 Für diese beiden Möglichkeiten gibt es noch keine Auswahl im Spiel. Ein späteres Ereignis kann keine Bruchstelle oder eine passende Bruchstelle wählen. Die bisherige rechte Testwiedergabe in der installierten Palette verwendet weiter die native geradlinige Translation. `prepareFlight` in `Skycoat/ProfilePlayback.lua` bindet bisher nur Translation und Ausblendung. Die Drehung um einen individuellen Mittelpunkt und die vorbereiteten Bahnabschnitte sind für diese Vorschau in der Produktionspalette beschrieben.
+
+## Konzeptvorlage für neue Ableitungen
+
+Die [Mastermotiv-Konzeptvorlage](Mastermotiv-Konzeptvorlage.png) beschreibt den Aufbau der Produktionsdateien. Die tatsächliche Kontaktkontur und Platzierung kommen aus der WoW-Originalaufnahme und dem Studio-Mess-JSON.
+
+| Geplante Quelldatei | Aufgabe |
+| --- | --- |
+| `material.png` | Gemalte RGBA-Vollauflage. Alle Ableitungen einer Variante verwenden ihr Material und dieselbe transparente Leinwand. |
+| `growth-mask.png` | Graustufen geben die Reihenfolge des Aufbaus vor. Dunkle Bereiche erscheinen zuerst, helle später. |
+| `thaw-mask.png` | Eigene Graustufenfolge für den Abbau. Dunkle Bereiche tauen zuerst, helle bleiben länger als Rest sichtbar. Die Tausequenz beginnt mit derselben Vollauflage. |
+| `master.json` | Leinwand, UI-Anker, Ebenen, Phasenfolge und Verweise auf die optionalen Bruch- und Bewegungsdaten. |
+
+Kontaktkante und Ursprung bleiben in allen Wachstums- und Taubildern fest. Der Kontaktbogen zeigt 25 %, 50 %, 75 % und 100 % als Kontrollpunkte innerhalb der feineren Zwölf-Stufen-Folgen für S02. Die Masken steuern die Entwicklung der sichtbaren Masse innerhalb des Masters.
+
+Bei Bewegungsbildern teilen Bruchkante, Fragment und haftender Rest zunächst die Leinwand und den Ursprung der Ausgangsphase. Am Ablösepunkt ergänzen Fragment und Rest die angerissene Auflage pixelgenau. Danach bewegt sich das Fragment entlang der vorbereiteten Bahn und dreht sich um seinen eigenen Drehpunkt. Die Restkante bleibt verankert und geht in ihre eigene Taufolge über. Die Bruchstellen bleiben mögliche Übergänge für eine spätere Ereignisauswahl.
