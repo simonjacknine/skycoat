@@ -1,0 +1,46 @@
+{
+  "profile": "UI-HUD-UnitFrame-Player-PortraitOn",
+  "variant": "V01",
+  "activation": "optional; selection deferred",
+  "anchor": {
+    "point": "TOPLEFT",
+    "offsetUI": [0, 12],
+    "widthUI": 198,
+    "heightUI": 99,
+    "canvasPx": [256, 128]
+  },
+  "candidates": [
+    {
+      "id": "S04-V01-P1",
+      "location": "Oberer linker Portraetbogen",
+      "intact": "../PlayerFrame-S02-V01-Full.png",
+      "cracked": "Bruchkante.png",
+      "fragment": "Fragment.png",
+      "rest": "Rest.png",
+      "thawRest": "Tauender-Rest.png",
+      "pivotUIFromCanvasTopLeft": [22, 16],
+      "motion": [
+        {"seconds": 0.00, "xUI": 0, "yUI": 0, "clockwiseDegrees": 0, "opacity": 1},
+        {"seconds": 0.20, "xUI": -13, "yUI": 2, "clockwiseDegrees": -14, "opacity": 1},
+        {"seconds": 0.44, "xUI": -29, "yUI": -6, "clockwiseDegrees": 38, "opacity": 1},
+        {"seconds": 0.78, "xUI": -44, "yUI": -30, "clockwiseDegrees": 109, "opacity": 0}
+      ]
+    },
+    {
+      "id": "S04-V01-Rechts",
+      "location": "Rechtes Ende der Oberkante",
+      "intact": "../PlayerFrame-S04-V01-Intact.png",
+      "cracked": "../PlayerFrame-S04-V01-Cracked.png",
+      "fragment": "../PlayerFrame-S04-V01-Fragment.png",
+      "rest": "../PlayerFrame-S04-V01-Rest.png",
+      "thawRest": "../PlayerFrame-S04-V01-RestLow.png",
+      "pivotUIFromCanvasTopLeft": [193, 21],
+      "motion": [
+        {"seconds": 0.00, "xUI": 0, "yUI": 0, "clockwiseDegrees": 0, "opacity": 1},
+        {"seconds": 0.18, "xUI": 6, "yUI": 1, "clockwiseDegrees": 8, "opacity": 1},
+        {"seconds": 0.51, "xUI": 22, "yUI": -4, "clockwiseDegrees": -29, "opacity": 1},
+        {"seconds": 0.72, "xUI": 32, "yUI": -8, "clockwiseDegrees": -77, "opacity": 0}
+      ]
+    }
+  ]
+}
