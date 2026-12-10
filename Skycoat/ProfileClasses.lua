@@ -54,7 +54,42 @@ end
 -- meltwater separate. Only a frozen deposit can supply the latter.
 add("rain","Rain","fast",channel("rain"),true)
 add("rainfilm","Rainwater film","material",channel("wet"))
-add("snow","Settled snow","material",function(s) return frozen(s,s.snow or 0) end)
+local function advanceBreakable(s, mass, release, stageKey, serialKey, massKey)
+    local stage=s[stageKey]
+    if mass<.15 then
+        s[stageKey],s[massKey]=nil,nil
+    elseif stage=="armed" and release(s) then
+        s[stageKey],s[massKey]="broken",mass
+        s[serialKey]=(s[serialKey] or 0)+1
+    elseif not stage and mass>=.75 and not release(s) then
+        s[stageKey]="armed"
+    end
+end
+
+local function snowRelease(s)
+    return (s.kind=="wind" or s.kind=="storm") and (s.wind or 0)>=.4
+end
+
+local function snowBreakPreview(state)
+    return A.runtime and A.runtime.mode=="test" and A.runtime.sim==state and A.profileClassEnabled("snowlip")
+end
+
+A.registerProfileClass({
+    id="snow", label="Settled snow", category="material",
+    advance=function(s)
+        if snowBreakPreview(s) then
+            advanceBreakable(s,s.snow or 0,snowRelease,"snowlipStage","snowlipBreaks","snowlipBreakAmount")
+        end
+    end,
+    sample=function(s)
+        local amount,thaw=frozen(s,s.snow or 0)
+        if snowBreakPreview(s) then
+            return amount,thaw,s.snowlipBreaks or 0,s.snowlipStage=="broken",s.snowlipBreakAmount
+        end
+        return amount,thaw
+    end,
+})
+
 add("snowfall","Falling snow","fast",channel("fall"),true)
 add("ice","Ice and frost","material",function(s) return frozen(s,max(s.frost or 0,s.ice or 0)) end)
 add("meltwater","Meltwater","material",channel("melt"),true)
@@ -66,20 +101,11 @@ add("fog","Fog","gentle",channel("mist"),true)
 -- These optional classes use the existing material banks. Only a built-up
 -- deposit can release; the remaining edge must clear before it can build again.
 local function breakableDeposit(id,label,massOf,release)
-    local stageKey,serialKey=id.."Stage",id.."Breaks"
+    local stageKey,serialKey,massKey=id.."Stage",id.."Breaks",id.."BreakAmount"
     A.registerProfileClass({
         id=id,label=label,category="material",
         advance=function(s)
-            local mass=massOf(s)
-            local stage=s[stageKey]
-            if mass<.15 then
-                s[stageKey]=nil
-            elseif stage=="armed" and release(s) then
-                s[stageKey]="broken"
-                s[serialKey]=(s[serialKey] or 0)+1
-            elseif not stage and mass>=.75 and not release(s) then
-                s[stageKey]="armed"
-            end
+            advanceBreakable(s,massOf(s),release,stageKey,serialKey,massKey)
         end,
         sample=function(s)
             local mass,thaw=frozen(s,massOf(s))
@@ -90,9 +116,7 @@ end
 
 breakableDeposit("iceplate","Breakable ice plates",
     function(s) return max(s.ice or 0,s.frost or 0) end, thawing)
-breakableDeposit("snowlip","Breakable snow ledges",
-    function(s) return s.snow or 0 end,
-    function(s) return (s.kind=="wind" or s.kind=="storm") and (s.wind or 0)>=.4 end)
+breakableDeposit("snowlip","Breakable snow ledges",function(s) return s.snow or 0 end,snowRelease)
 
 -- Frozen moisture at the exposed lip collects until the pendant reaches its
 -- seeded breaking load, the same material trigger as the original runoff lip.

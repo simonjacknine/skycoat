@@ -79,26 +79,46 @@ local function validFlipBook(book)
         and A.finite(book.offsetX) and A.finite(book.offsetY)
 end
 
-local function validFall(fall)
+local function validFall(fall, staged)
     return readable(fall) and type(fall)=="table" and A.finite(fall.x) and A.finite(fall.y)
         and positive(fall.seconds) and positive(fall.fadeSeconds) and fall.fadeSeconds<=fall.seconds
         and readable(fall.texture) and (fall.texture==nil or type(fall.texture)=="string" and fall.texture~="")
         and readable(fall.flipbook)
-        and (fall.flipbook == nil or validFlipBook(fall.flipbook) and type(fall.texture) == "string")
+        and (fall.flipbook == nil or validFlipBook(fall.flipbook) and (staged or type(fall.texture) == "string"))
 end
 
--- A complete authored split shares the base layer's canvas. Ignore an
--- incomplete split so the ordinary material layer can still grow and thaw.
 local function path(value)
     return readable(value) and type(value)=="string" and value~=""
 end
 
+local function validStages(stages, phases)
+    if not array(stages) then return false end
+    local previous = 0
+    for _, stage in ipairs(stages) do
+        if not readable(stage) or type(stage) ~= "table" or not integer(stage.phase)
+            or stage.phase <= previous or stage.phase > #phases
+            or not path(stage.cracked) or stage.cracked == phases[stage.phase]
+            or not path(stage.texture) or not path(stage.rest) or not validSequence(stage.after) then return false end
+        previous = stage.phase
+    end
+    return true
+end
+
+-- A complete authored split shares the base layer's anchor. An incomplete
+-- transition leaves the ordinary material sequence available.
 function A.profileFracture(layer)
     local split=layer.fracture
     if not readable(split) or type(split)~="table" or layer.frameSeconds or layer.fall
-        or not validFall(split) or not split.flipbook and split.x==0 and split.y==0
+        or not readable(split.stages) or not validSequence(layer.phases) then return end
+    local staged = split.stages ~= nil
+    if not validFall(split, staged) then return end
+    if staged then
+        if split.flipbook and validStages(split.stages, layer.phases) then return split end
+        return
+    end
+    if not split.flipbook and split.x==0 and split.y==0
         or not path(split.intact) or not path(split.texture) or not path(split.rest)
-        or not validSequence(split.after) or not validSequence(layer.phases) then return end
+        or not validSequence(split.after) then return end
     local last=#layer.phases
     if not readable(split.cracked) then return end
     if split.cracked~=nil then
@@ -322,7 +342,13 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 local split
                 if not (blocked and blocked[layer]) then split=A.profileFracture(layer) end
                 if split and not insideFreeHalf(layer,profile.width,side,split) then split=nil end
-                row.split=split
+                row.split, row.stageSplits, row.selectedSplit, row.restoreSplit=split,nil,nil,false
+                if split and split.stages then
+                    row.stageSplits, row.restoreSplit = {}, true
+                    for _, stage in ipairs(split.stages) do
+                        row.stageSplits[layer.phases[stage.phase]] = stage
+                    end
+                end
                 local flight=split or layer.fall
                 row.canFall=flight~=nil
                 if flight then prepareFlight(self.frame,row,layer,sx,sy,flight) end
@@ -361,17 +387,26 @@ local function loopFrame(row, paths, clock, tickSeconds)
 end
 
 -- A clock deadline is useful only while an active strip has another frame to show.
-function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade, tickSeconds, broken)
+function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade, tickSeconds, broken, breakAmount)
     local layers = self.classes[class]
     if not layers then return false, -math.huge, 1 end
     if fracture and not self.hidden and flightRate>0 then
         for _,row in ipairs(layers) do
-            local split=row.split
-            if row.canFall and row.shown and (not split or row.path==split.intact or row.path==split.cracked) then
+            local split = row.split
+            local selected
+            if row.stageSplits then
+                selected = row.stageSplits[row.path]
+                row.restoreSplit = false
+            elseif split and (row.path == split.intact or row.path == split.cracked) then
+                selected = split
+            end
+            if row.canFall and row.shown and (not split or selected) then
                 local flight=row.flight
                 stopFlight(flight)
-                if paintPhase(flight,flight.asset) and (not split or paintPhase(row,split.rest)) then
-                    row.holding=split~=nil
+                if paintPhase(flight,selected and selected.texture or flight.asset)
+                    and (not selected or paintPhase(row,selected.rest)) then
+                    row.holding = selected ~= nil
+                    row.selectedSplit = selected
                     flights[flight]=true
                     flight.group:SetAnimationSpeedMultiplier(flightRate)
                     flight.group:Play()
@@ -379,7 +414,7 @@ function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade, t
                     hide(flight)
                     -- An unavailable split asset leaves the ordinary material
                     -- in control until a fresh bind can retry the palette.
-                    if split then row.split,row.canFall=nil,false end
+                    if split then row.split,row.stageSplits,row.selectedSplit,row.canFall=nil,nil,nil,false end
                 end
             end
         end
@@ -403,7 +438,19 @@ function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade, t
             row.opacity=opacity
         end
         local paths = row.phases
-        if broken and row.split then paths=row.split.after
+        if row.stageSplits then
+            if row.restoreSplit then
+                if broken and A.finite(breakAmount) and breakAmount > 0 then
+                    local source = row.phases[math.ceil(math.min(breakAmount, 1)*#row.phases)]
+                    row.selectedSplit = row.stageSplits[source]
+                end
+                row.restoreSplit = false
+            end
+            if not broken then row.selectedSplit = nil end
+        end
+        local selected = row.stageSplits and row.selectedSplit
+        if broken and selected then paths = selected.after
+        elseif broken and row.split and not row.stageSplits then paths = row.split.after
         elseif isThaw then paths = row.thaw end
         if not paths then
             basePose(row,nil)

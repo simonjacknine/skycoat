@@ -1,0 +1,38 @@
+{
+  "effect": "S02",
+  "purpose": "Pulverschnee auf dem nativen PlayerFrame",
+  "profile": "UI-HUD-UnitFrame-Player-PortraitOn",
+  "target": "player",
+  "class": "snow",
+  "profileBoxUI": { "width": 198, "height": 71 },
+  "variant": "V01",
+  "canvas": { "widthPx": 256, "heightPx": 128, "widthUI": 198, "heightUI": 99 },
+  "anchor": { "point": "TOPLEFT", "relativePoint": "TOPLEFT", "x": 0, "y": 12 },
+  "material": "PlayerFrame-S02-V01-Full.png",
+  "growth": { "mask": "growth-mask.png", "count": 12 },
+  "thaw": { "mask": "thaw-mask.png", "count": 12 },
+  "breaks": [
+    {
+      "id": "P1",
+      "effect": "S04",
+      "enabled": true,
+      "trigger": "windPreview",
+      "eligibleGrowthPhases": [9, 10, 11, 12],
+      "position": "Linker Porträtrand",
+      "cutColumnPx": 33,
+      "motion": {
+        "type": "slide",
+        "pivotUIFromCanvasTopLeft": [22, 16],
+        "columns": 8, "rows": 4, "frames": 32, "cellPx": 128,
+        "canvasOffsetPx": [-40, 0],
+        "seconds": 0.84, "fadeSeconds": 0.21, "crackHoldFrames": 5,
+        "keyframes": [
+          {"progress":0.0, "xUI":0, "yUI":0, "clockwiseDegrees":0},
+          {"progress":0.26, "xUI":-13, "yUI":-2, "clockwiseDegrees":-14},
+          {"progress":0.56, "xUI":-26, "yUI":-15, "clockwiseDegrees":45},
+          {"progress":1.0, "xUI":-35, "yUI":-37, "clockwiseDegrees":115}
+        ]
+      }
+    }
+  ]
+}

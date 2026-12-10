@@ -201,12 +201,12 @@ end
 local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     if sample then
         if A.countBenchmark then A.countBenchmark("Profile model samples", 1) end
-        local amount, thaw, serial, broken = group.definition.sample(state)
+        local amount, thaw, serial, broken, breakAmount = group.definition.sample(state)
         group.amount = A.finite(amount) and math.max(0, min(1, amount)) or 0
         -- Consume any pending event from the previous episode. A new serial
         -- first observed with the new weather still belongs to this draw.
         if changedWeather then group.paintedSerial=group.serial or serial end
-        group.isThaw,group.serial,group.broken = thaw == true, serial, broken==true
+        group.isThaw,group.serial,group.broken,group.breakAmount = thaw == true, serial, broken==true, breakAmount
     end
     local due=huge
     local motion=rate>0
@@ -241,7 +241,7 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
             if view.fresh or ready and (fracture or stageChanged(view, amount, pose) or motion and view.moving) then
                 if A.countBenchmark then A.countBenchmark("Profile playback updates", 1) end
                 view.moving, view.lower, view.upper = slot.player:setClass(id, amount, phaseClock, thaw,
-                    fracture and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval, broken)
+                    fracture and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval, broken, group.breakAmount)
                 view.thaw, view.serial, view.fresh = pose, group.serial, false
             end
             moving = moving or view.moving
