@@ -82,12 +82,13 @@ end
 -- height. This also protects hyperlinks and the caret without reading text.
 local fractions = { TOPLEFT={0,1}, TOP={.5,1}, TOPRIGHT={1,1}, LEFT={0,.5}, CENTER={.5,.5},
     RIGHT={1,.5}, BOTTOMLEFT={0,0}, BOTTOM={.5,0}, BOTTOMRIGHT={1,0} }
-local function fits(profile,w,h,guards)
+local function fits(key,profile,w,h,guards)
     if not readable(profile) or type(profile) ~= "table" or not A.finite(profile.width) or profile.width <= 0
-        or not A.finite(profile.height) or profile.height <= 0 or not readable(profile.layers)
-        or type(profile.layers) ~= "table" or #profile.layers == 0 then return false end
+        or not A.finite(profile.height) or profile.height <= 0 then return false end
+    local variant=A.profileVariant(profile,key)
+    if variant==nil then return false end
     local sx, sy = w/profile.width, h/profile.height
-    for _,layer in ipairs(profile.layers) do
+    local function fitsLayer(layer)
         if not readable(layer) or type(layer) ~= "table" or not readable(layer.point)
             or not readable(layer.relativePoint) then return false end
         local point, relative = fractions[layer.point], fractions[layer.relativePoint]
@@ -97,10 +98,25 @@ local function fits(profile,w,h,guards)
         local left = (relative[1]-.5)*w + layer.x*sx - point[1]*lw
         local bottom = (relative[2]-.5)*h + layer.y*sy - point[2]*lh
         local right,top = left+lw, bottom+lh
+        local fall=layer.fall
+        if not readable(fall) then return false end
+        if fall then
+            if type(fall)~="table" or not A.finite(fall.x) or not A.finite(fall.y) then return false end
+            local dx,dy=fall.x*sx,fall.y*sy
+            left,right=left+math.min(0,dx),right+math.max(0,dx)
+            bottom,top=bottom+math.min(0,dy),top+math.max(0,dy)
+        end
         if left < -w/2 or right > w/2 or bottom < -h/2 or top > h/2 then return false end
         for _,box in ipairs(guards) do
             if left < box.right and right > box.left and bottom < box.top and top > box.bottom then return false end
         end
+        return true
+    end
+    if profile.layers then
+        for _,layer in ipairs(profile.layers) do if not fitsLayer(layer) then return false end end
+    end
+    if variant>0 then
+        for _,layer in ipairs(profile.variants[variant]) do if not fitsLayer(layer) then return false end end
     end
     return true
 end
@@ -199,7 +215,7 @@ local function register(id,key)
         if not guard(_G[name.."Tab"],2) or filters and not guard(filters,1)
             or not guard(owner.ScrollBar,1) or not guard(owner.ResizeButton,1)
             or not guard(owner.ScrollToBottomButton,1) or not guard(owner.buttonFrame,2)
-            or not guard(edit,1) or not fits(profile,w,h,guards) then return end
+            or not guard(edit,1) or not fits(key,profile,w,h,guards) then return end
         return layout, owner, rail, w, h
     end
     A.registerBuiltinWeatherTarget(key, resolve)

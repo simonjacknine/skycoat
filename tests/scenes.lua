@@ -1,5 +1,6 @@
 local C=dofile("tests/client.lua")
 local A=C.load()
+dofile("tests/material_profile_fixture.lua")(A)
 local function close(a,b) return math.abs(a-b)<.00001 end
 for minute=0,1439 do
     local a,b,c,d=A.light(minute)
@@ -28,12 +29,9 @@ local function itinerary(seed)
 end
 local journey=itinerary(1729)
 assert(itinerary(42)~=journey and itinerary(1729)==journey)
-local l={}
-A.mixLight(l,1170,nil); assert(l.r>l.b*3 and l.dusk==1)
-A.mixLight(l,1380,nil); assert(l.b>l.r*2 and l.moon==1)
 C.command("schmelze")
 C.run(11.9); local s=A.runtime.sim; local peak=s.snow; assert(peak>.4)
-C.run(2); assert(s.snow>peak*.80 and s.wet>0)
-C.run(6); assert(s.snow>.1 and s.wet>.12 and A.runtime.light.sun>.55 and s.melt>.03)
-C.run(24); assert(s.snow==0 and s.wet<.03)
+C.run(2); assert(s.kind=="clear" and s.snow>peak*.80)
+C.run(6); assert(s.snow>.1 and s.melt>.03)
+C.run(24); assert(s.snow<peak*.15 and s.melt<.07)
 print("Daylight curve, seeded weather journey and 48-second thaw verified.")

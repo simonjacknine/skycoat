@@ -1,0 +1,104 @@
+local _, A = ...
+local art = A.profileArtwork
+local near, readable = art.near, A.readableProfileValue
+local normal = "UI-HUD-UnitFrame-Target-PortraitOn"
+local rare = "UI-HUD-UnitFrame-Target-Rare-PortraitOn"
+local c60 = normal.."-C60"
+local gold, winged, silver = "-Boss-Gold", "-Boss-Gold-Winged", "-Boss-Rare-Silver-Winged"
+
+-- Mainline/TargetFrame.xml supplies the centered base and circular portrait.
+-- Camelot/TargetFrameUtils.lua positions the visible ornaments relative to
+-- the container's top right. These sizes are from UIUnitFrameBossC60.
+local ornaments = {
+    [(normal..gold):lower()]={suffix=gold,w=100,h=100,x=0,y=1},
+    [(normal..winged):lower()]={suffix=winged,w=110,h=90,x=11,y=-4},
+    [(normal..silver):lower()]={suffix=silver,w=110,h=89,x=8,y=-7},
+}
+local begin,watch,visible = art.observer("target",{
+    normal, normal..gold, normal..winged, c60, c60..gold, c60..winged, rare..silver, rare..winged,
+})
+local masks = {"AddMaskTexture","RemoveMaskTexture"}
+
+local function baseLayout(base,file)
+    if file == 8036204 or file == 8036209 then
+        if base == normal:lower() or base == c60:lower() then return c60,194,68 end
+    elseif file == 4631591 or file == 4642466 then
+        if base == normal:lower() then return normal,192,67 end
+        if base == rare:lower() then return rare,192,67 end
+    end
+end
+
+local function rect(region,x,y,w,h,scale)
+    local rx,ry,rw,rh = region:GetRect()
+    return near(region:GetEffectiveScale(),scale) and near(rx,x) and near(ry,y) and near(rw,w) and near(rh,h)
+end
+
+local function fillsOwner(container,owner)
+    local n = container:GetNumPoints()
+    if not A.finite(n) or n ~= 2 then return false end
+    local top = art.point(container,1,"TOPLEFT",owner,"TOPLEFT",0,0) and 1 or 2
+    return art.point(container,top,"TOPLEFT",owner,"TOPLEFT",0,0)
+        and art.point(container,3-top,"BOTTOMRIGHT",owner,"BOTTOMRIGHT",0,0)
+end
+
+local function originalPortrait(container,x,y,scale)
+    local portrait,mask = container.Portrait, container.PortraitMask
+    if not watch(portrait,"Texture",container,"local",masks) or not visible(portrait)
+        or not watch(mask,"MaskTexture",container,"local",art.textureChanges) or not visible(mask) then return false end
+    local count = portrait:GetNumMaskTextures()
+    if not A.finite(count) or count ~= 1 then return false end
+    local applied = portrait:GetMaskTexture(1)
+    if not readable(applied) or applied ~= mask or A.edgeAtlas(mask) ~= "circlemask" then return false end
+    local points = mask:GetNumPoints()
+    return rect(portrait,x+148,y+23,58,58,scale) and rect(mask,x+148,y+23,57,57,scale)
+        and art.anchored(portrait,"TOPRIGHT",container,"TOPRIGHT",-26,-19)
+        and A.finite(points) and points == 2 and art.point(mask,1,"TOPLEFT",portrait,"TOPLEFT",0,-1)
+        and art.point(mask,2,"BOTTOMRIGHT",portrait,"BOTTOMRIGHT",-1,0) and art.original(mask,57,57)
+end
+
+local function ornamentLayout(dragon,container,base,x,y,scale)
+    local shown = dragon:IsShown()
+    if not readable(shown) then return end
+    if not shown then
+        if base ~= rare then return base end
+        return
+    end
+    local form = ornaments[A.edgeAtlas(dragon)]
+    if not form or not visible(dragon) or not art.unmasked(dragon)
+        or (form.suffix == silver and base ~= rare) or (form.suffix == gold and base == rare) then return end
+    local file,info = art.sheet(dragon)
+    if (file ~= 8244541 and file ~= 8244544) or not near(info.width,form.w) or not near(info.height,form.h)
+        or not art.anchored(dragon,"TOPRIGHT",container,"TOPRIGHT",form.x,form.y)
+        or not rect(dragon,x+232+form.x-form.w,y+100+form.y-form.h,form.w,form.h,scale)
+        or not art.original(dragon,form.w,form.h) then return end
+    return base..form.suffix
+end
+
+local function resolve()
+    if not begin() then return end
+    local owner = TargetFrame
+    if not watch(owner,"Button") or not visible(owner) or not readable(owner.unit) or owner.unit ~= "target" then return end
+    local exists = UnitExists("target")
+    if not readable(exists) or not exists then return end
+    local container = owner.TargetFrameContainer
+    if not watch(container,"Frame",owner,"local") or not visible(container) then return end
+    local base,flash,dragon = container.FrameTexture,container.Flash,container.BossPortraitFrameTexture
+    if not watch(base,"Texture",container,"local",art.textureChanges) or not visible(base)
+        or not watch(flash,"Texture",container) or not watch(dragon,"Texture",container,"local",art.textureChanges) then return end
+    local flashShown = flash:IsShown()
+    if not readable(flashShown) or flashShown then return end
+    local file,info = art.sheet(base)
+    local id,w,h = baseLayout(A.edgeAtlas(base),file)
+    if not id or not near(info.width,w) or not near(info.height,h)
+        or not art.unmasked(base) or not art.original(base,w,h) then return end
+    local scale = owner:GetEffectiveScale()
+    local x,y,ow,oh = owner:GetRect()
+    if not A.finite(scale) or scale <= 0 or not A.finite(x) or not A.finite(y) or not near(ow,232) or not near(oh,100)
+        or not fillsOwner(container,owner) or not rect(container,x,y,232,100,scale) or not rect(base,x+(232-w)/2,y+(100-h)/2,w,h,scale)
+        or not art.anchored(base,"CENTER",container,"CENTER",0,0)
+        or not originalPortrait(container,x,y,scale) then return end
+    id = ornamentLayout(dragon,container,id,x,y,scale)
+    if id and A.hasWeatherProfile("target",id) then return id,container,base,w,h end
+end
+
+A.registerBuiltinWeatherTarget("target",resolve)

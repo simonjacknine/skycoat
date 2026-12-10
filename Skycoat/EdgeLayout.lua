@@ -1,46 +1,6 @@
 local _, A = ...
 local abs, min, max = math.abs, math.min, math.max
-local function readable(value) return not issecretvalue or not issecretvalue(value) end
-local function frame(value)
-    return readable(value) and (type(value)=="table" or type(value)=="userdata")
-end
-local function blockedFrame(obj)
-    local forbidden=obj.IsForbidden and obj:IsForbidden()
-    return not readable(forbidden) or forbidden
-end
-A.moduleNames={minimap="Minimap",tracker="Quest Tracker",player="Player Frame",target="Target Frame",actionbar="Action Bars",xp="Experience Bar",
-    next="Next!",nextbar="Next! Objective Bar",chat="Chat Windows"}
-
-function A.edgeVisible(obj)
-    if not frame(obj) or blockedFrame(obj) then return false end
-    local shown=obj:IsVisible()
-    if (issecretvalue and issecretvalue(shown)) or not shown then return false end
-    local alpha=obj.GetEffectiveAlpha and obj:GetEffectiveAlpha() or obj:GetAlpha()
-    return A.finite(alpha) and alpha>.002
-end
-function A.edgeAtlas(obj)
-    if not frame(obj) or blockedFrame(obj) or not obj.GetAtlas then return end
-    local name=obj:GetAtlas()
-    if (not issecretvalue or not issecretvalue(name)) and type(name)=="string" then return name:lower() end
-end
-
--- Read positions in one coordinate system, including independently scaled button
--- containers in Edit Mode. The resulting box is local to the decorative anchor.
-function A.edgeBox(obj,anchor,pad,ax,ay,as,out)
-    if not frame(obj) or not frame(anchor) or blockedFrame(obj) or blockedFrame(anchor) or not obj.GetRect then return end
-    local x,y,w,h=obj:GetRect()
-    if not readable(as) then return end
-    if as==nil then ax,ay=anchor:GetCenter(); as=anchor:GetEffectiveScale() end
-    local os=obj:GetEffectiveScale()
-    if not (A.finite(x) and A.finite(y) and A.finite(w) and A.finite(h) and A.finite(ax) and A.finite(ay)
-        and A.finite(os) and A.finite(as) and as>0 and os>0 and w>=0 and h>=0) then return end
-    local k=os/as
-    pad=pad or 0
-    out=out or {}
-    out.left,out.bottom,out.right,out.top=x*k-ax-pad,y*k-ay-pad,(x+w)*k-ax+pad,(y+h)*k-ay+pad
-    return out
-end
-
+local readable, available = A.readableProfileValue, A.availableWeatherRegion
 -- Each caller keeps its own native snapshot while another slot can inspect a
 -- changed layout. Public queries without a slot still return independent data.
 -- Effect callbacks only see the geometry; neither side of this lookup owns a slot.
@@ -65,7 +25,7 @@ local nativeFields={"unsafe","rotating",
     "mapLips","obstacles","upperBlocks","lowerBlocks"}
 function A.nativeEdgeGeometry(host,anchor,scratch,ax,ay,scale,w,h)
     if not scratch then return {owner=host,anchor=anchor,segments={},blocks={}} end
-    if not frame(host) or blockedFrame(host) or not frame(anchor) or blockedFrame(anchor) then return end
+    if not available(host) or not available(anchor) then return end
     if not readable(scale) then return end
     if scale==nil then
         ax,ay=anchor:GetCenter()
@@ -111,7 +71,7 @@ end
 local function block(geom,obj,pad)
     if not readable(obj) then geom.unsafe=true; return end
     if not obj then return end
-    if not frame(obj) or blockedFrame(obj) then geom.unsafe=true; return end
+    if not available(obj) then geom.unsafe=true; return end
     local scratch=nativeScratch[geom]
     local shown=obj:IsVisible()
     if issecretvalue and issecretvalue(shown) then geom.unsafe=true; return end

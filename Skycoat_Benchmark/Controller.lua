@@ -1,6 +1,7 @@
 local _, B = ...
 local warmup=CreateFrame("Frame")
 local sceneName,restoreScene,seconds,detail
+local removeSnowProfile
 local warmupSeconds=10
 B.history={}
 B.status="Ready"
@@ -22,6 +23,7 @@ end
 
 local function cleanup()
     clearWarmup()
+    if removeSnowProfile then removeSnowProfile(); removeSnowProfile=nil end
     if restoreScene then restoreScene(); restoreScene=nil end
 end
 
@@ -40,17 +42,25 @@ end
 
 local function warmUpSnow()
     local finishWarmup
-    restoreScene,finishWarmup=B.beginPreview({
-        enabled=true,tracker=true,player=true,reduced=false,wischen=false,
-        seed=1729,seedRandom=false,
-    },{minute=1170,kind="snow",level=3,thermal="cold",simulationRate=1})
-    status(("Warming up visible snow · %d s"):format(warmupSeconds))
+    local overrides={enabled=true, reduced=false, effekt=3,
+        effectSpeed=100, simulationSpeed=100, seed=1729, seedRandom=false,
+        profileClasses={snow=true, snowfall=true}, profileRates={material=10, fast=15}}
+    for key in pairs(B.core.weatherTargets) do overrides[B.core.moduleSettingKey(key)]=false end
+    removeSnowProfile=B.mountSnowProfile()
+    restoreScene,finishWarmup=B.beginPreview(overrides,{minute=1170,kind="snow",level=3,thermal="cold",simulationRate=1})
+    status(("Warming up test snow · %d s"):format(warmupSeconds))
     local started=GetTime()
     warmup:RegisterEvent("PLAYER_LEAVING_WORLD")
     warmup:SetScript("OnUpdate",function()
         if GetTime()-started+.000001>=warmupSeconds then
             if finishWarmup then finishWarmup() end
-            measure()
+            if B.snowVisible() then measure()
+            else
+                cleanup()
+                sceneName=nil
+                B.running=false
+                status("Snow test strip is unavailable. Check the benchmark media and combat state.")
+            end
         end
     end)
 end
@@ -63,7 +73,7 @@ function B.start(scene,duration,detailed)
         return
     end
     if not B.clockAvailable() then status("Client profiling clock unavailable."); return end
-    sceneName,seconds,detail=scene=="snow" and "Visible snow" or "Current scene",duration,detailed
+    sceneName,seconds,detail=scene=="snow" and "Test snow strip" or "Current scene",duration,detailed
     B.running=true
     if scene=="snow" then warmUpSnow() else measure() end
 end

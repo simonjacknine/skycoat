@@ -1,15 +1,14 @@
 local _, B = ...
 local A,wrapDriver,context,say,beginPreview=Skycoat_RegisterBenchmark(B)
+B.core=A
 B.beginPreview=beginPreview
 B.say=say
-local R=A.runtime
 
 local frameBucketMs,frameBucketCount,longFrameMs=.25,1000,1000/30
 local nativeCounters={"CountTimeOver1Ms","CountTimeOver5Ms"}
 local nativeMetrics={"RecentAverageTime","SessionAverageTime","PeakTime",nativeCounters[1],nativeCounters[2]}
-local detailCounters={"New textures","SetPoint","SetSize","Edge vertex offsets","Effect texture assignments","Changed layouts","Tracker snowfall updates",
-    "Snowfall starts","Snowfall skipped starts","Profile resolutions","Profile model samples",
-    "Profile playback updates","Profile texture assignments"}
+local detailCounters={"Weather model steps", "Profile resolutions", "Profile model samples",
+    "Profile playback updates", "Profile texture assignments"}
 
 local function clock()
     if type(GetTimePreciseSec)=="function" then return function() return GetTimePreciseSec()*1000 end end
@@ -53,7 +52,8 @@ local function reportResources(result,say)
         local delta=finish.cpuMs-start.cpuMs
         local rate=result.renderedFrames>0 and ("%.3f ms/frame (%d observed frames)"):format(delta/result.renderedFrames,result.renderedFrames)
             or "ms/frame unavailable"
-        say(("WoW Skycoat CPU in window · %.3f ms · %s"):format(delta,rate))
+        local share=result.seconds>0 and (" · %.3f%% of elapsed wall time"):format(delta/(10*result.seconds)) or ""
+        say(("WoW Skycoat CPU in window · %.3f ms · %s%s"):format(delta,rate,share))
     else
         say("WoW Skycoat CPU in window · unavailable")
     end
@@ -106,20 +106,6 @@ local function frameP95(result)
     return (">%.2f ms"):format(frameBucketCount*frameBucketMs)
 end
 
-local function trackerAtStart()
-    local edge=R.edges.tracker
-    if not edge.active or not edge.frame:IsVisible() then return "not visible" end
-    local instance=edge.snowfallInstance
-    if not instance then return "no pilot instance (legacy path or no active snowfall)" end
-    if instance.mode=="native" then
-        for _,sprite in pairs(edge.pool.flakes or {}) do
-            if sprite.snowLease then return "native animation active" end
-        end
-        return "native selected, no active native flight at this sample"
-    end
-    return "Lua pilot active"
-end
-
 local function newBenchmark(addonName)
     local benchmark={}
     local frame=CreateFrame("Frame")
@@ -170,7 +156,7 @@ local function newBenchmark(addonName)
     local function report(result,say)
         local seconds=result.seconds
         say(("Benchmark %s · %.1f s · %s · %s"):format(result.reason,seconds,result.mode,result.context))
-        say("Quest tracker at start · "..result.tracker)
+        say("Visible effect regions at start · "..result.visibleAtStart)
         reportResources(result,say)
         if seconds<=0 then say("No elapsed measurement time."); return end
         local fps=result.sampledMs>0 and result.frames*1000/result.sampledMs or 0
@@ -265,12 +251,14 @@ local function newBenchmark(addonName)
         for i=1,frameBucketCount do histogram[i]=0 end
         run={clock=now,stats={},restore={},roots={},rootTotal={count=0,total=0,peak=0},counters={},peaks={},
             frames=0,renderedFrames=0,sampledMs=0,framePeak=0,longFrames=0,overflow=0,histogram=histogram,
-            context=context(),tracker=trackerAtStart(),fromMenu=fromMenu,mode=detail and "detail" or "lightweight"}
+            context=context(),visibleAtStart=A.profileRenderer:visibleRegionCount(),fromMenu=fromMenu,mode=detail and "detail" or "lightweight"}
+        local scale=UIParent:GetEffectiveScale()
+        if A.finite(scale) then run.context=run.context..(" · UI scale %.4f"):format(scale) end
         if build then run.context=run.context.." · build "..build end
         A.measureBenchmarkRoot=measureRoot
         if detail then
             for _,name in ipairs(detailCounters) do run.counters[name]=0 end
-            run.peaks["Visible tracker flakes"]=0
+            run.peaks["Visible effect regions"]=0
             A.countBenchmark=count
             A.sampleBenchmarkPeak=samplePeak
         end
@@ -304,45 +292,17 @@ local function newBenchmark(addonName)
 end
 
 local function sampleVisibleRegions()
-    local visible=A.profileRenderer:visibleRegionCount()
-    for _,surface in pairs(R.surfaces) do
-        if surface.active and surface.frame:IsVisible() then
-            for _,layer in pairs(surface.layers) do
-                for i=1,layer.allocated do
-                    if layer[i].alpha>0 then visible=visible+1 end
-                end
-            end
-        end
-    end
-    for _,edge in pairs(R.edges) do
-        if edge.active and edge.frame:IsVisible() then
-            local contactVisible=edge.contactFrame and edge.contactFrame:IsVisible()
-            for _,group in pairs(edge.pool) do
-                for _,sprite in pairs(group) do
-                    if sprite.shown and (sprite.owner~=edge.contactFrame or contactVisible) then visible=visible+1 end
-                end
-            end
-        end
-    end
-    A.sampleBenchmarkPeak("Visible effect regions",visible)
+    A.sampleBenchmarkPeak("Visible effect regions", A.profileRenderer:visibleRegionCount())
 end
-function B.install(profiler,detail)
+
+function B.install(profiler, detail)
     local restore=wrapDriver(profiler,detail)
     if detail then
-        A.seedAdapterBenchmarkCounters(A.countBenchmark)
-        profiler:watch("Brush input",A,"pollBrush")
-        profiler:watch("Profile playback",A.profileRenderer,"update")
-        profiler:watch("Profile bindings",A,"resolveWeatherProfile")
-        profiler:watch("Inspect UI",A,"inspectUI")
-        profiler:watch("Resolve edges",A,"resolveEdges")
-        profiler:watch("Material simulation",A,"advance")
-        profiler:watch("Runoff simulation",A,"advanceRunoff")
-        profiler:watch("Edge snowfall",A,"drawEdgeSnowfall")
-        for id,definition in pairs(A.effects or {}) do profiler:watch("Effect "..id,definition,"update") end
-        for key,surface in pairs(R.surfaces) do profiler:watch("Surface "..key,surface,"draw") end
-        for key,edge in pairs(R.edges) do profiler:watch("Edge "..key,edge,"draw") end
+        profiler:watch("Profile playback", A.profileRenderer, "update")
+        profiler:watch("Profile bindings", A, "resolveWeatherProfile")
+        profiler:watch("Weather simulation", A, "advanceWeather")
     end
-    return restore,detail and sampleVisibleRegions or nil
+    return restore, detail and sampleVisibleRegions or nil
 end
 
 B.profiler=newBenchmark("Skycoat")

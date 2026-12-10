@@ -56,7 +56,7 @@ assert(A.weatherTargets.player,"the packaged stock player must own the prepared 
 C.command("test night snow heavy")
 C.run(.25,60)
 local function inactive()
-    assert(not A.profileRenderer:isBound("player") and not A.runtime.edges.player.active,
+    assert(not A.profileRenderer:isBound("player") and A.runtime.edges==nil,
         "unmatched player art must release playback and the procedural edge")
 end
 inactive()

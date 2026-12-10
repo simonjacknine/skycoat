@@ -1,6 +1,6 @@
 local C = dofile("tests/client.lua")
 local A = {}
-for _, module in ipairs({"Live", "Model", "EdgeLayout", "UnitEdges", "ActionEdges", "ProfileBindings", "ProfileActionBars", "ProfilePlayback"}) do
+for _, module in ipairs({"Live", "Model", "ProfileGeometry", "ProfileBindings", "ProfileActionBars", "ProfilePlayback"}) do
     assert(loadfile("Skycoat/"..module..".lua"))("Skycoat", A)
 end
 local horizontal, vertical = "Blizzard-ActionBar-Horizontal", "Blizzard-ActionBar-Vertical"
@@ -236,6 +236,10 @@ local function reject(field, value)
 end
 local secret = {}
 issecretvalue = function(value) return rawequal(value, secret) end
+local previousAPI = C_ActionBar
+C_ActionBar = {HasOverrideActionBar=function() return secret end}
+assert(rawequal(A.specialActionMode(),true),"a restricted action mode must suspend ordinary bar art with a public result")
+C_ActionBar = previousAPI
 reject("isHorizontal", secret)
 reject("numRows", 2)
 reject("buttonTemplate", "OtherSkin")

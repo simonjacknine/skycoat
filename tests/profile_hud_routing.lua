@@ -5,7 +5,7 @@ local A=C.load()
 local P=A.profileRenderer
 assert(A.weatherTargets.chat and A.weatherTargets.chat10 and A.moduleSettingKey("chat10")=="chat",
     "all native chat windows must share the chat weather option")
-assert(not A.runtime.edges.chat, "a chat window never needs procedural edge or runoff state")
+assert(A.runtime.edges==nil, "a chat window never needs procedural edge or runoff state")
 local probes={}
 local function register(key)
     probes[key]=0

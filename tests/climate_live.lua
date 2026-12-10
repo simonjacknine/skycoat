@@ -17,6 +17,7 @@ function GetInstanceInfo() return "Östliche Königreiche","none",0,"",0,0,false
 function IsInInstance() return false,"none" end
 C.hour=12; C.day=true
 local A=C.load()
+dofile("tests/material_profile_fixture.lua")(A)
 local live,material=A.runtime.live,A.runtime.real
 assert(type(live.thermal)=="number" and live.thermal<0,
     "Login in Dun Morogh must supply sub-zero air in clear daylight")
@@ -26,10 +27,10 @@ C.hour=0; C.day=false; C.event("DIEL_CYCLE_CHANGED")
 assert(live.thermal<0,"Dun Morogh must stay frozen at night")
 C.weather={type=1,intensity=61}; C.event("WEATHER_CHANGED"); C.run(28)
 assert(live.kind=="rain" and live.level==1 and material.ice>.09,"confirmed cold rain must glaze the existing material")
-local ice,shape=material.ice,material.sites.wet[1].shape
+local ice=material.ice
 current=1455; C.weather={type=0}; C.event("ZONE_CHANGED_INDOORS")
 assert(live.thermal>=35 and live.kind=="clear" and live.level==nil,"hot Ironforge must win on entry")
-assert(A.runtime.real==material and material.ice==ice and material.sites.wet[1].shape==shape,
+assert(A.runtime.real==material and material.ice==ice,
     "crossing the threshold must preserve the deposit")
 C.run(24)
 assert(material.ice<ice*.3 and material.cold<.5,"forge heat must thaw the same glaze at midnight")
@@ -46,7 +47,7 @@ assert(said("Eisenschmiede",first) and said("°C",first),"status must identify t
 C.command("klima Dun Morogh")
 local manual=A.runtime.sim
 assert(A.runtime.mode=="test" and A.runtime.manual.thermal<0 and A.runtime.manual.kind=="clear")
-assert(manual~=material and manual.sites.wet[1].shape==material.sites.wet[1].shape and manual.wet==material.wet,
+assert(manual~=material and manual.seed==material.seed and manual.ice==material.ice,
     "testing a climate must begin with a copy of the shown deposits")
 C.command("wetter regen"); C.run(14)
 assert(manual.ice>0 and A.runtime.manual.thermal<0)

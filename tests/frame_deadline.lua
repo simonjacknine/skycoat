@@ -6,9 +6,11 @@ GetTimePreciseSec=function() return 1000 end
 C.weather={type=2}
 SkycoatDB={effectSetupComplete=true}
 local A=C.load()
-local advance=A.advance
+dofile("tests/material_profile_fixture.lua")(A)
+C.advance(0)
+local advance=A.advanceWeather
 local count=0
-A.advance=function(s,m,k,n,g,dt,...)
+A.advanceWeather=function(s,m,k,n,g,dt,...)
     if s==A.runtime.real and dt>0 then cpu=cpu+price; count=count+1 end
     return advance(s,m,k,n,g,dt,...)
 end
@@ -37,19 +39,4 @@ drain()
 C.combat=false
 C.event("PLAYER_REGEN_ENABLED")
 drain()
-local inspect=A.inspectUI
-local scans=0
-A.inspectUI=function(keys,...)
-    assert(keys,"global scans must be interruptible between providers' keys")
-    scans=scans+1; cpu=cpu+.85
-    return inspect(keys,...)
-end
-C.event("UI_SCALE_CHANGED")
-for i=1,35 do
-    local before=scans
-    C.advance(1/60)
-    assert(scans-before<=2,"a background snapshot overran the deadline")
-    if not A.runtime.layoutBatch then break end
-end
-assert(scans==#A.edgeKeys and not A.runtime.layoutBatch,"partial or duplicated snapshot")
-print("Live catch-up shares one measured deadline across callbacks and eventually drains its backlog.")
+print("Live material work respects the normal and combat frame budgets.")

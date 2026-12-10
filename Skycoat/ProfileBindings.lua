@@ -2,12 +2,7 @@ local _, A = ...
 local profiles, targets, builtins = {}, {}, {}
 A.weatherTargets = targets
 
-local function readable(value)
-    if issecretvalue and issecretvalue(value) then return false end
-    return type(value) ~= "table" or ((not issecrettable or not issecrettable(value))
-        and (not canaccesstable or canaccesstable(value)))
-end
-A.readableProfileValue = readable
+local readable, available = A.readableProfileValue, A.availableWeatherRegion
 local function name(value)
     return readable(value) and type(value) == "string" and value ~= ""
 end
@@ -24,7 +19,7 @@ function A.hasWeatherProfile(key, layout)
 end
 
 function A.builtinWeatherTargetActive(key, layout)
-    local db = SkycoatDB
+    local db = A.profileSettings or SkycoatDB
     if type(db) == "table" and (db.enabled == false or db[A.moduleSettingKey and A.moduleSettingKey(key) or key] == false) then
         return false
     end
@@ -64,14 +59,6 @@ local xpSuffix = {FULL="", LEFT="-Left", RIGHT="-Right"}
 local bar3Setting, bar4Setting = "PROXY_SHOW_ACTIONBAR_3", "PROXY_SHOW_ACTIONBAR_4"
 local nativeXP
 local watched = setmetatable({}, {__mode="kv"})
-
-local function available(region)
-    if not readable(region) or (type(region) ~= "table" and type(region) ~= "userdata") then return false end
-    local forbidden = region.IsForbidden and region:IsForbidden()
-    return readable(forbidden) and not forbidden
-end
-
-A.availableWeatherRegion = available
 
 -- Register observers once. A replaced layout can update its callback, since
 -- native script and secure method hooks last until the next UI reload.
@@ -114,13 +101,8 @@ function A.watchWeatherRegion(key, region, callback)
     end
 end
 
-local function xpHasArt()
-    if targets.xp ~= nativeXP then return profiles.xp ~= nil end
-    return A.hasWeatherProfile("xp", xpLayout) or A.hasWeatherProfile("xp", xpLayout .. "-Left")
-        or A.hasWeatherProfile("xp", xpLayout .. "-Right")
-end
 local function xpBarsChanged()
-    if xpHasArt() and (not SkycoatDB or (SkycoatDB.enabled ~= false and SkycoatDB.xp ~= false)) then
+    if profiles.xp and (not SkycoatDB or (SkycoatDB.enabled ~= false and SkycoatDB.xp ~= false)) then
         changed("xp")
     end
 end
@@ -171,7 +153,8 @@ end
 
 local function xpChanged(region)
     local container = watched[region]
-    if targets.xp == nativeXP and container
+    if A.builtinWeatherTargetActive("xp") and (A.hasWeatherProfile("xp", xpLayout) or A.hasWeatherProfile("xp", xpLayout.."-Left")
+        or A.hasWeatherProfile("xp", xpLayout.."-Right")) and container
         and (rawequal(container, MainStatusTrackingBarContainer) or rawequal(container, SecondaryStatusTrackingBarContainer)) then
         xpBarsChanged()
     end
@@ -249,24 +232,8 @@ local function xpIn(container)
     return xpLayout, track, art, aw, ah
 end
 
-local xpKey, activeAdapters = {xp=true}, {}
-local inspectingXP = false
-local function xpClaimed()
-    if A.uiAdapterKeys and A.inspectUI then
-        if inspectingXP then return true end
-        if not A.uiAdapterKeys(activeAdapters).xp then return false end
-        -- In XP-only mode the old layout poller sleeps. Ask only active XP
-        -- providers and only when a native profile is about to be bound.
-        inspectingXP = true
-        local ok, snapshot = pcall(A.inspectUI, xpKey)
-        inspectingXP = false
-        return not ok or not readable(snapshot) or not snapshot or snapshot.xp
-    end
-    local ui = A.runtime and A.runtime.uiSnapshot
-    return ui and ui.xp
-end
 nativeXP = function()
-    if not readable(FlareUI_XPBar) or FlareUI_XPBar or xpClaimed() then return end
+    if not readable(FlareUI_XPBar) or FlareUI_XPBar then return end
     local main, secondary = MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer
     local ok, layout, parent, anchor, w, h = pcall(xpIn, main)
     if ok and layout then
@@ -293,19 +260,20 @@ end
 local function resolve(key, resolver, layouts)
     local layout, parent, anchor, w, h, span
     if key == "xp" then
-        if not xpHasArt() then return end
         observeXPBars()
         span = xpSpan()
         if not span or span == "COVERED" then return end
-        if resolver == nativeXP and not A.hasWeatherProfile(key, xpLayout .. xpSuffix[span]) then return end
     end
     local claimed = false
-    if resolver == builtins[key] and resolver ~= nativeXP and A.resolveSkinWeatherTarget then
-        if A.hasUnmappedWeatherAdapter(key, A.profileSkinAdapters) then return end
-        claimed, layout, parent, anchor, w, h = A.resolveSkinWeatherTarget(key)
-        if not readable(claimed) then return end
+    if resolver == builtins[key] then
+        if A.hasUnmappedWeatherAdapter and A.hasUnmappedWeatherAdapter(key, A.profileSkinAdapters) then return end
+        if A.resolveSkinWeatherTarget then
+            claimed, layout, parent, anchor, w, h = A.resolveSkinWeatherTarget(key, span)
+            if not readable(claimed) then return end
+        end
     end
     if not claimed then
+        if resolver == nativeXP and not A.hasWeatherProfile(key, xpLayout .. xpSuffix[span]) then return end
         if resolver == builtins[key] then layout, parent, anchor, w, h = resolver(key, layouts)
         else layout, parent, anchor, w, h = resolver(key) end
     end

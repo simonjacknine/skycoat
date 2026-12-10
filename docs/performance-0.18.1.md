@@ -23,7 +23,7 @@ Mittel, P95 und Spitze beziehen sich auf die Lua-Laufzeit pro simuliertem Bild e
 | Schnee mit Wischen | 0.18.0 | 0,3183 | 1,6616 | 2,4900 | 11,38 | 130,04 | 1.800 |
 | Schnee mit Wischen | **0.18.1** | **0,3314** | **1,7506** | **2,4154** | **11,38** | **130,04** | **1.800** |
 
-Beim Wischen liegt 0.18.1 im Mittel 19 % unter dem letzten Cloud-Build `affd39c` und 22 % über `9702068`. Das klare Abendwetter enthält in 0.18.1 sichtbar animierte Sterne. Bei stabiler, trockener Oberfläche aktualisiert der Treiber dafür die Opazität der Reflexionen. Der Regressionstest zählt dabei null Aufrufe des Abflussrenderers und prüft, dass einsetzender Schnee ihn wieder weckt. [Test für klare Nächte](../tests/clear_night_cadence.lua)
+Beim Wischen liegt 0.18.1 im Mittel 19 % unter dem letzten Cloud-Build `affd39c` und 22 % über `9702068`. Das klare Abendwetter enthält in 0.18.1 sichtbar animierte Sterne. Bei stabiler, trockener Oberfläche aktualisiert der Treiber dafür die Opazität der Reflexionen. Der Regressionstest zählt dabei null Aufrufe des Abflussrenderers und prüft, dass einsetzender Schnee ihn wieder weckt. [Test für klare Nächte](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/clear_night_cadence.lua)
 
 Im Lua-Profil des Schneetests entfielen wiederholt Instruktionsstichproben auf die Platzierung der Flocken, die Prüfung der sichtbaren Kontur und das Setzen der Texturgeometrie. Die mockbasierte Messung umfasst die Arbeit des Lua-Add-ons und der nachgebildeten UI. GPU-Zeichnung, tatsächliche WoW-Framezeiten und die CPU-Anzeige im Spiel benötigen einen Lauf im Spielclient.
 
