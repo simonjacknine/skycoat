@@ -8,6 +8,7 @@ local points = {TOPLEFT=0, TOP=.5, TOPRIGHT=1, LEFT=0, CENTER=.5, RIGHT=1,
 
 local function insideFreeHalf(layer, width, side, fall)
     if not side then return true end
+    if fall and fall.flipbook then return false end
     local left = points[layer.relativePoint] * width + layer.x - points[layer.point] * layer.width
     local dx = fall and fall.x or 0
     if side == "LEFT" then return left + layer.width + math.max(0,dx) <= width end
@@ -66,10 +67,24 @@ function A.profileVariant(profile, key, seed)
     return 1+math.floor(A.unit(seed,salt)*#profile.variants)
 end
 
+local function integer(value)
+    return positive(value) and math.floor(value) == value
+end
+
+local function validFlipBook(book)
+    return readable(book) and type(book) == "table"
+        and integer(book.rows) and integer(book.columns) and integer(book.frames)
+        and book.frames <= book.rows * book.columns
+        and positive(book.width) and positive(book.height)
+        and A.finite(book.offsetX) and A.finite(book.offsetY)
+end
+
 local function validFall(fall)
     return readable(fall) and type(fall)=="table" and A.finite(fall.x) and A.finite(fall.y)
         and positive(fall.seconds) and positive(fall.fadeSeconds) and fall.fadeSeconds<=fall.seconds
         and readable(fall.texture) and (fall.texture==nil or type(fall.texture)=="string" and fall.texture~="")
+        and readable(fall.flipbook)
+        and (fall.flipbook == nil or validFlipBook(fall.flipbook) and type(fall.texture) == "string")
 end
 
 -- A complete authored split shares the base layer's canvas. Ignore an
@@ -81,7 +96,7 @@ end
 function A.profileFracture(layer)
     local split=layer.fracture
     if not readable(split) or type(split)~="table" or layer.frameSeconds or layer.fall
-        or not validFall(split) or split.x==0 and split.y==0
+        or not validFall(split) or not split.flipbook and split.x==0 and split.y==0
         or not path(split.intact) or not path(split.texture) or not path(split.rest)
         or not validSequence(split.after) or not validSequence(layer.phases) then return end
     local last=#layer.phases
@@ -175,25 +190,39 @@ function A.setProfileFlightRate(rate)
 end
 
 local function prepareFlight(frame, row, layer, sx, sy, fall)
-    local flight = row.flight
+    local book = fall.flipbook
+    local slot = book and "flipbookFlight" or "translationFlight"
+    local flight = row[slot]
     if not flight then
         local texture = frame:CreateTexture(nil, "ARTWORK")
         texture:Hide()
         local group = texture:CreateAnimationGroup()
-        local move, fade = group:CreateAnimation("Translation"), group:CreateAnimation("Alpha")
+        local move = group:CreateAnimation(book and "FlipBook" or "Translation")
+        local fade = group:CreateAnimation("Alpha")
         move:SetOrder(1)
-        move:SetSmoothing("IN")
+        if not book then move:SetSmoothing("IN") end
         fade:SetOrder(1)
         fade:SetFromAlpha(1)
         fade:SetToAlpha(0)
         flight = {row=row, texture=texture, group=group, move=move, fade=fade}
         group:SetScript("OnFinished", function() releaseFlight(flight) end)
-        row.flight = flight
+        row[slot] = flight
     end
+    row.flight = flight
     flight.texture:ClearAllPoints()
-    flight.texture:SetPoint(layer.point, frame, layer.relativePoint, layer.x*sx, layer.y*sy)
-    flight.texture:SetSize(layer.width*sx, layer.height*sy)
-    flight.move:SetOffset(fall.x*sx, fall.y*sy)
+    if book then
+        -- Each cell already contains the translated and rotated fragment.
+        flight.texture:SetPoint(layer.point, frame, layer.relativePoint,
+            (layer.x + book.offsetX) * sx, (layer.y + book.offsetY) * sy)
+        flight.texture:SetSize(book.width * sx, book.height * sy)
+        flight.move:SetFlipBookRows(book.rows)
+        flight.move:SetFlipBookColumns(book.columns)
+        flight.move:SetFlipBookFrames(book.frames)
+    else
+        flight.texture:SetPoint(layer.point, frame, layer.relativePoint, layer.x*sx, layer.y*sy)
+        flight.texture:SetSize(layer.width*sx, layer.height*sy)
+        flight.move:SetOffset(fall.x*sx, fall.y*sy)
+    end
     flight.move:SetDuration(fall.seconds)
     flight.fade:SetStartDelay(fall.seconds-fall.fadeSeconds)
     flight.fade:SetDuration(fall.fadeSeconds)
