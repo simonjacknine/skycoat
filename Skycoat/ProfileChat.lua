@@ -115,7 +115,7 @@ local function fits(key,profile,w,h,guards)
         local dx,dy=fall.x*sx,fall.y*sy
         left,right=left+math.min(0,dx),right+math.max(0,dx)
         bottom,top=bottom+math.min(0,dy),top+math.max(0,dy)
-        if free(left,right,bottom,top) then return true end
+        if readable(fall.flipbook) and fall.flipbook == nil and free(left,right,bottom,top) then return true end
         if layer.fall then return false end
         blocked=blocked or {}
         blocked[layer]=true

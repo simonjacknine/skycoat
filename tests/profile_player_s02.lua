@@ -49,9 +49,32 @@ local world=A.runtime.sim
 assert(world.snowlipStage=="armed")
 local group=assert(groups[1],"the native snow lip must have a bound animation")
 local plays=group.plays
+local left=profile.layers[3]
+assert(left and left.class=="snowlip", "left portrait snow must have its own breakable overlay")
+assert(A.profileFracture(left)==left.fracture)
+local leftGroup=assert(groups[2],"left snow must have a bound animation")
+assert(leftGroup.FlipBook and leftGroup.Alpha and not leftGroup.Translation)
+assert(leftGroup.FlipBook.rows==4 and leftGroup.FlipBook.columns==8 and leftGroup.FlipBook.frames==32)
+assert(leftGroup.texture.x==-30.9375 and leftGroup.texture.y==12)
+assert(leftGroup.texture.w==99 and leftGroup.texture.h==99)
+local leftPlays=leftGroup.plays
+assert(leftGroup.FlipBook.duration==left.fracture.seconds)
+for _,method in ipairs({"SetPoint","SetSize","ClearAllPoints"}) do
+    leftGroup.texture[method]=function() error("geometry during left playback: "..method) end
+end
 C.command("weather wind")
 C.run(4,30)
 assert(world.snowlipStage=="broken" and group.plays==plays+1,"the snow lip must slide once")
 assert(group.texture.shown and group.Translation.x>0 and group.Translation.y<0)
 C.run(4,30)
 assert(group.plays==plays+1,"wind must not replay the same break")
+assert(leftGroup.plays==leftPlays+1 and leftGroup.texture.shown,
+    "one wind event must slide the left snow exactly once")
+assert(leftGroup.texture.path=="PlayerFrame/PlayerFrameS04V01LeftFlight")
+local holding
+for _,texture in ipairs(leftGroup.texture.owner.textures) do
+    if texture.path=="PlayerFrame/PlayerFrameS04V01LeftRest" then holding=texture end
+end
+assert(holding and holding.shown,"the left remnant stays on the portrait")
+leftGroup.scripts.OnFinished()
+assert(not leftGroup.texture.shown,"the moving left fragment is released when the flight ends")
