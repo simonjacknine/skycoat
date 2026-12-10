@@ -19,7 +19,7 @@ assert(A.restoreState(saved,23).snowPack==0,"pre-existing saves begin with fresh
 saved.snowPack=0/0
 assert(A.restoreState(saved,23).snowPack==0)
 
-local edge=A.runtime.edges.actionbar
+local edge=bar.contour(A)
 local light,opts={}, {effekt=3,reduced=false,blitz=false}
 A.mixLight(light,720,true)
 local function draw() edge:draw(s,light,opts,0,false) end

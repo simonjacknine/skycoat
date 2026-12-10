@@ -8,7 +8,7 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 
 **Balanced** is the default and uses the size and density of the Immersive profile from 0.18.2. **Subtle** uses slightly smaller effects and fewer particles. **Immersive** adds larger, denser effects and lets deposits extend farther across exposed frame edges. All three profiles use the same material opacity and lighting strength. The **Frames** page controls individual surfaces, and **Demos** selects live weather, a demo, or a manual test.
 
-**Weather effects** controls individual prepared-palette effects and their update rates. The player frame, minimap and experience bar display weather when their active layouts have matching artwork. The production textures are tracked in issue #5. [Supported layout IDs](../docs/effect-architecture.md)
+**Weather effects** controls individual prepared-palette effects and their update rates. The player frame, minimap, experience bar, action bars, end caps and chat windows display weather when their active layouts have matching artwork. The production textures are tracked in issue #5. [Supported layout IDs](../docs/effect-architecture.md)
 
 Each snowflake gets a seeded flight and landing point. Snowbanks, puddles, and dunes form at seeded sites and stay anchored while they grow. Effect intensity allows up to one, two, or four additional deposits of each kind per exposed ledge. Icicles form at surveyed points on the underside of a frame, and mature frost crystals can break away and grow back elsewhere. Live weather and previews share these renderers. Use `/skycoat seed 1729` followed by `/skycoat demo` to replay the same weather journey.
 
@@ -20,7 +20,7 @@ Each snowflake gets a seeded flight and landing point. Snowbanks, puddles, and d
 | `/skycoat options` | Open settings. |
 | `/skycoat effect <subtle\|balanced\|immersive>` | Set the effect profile. |
 | `/skycoat on` or `/skycoat off` | Toggle all Skycoat effects. |
-| `/skycoat module <frame> <on\|off>` | Toggle `minimap`, `tracker`, `player`, `target`, `actionbar`, `xp`, `next`, or `nextbar`. The action bar switch covers visible numbered bars 1–8. The experience bar has its own switch. |
+| `/skycoat module <frame> <on\|off>` | Toggle `minimap`, `tracker`, `player`, `target`, `actionbar`, `xp`, `chat`, `next`, or `nextbar`. The action bar switch covers bars 1–8 and their end caps. Chat covers the selected tab and visible undocked windows. |
 | `/skycoat icon <on\|off>` | Toggle the minimap button. |
 | `/skycoat motion <reduced\|normal>` | Set the animation level. Reduced motion also suppresses lightning reflections. |
 | `/skycoat speed <0-300>` | Set **Effect speed (%)** for live weather and previews. 0 holds particle positions, falling ice, slides and ripples. 100 is normal and 300 runs motion at triple speed. Deposits keep evolving at the selected simulation rate. |
@@ -147,7 +147,9 @@ Jede Fassung besitzt getrennte Abläufe an beiden Seiten. Die Windrichtung besti
 | **Questtracker** | Der Belag bleibt an der Hauptüberschrift „All Objectives“, auch beim Aus- und Einklappen der Quests. Text, Schalter und benachbarte Questzeilen bleiben frei. |
 | **Spieler** | Vorgefertigte Auflagen folgen der originalen Rahmentextur für das Spielerporträt. Bei einem unbekannten Layout oder fehlender Grafik bleibt der Rahmen frei. |
 | **Ziel** | Das Kantenwetter folgt der Fassung und hält Platz für die geschützte Aurazeile frei. |
-| **Aktionsleisten** | Schnee sammelt sich an den freien Kanten jeder sichtbaren Leiste. Bei direkt gestapelten Reihen können schmale Ablagerungen an den äußeren Enden entstehen. Eingeblendete Greifen und Wyvern tragen eigenen Schnee auf Kopf und Flügeln. |
+| **Aktionsleisten** | Waagerechte Leisten tragen eine durchgehende Wetterkante. Senkrechte Leisten tragen einen Kopf und zwei Außenstreifen. Die sichtbaren Greifen oder Wyvern verwenden pro Seite eine eigene Palette. |
+| **XP-Leiste** | Leiste 3 belegt rechts, Leiste 4 links. Bei beiden aktiven Leisten pausiert das XP-Wetter. Skycoat merkt sich den XP-Schalter. |
+| **Chatfenster** | Wetter sitzt an der freien rechten Außenkante des ausgewählten Chatfensters und sichtbarer abgedockter Fenster. Eingabe und Mausrad bleiben bedienbar. |
 
 Die Effektebenen lassen Maus und Mausrad durch. Im Kampf zeichnet Skycoat auf bereits erkannten Rahmen weiter. Geschützte Layouts werden nach Kampfende neu eingelesen. Änderungen aus dem HUD-Editor übernimmt Skycoat nach dem Schließen. Unbekannte Vorlagen und unlesbare Schutzbereiche werden übersprungen. Blendet man alle sichtbaren Module aus, pausiert die Demo und setzt anschließend am selben Zustand fort.
 
@@ -159,8 +161,8 @@ Skycoat wählt für Minimap, Questtracker, Spielerrahmen, Zielrahmen und Hauptak
 
 | Adapter | Unterstützte Flächen |
 |---|---|
-| **FlareUI 7.2.7** | Vorbereitete Profile für den linken Spielerporträtring und die quadratische 244er-Minimap mit Bronzefassung. Der Konturpfad unterstützt weiterhin Questtracker, Zielrahmen und Hauptaktionsleiste. [FlareUI-Quellstand](https://github.com/malkkav/FlareUI/tree/0dad274a941449801c8bebf98e97ddc9b0886724) |
-| **DaylightUI 2.6.3** | Vorbereitete Profile für das linke Spielerporträtband und den freistehenden runden Kartenring. Questtracker, Zielrahmen und Hauptleiste verwenden weiterhin den Konturpfad. [DaylightUI-Quellstand](https://github.com/dayightt/DaylightUI/tree/fb12c7f2307644f7e246e84dcc68e7119cfe3fee) |
+| **FlareUI 7.2.7** | Vorbereitete Profile für den linken Spielerporträtring und die quadratische 244er-Minimap mit Bronzefassung. Questtracker und Zielrahmen verwenden weiterhin den Konturpfad. Eigene Aktionsleisten-Skins benötigen passende Palettenprofile. [FlareUI-Quellstand](https://github.com/malkkav/FlareUI/tree/0dad274a941449801c8bebf98e97ddc9b0886724) |
+| **DaylightUI 2.6.3** | Vorbereitete Profile für das linke Spielerporträtband und den freistehenden runden Kartenring. Questtracker und Zielrahmen verwenden weiterhin den Konturpfad. Eigene Aktionsleisten-Skins benötigen passende Palettenprofile. [DaylightUI-Quellstand](https://github.com/dayightt/DaylightUI/tree/fb12c7f2307644f7e246e84dcc68e7119cfe3fee) |
 
 Bei schrägen DaylightUI-Rahmen werden die messbaren geraden Abschnitte verwendet. Auf einzelnen Kanten sammeln sich Tropfen und Schnee. Umlaufende Schmelzwasserspuren benötigen eine zusammenhängende Fassung. Bei ausgeblendeter Zierkante und bei freistehenden polygonalen DaylightUI-Tasten ruht der betreffende Effekt.
 

@@ -14,6 +14,7 @@ local function drawn(e,name)
     end
     return rows
 end
+local edges=bar.contours(A)
 local function pose(key,id,reference)
     local s=A.newState(1701)
     A.advance(s,720,"clear",nil,1,0,true)
@@ -21,7 +22,7 @@ local function pose(key,id,reference)
     local c=s.runoff[key][id]
     c.drift,s.drift=.86,.86
     s.runoff[key][3-id].drift=.08
-    local e=reference or A.runtime.edges[key]
+    local e=reference or edges[key]
     e:draw(s,light,settings,0,false)
     local base=e.pool.sandDrift[id]
     assert(base and base.shown,"missing real dune on "..key)
@@ -164,7 +165,7 @@ for id=1,2 do
     end end
 end
 bar.layout{count=1,horizontal=false,endcaps=false,paging=false}
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+bar.contour(A,edges.actionbar)
 for id=1,2 do
     local world,corner,e,q=pose("actionbar",id)
     assert(stroke(world,e,q,.5,id==1 and .96 or .04,.32))

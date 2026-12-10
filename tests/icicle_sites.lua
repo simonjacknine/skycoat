@@ -1,9 +1,6 @@
 local C=dofile("tests/client.lua")
-dofile("tests/unit_fixture.lua")(C)
-local bar=dofile("tests/action_fixture.lua")(C)
-bar.layout{x=540,y=90,rows=2,endcaps=false,paging=false}
 local A=C.load()
-local edge=A.runtime.edges.actionbar
+local edge=A.runtime.edges.tracker
 local light,opts={}, {effekt=3,reduced=false,blitz=false}
 A.mixLight(light,720,true)
 local function shown(family,slot)
@@ -31,7 +28,7 @@ for level=1,3 do
             end
             maximum=math.max(maximum,count)
             if count==6 and not comparedProfiles then
-                local c=s.runoff.actionbar[1]
+                local c=s.runoff.tracker[1]
                 local ice,cycle=c.iceBranches[2].icicle,c.iceBranches[2].iceCycle
                 for tier=1,3 do
                     opts.effekt=tier
@@ -51,7 +48,7 @@ end
 assert(comparedProfiles)
 
 local function observe(s)
-    local corner=s.runoff.actionbar[1]
+    local corner=s.runoff.tracker[1]
     local last,poses={},{}
     local detached,changes=0,0
     local reloadedBranch=false
@@ -87,7 +84,7 @@ local function observe(s)
                         draw(s)
                         if lane>1 and not reloadedBranch then
                             local copy=A.restoreState(A.saveState(s),23)
-                            local restored=copy.runoff.actionbar[1].iceBranches[lane-1]
+                            local restored=copy.runoff.tracker[1].iceBranches[lane-1]
                             assert(restored.iceDrop and restored.dropCycle==b.dropCycle and restored.drop==b.drop)
                             local x,y,w,h,variant=shard.x,shard.y,shard.w,shard.h,shard.paletteIndex
                             draw(copy)
@@ -120,17 +117,17 @@ assert(observe(winter(1737))~=places,"different seeds produced the same sequence
 
 -- A brush on a tributary bead reaches only that catchment. Its generation
 -- and the other hanging drops survive the save even between model steps.
-local corner=snow.runoff.actionbar[1]
+local corner=snow.runoff.tracker[1]
 local branch=corner.iceBranches[1]
 branch.icicle,branch.tipWater,branch.iceDrop,branch.drop=.07,.002,nil,0
 local primary=corner.tipWater
 draw(snow)
 local bead=assert(shown("icicleTip",3))
-assert(A.displace(snow,"actionbar","outer","tipWater",bead.routeID,1,bead.parcelSerial)=="water")
+assert(A.displace(snow,"tracker","outer","tipWater",bead.routeID,1,bead.parcelSerial)=="water")
 assert(branch.tipWater==0 and corner.tipWater==primary)
 local copy=A.restoreState(A.saveState(snow),91)
-assert(copy.runoff.actionbar[1].iceBranches[1].iceCycle==branch.iceCycle)
-local left,right=unpack(copy.runoff.actionbar)
+assert(copy.runoff.tracker[1].iceBranches[1].iceCycle==branch.iceCycle)
+local left,right=unpack(copy.runoff.tracker)
 left.movingIcicles,right.movingIcicles=true,true
 local melting,wet=left.iceBranches[1],right.iceBranches[1]
 melting.icicle,melting.tipWater,melting.tipSteam=.06,.002,.9
@@ -153,7 +150,7 @@ assert(solid.dropP==.2 and drip.dropP==.2 and melting.tipWater==.002 and wet.out
 opts.effekt=3
 
 local legacy=A.saveState(snow)
-local old=legacy.runoff.actionbar[1]
+local old=legacy.runoff.tracker[1]
 old.iceCycle,old.iceBranches,old.iceDrop,old.drop,old.icicle=nil,nil,nil,0,.08
 draw(A.restoreState(legacy,23))
 assert(shown("icicle",1).x==edge.routes[1].pendantX,"an older save moved its existing ice")

@@ -187,10 +187,10 @@ xp.visible=false
 
 C.command("test nacht schnee stark")
 C.run(3)
-for _, key in ipairs({"minimap","player"}) do
+for _, key in ipairs({"minimap","player","actionbar"}) do
     assert(A.weatherTargets[key] and not A.runtime.edges[key].active and not A.profileRenderer:isBound(key),key)
 end
-for _, key in ipairs({"tracker","target","actionbar"}) do
+for _, key in ipairs(C.nativeContourKeys) do
     local edge = A.runtime.edges[key]
     local drawn = 0
     for _, family in pairs(edge.pool) do

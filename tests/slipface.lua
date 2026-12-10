@@ -95,7 +95,7 @@ local function checkBand(e,r,q)
         end
     end
 end
-local edges=A.runtime.edges
+local edges=bar.contours(A)
 local circle=dofile("tests/contour_reference_fixture.lua")(A)
 for _,key in ipairs({"minimap","tracker","target","actionbar"}) do
     local e=key=="minimap" and circle or edges[key]

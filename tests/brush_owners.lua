@@ -1,7 +1,5 @@
 local C=dofile("tests/client.lua")
 dofile("tests/unit_fixture.lua")(C)
-local bar=dofile("tests/action_fixture.lua")(C)
-bar.layout{x=540,y=90,rows=2,endcaps=false,paging=false}
 local A=C.load()
 local edges=A.runtime.edges
 local map=A.newSurface("minimap")
@@ -16,7 +14,7 @@ for _,site in ipairs(state.sites.snow) do site.mass,site.shape=.86,793 end
 state.sites.dust[1].mass=.8
 local function draw(s)
     for _,surface in pairs(surfaces) do surface:draw(s,light,options,1,false,true) end
-    for _,key in ipairs({"tracker","target","actionbar"}) do edges[key]:draw(s,light,options,1,false,true) end
+    for _,key in ipairs(C.nativeContourKeys) do edges[key]:draw(s,light,options,1,false,true) end
 end
 draw(state)
 local inner,other=surfaces.tracker.snow[1],surfaces.minimap.snow[1]
@@ -40,7 +38,7 @@ end
 draw(state)
 assert(inner.alpha==0 and other.alpha==otherAlpha and other.x==otherX and other.size==otherSize)
 local offOwner,localReads,metal=untouched,touched,retained
-print(("one inner wipe, 2 surfaces and 3 native edges: %d unrelated local reads, %d affected reads, %d retained target metal passes"):format(untouched,touched,retained))
+print(("one inner wipe, 2 surfaces and 2 native edges: %d unrelated local reads, %d affected reads, %d retained target metal passes"):format(untouched,touched,retained))
 
 -- Persistence includes only the original sparse phase/owner records.
 local saved=A.saveState(state)

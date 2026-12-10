@@ -38,6 +38,9 @@ BrushInput.lua
 ProfileBindings.lua
 ProfilePlayer.lua
 ProfileMinimap.lua
+ProfileActionBars.lua
+ProfileEndCaps.lua
+ProfileChat.lua
 ProfileSkins.lua
 ProfileClasses.lua
 ProfilePlayback.lua

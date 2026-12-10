@@ -1,14 +1,11 @@
 local C=dofile("tests/client.lua")
-dofile("tests/unit_fixture.lua")(C)
-local bar=dofile("tests/action_fixture.lua")(C)
-bar.layout{x=540,y=90,rows=2,endcaps=false,paging=false}
 local A=C.load()
 local state=A.newState(1701)
 local light,settings={},{effekt=3,reduced=false,blitz=false}
 A.mixLight(light,720,true)
 A.restoreRunoff(state,nil)
-local edge=A.runtime.edges.actionbar
-local pair=state.runoff.actionbar
+local edge=A.runtime.edges.tracker
+local pair=state.runoff.tracker
 pair[2].drift=.94
 edge:draw(state,light,settings,0,false)
 local crest=edge.pool.sandCrest and edge.pool.sandCrest[2]

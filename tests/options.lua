@@ -62,7 +62,7 @@ ui.select("minimapIcon",false); assert(not C.minimapButton:IsVisible() and db.mi
 ui.select("minimapIcon",true); assert(C.minimapButton:IsVisible())
 go(modules)
 for _,key in ipairs(A.moduleKeys) do
-    ui.select(key,false); assert(not db[key] and not R.edges[key].active)
+    ui.select(key,false); assert(not db[key] and not (R.edges[key] and R.edges[key].active) and not A.profileRenderer:isBound(key))
     if key=="minimap" then assert(C.minimapButton:IsVisible()) end
     if key=="next" then displayed("nextbar",false) end
     C.command("modul "..key.." an"); displayed(key,true)

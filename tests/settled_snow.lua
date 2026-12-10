@@ -1,8 +1,6 @@
 local C=dofile("tests/client.lua")
-local bar=dofile("tests/action_fixture.lua")(C)
-bar.layout{x=540,y=90,rows=2,endcaps=false,paging=false}
 local A=C.load()
-local edge=A.runtime.edges.actionbar
+local edge=A.runtime.edges.tracker
 local state=A.newState(1701)
 for i=1,100 do A.advance(state,720,"snow",3,1,.1,true,-8) end
 local site=state.sites.snow[1]
@@ -41,7 +39,7 @@ assert(bank.h>height,"fast growth was delayed")
 site.steam,site.steamShape=.8,site.shape
 draw(10.220015)
 local plume=edge.pool.snowSteam and edge.pool.snowSteam[1]
-assert(plume and plume.shown,"vapor from a settled action-bar ledge must appear on the first melting tick")
+assert(plume and plume.shown,"vapor from a settled tracker ledge must appear on the first melting tick")
 site.steam=nil
 draw(10.220016)
 assert(not plume.shown,"vapor must clear when the source stops")
@@ -60,10 +58,10 @@ assert(bank.x~=x,"shedding snow must follow its slide immediately")
 site.shedRemaining=nil
 draw(10.22005)
 local oldHeight=bank.h
-assert(A.displace(state,"actionbar","outer","snow",1,.0002))
+assert(A.displace(state,"tracker","outer","snow",1,.0002))
 draw(10.22006)
 assert(bank.h<oldHeight,"even a light brush stroke must take effect immediately")
-assert(A.displace(state,"actionbar","outer","snow",1,1))
+assert(A.displace(state,"tracker","outer","snow",1,1))
 draw(10.22007)
 assert(not bank.shown,"fully brushed snow was kept for an extra tick")
 state.brush=nil

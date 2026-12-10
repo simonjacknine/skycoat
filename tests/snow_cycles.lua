@@ -1,9 +1,6 @@
 local C=dofile("tests/client.lua")
-dofile("tests/unit_fixture.lua")(C)
-local bar=dofile("tests/action_fixture.lua")(C)
-bar.layout{x=540,y=90,rows=2,endcaps=false,paging=false}
 local A=C.load()
-local edge=A.runtime.edges.actionbar
+local edge=A.runtime.edges.tracker
 local light,opts={},{effekt=2,reduced=false}
 A.mixLight(light,720,true)
 local state=A.newState(1701)
@@ -48,7 +45,7 @@ for tick=1,1150 do
             if not clone then clone=A.restoreState(A.saveState(state),99) end
         end
     end
-    local c=state.runoff.actionbar[1]
+    local c=state.runoff.tracker[1]
     for j,b in ipairs(c.packets) do
         local moving=shown("sliding",j)
         if b.snow>.25 and b.p>.02 and moving and moving.routeID==1 then slabs[b.shape]=true end

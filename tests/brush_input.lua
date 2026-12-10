@@ -1,5 +1,5 @@
 local C=dofile("tests/client.lua")
-local bar=dofile("tests/action_fixture.lua")(C)
+local units=dofile("tests/unit_fixture.lua")(C)
 local x,y,reads=0,0,0
 local held,look,carried,focus,unreadable,invisible
 function GetCursorPosition()
@@ -15,7 +15,7 @@ function GetMouseFoci() return {focus} end
 local A=C.load()
 local R=A.runtime
 local db=SkycoatDB
-local edge=R.edges.actionbar
+local edge=R.edges.target
 C.command("test 12:00 klar")
 C.command("wischen an"); C.run(.35,40)
 assert(reads==0,"a dry frame with no movable weather should let the cursor rest")
@@ -26,8 +26,8 @@ assert(reads==0,"mouse input must be dormant until explicitly enabled")
 C.command("wischen an")
 assert(db.wischen==true,"the player must be able to opt in to mouse brushing")
 local state=R.sim
-local corner=state.runoff.actionbar[1]
-local other=state.runoff.actionbar[2]
+local corner=state.runoff.target[1]
+local other=state.runoff.target[2]
 local function profile(c)
     if not c.furrow then return 0 end
     local depth=0
@@ -94,7 +94,8 @@ assert(reads==sleeping and db.wischen==false)
 
 -- A real scale/reflow event updates the anchor, and the next sample only arms.
 C.command("wischen an")
-bar.layout{scale=1.38,x=540,y=70,endcaps=false}
+units.scale("target",1.38)
+units.move("target",600,570)
 C.layout("UI_SCALE_CHANGED")
 C.run(.25)
 aim(-6); C.advance(.045); C.advance(.045)

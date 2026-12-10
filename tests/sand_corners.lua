@@ -7,7 +7,7 @@ local state=A.newState(1701)
 A.restoreRunoff(state,nil)
 local light,opts={}, {effekt=3,reduced=false,blitz=false}
 A.mixLight(light,780,true)
-local edges=A.runtime.edges
+local edges=bar.contours(A)
 local function draw(key) edges[key]:draw(state,light,opts,0,false) end
 local function shown(edge,family,id)
     local q=edge.pool[family] and edge.pool[family][id]
@@ -70,7 +70,7 @@ local function fitted(edge,route)
     end
     return true
 end
-for _,key in ipairs(C.nativeContourKeys) do
+for key in pairs(edges) do
     for _,c in ipairs(state.runoff[key]) do c.drift=.9 end
     draw(key)
     local count=0
@@ -99,26 +99,26 @@ assert(not shown(map,"sandDrift",1) and not shown(map,"sandCrest",1),
     "a turning compass must hide the attached crest as soon as its toe is occluded")
 
 bar.layout{x=500,y=60,rows=1,count=12,horizontal=true,size=45,padding=2,endcaps=true,paging=true,bagsRight=790}
-C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
+bar.contour(A,action); draw("actionbar")
 for _,route in ipairs(action.routes) do
     assert(fitted(action,route),"an exposed ledge beside the gryphon should hold the dune")
 end
 local ax,ay=action.geom.anchor:GetCenter()
 local x,y=A.runoffPoint(action.routes[1],0)
 MainStatusTrackingBarContainer=C.native(UIParent,"Frame",ax+x,ay+y+5,37,17)
-C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
+bar.contour(A,action); draw("actionbar")
 assert(A.runoffPoint(action.routes[1],0)>x+18.5 and fitted(action,action.routes[1]),
     "the gryphon route must relocate the whole dune to the next exposed metal ledge")
 local rim=action.geom.rim
 local mid=(rim.left+rim.right)/2
 MainStatusTrackingBarContainer.x=ax+(rim.left+mid)/2
 MainStatusTrackingBarContainer.w=mid-rim.left
-C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
+bar.contour(A,action); draw("actionbar")
 assert(not shown(action,"sandDrift",1) and not shown(action,"sandCrest",1) and shown(action,"sandCrest",2),
     "a fully covered half of the bar cannot leave a disconnected crest")
 MainStatusTrackingBarContainer.visible=false
 bar.layout{count=1,horizontal=false,endcaps=false,paging=false}
-C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("actionbar")
+bar.contour(A,action); draw("actionbar")
 mid=(action.geom.rim.left+action.geom.rim.right)/2
 for _,r in ipairs(action.routes) do
     assert(fitted(action,r))

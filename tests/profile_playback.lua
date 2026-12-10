@@ -181,3 +181,26 @@ issecrettable = function(t) return rawequal(t,lockedLayer.phases) end
 assert(not player:bind(host,anchor,lockedProfile,200,150),"a restricted phase table must stay unread")
 issecrettable = nil
 print("Prepared layers fit their anchors, select authored phases, reuse textures and release stale bindings.")
+
+-- Both halves can reuse one painted strip. The overlay moves within the
+-- full native artwork; the button, status track and art remain untouched.
+local split=A.newProfilePlayback()
+local half={width=100,height=150,layers={layer("snow",{"Trace"})}}
+assert(split:bind(host,anchor,half,100,150,"LEFT"))
+local canvas=split.frame
+assert(canvas.w==100 and canvas.h==150, "a half strip must occupy exactly half of the 200-unit native art")
+assert(canvas.anchor==anchor and canvas.point=="LEFT" and canvas.relativePoint=="LEFT" and canvas.ignoreInLayout)
+assert(split:bind(host,anchor,half,100,150,"RIGHT"))
+assert(canvas.point=="RIGHT" and canvas.relativePoint=="RIGHT","switching sides must reuse and realign the same canvas")
+assert(split:bind(host,anchor,half,95,140,"RIGHT"))
+assert(canvas.w==95 and canvas.h==140,"resizing must also update a same-side canvas")
+assert(split:bind(host,anchor,half,200,150))
+assert(canvas.point==nil and canvas.anchor==anchor and canvas.w==200,"restoring full weather must stretch to both ends again")
+local crossing=layer("snow",{"Trace"})
+local halfProfile={width=100,height=150,layers={crossing}}
+crossing.point,crossing.relativePoint,crossing.x="CENTER","RIGHT",0
+assert(not split:bind(host,anchor,halfProfile,100,150,"LEFT"),"no left-half layer may cover the adjacent action bar")
+assert(split:bind(host,anchor,halfProfile,100,150,"RIGHT"),"the free outer edge can still overhang")
+crossing.point,crossing.relativePoint="CENTER","LEFT"
+local mirrored={width=100,height=150,layers={crossing}}
+assert(not split:bind(host,anchor,mirrored,100,150,"RIGHT"),"the right-half profile must respect the same inner seam")

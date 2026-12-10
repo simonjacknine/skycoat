@@ -1,10 +1,7 @@
 local C=dofile("tests/client.lua")
 dofile("tests/unit_fixture.lua")(C)
-local bar=dofile("tests/action_fixture.lua")(C)
--- The independently movable left sculpture and paging control can expose the side rail.
-bar.layout{paging=false}
-local cap=bar.bar.EndCaps.LeftEndCap
-cap.x,cap.Texture.x=cap.x-60,cap.Texture.x-60
+-- The quest window supplies exposed side trim alongside the native tracker and target.
+dofile("tests/next_window_fixture.lua")(C.native)
 SkycoatDB={effekt=3,blitz=true}
 local A=C.load()
 local R=A.runtime
@@ -152,7 +149,7 @@ local function run(seed,fps)
         transitions(progress,A.demoChapter(R.scenePlay,seed))
     end
     local absent=missing(A.renderFamilies.edge,outer).." / "..missing(A.renderFamilies.inner,inner)
-    assert(absent==" / ","missing stock UI families for seed "..seed.." at "..fps.." fps: "..absent)
+    assert(absent==" / ","missing tracker, target or quest window families for seed "..seed.." at "..fps.." fps: "..absent)
     assert(spray.snow and spray.sand and spray.water,"missing brush material for seed "..seed)
     for _,bank in ipairs({"Snow","Ice","Icicles","BrokenIce","Wind","Storm","Sand","Heat","Sun"}) do
         assert(palettes[bank],"missing visible palette "..bank)
@@ -194,4 +191,4 @@ for step=1,115 do
     end
 end
 assert(storm)
-print("All weather families and nine art banks appeared on the stock UI in one journey per seed; freeze, fracture, thaw and dune drying observed.")
+print("All weather families and nine art banks appeared across the tracker, target and quest window in one journey per seed; freeze, fracture, thaw and dune drying observed.")

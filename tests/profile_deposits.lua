@@ -34,8 +34,8 @@ for _,key in ipairs(C.nativeModuleKeys) do
     end
 end
 local saved=A.saveState(s)
-local edges=A.runtime.edges
-for _,key in ipairs(C.nativeContourKeys) do
+local edges=bar.contours(A)
+for key in pairs(edges) do
     local e=edges[key]
     local previous={}
     local peakDepth=0

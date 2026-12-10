@@ -18,7 +18,7 @@ local s=A.newState(1729)
 A.restoreRunoff(s,nil)
 local l,db={}, {effekt=3,reduced=false,blitz=false}
 A.mixLight(l,720,true)
-local edges=A.runtime.edges
+local edges=bar.contours(A)
 local ring=dofile("tests/contour_reference_fixture.lua")(A)
 local function draw(e,t) e:draw(s,l,db,t or 0,false) end
 local function shown(e,family,i)

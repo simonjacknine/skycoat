@@ -1,12 +1,10 @@
 local C=dofile("tests/client.lua")
 dofile("tests/unit_fixture.lua")(C)
-local bar=dofile("tests/action_fixture.lua")(C)
-bar.layout{x=540,y=90,rows=2,endcaps=false,paging=false}
 local A=C.load()
 local s=A.newState(1701)
 A.advance(s,720,"clear",nil,1,0,true)
 A.restoreRunoff(s)
-local c=s.runoff.actionbar[1]
+local c=s.runoff.tracker[1]
 local function tick(n)
     for i=1,n do A.advanceRunoff(s,.05,0) end
 end
@@ -23,17 +21,17 @@ assert(first>.005 and c.outlet>0 and math.abs(first+c.outlet-.052)<1e-9 and c.gl
     "only water at the outlet must feed the separate pendant ice")
 local light,opts={}, {effekt=3,reduced=false,blitz=false}
 A.mixLight(light,720,true)
-local edge=A.runtime.edges.actionbar
+local edge=A.runtime.edges.tracker
 local function draw() edge:draw(s,light,opts,0,false) end
 local function sprite(family)
     local q=edge.pool[family] and edge.pool[family][1]
     if q and q.shown and q.pass==edge.pass then return q end
 end
 local bare=A.restoreState(A.saveState(s),99)
-bare.runoff.actionbar[1].icicle=0
+bare.runoff.tracker[1].icicle=0
 edge:draw(bare,light,opts,0,false)
 local source=assert(sprite("lipWater"),"the outlet must visibly hold its water before freezing")
-assert(A.displace(bare,"actionbar","outer","outlet",1,1)=="water")
+assert(A.displace(bare,"tracker","outer","outlet",1,1)=="water")
 edge:draw(bare,light,opts,0,false)
 assert(not sprite("lipWater") and not sprite("icicle"))
 draw()
@@ -45,11 +43,11 @@ local lipX,lipY=q.x,q.y+q.h*.5
 assert(q.h>small and q.ny==-1 and q.nx==0 and q.y<lipY and q.y-q.h*.5>=lipY-22)
 local ice=c.icicle
 local stored=A.saveState(s)
-local clone=A.restoreState(stored,99).runoff.actionbar[1]
+local clone=A.restoreState(stored,99).runoff.tracker[1]
 assert(clone.icicle==ice and clone.outlet==c.outlet)
-stored.runoff.actionbar[1].icicle=0/0
-stored.runoff.actionbar[1].tipWater=-1
-local invalid=A.restoreState(stored,99).runoff.actionbar[1]
+stored.runoff.tracker[1].icicle=0/0
+stored.runoff.tracker[1].tipWater=-1
+local invalid=A.restoreState(stored,99).runoff.tracker[1]
 assert(invalid.icicle==0 and invalid.tipWater==0)
 s.surfaceC,s.cold=42,0
 tick(1); draw()
@@ -83,7 +81,7 @@ for i=1,1600 do
     C.clock=i*.1
     local weather=i<=800 and "clear" or "snow"
     A.advance(s,720,weather,1,1,.1,true,-8,humidity)
-    c=s.runoff.actionbar[1]
+    c=s.runoff.tracker[1]
     if c.icicle>0 or c.iceDrop then
         draw()
         local attached,detached=sprite("icicle"),sprite("fallingIce")
@@ -96,7 +94,7 @@ for i=1,1600 do
             if not firstBreak then
                 assert(weather=="clear" and detached.h>firstHeight+5)
                 firstBreak=i
-                local copy=A.restoreState(A.saveState(s),99).runoff.actionbar[1]
+                local copy=A.restoreState(A.saveState(s),99).runoff.tracker[1]
                 assert(copy.iceDrop and copy.drop==c.drop and copy.dropP==c.dropP)
                 opts.reduced=true; draw()
                 assert(not sprite("fallingIce")); opts.reduced=false
@@ -115,8 +113,8 @@ for i=1,1600 do
             if snow and flakes then snowSeen[key]=true end
         end
     end
-    if secondBreak and snowSeen.tracker and snowSeen.target and snowSeen.actionbar then break end
+    if secondBreak and snowSeen.tracker and snowSeen.target then break end
 end
 assert(firstBreak and regrown and secondBreak)
-assert(snowSeen.tracker and snowSeen.target and snowSeen.actionbar)
+assert(snowSeen.tracker and snowSeen.target)
 print("Eiszapfen aus überschüssigem Wasser, Spitzentropfen, lokaler Dampf und Schwerkraft geprüft.")
