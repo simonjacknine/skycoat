@@ -58,8 +58,10 @@ local function advanceBreakable(s, mass, release, stageKey, serialKey, massKey)
     local stage=s[stageKey]
     if mass<.15 then
         s[stageKey],s[massKey]=nil,nil
+        if stageKey=="snowlipStage" then s.coverBreakTime=nil end
     elseif stage=="armed" and release(s) then
         s[stageKey],s[massKey]="broken",mass
+        if stageKey=="snowlipStage" then s.coverBreakTime=s.coverTime end
         s[serialKey]=(s[serialKey] or 0)+1
     elseif not stage and mass>=.75 and not release(s) then
         s[stageKey]="armed"
@@ -70,20 +72,16 @@ local function snowRelease(s)
     return (s.kind=="wind" or s.kind=="storm") and (s.wind or 0)>=.4
 end
 
-local function snowBreakPreview(state)
-    return A.runtime and A.runtime.mode=="test" and A.runtime.sim==state and A.profileClassEnabled("snowlip")
-end
-
 A.registerProfileClass({
     id="snow", label="Settled snow", category="material",
     advance=function(s)
-        if snowBreakPreview(s) then
+        if A.profileClassEnabled("snowlip") then
             advanceBreakable(s,s.snow or 0,snowRelease,"snowlipStage","snowlipBreaks","snowlipBreakAmount")
         end
     end,
     sample=function(s)
         local amount,thaw=frozen(s,s.snow or 0)
-        if snowBreakPreview(s) then
+        if A.profileClassEnabled("snowlip") then
             return amount,thaw,s.snowlipBreaks or 0,s.snowlipStage=="broken",s.snowlipBreakAmount
         end
         return amount,thaw

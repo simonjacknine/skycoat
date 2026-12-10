@@ -61,6 +61,12 @@ function renderer:unbind(key)
     for id in pairs(slot.player.classes) do
         local group = groups[id]
         group.views[slot] = nil
+        if group.cycling and slot.player.cyclingSnow then
+            group.cycling=nil
+            for other in pairs(group.views) do
+                if other.player.cyclingSnow then group.cycling=true; break end
+            end
+        end
         if not next(group.views) then deactivate(id); groups[id] = nil end
     end
     slot.blocked=nil
@@ -104,6 +110,7 @@ function renderer:bind(key, enabled)
         local group = groups[id]
         if not group then group = {views={}, at=0}; groups[id] = group end
         group.views[slot] = {fresh=true}
+        if id=="snow" and slot.player.cyclingSnow then group.cycling=true end
         activate(id, group)
     end
     return true
@@ -230,7 +237,9 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     local fracture = group.serial~=nil and group.paintedSerial~=nil and group.serial>group.paintedSerial
     local broken=group.broken and not renderer.fracturesOff
     local pose = broken and (thaw and "brokenThaw" or "broken") or thaw
-    local changed = fracture or stageChanged(group, amount, pose)
+    local cycleTime=id=="snow" and state.coverTime
+    local cycleChanged=group.cycling and (group.coverTime~=cycleTime or group.coverSeed~=state.coverSeed)
+    local changed = fracture or cycleChanged or stageChanged(group, amount, pose)
     -- Pulse edges have their own deadlines. The cadence limits intermediate frames.
     local lit=amount>0
     local ready = now + .000001 >= group.at or group.definition.pulse and lit~=group.lit
@@ -238,10 +247,10 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
         local moving, lower, upper = false, -huge, 1
         local interval = 1 / A.profileCadenceHz(group.definition.category)
         for slot, view in pairs(group.views) do
-            if view.fresh or ready and (fracture or stageChanged(view, amount, pose) or motion and view.moving) then
+            if view.fresh or ready and (fracture or stageChanged(view, amount, pose) or cycleChanged and slot.player.cyclingSnow or motion and view.moving) then
                 if A.countBenchmark then A.countBenchmark("Profile playback updates", 1) end
                 view.moving, view.lower, view.upper = slot.player:setClass(id, amount, phaseClock, thaw,
-                    fracture and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval, broken, group.breakAmount)
+                    fracture and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval, broken, group.breakAmount,state)
                 view.thaw, view.serial, view.fresh = pose, group.serial, false
             end
             moving = moving or view.moving
@@ -250,6 +259,7 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
         group.moving, group.lower, group.upper, group.sampleNow = moving, lower, upper, false
         if ready then
             group.thaw, group.lit, group.paintedSerial = pose, lit, group.serial
+            group.coverTime,group.coverSeed=cycleTime,state.coverSeed
             group.lastDraw, group.at = now, now + interval
             changed = false
         elseif group.thaw ~= pose then

@@ -1,4 +1,4 @@
-# PlayerFrame S02 · Masterpalette V01
+# PlayerFrame S02 · Masterpaletten V01–V06
 
 Refs #5
 
@@ -13,6 +13,20 @@ Refs #5
 | Masterleinwand | 256 × 128 px, in WoW 198 × 99 UI-Einheiten, TOPLEFT bei (0, +12) relativ zum Anker |
 | Schutzflächen | Porträt, Name, Stufe, Lebens- und Ressourcenleisten, Symbole und Klickflächen |
 
+## Varianten und Übergabe
+
+| Platz am Rahmen | Varianten |
+| --- | --- |
+| Porträt | V01 klassische Auflage mit flachem Leistensaum, [V02 verwehte Porträthaube](V02/master.json) |
+| Ansatz der Namensleiste | [V03 Doppelwehe](V03/master.json), [V04 flache Schneezunge](V04/master.json) |
+| Ende der Namensleiste | [V05 hohe Wechte](V05/master.json), [V06 geteiltes Schneepolster](V06/master.json) |
+
+Bei weiterem Schneefall beginnt alle 12–20 Simulationssekunden eine Decke. Der Skycoat-Wetter-Seed und die Schneeepisode bestimmen das Intervall, den Startplatz und die Auswahl pro Geburt. Die Plätze wechseln reihum. Jede Decke wächst rund 0,78–1,26 Intervalle und hält bis zum Ende ihres zweiten Intervalls. Sobald die neue Decke beginnt, taut die zwei Geburten ältere in 0,70–1,00 Intervallen aus. So wechseln sich Aufbau, Halten und Tauen bei maximal drei sichtbaren Decken ab. Die lokale Materialmenge folgt weiterhin der wetterbedingten Schneemasse. Ohne weiteren Schneeeintrag ruht die Wechseluhr. Bei Wärme tauen die vorhandenen Decken aus. Der Spielstand speichert Uhr, Seed und Bruchzeitpunkt. Für die Bewegung verwendet WoW die vorbereiteten Atlanten.
+
+Die Varianten V02–V06 enthalten jeweils ein eigenes Materialbild, editierbare Masken, zwölf Aufbau- und zwölf Taustufen, vier stufenbezogene Bruchzustände sowie Wiederaufbau-Referenzbilder. Die Leistenvarianten lösen eine Lippe nach oben in den Wind. Für die beiden Porträtvarianten ist der linke Abrutsch vorgesehen.
+
+Mit `python dev/proof_playerframe_snow.py` (Pillow) lassen sich alle sechs Exporte prüfen. Mit den zusätzlichen Argumenten Original-Screenshot und Ausgabeverzeichnis entstehen der Kontaktbogen und eine einmalige Bewegungsvorschau auf der Referenz. Für einen reproduzierbaren Spieltest zuerst `/skycoat seed 1729`, dann `/skycoat test night snow heavy` verwenden. Die Ingame-Abnahme der neuen Varianten und die aktuelle CPU-Messung sind offen.
+
 ## Normaler Verlauf
 
 Das [Materialbild](PlayerFrame-S02-V01-Full.png), die [Wachstumsmaske](growth-mask.png) und die [Taumaske](thaw-mask.png) teilen Leinwand und Ursprung. Dunklere Maskenbereiche kommen in der jeweiligen Reihenfolge zuerst. Der Export erzeugt je zwölf Wachstums- und Taustufen. Bei Masse null blendet Skycoat die Auflage aus. Das Vollbild ist für Wachstum und Tauen identisch.
@@ -25,7 +39,7 @@ P1 kann in den Wachstumsstufen **9, 10, 11 und 12** bei aufgebauter Auflage gew�
 
 Der Radius des äußeren Porträtrings wurde einmalig in der sauberen Referenzaufnahme gemessen. Rund 59,8 px beziehungsweise 33,2 UI-Einheiten dienten der Offline-Prüfung der Bahn. Die Bildfolge hat 32 Bilder, eine Dauer von 0,84 s und eine Ausblendung von 0,21 s. Befestigung und Schutzflächen folgen der Originalaufnahme.
 
-Der aktuelle P1-Testauslöser ist Wind im manuellen Wettertest. Die Ereignisauswahl für den Live-Modus kommt später. Die [frühere Studie der rechten Schneelippe](S04-Portraetbogen-P1/Bruchoptionen.json) bleibt als weitere Konzeptoption dokumentiert. Das installierte erste Exemplar verwendet P1.
+Bei Wind oder Sturm mit mindestens 0,4 Windstärke kann eine reife Decke brechen. Im Live-Modus hat jede anlaufende Decke eine per Seed bestimmte Bruchoption (50 %). Der manuelle Windtest aktiviert die Option für alle geeigneten Decken. Die [frühere Studie der rechten Schneelippe](S04-Portraetbogen-P1/Bruchoptionen.json) bleibt als weitere Konzeptoption dokumentiert. Das installierte erste Exemplar verwendet P1.
 
 ## Export und Abnahme
 
