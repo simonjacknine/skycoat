@@ -2,6 +2,8 @@
 
 **Auftrag:** Für jede freigegebene UI-Form eine reproduzierbare Auswahl passender, transparenter Effektbilder erstellen. Die Original-UI bleibt unverändert. Dieses Dokument ist der Produktionsplan, keine Aussage über bereits vorhandene oder im Client freigegebene Assets.
 
+**Aktiver Umfang nach [Renderer #7](https://github.com/simonjacknine/skycoat/issues/7):** Regen, Schnee, kältebedingtes Eis, Sturm, Sand und Sandsturm, Nebel sowie Gewitter/Blitze. Wärme bleibt ein Auslöser fürs Tauen und Trocknen, hat aber keine eigene Effektpalette. Keine durch tropische Luftfeuchtigkeit erzeugten Perlen. Standalone-Licht (L01/L02) und interaktives Wischen (B01) bleiben offene Entscheidungen außerhalb dieser Produktionswelle; Blitz L03 bleibt aktiv. Die fertigen Paletten stehen noch aus.
+
 **Reihenfolge:** Original in Forever UI Studio erfassen → Schutz- und Ankerkarte freigeben → Familie gestalten → Phasen aus derselben Variante ableiten → transparent exportieren → Übergang in der UI abnehmen. Ohne verifiziertes Forever-Profil wird für dieses Element kein passgenaues Asset produziert.
 
 ---
@@ -10,10 +12,10 @@
 
 **P** = passgenaue Auflage für dieses Formprofil; **S** = gemeinsames vorbereitetes Set mit elementbezogenem Anker; **K** = nur außen an freigegebener Kante / hinter dem Inhalt; **–** = absichtlich nicht anwenden. **P/S** = passgenaue Kontaktfläche plus gemeinsames Bewegungsset. Rechte und linke Konturen nur teilen, wenn die Referenzen das bestätigen.
 
-| Welle | Element bzw. Geometrieprofil | Schnee / Eis | Regen / Tau / Schmelze | Nebel / Dunst | Wind / Sand | Licht / Blitz | Anker und Schutzflächen |
+| Welle | Element bzw. Geometrieprofil | Schnee / Eis | Regen / Schmelze | Nebel / Dunst | Wind / Sand | Blitz | Anker und Schutzflächen |
 |---|---|---|---|---|---|---|---|
 | 1 | PlayerFrame, native Forever-Form | P/S | P/S | K | P/S | P | Portrait, Name, Level, Lebens-/Ressourcenbalken sowie dynamische Buffs schützen. Oberkante, freie Außenlippe und Unterkante separat. |
-| 1 | Minimap, Standardring | P/S | P/S | K | P/S | P | Ring in Bögen segmentieren. Kartenscheibe, Kompass, Zoom, Tracking, Zeit, Zonenname, Pins und angedockte Buttons frei. |
+| 1 | Minimap, Standardring | P/S | P/S | K | P/S | P | Ring in Bögen segmentieren. Statische native Kartenbereiche in der Vorlage freihalten. Minimap-Buttons nicht erfassen, vermessen, maskieren oder als Hindernisse behandeln; Klickbarkeit bleibt erhalten. |
 | 2 | TargetFrame, Normal / Elite als getrennte Profile | P/S | P/S | K | P/S | P | Portrait, Titel, Level, Elite-Ornament, Status- und Cast-Anzeigen schützen. Eigenes Profil statt PlayerFrame zu spiegeln. |
 | 2 | Nativer Quest Tracker | P/S | P/S | K | P/S | P | Kopfzeile und Randsegmente; Questzeilen, Icons, Buttons, Scrollfläche und Ein-/Ausklappen schützen. |
 | 2 | Hauptaktionsleiste: MainActionBar | P/S | P/S | – | P/S | P | Slotkante, Zwischenräume und äußere Ränder trennen. Icons, Hotkeys, Stacks, Cooldowns und Proc-Glows frei. |
@@ -22,8 +24,10 @@
 | 2 | XP-Leiste | P/S | P/S | – | P/S | P | Enden und Mittelstücke. Füllstand, Teilstriche, Ruhebonus, Fortschritts-Text und Tooltip schützen; bei geringer Fläche nur Außenkante. |
 | 2 | Chatfenster, neu | P/S, außen | P/S, außen | K, optional | S, außen | P, Rahmen | Nachrichten, Links, Tabs, Eingabezeile, Caret, Scrollleiste und Resize-Griff schützen. Varianten: primär/abgedockt, mit/ohne Eingabefokus, unterschiedliche Breiten/Höhen. Keine Effekte auf dem Text; bei transparentem oder fehlendem Rahmen freigegebene Außenkante nutzen oder Effekt auslassen. |
 | 3 | Next! Master Button, optional | P/S, außen | P/S, außen | – | S, außen | P, Rand | Symbol, Picker-Pfeil und Klickfläche nicht überdecken. |
-| 3 | Next! Objective Bar, optional | P/S | P/S | – | P/S | P | Tatsächliche Button-Anordnung, Enden und Zwischenräume; horizontal und vertikal prüfen. Picker und Tooltips als dynamische Sperrflächen. |
+| 3 | Next! Objective Bar, optional | P/S | P/S | – | P/S | P | Tatsächliche Button-Anordnung, Enden und Zwischenräume; horizontal und vertikal prüfen. Schutzbereiche in der Vorlage definieren; keine dynamischen Sperrflächen vermessen. |
 | 3 | DaylightUI und FlareUI, vorhandene Adapter | Nach Profil | Nach Profil | Nach Profil | Nach Profil | Nach Profil | Je Adapter tatsächlich ersetzte/angebundene Module einzeln erfassen. Native Assets nur bei nachweislich identischer Kontur wiederverwenden. Fehlende Profile bleiben ohne Auflage. |
+
+Layoutprofile und UI-Skala getrennt behandeln: Normal/Elite, Ausrichtung, Slotzahl und Chat-Form sind eigene Profile, wenn sich die Kontur ändert. Eine andere Skala derselben Form ändert nur Größe und vorgegebene Offsets. Unbekannte Layouts oder fehlende Paletten bleiben ohne Effekt; kein Geometrie-Fallback.
 
 Chat ist ein neues geplantes Ziel, kein bereits unterstütztes Modul. Unbekannte UI-Skins werden nicht approximiert. Weitere native Frames wie Taschen, Gruppen-/Raidframes, Menü, Karte und Tooltips sind **nicht** Teil dieses Produktionslaufs; sie können später eigene Karten erhalten.
 
@@ -33,19 +37,18 @@ Chat ist ein neues geplantes Ziel, kein bereits unterstütztes Modul. Unbekannte
 
 | Wetter-/Lichtzustand | Sichtbarer Aufbau | Im Ruhezustand | Abgang / Nachwirkung |
 |---|---|---|---|
-| Klar / Sonne | L01 + L02, bei Wärme H01 | ruhiges Licht, gelegentlicher Glint | Licht weich ausblenden; vorhandenen Schnee und Wasser weiterbehandeln |
+| Klar / trocken | Keine neuen Wettereffekte | Vorhandene Auflagen halten, tauen oder trocknen je nach Zustand | Restmaterial kontrolliert auslaufen lassen |
 | Regen | R01 + R02 → R03, W01 bei Wind | Wasserfilm, Ablauf bei Sättigung | Neue Tropfen stoppen; Perlen und Rinnsale laufen aus, Flächen trocknen |
 | Schnee | S01 → S02 + S03, an freien Kanten S04 | erreichte Auflage hält ohne Animation | Bei Wärme tauen; bei Kälte halten; Wind trägt nur lose Schicht ab |
 | Frost / gefrierender Zustand | I01 + I02, wenn Wasser/Kante vorhanden I03 | Reif, Glasur oder Eiszapfen bleiben stabil | Tauen, ggf. Bruch mit passendem Fragment, danach Nässe |
-| Tau / Kondensation | R02 + R03, feinere Tropfen und langsamere Phase | feine Perlen, kein Regenvorhang | Verdunsten oder in Frost überführen |
-| Nebel / Dunst | H02, bei Wärme optional H01 | niedrige Deckkraft, langsame Bewegung | sanft ausdünnen, keine Ablagerung allein |
+| Nebel / Dunst | H02 | niedrige Deckkraft, langsame Bewegung | sanft ausdünnen, keine Ablagerung allein |
 | Wind | W01; bei losem Material W02 | Böen mit Pausen | lose Partikel auslaufen lassen, haftende Ablagerungen bleiben |
 | Sandsturm / Staub | D01 + W01 + H02 → D02 | Windschatten und ungleichmäßige Ablagerung | Sand setzt sich, wird abgetragen oder bildet bei Regen Schlamm |
-| Gewitter / Sturm | Regen- oder Schneeschichten gemäß Szenario + W01 + L03 | Böen-/Niederschlagsphasen; Blitz optional | Blitzimpulse stoppen; Materialreste nach Grundwetter behandeln |
-| Nacht / Dämmerung | L01 mit Tageslichtprofil, L02 optional | stabiles, lesbares Licht | separat vom Wetter überblenden; kein Material-Reset |
+| Sturm | W01/W02, ggf. Niederschlag je nach Wetter | Böen mit Pausen, lose Partikel in Bewegung | Böen abklingen lassen; Materialreste halten |
+| Gewitter | Vorhandene Regenschichten + W01 + L03 | Niederschlag und Böen; einzelne Blitze | Blitzimpulse stoppen; Nässe kontrolliert weiterführen |
 | Unknown / nicht erkannt / Innenraum | Keine neue unbekannte Ablagerung; innen kein neuer Außen-Niederschlag | bekannte Materialreste gemäß Klima weiterführen | sicher halten oder kontrolliert ausblenden; Rückkehr ohne neuen Zufalls-Seed pro Frame |
 
-**Intensität:** Leicht / Mittel / Stark definieren Zieldeckung, Partikeldichte und Häufigkeit; separate Regler für Effektintensität, Bewegungs- oder Modelltempo und Aktualisierungsintervall. Keine drei komplett getrennten Bildsätze, außer wenn sich die Silhouette tatsächlich ändert. Blitz abschaltbar, reduzierte Bewegung ohne Verlust der Lesbarkeit. Welche Zustände live vom Client, über Klima oder nur in der Demo abgeleitet werden, getrennt dokumentieren; die Matrix postuliert keine konkreten Live-Ereignisse.
+**Intensität:** Leicht / Mittel / Stark definieren Zieldeckung, Partikeldichte und Häufigkeit; Effektintensität, Effektgeschwindigkeit, Simulationsgeschwindigkeit und Kategorie-Hz getrennt behandeln. Jede Effektklasse ist separat abschaltbar. Keine drei komplett getrennten Bildsätze, außer wenn sich die Silhouette tatsächlich ändert. Blitz abschaltbar, reduzierte Bewegung ohne Verlust der Lesbarkeit. Welche Zustände live vom Client, über Klima oder nur in der Demo abgeleitet werden, getrennt dokumentieren; die Matrix postuliert keine konkreten Live-Ereignisse.
 
 ---
 
@@ -53,7 +56,7 @@ Chat ist ein neues geplantes Ziel, kein bereits unterstütztes Modul. Unbekannte
 
 Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Performance. Varianten gelten **pro freigegebener Formfamilie** bei P, **pro gemeinsamem Set** bei S. Eine Variante umfasst alle zusammenhängenden Phasen. Kleine statische Sets und kurze Loops sind besser als ein großer Atlas mit kaum unterscheidbaren Bildern.
 
-| ID | Effektklasse / Effekt | Form | Pilot → Ziel | Bilder / Zustände pro Variante | Abnahmepunkt |
+| ID | Effektklasse / Effekt | Form | Start → Ziel | Bilder / Zustände pro Variante | Abnahmepunkt |
 |---|---|---|---|---|---|
 | S01 | Partikel · fallende Flocken | S | 4 → 8 | 4–6 Loopbilder oder statische Sprites mit vorberechneter Bahn | Unterschiedliche Flocken; gleiches Tempo bei niedrigerer Bildrate |
 | S02 | Auflage · Pulverschnee und Schneebänke | P | 4 → 8 | 6: leer, Ansatz, leicht, mittel, voll, Rest | Gleiche Silhouette pro Familie, freie Kanten, kein Formenwechsel beim Wachstum |
@@ -64,21 +67,17 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 | I03 | Kantenanhang · Eiszapfen, gefrorene Perlen | P/S | 4 → 8 | 5 Wachstum, 2 Tauzustände; passende Bruchform | Ansatzpunkt bleibt fix; Zweige und Spitze passen zu I04 |
 | I04 | Übergang · Eisbruch, splitterndes Eis und fallende Zapfen | S, gekoppelt | 4 → 8 | 6–8: Bruch, Fall, Ausblenden | Fragment-IDs an I03 koppeln; kein fremder Zapfen beim Bruch |
 | R01 | Partikel · Regen, schräge Tropfen, Einschlag | S | 4 → 8 | 4–6 Fallbilder; 4–6 Spritzbilder | Bewegungsrichtung stimmt; dezent am UI, keine Vollbildwand |
-| R02 | Auflage · Tau, Kondensation, Tropfenperlen | P/S | 3 → 6 | 5: Ansatz, klein, groß, Ablauf, Rest | Tau verläuft langsamer und ruhiger als Regen |
+| R02 | Auflage · Tropfenperlen aus Regen oder Schmelzwasser | P/S | 3 → 6 | 5: Ansatz, klein, groß, Ablauf, Rest | Entstehen nur durch Regen oder Schmelzwasser; nie durch Luftfeuchtigkeit |
 | R03 | Auflage · Wasserfilm, nasser Rand, Pfütze | P | 3 → 6 | 5: erste Nässe, Film, Pool, trocknender Rand, trocken | Nässe bleibt nach dem Wetterwechsel sichtbar; keine Textverdeckung |
 | R04 | Ablauf · Rinnsal, Schmelzwasser, Überlauf | P/S | 3 → 6 | 6–8 je Bahn; 4 Ring-/Ripplebilder | Austritt und Laufbahn bleiben auf der definierten Kontur |
 | R05 | Übergang · Antauen und Schneereste | P, gekoppelt | wie S02 | 6: volle Auflage → nasser Rand → Inseln → Restfilm | Startform identisch zum passenden S02-Landepunkt; Endbild passt zu R03 |
-| H01 | Atmosphäre · Wärmeschimmer, Verdunstung, Dampf | S | 3 → 6 | 6–8 unauffällige Loopbilder | Effekt bleibt in definierter Außenfläche, ohne das native UI zu verzerren |
 | H02 | Atmosphäre · Nebelschwaden, Dunst, Staubhauch | S | 4 → 8 | 6–8 Loopbilder + Ein-/Ausblendung | Kein sichtbarer Loop-Sprung; Deckkraft an Schutzflächen null |
 | W01 | Atmosphäre · Windstreifen, Wirbel, Böen | S | 4 → 8 | 6–8 mit Links-/Rechts-Variante | Böen haben Anstieg und Abklingen; Spiegelung nur bei neutralen Assets |
 | W02 | Partikel · Verwehung und Materialtransport | S | 3 → 6 pro Material | 4–6: abheben, treiben, absetzen | Schnee, Sand und Spritzwasser visuell unterscheidbar |
 | D01 | Partikel · Sandkorn, Aufprall, Abpraller, Sandfahne | S | 4 → 8 | 4–6 Flugbilder, 4 Aufprallbilder | windabhängige Richtung, Windschatten respektieren |
 | D02 | Auflage · Sandbank, Kamm, Saum, nasser Sand | P | 4 → 8 | 6: Ansatz, leicht, mittel, voll, nass, Rest | Nass/Trocken behalten zusammengehörige Kontur |
 | D03 | Übergang · Sandspülung, Schlamm, Rinnen | P/S | 3 → 6 | 5–7: Benetzen, Abdunkeln, Abfluss, Rückstand | Regen entschärft Staub; trocknender Schlamm bleibt zunächst sichtbar |
-| L01 | Licht · Sonne, Dämmerung, Nacht, Schatten | P | 2 → 4 Lichtwinkel | 4 bis 5 Lichtzustände plus Alpha-Überblendung | Keine Änderung der nativen Texturen, Statusfarben bleiben unterscheidbar |
-| L02 | Licht · Metallglanz, Sonne auf Wasser/Eis, Sternreflex | P/S | 4 → 8 | 6–8 Glintbilder oder statische Maske und Alpha-Kurve | Reflex sitzt auf Material; sauberes Ende statt permanentem Flackern |
 | L03 | Lichtimpuls · Blitzreflex und Sturmlicht | S mit P-Maske | 3 → 5 | 3–5: Anstieg, Spitze, Abklang | Keine schnellen Dauerschleifen; Option „aus“ und reduzierte Bewegung |
-| B01 | Interaktion · Wischen, abgelöste Partikel, Spur | P/S | 3 → 6 | 4–6 pro Material; vorberechnete Spurstücke | Nur an gültiger Kontaktfläche; UI-Klicks und Schutzflächen unangetastet |
 
 **Verbindliche Kennung:** `<build>/<ui-profil>/<effekt-id>/<variante>/<phase>`. Zu jedem Paket: Original-Screenshot, Quellen-/Buildreferenz, normierte Anker, Schutzmaske, gemeinsame transparente Leinwand, Phasenfolge mit Dauer, Kontaktbild der Folge, Test-Loop, RGBA-Master und WoW-Textur-Export. Produktionsdatei zeigt nur den Effekt, nie den Rahmen oder einen Hintergrund. Passgenaue Teilbilder werden nicht bei jeder Skalierung neu generiert.
 
@@ -91,17 +90,15 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 | Von → Nach | Sichtbarer Übergang | Verwendete Familien / Regel |
 |---|---|---|
 | Klar → Schnee | erste Flocken, dann Ansatz; Auflage wächst vom vorhandenen Rest | S01 + S02/S03 |
-| Schnee → Sonne / warm | langsames Tauen, Tropfen, Restfilm, dann trocken | S02 → R05 → R04/R03 → H01 |
+| Schnee → Sonne / warm | langsames Tauen, Tropfen, Restfilm, dann trocken | S02 → R05 → R04/R03 → trocken |
 | Schnee → klar und kalt | neue Flocken stoppen; Schnee und Eis bleiben passend zur Temperatur | S01 aus, S02/I01/I03 halten |
 | Schnee → Regen | Schnee wird nass, sinkt ab und läuft aus | S02 → R05 + R01/R04 |
 | Regen → Schnee | Tropfen nehmen ab; Wasserfilm bleibt oder friert; Schnee baut darauf auf | R01 ↓, R03 → optional I02, S01/S02 ↑ |
-| Regen → Sonne | Film und Pfützen trocknen nach, Reflex kann kurz stärker werden | R01 aus, R04/R03 auslaufen + L02/H01 |
+| Regen → klar / trocken | Film und Pfützen trocknen nach | R01 aus, R04/R03 auslaufen lassen |
 | Regen → Frost | Wasserperlen und Wasserfilm gefrieren am gleichen Ort | R02/R03 → I02; I03 nur an gültiger Kante |
 | Frost → Regen / warm | Eis wird nass, schrumpft oder bricht wo passend; Rinnsale übernehmen | I01–I04 → R03/R04; R01 setzt ein |
-| Frost → trocken / warm | Reif zieht sich zurück, dünne Restnässe trocknet | I01 → R02/R03 → H01 |
-| Klar → Tau → Sonne | Perlen entstehen langsam, bleiben kurz und verdunsten | R02/R03 → H01, ohne R01 |
-| Tau ↔ Frost | stehende Perlen gefrieren oder werden wieder flüssig | R02 ↔ I02, identischer Anker |
-| Klar ↔ Nebel | einziehen und sanft ausdünnen, keine Kantenablagerung | H02 + optional L01 |
+| Frost → trocken / warm | Reif zieht sich zurück, dünne Restnässe trocknet | I01 → R02/R03 → trocken |
+| Klar ↔ Nebel | einziehen und sanft ausdünnen, keine Kantenablagerung | H02 |
 | Schneefall ↔ Schneesturm | Wind nimmt zu/ab, lose Schneeschicht driftet; Auflage bleibt | W01/W02, S03/S04; S02 nicht neu würfeln |
 | Ruhig ↔ Wind | Windkurve verändert Richtung und Dichte; vorhandene Auflage nur bei lockerem Material verändern | W01, optional W02/S04 |
 | Klar → Sandsturm | erste Körner, Böen und danach Ablagerung an windgeschützten Kanten | D01/W01/H02 → D02 |
@@ -110,13 +107,12 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 | Regen → Sand | anfangs feuchter Sand, später trockener Staub, keine harte Überblendung zu trockenem Material | R03 + D02 nass → D02 trocken/D01 |
 | Sand ↔ Schnee/Frost | Altauflage als eigener Rest erhalten; keine spontane Umfärbung; neue Schicht baut darüber auf | D02 plus S02/I01, getrennte Schichten |
 | Regen → Gewitter → Regen | Sturm und Blitz dazuschalten und wieder herausnehmen, laufende Nässe beibehalten | W01 und L03 ein/aus; R01–R04 fortsetzen |
-| Dämmerung → Nacht → Morgen → Tag | Lichtkurven und Richtung weich wechseln; Wetter und vorhandenes Material bleiben | L01/L02 unabhängig von Material |
 | Außen → Innen → Außen | Außenpartikel stoppen, Schicht bleibt oder trocknet/taut; beim Austritt aktuelles Wetter übernehmen | Ausgangsschichten erhalten; keine neue Außenablagerung innen |
 | Jedes Wetter → Unknown → bekannt | keine fremde Palette erzwingen; sicheren Grundzustand und Materialkontinuität wahren | neue Emission stoppen; zuletzt gültiges Material kontrolliert behandeln |
 | Gleicher Zustand, Intensität steigt/sinkt | Zieldichte pendelt sich ein, sichtbare Phase läuft weiter | keine neue Variante, keine sofortige Leerung |
 | Zweiter Wetterwechsel mitten im Übergang | von tatsächlich angezeigter Phase zum neuen Ziel verzweigen | keine Rückkehr zum Startbild, Variante und Anker behalten |
 
-**Für jede nicht einzeln aufgeführte Kombination:** Quelle in ihren beschriebenen Halte-/Abgangszustand überführen und die Zielschichten aus Abschnitt 2 einblenden. Bei Frost-/Schmelz-/Schlammbedingungen die passenden Materialübergänge ausdrücklich anwenden. Keine globalen „alles weg“-Fades. Prüfe jede Richtung separat. Auch Zustandskombinationen (z. B. Regen + Nacht + Wind) werden als Schichten gelegt, nicht als neues Vollbild pro Kombination erzeugt.
+**Für jede nicht einzeln aufgeführte Kombination:** Quelle in ihren beschriebenen Halte-/Abgangszustand überführen und die Zielschichten aus Abschnitt 2 einblenden. Bei Frost-/Schmelz-/Schlammbedingungen die passenden Materialübergänge ausdrücklich anwenden. Keine globalen „alles weg“-Fades. Prüfe jede Richtung separat. Auch Zustandskombinationen (z. B. Regen + Wind) werden als Schichten gelegt, nicht als neues Vollbild pro Kombination erzeugt.
 
 ---
 
@@ -126,17 +122,18 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [ ] Forever-Build, UI-Skalierung und DPI/Pixelkalibrierung dokumentieren.
 - [ ] Für sämtliche Elemente in Abschnitt 1 Originalaufnahme, Mess-JSON, zulässige Innen-/Außenform und Schutzmaske anlegen; Adapter und Chat eindeutig kennzeichnen.
 - [ ] Profile und Ordnerkonvention festlegen; billige Fallbacks definieren: kein Asset bei nicht verifizierter Form, kein Wetter auf geschützten Regionen.
-- [ ] Zwei Referenzskalen plus native Referenzgröße vergleichen. Normalisierte Geometrie unverändert prüfen.
+- [ ] Zwei Referenzskalen plus native Referenzgröße vergleichen. Anker und Kontur müssen bei gleicher Layoutform passen.
+- [ ] In der Wiedergabe keine Laufzeitgeometrie oder UI-Abfragen; bei fehlendem Profil Effekt auslassen. Minimap-Buttons bei der Asset-Erstellung und zur Laufzeit ignorieren, Klickbarkeit prüfen.
 
-### Welle 1 · Pilot für den kompletten Zyklus
-- [ ] PlayerFrame und Minimap: S01/S02/S03, I03/I04, R03/R04/R05 und L02 produzieren. Für nicht ausgewählte Pilotfamilien keine Freigabe behaupten.
+### Welle 1 · Erste Produktionswelle für den kompletten Zyklus
+- [ ] PlayerFrame und Minimap: S01/S02/S03, I03/I04, R03/R04/R05 produzieren. Für noch nicht abgedeckte Familien keine Freigabe behaupten.
 - [ ] Mindestens vier sichtbar verschiedene Schnee-Silhouetten pro Profil; jede mit konsistenten Aufbau- und Tauphasen. Eine Variante auf derselben Stelle stabil halten.
 - [ ] Tests: Klar → Schnee → kalt halten → Sonne → Tauen → trocken; alternativ Schnee → Regen. Dazu Wachstum und Bruch desselben Zapfens.
 - [ ] Mit identischer Szene Alt/Neu messen: CPU-Zeit im Mittel und P95, Layout-/Koordinatenabfragen, Texture-/UV-Schreibvorgänge, Textur- und Speicherbudget, FPS separat. Sichtbarer Schnee, sichtbare eingefrorene Effekte und versteckte Effekte getrennt messen. Kein Zielwert aus Tests ohne WoW-Client ableiten.
 
 ### Welle 2 · Abdeckung aller nativen Ziele und Wetterfamilien
 - [ ] Zielrahmen, Quest Tracker, Aktionsleisten 1–8, Endstücke, XP-Leiste und **Chat** je Abschnitt 1 abarbeiten; PlayerFrame und Minimap auf die volle Familienabdeckung bringen.
-- [ ] Reihenfolge pro Profil: Schnee/Eis → Regen/Tau/Schmelze → Wind/Sand → Nebel/Dunst → Licht/Blitz → Wischen, wo freigegeben.
+- [ ] Reihenfolge pro Profil: Schnee/Eis → Regen/Schmelze → Wind/Sand → Nebel/Dunst → Blitz.
 - [ ] Pro Profil in der UI-Matrix **jede P-Zelle** mit eigenem, freigegebenem Formpaket belegen; **jede S-/K-Zelle** mit Set-ID plus gültigen Platzierungsankern verknüpfen; **jede –-Zelle** absichtlich leer lassen.
 - [ ] Chat separat testen: laufende Nachrichten und Links, Tabs, Eingabe, Scrollen, Resize, abgedockter Chat, transparenter Hintergrund; keine Beeinträchtigung der Lesbarkeit oder Eingabe.
 - [ ] Alle definierten gerichteten Übergänge prüfen; Demo-Seed und Intensität im Testprotokoll festhalten. Zusätzlich einen schnellen Wetterwechsel mitten im Übergang und Innenraumwechsel prüfen.
@@ -156,4 +153,4 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [ ] **Prüfung:** transparente Kanten, korrekte Anker, stabile Variante, Übergänge mit Vorgänger/Nachfolger, Ingame-Abnahme bei drei Skalen
 - [ ] **Status / Belege:** `offen` · Prüflink · Freigabe
 
-**Codebezug:** [Module und Action-Bar-Ziele](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/Model.lua), [vorhandene Paletten-Gruppen](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/WeatherPalettes.lua), [Zeichenklassen](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/RenderCadence.lua). Neue Wetterpaletten und Chat sind Planung, nicht als implementiert markiert.
+**Renderer-Bezug:** [#7](https://github.com/simonjacknine/skycoat/issues/7) definiert den Umbau. Dieses Dokument definiert die Asset-Produktion. Neue Paletten und Chat bleiben Planung, nicht als implementiert markiert.
