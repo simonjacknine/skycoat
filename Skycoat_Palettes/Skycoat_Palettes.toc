@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: Skycoat Weather Palettes
+## Notes: Prepared weather artwork for supported Skycoat layouts.
+## Dependencies: Skycoat
+
+PlayerFrameSnow.lua
