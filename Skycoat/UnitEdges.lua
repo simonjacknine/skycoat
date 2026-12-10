@@ -1,5 +1,4 @@
 local _, A = ...
-local abs = math.abs
 local playerAtlas = "ui-hud-unitframe-player-portraiton"
 local targetAtlas = "ui-hud-unitframe-target-portraiton"
 local rareAtlas = "ui-hud-unitframe-target-rare-portraiton"
@@ -43,26 +42,7 @@ local function targetSegments()
     }
 end
 
-local function close(a,b,tolerance)
-    return A.finite(a) and A.finite(b) and abs(a-b)<=tolerance
-end
-local function matchesUV(left,right,top,bottom,w,h,x1,x2,y1,y2)
-    local du,dv=abs(x2-x1)*.25/w,abs(y2-y1)*.25/h
-    return abs(left-x1)<=du and abs(right-x2)<=du and abs(top-y1)<=dv and abs(bottom-y2)<=dv
-end
-local function originalUV(art,w,h)
-    if art.GetRotation and not close(art:GetRotation(),0,.0001) then return false end
-    if not art.GetTexCoord then return true end
-    local left,top,l2,bottom,right,t2,r2,b2 = art:GetTexCoord()
-    if not (close(left,l2,.00001) and close(top,t2,.00001)
-        and close(right,r2,.00001) and close(bottom,b2,.00001)) then return false end
-    if matchesUV(left,right,top,bottom,w,h,0,1,0,1) then return true end
-    local info = C_Texture.GetAtlasInfo(art:GetAtlas())
-    return info and A.finite(info.leftTexCoord) and A.finite(info.rightTexCoord)
-        and A.finite(info.topTexCoord) and A.finite(info.bottomTexCoord)
-        and matchesUV(left,right,top,bottom,w,h,info.leftTexCoord,info.rightTexCoord,info.topTexCoord,info.bottomTexCoord)
-end
-A.originalEdgeUV = originalUV
+local close, originalUV = A.nearGeometryValue, A.originalEdgeUV
 local function child(seen,obj,parent)
     if A.edgeVisible(obj) and obj:GetParent()==parent then
         seen.parents[obj],seen.visible[obj]=parent,true

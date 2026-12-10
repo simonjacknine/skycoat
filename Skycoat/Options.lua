@@ -5,7 +5,7 @@ A.modeCommands = {lang="extended", kanten="edges", schmelze="thaw", schmiede="fo
     klimawechsel="climate-tour", sandsturm="sandstorm"}
 A.modeNames = {
     live = "Live", demo = "Weather journey", lang = "Extended weather study", loop = "Five-second loop",
-    schmelze = "Snow to sunshine", kanten = "Weathered edges", schmiede = "Forge heat",
+    schmelze = "Snow to sunshine", kanten = "Weathered edges", schmiede = "Mountain to forge",
     klimawechsel = "Jungle and desert", sandsturm = "Tanaris sandstorm",
     material = "Surface deposits", test = "Manual test",
 }
@@ -77,9 +77,9 @@ end
 
 local function profileOptions()
     local options = Settings.CreateControlTextContainer()
-    local tips = {"Slightly smaller deposits and fewer particles.",
-        "Classic Immersive size and density. This is the default.",
-        "Larger deposits, more particles, and deeper coverage across frame edges."}
+    local tips = {"Show the base layers of the registered palette.",
+        "Include the balanced layers. This is the default.",
+        "Include all layers authored for this palette."}
     for level, name in ipairs(A.effectProfileNames) do options:Add(level, name, tips[level]) end
     return options:GetData()
 end
@@ -186,12 +186,10 @@ function A.registerOptions(db)
     end
     Settings.CreateSlider(category, simulation, range,
         "Set how quickly snow accumulates, surfaces get wet, and wind builds. 100% is the original rate. Lower values run fewer material updates. At 0% deposits hold and airborne particles keep moving.")
-    checkbox(category, db, "reduced", "Reduce motion", "Reduces the motion of drops, flakes, and vapor and disables lightning reflections.",
+    checkbox(category, db, "reduced", "Reduce motion", "Holds weather animations and disables lightning reflections.",
         false, "motion reduced", "motion normal")
     checkbox(category, db, "blitz", "Lightning reflections", "Shows a brief reflection on frames during thunderstorms.",
         false, "lightning on", "lightning off")
-    checkbox(category, db, "wischen", "Brush away deposits", "Move the cursor across snow, sand, or water without pressing a mouse button.",
-        false, "brush on", "brush off")
     checkbox(category, db, "minimapIcon", "Show minimap button", "Adds a minimap button that opens these settings.",
         true, "icon on", "icon off")
 

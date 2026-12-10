@@ -1,6 +1,6 @@
 local C = dofile("tests/client.lua")
 local A = {}
-for _, module in ipairs({"Live", "EdgeLayout", "UnitEdges", "ProfileBindings"}) do
+for _, module in ipairs({"Live", "ProfileGeometry", "ProfileBindings"}) do
     assert(loadfile("Skycoat/"..module..".lua"))("Skycoat", A)
 end
 assert(loadfile("Skycoat/ProfileMinimap.lua"))("Skycoat", A)

@@ -1,6 +1,6 @@
 local C=dofile("tests/client.lua")
 local A=C.load()
--- Force mixed operation with a real legacy tracker plus two prepared targets.
+-- Two prepared targets share the normal driver while the tracker has no palette.
 local probes={player=0,minimap=0}
 for _,id in ipairs({"player","minimap"}) do
     A.registerWeatherTarget(id,function()
@@ -14,7 +14,7 @@ for _,id in ipairs({"player","minimap"}) do
 end
 C.command("test night snow heavy")
 C.run(1,60)
-assert(A.runtime.edges.tracker.active and A.profileRenderer:isBound("player") and A.profileRenderer:isBound("minimap"))
+assert(A.runtime.edges==nil and A.profileRenderer:isBound("player") and A.profileRenderer:isBound("minimap"))
 C.command("status")
 assert(table.concat(C.messages,"\n"):find("Minimap active (fixture)",1,true),
     "in-game status should identify the exact active artwork profile")

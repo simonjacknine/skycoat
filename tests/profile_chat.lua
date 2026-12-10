@@ -1,6 +1,6 @@
 local C=dofile("tests/client.lua")
 local A={}
-for _,name in ipairs({"Live","Scene","Model","EdgeLayout","ProfileBindings","ProfileClasses","ProfilePlayback","ProfileDriver"}) do
+for _,name in ipairs({"Live","Scene","Model","ProfileGeometry","ProfileBindings","ProfileClasses","ProfilePlayback","ProfileDriver"}) do
     assert(loadfile("Skycoat/"..name..".lua"))("Skycoat",A)
 end
 local chatModule=loadfile("Skycoat/ProfileChat.lua")
@@ -198,6 +198,16 @@ for _,unsafe in ipairs({profile(-20,0,40,28),profile(0,0,8,16),profile(10,-56,3,
     assert(not A.resolveWeatherProfile("chat10"),"unsafe artwork must not cross messages, scrollbar or grip")
 end
 A.registerWeatherProfile("chat10",undocked,painted)
+-- Check a selected coordinated family and its entire native fall at bind
+-- time. Detached pixels must stay off the chat text, scrollbar and grip.
+local variants={width=16,height=121,variants={painted.layers}}
+A.registerWeatherProfile("chat10",undocked,variants)
+assert(select(3,A.resolveWeatherProfile("chat10"))==variants,"valid variant-only chat artwork must bind")
+local crossing=profile(9,0,4,36)
+crossing.layers[1].fall={x=-7,y=-1,seconds=1,fadeSeconds=.2}
+A.registerWeatherProfile("chat10",undocked,crossing)
+assert(not A.resolveWeatherProfile("chat10"),"a fall swept across the scrollbar")
+A.registerWeatherProfile("chat10",undocked,painted)
 local function rejected(object,field,value)
     local old=object[field]
     object[field]=value
@@ -241,4 +251,6 @@ local reads=geometryReads
 for i=1,180 do A.profileRenderer:update({snow=.7},i/60,i/60,true) end
 assert(geometryReads==reads and contentReads==0,"playback must never query chat geometry or private content")
 assert(A.profileRenderer:visibleRegionCount()==1,"a visible registered layer plays on the stock border")
+assert(A.profileRenderer:visibleRegionCount("chat")==0 and A.profileRenderer:visibleRegionCount("chat10")==1,
+    "a per-target benchmark must count only the requested visible target")
 print("Prepared chat windows follow native dock selection, resize and typing while preserving chat controls.")

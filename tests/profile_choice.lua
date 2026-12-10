@@ -43,7 +43,7 @@ assert(#C.settings.opened==0 and SkycoatDB.effekt==3)
 for i=1,3 do
     C=login({effekt=i,enabled=false,wischen=true,tracker=false})
     assert(#C.settings.opened==0 and SkycoatDB.effekt==i and SkycoatDB.effectSetupComplete)
-    assert(not SkycoatDB.enabled and SkycoatDB.wischen and not SkycoatDB.tracker)
+    assert(not SkycoatDB.enabled and not SkycoatDB.tracker)
     C.command("effekt"); assert(C.settings.current.registered and C.settings.variables.SKYCOAT_effekt.displayed==i)
 end
 

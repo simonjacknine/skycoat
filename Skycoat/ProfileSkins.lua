@@ -21,7 +21,8 @@ local function field(object, name)
 end
 
 local function region(value)
-    if value ~= nil and not A.availableWeatherRegion(value) then error("inaccessible skin frame") end
+    if value ~= nil and (not A.availableWeatherRegion(value)
+        or value.IsAnchoringSecret and checked(value:IsAnchoringSecret())) then error("inaccessible skin frame") end
     return value
 end
 
@@ -47,10 +48,14 @@ end
 
 local portraitCallbacks = setmetatable({}, {__mode="k"})
 local function portraitChanged(unit)
-    if A.readableProfileValue(unit) and unit == "player" then signalPlayer() end
+    if not A.readableProfileValue(unit) then return end
+    if unit == "player" then signalPlayer()
+    elseif unit == "target" and A.builtinWeatherTargetActive("target") then A.weatherProfileChanged("target") end
 end
 local function flareRedrawn(f)
-    if A.readableProfileValue(f) and rawequal(f, FlareUI_UF_Player) then signalPlayer() end
+    if not A.readableProfileValue(f) then return end
+    if rawequal(f, FlareUI_UF_Player) then signalPlayer()
+    elseif rawequal(f, FlareUI_UF_Target) and A.builtinWeatherTargetActive("target") then A.weatherProfileChanged("target") end
 end
 local redraw = {"Redraw"}
 local flareUnitChanges, flareMapChanges = {"Init","Refresh"}, {"Init","UpdateLayout"}
@@ -72,13 +77,7 @@ local function listenMapChange(map, methods, name)
     masks[map] = true
 end
 
-local current = {player={}, minimap={}}
-local function playerChanged(object)
-    if current.player[object] ~= nil then signalPlayer() end
-end
-local function mapChanged(object)
-    if current.minimap[object] ~= nil then signalMap() end
-end
+local current = {}
 local function paintedOpacity(object)
     if not A.availableWeatherRegion(object) then return false end
     local alpha = object:GetAlpha()
@@ -98,21 +97,35 @@ local function opacityChanged(key, object)
         A.weatherProfileChanged(key)
     end
 end
-local function playerOpacity(object) opacityChanged("player",object) end
-local function mapOpacity(object) opacityChanged("minimap",object) end
+-- Keep permanent hooks passive as soon as the source or active resolver changes.
+local callbacks = {}
+local function callback(key)
+    if not callbacks[key] then
+        local signal = function()
+            if A.builtinWeatherTargetActive(key) then A.weatherProfileChanged(key) end
+        end
+        callbacks[key] = {signal=signal, watching=function(object)
+            return current[key][object] ~= nil and A.builtinWeatherTargetActive(key)
+        end, changed=function(object)
+            if current[key][object] ~= nil then signal() end
+        end, faded=function(object) opacityChanged(key,object) end}
+        current[key] = {}
+    end
+    return callbacks[key]
+end
 local alpha = {"SetAlpha","SetVertexColor"}
 local placement = {"SetParent","SetScale","SetPoint","SetAllPoints","ClearAllPoints"}
-local artwork = {"SetAtlas","SetTexture","SetColorTexture","SetTexCoord","SetRotation","AddMaskTexture","RemoveMaskTexture"}
+local artwork = {"SetAtlas","SetTexture","SetColorTexture","SetTexCoord","SetRotation","SetVertexOffset","ClearVertexOffsets","AddMaskTexture","RemoveMaskTexture"}
 local function watch(key, object, painted)
     if object then
         current[key][object] = true
-        local callback = key == "player" and playerChanged or mapChanged
-        A.watchWeatherRegion(key, object, callback)
-        A.watchWeatherMethods(key, object, placement, callback)
-        if painted then A.watchWeatherMethods(key, object, artwork, callback) end
+        local cb = callback(key)
+        A.watchWeatherRegion(key, object, cb.changed)
+        A.watchWeatherMethods(key, object, placement, cb.changed)
+        if painted then A.watchWeatherMethods(key, object, artwork, cb.changed) end
         if object.SetAlpha or object.SetVertexColor then
             current[key][object] = paintedOpacity(object)
-            A.watchWeatherMethods(key, object, alpha, key == "player" and playerOpacity or mapOpacity)
+            A.watchWeatherMethods(key, object, alpha, cb.faded)
         end
     end
     return object
@@ -138,7 +151,8 @@ end
 -- Compare rectangles in the parent frame's local units. All of these pieces
 -- inherit its effective scale in the pinned layouts.
 local function rect(object, host)
-    if not near(object:GetEffectiveScale(), host:GetEffectiveScale()) then error("skin scale changed") end
+    local scale = host:GetEffectiveScale()
+    if not A.finite(scale) or scale <= 0 or not near(object:GetEffectiveScale(),scale) then error("skin scale changed") end
     local x,y,w,h = object:GetRect()
     if not (A.finite(x) and A.finite(y) and A.finite(w) and A.finite(h) and w > 0 and h > 0) then
         error("unavailable skin size")
@@ -159,6 +173,12 @@ end
 
 local function cleanTexture(art)
     if not visible(art) or checked(art:GetNumMaskTextures()) ~= 0 or checked(art:GetRotation()) ~= 0 then return false end
+    if art.GetVertexOffset then
+        for i=1,4 do
+            local x,y = art:GetVertexOffset(i)
+            if not near(x,0) or not near(y,0) then return false end
+        end
+    end
     local _,_,_,alpha = art:GetVertexColor()
     return A.finite(alpha) and alpha > .002
 end
@@ -176,7 +196,7 @@ local function image(art, path, mirror)
     if not cleanTexture(art) or checked(art:GetAtlas()) then return false end
     local file = checked(art:GetTextureFilePath())
     if type(file) ~= "string" then return false end
-    file = file:lower()
+    file = file:lower():gsub("/", "\\")
     return (file == path or path == flareRing and file == path..".tga")
         and uv(art, mirror and 1 or 0, 0, mirror and 0 or 1, 1)
 end
@@ -192,16 +212,21 @@ end
 
 -- FlareUI 7.2.7, Modules/UnitFramesRing.lua, Ring.Layout and LayoutLevel.
 -- Its left-hand ring is mirrored. The level disc cuts a hole in the canvas.
-local function flarePlayer(f)
-    if not A.hasWeatherProfile("player", flarePlayerID) or not version("FlareUI", "7.2.7") then return end
-    if not visible(f) or f ~= checked(FlareUI_UF_Player) or checked(f.fuiUnit) ~= "player" or checked(f.fuiSample)
-        or visible(child("player", f, "PlateFrame")) then return end
-    local ring = child("player", f, "RingFrame")
-    if parent(ring) ~= f or not visible(ring) or checked(ring.discHoleOn) or visible(child("player",ring,"Disc")) then return end
-    local centre, art = child("player",ring,"Centre"), child("player",ring,"Art",true)
+local function flareUnit(f, key)
+    local player = key == "player"
+    local id = player and flarePlayerID or "FlareUI-7.2.7-Target-Ring-Right"
+    if not A.hasWeatherProfile(key, id) or not version("FlareUI", "7.2.7") then return end
+    if not player and (not UnitExists or not checked(UnitExists("target"))) then return end
+    if not visible(f) or f ~= checked(_G[player and "FlareUI_UF_Player" or "FlareUI_UF_Target"]) or checked(f.fuiUnit) ~= key or checked(f.fuiSample)
+        or visible(child(key, f, "PlateFrame")) then return end
+    local ring = child(key, f, "RingFrame")
+    if parent(ring) ~= f or not attached(ring,f) or not visible(ring) or checked(ring.discHoleOn) or visible(child(key,ring,"Disc")) then return end
+    if not player and (visible(child(key,ring,"Boss")) or field(field(f,"FUIDragon"),"kind")
+        or visible(child(key,f,"PvPIcon"))) then return end
+    local centre, art = child(key,ring,"Centre"), child(key,ring,"Art",true)
     if parent(art) ~= ring or parent(centre) ~= ring or not visible(centre) or not attached(centre,ring)
-        or not attached(art,centre) or not image(art,flareRing,true) then return end
-    return roundCanvas(flarePlayerID, ring, centre, art, 61.8/128)
+        or not attached(art,centre) or not image(art,flareRing,player) then return end
+    return roundCanvas(id, ring, centre, art, 61.8/128)
 end
 
 -- FlareUI 7.2.7, Modules/Minimap.lua, ArtBox / ApplyBorder. A 244-square
@@ -234,17 +259,20 @@ end
 -- DaylightUI 2.6.3, DaylightUI_UnitFrames/UnitFrames.lua, CreatePortrait,
 -- LayoutPortrait and RingFiles. Socket, flat, custom and detached bands have
 -- different artwork or parents.
-local function dayPlayer(f)
-    if not A.hasWeatherProfile("player", dayPlayerID) or not version("DaylightUI", "2.6.3") then return end
-    if not visible(f) or f ~= checked(DaylightUIFrame_player) or checked(f.unitToken) ~= "player"
-        or checked(f.test) or checked(f.portraitFree) or checked(f.portraitEdge) ~= "LEFT" then return end
-    local portrait = child("player",f,"portrait")
-    if parent(portrait) ~= f or not visible(portrait) or checked(portrait.shapeArt) or checked(portrait.flatOn)
-        or visible(child("player",portrait,"elite")) then return end
-    local top, art = child("player",portrait,"top"), child("player",portrait,"ringArt",true)
+local function dayUnit(f, key)
+    local player = key == "player"
+    local id = player and dayPlayerID or "DaylightUI-2.6.3-Target-Portrait-Band"
+    if not A.hasWeatherProfile(key, id) or not version("DaylightUI", "2.6.3") then return end
+    if not player and (not UnitExists or not checked(UnitExists("target"))) then return end
+    if not visible(f) or f ~= checked(_G[player and "DaylightUIFrame_player" or "DaylightUIFrame_target"]) or checked(f.unitToken) ~= key
+        or checked(f.test) or checked(f.portraitFree) or checked(f.portraitEdge) ~= (player and "LEFT" or "RIGHT") then return end
+    local portrait = child(key,f,"portrait")
+    if parent(portrait) ~= f or not attached(portrait,f) or not visible(portrait) or checked(portrait.shapeArt) or checked(portrait.flatOn)
+        or visible(child(key,portrait,"elite")) then return end
+    local top, art = child(key,portrait,"top"), child(key,portrait,"ringArt",true)
     if parent(top) ~= portrait or parent(art) ~= top or art ~= checked(portrait.ring) or not attached(top,portrait) or not attached(art,portrait)
         or not image(art,daylightMedia.."portrait-band.png",false) then return end
-    return roundCanvas(dayPlayerID, top, portrait, art, .60)
+    return roundCanvas(id, top, portrait, art, .60)
 end
 
 -- DaylightUI_InfoPanel/Minimap.lua, Ring / PaintRing / PutMask. The map can
@@ -271,7 +299,9 @@ end
 local function flareOwner(key)
     local ui = checked(FlareUI)
     if not ui then return end
-    if key == "minimap" then
+    if key ~= "player" and key ~= "target" and key ~= "minimap" then
+        if A.skinSurfaceOwners then return A.skinSurfaceOwners.flare(key,ui) end
+    elseif key == "minimap" then
         local mm = field(ui,"Minimap")
         A.watchWeatherMethods(key, mm, flareMapChanges, signalMap)
         listenMapChange(mm, fadeChange, "mapFaded")
@@ -283,30 +313,33 @@ local function flareOwner(key)
             portraitCallbacks[api] = true
         end
         local uf = field(ui,"UnitFrames")
-        A.watchWeatherMethods(key, uf, flareUnitChanges, signalPlayer)
-        A.watchWeatherMethods(key, uf, redraw, flareRedrawn)
-        local f = field(api,"GetFrame") and checked(api:GetFrame("player"))
-        if f or checked(FlareUI_UF_Player) then return flarePlayer, watch(key,region(f)) end
-        if field(region(checked(PlayerFrame)), "FlareUI_Hidden") then return flarePlayer end
+        A.watchWeatherMethods(key, uf, flareUnitChanges, callback(key).signal)
+        A.watchWeatherMethods("unit-skin-redraw", uf, redraw, flareRedrawn)
+        local f = field(api,"GetFrame") and checked(api:GetFrame(key))
+        if f or checked(_G[key == "player" and "FlareUI_UF_Player" or "FlareUI_UF_Target"]) then return flareUnit, watch(key,region(f)) end
+        if field(region(checked(_G[key == "player" and "PlayerFrame" or "TargetFrame"])), "FlareUI_Hidden") then return flareUnit end
     end
 end
 
 local function dayOwner(key)
     local ui = checked(DaylightUI)
     if not ui then return end
-    local mod = checked(ui:GetModule(key == "player" and "UnitFrames" or "InfoPanel"))
+    if key ~= "player" and key ~= "target" and key ~= "minimap" then
+        if A.skinSurfaceOwners then return A.skinSurfaceOwners.day(key,ui) end
+        return
+    end
+    local mod = checked(ui:GetModule(key ~= "minimap" and "UnitFrames" or "InfoPanel"))
     if not mod then return end
     local ns, db = field(mod,"ns"), field(mod,"db")
-    local callback = key == "player" and signalPlayer or signalMap
-    A.watchWeatherMethods(key, ns, dayChanges, callback)
-    if key == "player" then
-        if checked(mod.enabled) and field(field(db,"player"),"enabled") then
-            return dayPlayer, watch(key,region(field(field(ns,"frames"),"player")))
+    A.watchWeatherMethods(key, ns, dayChanges, callback(key).signal)
+    if key ~= "minimap" then
+        if checked(mod.enabled) and field(field(db,key),"enabled") then
+            return dayUnit, watch(key,region(field(field(ns,"frames"),key)))
         end
         local blizzard = field(ns,"Blizzard")
         if blizzard then
-            local home = parent(region(checked(PlayerFrame)))
-            if home and (home == checked(blizzard.hiddenParent) or home == checked(blizzard.veil)) then return dayPlayer end
+            local home = parent(region(checked(_G[key == "player" and "PlayerFrame" or "TargetFrame"])))
+            if home and (home == checked(blizzard.hiddenParent) or home == checked(blizzard.veil)) then return dayUnit end
         end
     else
         local panel, mm = field(ns,"Panel"), field(ns,"Minimap")
@@ -320,19 +353,26 @@ local function dayOwner(key)
     end
 end
 
-local function resolve(key)
+local function resolve(key,span)
+    callback(key)
     for object in pairs(current[key]) do current[key][object] = nil end
     local flare, flareState = flareOwner(key)
     local day, dayState = dayOwner(key)
     if flare and day then return true end
-    if flare then return true, flare(flareState) end
-    if day then return true, day(dayState) end
+    if flare then return true, flare(flareState,key,span) end
+    if day then return true, day(dayState,key,span) end
     return false
 end
 
-function A.resolveSkinWeatherTarget(key)
-    if key ~= "player" and key ~= "minimap" then return false end
-    local ok, claimed, id, host, anchor, w, h = pcall(resolve, key)
+function A.resolveSkinWeatherTarget(key,span)
+    if key ~= "player" and key ~= "minimap" and key ~= "target"
+        and (not A.skinSurfaceOwners or not A.skinSurfaceOwners.keys[key]) then return false end
+    local ok, claimed, id, host, anchor, w, h = pcall(resolve, key, span)
     if not ok then return true end
     return claimed, id, host, anchor, w, h
 end
+
+-- Named skin surfaces share the same access checks and event subscriptions.
+A.skinSurface = {checked=checked, field=field, region=region, parent=parent, near=near, version=version,
+    callback=callback, watch=watch, visible=visible, child=child, rect=rect, attached=attached,
+    cleanTexture=cleanTexture, uv=uv, image=image}

@@ -2,8 +2,6 @@
 -- and texture calls come from the packaged TOC. Native regions have no setters.
 local C={clock=0,frames={},messages={},reads=0,weather={type=0,intensity=0}}
 dofile("tests/settings_fixture.lua")(C)
-C.nativeModuleKeys={"minimap","tracker","player","target","actionbar"}
-C.nativeContourKeys={"tracker","target"}
 local Native={}
 Native.__index=Native
 function Native:GetParent() return self.parent end
@@ -191,11 +189,6 @@ end
 function C.layout(event)
     C.event(event)
     C.advance(0)
-    for i=1,17 do
-        if not C.runtime.layoutBatch then return end
-        C.advance(0)
-    end
-    error("layout did not settle")
 end
 function C.run(seconds,rate)
     rate=rate or 20

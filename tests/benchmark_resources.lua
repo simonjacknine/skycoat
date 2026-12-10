@@ -27,7 +27,7 @@ cpu,memory=106,2384
 C.command("benchmark stop")
 assert(cpuUpdates==2 and memoryUpdates==2)
 has("Benchmark stopped early · 1.0 s")
-has("6.000 ms · 0.300 ms/frame (20 observed frames)")
+has("6.000 ms · 0.300 ms/frame (20 observed frames) · 0.600% of elapsed wall time")
 has("net retained change -16.00 KiB · -16.00 KiB/s")
 C.command("benchmark report")
 assert(cpuUpdates==2 and memoryUpdates==2,"reprinting a report must reuse the original snapshots")

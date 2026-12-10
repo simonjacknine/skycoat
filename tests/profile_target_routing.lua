@@ -1,5 +1,6 @@
 local C=dofile("tests/client.lua")
 local A=C.load()
+assert(not A.inspectUI and not A.uiOuterEdge, "packaged provider ownership must work without obstacle or contour inspectors")
 assert(type(A.registerBuiltinWeatherTarget)=="function","built-in targets must retain their resolver when a skin is removed")
 
 local host=C.native(UIParent,"Frame",100,200,120,18)

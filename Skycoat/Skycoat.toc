@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Skycoat
-## Notes: Lighting and weather for UI frames. Sand, meltwater, and ice follow frame contours. /skycoat
-## Version: 0.18.4
+## Notes: Prepared weather palettes for supported UI artwork. /skycoat
+## Version: 0.19.0
 ## SavedVariables: SkycoatDB
 ## SavedVariablesPerCharacter: SkycoatSurface
 
@@ -11,37 +11,21 @@ Live.lua
 ClimateCatalog.lua
 ZoneClimate.lua
 Model.lua
-PaletteMasks.lua
-WeatherPalettes.lua
-Furrows.lua
-Runoff.lua
-BrushMaterial.lua
-Light.lua
-EdgeLayout.lua
-Adapters.lua
-UnitEdges.lua
-ActionEdges.lua
+ProfileWeather.lua
+ProfileGeometry.lua
 UIAdapters.lua
-FlareUI.lua
-DaylightUI.lua
-Next.lua
-RunoffPaths.lua
-RenderCadence.lua
-RimMaterial.lua
-Surface.lua
-SandWind.lua
-Overhang.lua
-EffectRegistry.lua
-EffectSnowfall.lua
-BrushView.lua
-BrushInput.lua
 ProfileBindings.lua
+ProfileArtwork.lua
 ProfilePlayer.lua
+ProfileTarget.lua
+ProfileTracker.lua
+ProfileNext.lua
 ProfileMinimap.lua
 ProfileActionBars.lua
 ProfileEndCaps.lua
 ProfileChat.lua
 ProfileSkins.lua
+ProfileSkinSurfaces.lua
 ProfileClasses.lua
 ProfilePlayback.lua
 ProfileDriver.lua

@@ -4,6 +4,7 @@ local reads=0
 function IsIndoors() reads=reads+1; return indoors end
 C.hour,C.minute=6,30
 local A=C.load()
+dofile("tests/material_profile_fixture.lua")(A)
 local outside=-12
 local profile={humidity=.95,sand=1}
 A.readZoneClimate=function() return outside,"Test zone","map",profile end
@@ -26,8 +27,7 @@ for _,case in ipairs({{2,"snow","snow"},{1,"rain","wet"},{3,"sand","dust"}}) do
     C.run(2,20)
     assert(state[field]>0,kind.." vanished at the threshold")
     C.run(60,20)
-    assert(state[field]<deposit and state.dew==0 and state.blow==0 and state.rain==0 and state.fall==0,kind)
-    assert(not state.groundSand and not state.condenseRate)
+    assert(state[field]<deposit and state.blow==0 and state.rain==0 and state.fall==0,kind)
     indoors=false
     C.event("ZONE_CHANGED_INDOORS")
     assert(live.kind==kind and live.thermal==outside and live.ambient==profile)

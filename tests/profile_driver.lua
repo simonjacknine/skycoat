@@ -27,7 +27,7 @@ end
 local profile={width=100,height=20,layers={layer("snow"),layer("rain",.09)}}
 C.command("test night snow heavy")
 C.run(.75,60)
-assert(legacy==0 and not R.edges.xp.active,"missing profile must leave the XP bar bare")
+assert(legacy==0 and R.edges==nil,"missing profile must leave the XP bar bare")
 local calls={}
 local snowAmount=.8
 for _,def in ipairs(A.profileClasses) do

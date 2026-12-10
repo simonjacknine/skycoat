@@ -1,7 +1,7 @@
 local C=dofile("tests/client.lua")
 local A={}
 assert(loadfile("Skycoat/Live.lua"))("Skycoat",A)
-assert(loadfile("Skycoat/EdgeLayout.lua"))("Skycoat",A)
+assert(loadfile("Skycoat/ProfileGeometry.lua"))("Skycoat",A)
 assert(loadfile("Skycoat/ProfileBindings.lua"))("Skycoat",A)
 assert(A.weatherTargets and A.weatherTargets.xp and A.registerWeatherProfile and A.resolveWeatherProfile,
     "XP must enter the prepared target registry even without a profile")
@@ -124,7 +124,7 @@ rejectChange(art,"GetRect",function() return secret,10,1192,17 end)
 rejectChange(art,"GetAtlas",function() return secret end)
 
 A.runtime={uiSnapshot={xp={provider="Example"}}}
-assert(not A.resolveWeatherProfile("xp"),"a claimed addon's geometry needs its own profile")
+assert(A.resolveWeatherProfile("xp")==track,"retired contour snapshots must not choose XP artwork")
 A.registerWeatherTarget("xp",adapter)
 assert(not A.resolveWeatherProfile("xp"),"a native profile cannot authorize replacement art")
 before=#changes
@@ -159,26 +159,25 @@ FlareUI_XPBar=nil
 MainStatusTrackingBarContainer=secondary
 assert(A.resolveWeatherProfile("xp")==otherTrack,"the named container may be replaced after login")
 
--- Only XP is enabled in a prepared renderer. The old driver's shared
--- snapshot may be absent or still name a previous owner.
+-- Unknown legacy owners suspend a built-in even with only XP enabled.
+-- No inspector, collision snapshot or other target is needed to decide this.
 assert(loadfile("Skycoat/Model.lua"))("Skycoat",A)
 assert(loadfile("Skycoat/UIAdapters.lua"))("Skycoat",A)
-A.runtime.uiSnapshot=nil
-local claim,calls,otherCalls=true,0,0
-A.registerUIAdapter({id="LegacySkin",keys={"xp","minimap"},inspect=function(key)
-    if key=="xp" then calls=calls+1; return nil,claim,parent end
-    otherCalls=otherCalls+1
+local calls=0
+A.registerUIAdapter({id="LegacySkin",keys={"xp","minimap"},inspect=function()
+    calls=calls+1
+    error("inspected contours")
 end})
-assert(not A.resolveWeatherProfile("xp") and calls==1 and otherCalls==0,
-    "native XP must check active XP claims even when the legacy driver is asleep")
+assert(not A.resolveWeatherProfile("xp") and calls==0)
+A.registerWeatherTarget("xp",adapter)
+assert(A.resolveWeatherProfile("xp")==parent and calls==0)
+A.registerWeatherTarget("xp",nil)
+assert(not A.resolveWeatherProfile("xp") and calls==0)
 A.registerWeatherProfile("xp",layout,nil)
-assert(not A.resolveWeatherProfile("xp") and calls==1,"a missing native profile must cost no inspection")
+assert(not A.resolveWeatherProfile("xp") and calls==0)
 A.registerWeatherProfile("xp",layout,profile)
-claim=false
-A.runtime.uiSnapshot={xp={provider="LegacySkin"}}
-assert(A.resolveWeatherProfile("xp")==otherTrack and calls==2,"stale shared claims must expire")
 A.unregisterUIAdapter("LegacySkin")
-assert(A.resolveWeatherProfile("xp")==otherTrack and calls==2)
+assert(A.resolveWeatherProfile("xp")==otherTrack and calls==0)
 A.registerWeatherProfile("xp",layout,nil)
 before=#changes
 secondary:ApplyPendingBarToShow()
@@ -201,7 +200,7 @@ local overlay
 for _,frame in ipairs(C.frames) do
     if frame.parent==track and #frame.textures>0 then overlay=frame end
 end
-assert(overlay and overlay.textures[1].shown and not native.runtime.edges.xp.active)
+assert(overlay and overlay.textures[1].shown and native.runtime.edges==nil)
 local deposit=overlay.textures[1]
 for _,scale in ipairs({.75,1.25}) do
     UIParent.scale=scale

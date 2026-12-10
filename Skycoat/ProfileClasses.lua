@@ -7,7 +7,10 @@ function A.registerProfileClass(def)
     assert(type(def)=="table" and type(def.id)=="string" and def.id:match("^[%a][%w_]*$")
         and not byID[def.id],"duplicate or invalid profile class id")
     assert(type(def.label)=="string" and def.label~="" and type(def.category)=="string"
-        and def.category~="" and type(def.sample)=="function","invalid profile class definition")
+        and def.category~="" and type(def.sample)=="function"
+        and (def.advance==nil or type(def.advance)=="function")
+        and (def.pulse==nil or type(def.pulse)=="function")
+        and (def.fade==nil or type(def.fade)=="boolean"),"invalid profile class definition")
     byID[def.id]=def
     A.profileClasses[#A.profileClasses+1]=def
     if A.addProfileClassOption then A.addProfileClassOption(def) end
@@ -15,7 +18,8 @@ function A.registerProfileClass(def)
 end
 
 function A.profileClassEnabled(id)
-    local saved=type(SkycoatDB)=="table" and SkycoatDB.profileClasses
+    local settings=A.profileSettings or SkycoatDB
+    local saved=type(settings)=="table" and settings.profileClasses
     return type(saved)~="table" or saved[id]~=false
 end
 
@@ -44,24 +48,69 @@ local function frozen(s,mass)
     end
     return min(1,max(0,mass)),thaw
 end
-local function add(id,label,category,sample)
-    A.registerProfileClass({id=id,label=label,category=category,sample=sample})
+local function add(id,label,category,sample,fade)
+    A.registerProfileClass({id=id,label=label,category=category,sample=sample,fade=fade})
 end
 
--- Wet film can also come from humidity. Only falling rain and actual melt
--- supply the two water classes. Settled deposits survive changes of weather.
-add("rain","Rain","fast",channel("rain"))
+-- The world model keeps precipitation, its remaining wet film and actual
+-- meltwater separate. Only a frozen deposit can supply the latter.
+add("rain","Rain","fast",channel("rain"),true)
+add("rainfilm","Rainwater film","material",channel("wet"))
 add("snow","Settled snow","material",function(s) return frozen(s,s.snow or 0) end)
-add("snowfall","Falling snow","fast",channel("fall"))
+add("snowfall","Falling snow","fast",channel("fall"),true)
 add("ice","Ice and frost","material",function(s) return frozen(s,max(s.frost or 0,s.ice or 0)) end)
-add("meltwater","Meltwater","material",channel("melt"))
-add("storm","Storm","fast",channel("charge"))
+add("meltwater","Meltwater","material",channel("melt"),true)
+add("storm","Storm","fast",channel("charge"),true)
+add("wind","Wind","fast",channel("wind"),true)
 add("sand","Settled sand","material",function(s) return min(1,max(0,s.dust or 0,s.drift or 0)),false end)
-add("sandstorm","Sandstorm","fast",channel("blow"))
-add("fog","Fog","gentle",channel("mist"))
-add("lightning","Lightning","flash",function(s)
-    if s.kind=="storm" and SkycoatDB and SkycoatDB.blitz and not SkycoatDB.reduced then
-        return min(1,max(0,s.charge or 0)),false
-    end
-    return 0,false
-end)
+add("sandstorm","Sandstorm","fast",channel("blow"),true)
+add("fog","Fog","gentle",channel("mist"),true)
+-- Frozen moisture at the exposed lip collects until the pendant reaches its
+-- seeded breaking load, the same material trigger as the original runoff lip.
+-- Only this normalized load and its release serial survive a save or rebind.
+local function growIcicle(s, dt)
+    local cold = s.cold or 0
+    local temp = s.surfaceC
+    local freeze = temp and max(0, -temp / (5 + math.abs(temp))) or max(0, (cold-.34)/.66)
+    local warmth = temp and max(0, temp / (5 + math.abs(temp))) or max(0, (.58-cold)/.58)
+    local moisture = max(s.rain or 0, s.fall or 0, s.melt or 0, s.kind=="frost" and (s.frost or 0) or 0)
+    local mass = s.icicle or 0
+    if mass==0 and moisture*freeze==0 then return end
+    local grain = A.unit(s.seed, 505)
+    local threshold = .095 + .078*grain
+    local retained = mass * math.exp(-dt*.12*warmth)
+    if warmth>0 and retained<.0005 then retained=0 end
+    local melted = (mass-retained)*threshold
+    mass = retained + dt*moisture*freeze*(.009+.012*grain)/threshold
+    local releases = math.floor(mass)
+    s.icicleBreaks = (s.icicleBreaks or 0) + releases
+    mass = mass - releases
+    s.icicle = mass
+    return melted
+end
+A.registerProfileClass({
+    id="icicle",label="Hanging and falling icicles",category="material",advance=growIcicle,
+    sample=function(s)
+        local amount = s.icicle or 0
+        local thaw = amount>0 and (s.surfaceC and s.surfaceC>0 or not s.surfaceC and (s.cold or 0)<.42)
+        return amount, thaw==true, s.icicleBreaks or 0
+    end,
+})
+
+A.registerProfileClass({
+    id="lightning",label="Lightning",category="flash",fade=true,
+    sample=function(s)
+        local settings=A.profileSettings or SkycoatDB
+        if s.kind=="storm" and settings and settings.blitz and not settings.reduced then
+            return min(1,max(0,s.charge or 0)),false
+        end
+        return 0,false
+    end,
+    -- Same 11.3-second storm period and seeded strike offset as the original.
+    -- The driver wakes at the next boundary even for a single painted flash.
+    pulse=function(s,clock)
+        local phase=(clock+A.unit(s.seed or 1,17)*13)%11.3
+        if phase<.45 then return true,phase,.45-phase end
+        return false,phase,11.3-phase
+    end,
+})
