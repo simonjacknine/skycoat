@@ -23,3 +23,12 @@ Refs #5
 Der RGBA-Master enthält die gemalte Oberfläche der ersten Variante. Die registrierten Phasen und die Bruchbilder sind daraus auf derselben Leinwand abgeleitet. Mess-JSON, Originalaufnahme und Vorschau auf der Originalaufnahme bleiben lokal.
 
 Mit aktiviertem **Skycoat Weather Palettes** am normalen PlayerFrame per `/skycoat test night snow heavy` und `/skycoat temperature cold` bis zur vollen Auflage warten. `/skycoat weather wind` löst die Schneelippe. Danach per `/skycoat weather clear` und `/skycoat temperature mild` den Abbau prüfen. Bei zwei Größen den Ansatz, das Ablösen, die freie Bahn, den haftenden Rest und einen weiteren Wetterwechsel prüfen. `/skycoat live` beendet die Vorschau.
+
+## Optionale Bruchstellen mit Drehung
+
+Zwei vorbereitete Möglichkeiten sind in [Bruchoptionen.json](S04-Portraetbogen-P1/Bruchoptionen.json) beschrieben. Jede trägt Bilder für intakte Auflage, Bruchkante, Fragment, Rest und tauenden Rest sowie eine Bewegung relativ zum Anker. Die Drehung verwendet den Mittelpunkt des jeweiligen Fragments als Bezug. Positive Winkel sind im Uhrzeigersinn eingetragen. Die Bewegungswerte sind auf dem Original geprüft.
+
+- **Punkt 1 am linken Porträtbogen** löst das linke Ende der durchgehenden S02-Auflage. Das Fragment löst sich zunächst seitlich von der Kontaktkante, dreht sich beim Abgang und fällt links am Rahmen vorbei. Die übrige Auflage bleibt am Anker.
+- **Rechte Oberkante** hat zusätzlich eine vorbereitete Drehbewegung für die dort bereits getestete Schneelippe.
+
+Für diese beiden Möglichkeiten gibt es noch keine Auswahl im Spiel. Ein späteres Ereignis kann keine Bruchstelle oder eine passende Bruchstelle wählen. Die bisherige rechte Testwiedergabe in der installierten Palette verwendet weiter die native geradlinige Translation. `prepareFlight` in `Skycoat/ProfilePlayback.lua` bindet bisher nur Translation und Ausblendung. Die Drehung um einen individuellen Mittelpunkt und die vorbereiteten Bahnabschnitte sind für diese Vorschau in der Produktionspalette beschrieben.
