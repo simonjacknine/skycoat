@@ -17,12 +17,12 @@ public static class SnowMasterExport {
 
     private static double Clamp(double x) { return Math.Min(1,Math.Max(0,x)); }
 
-    public static Bitmap Mask(Bitmap material, bool thaw) {
+    public static Bitmap Mask(Bitmap material, bool thaw, bool soft) {
         var mask=Canvas(material.Width,material.Height);
         for(int x=0;x<material.Width;x++) {
             int top=material.Height,bottom=-1;
             for(int y=0;y<material.Height;y++) {
-                if(material.GetPixel(x,y).A>0) { top=Math.Min(y,top); bottom=y; }
+                if(material.GetPixel(x,y).A>(soft ? 16 : 0)) { top=Math.Min(y,top); bottom=y; }
             }
             if(bottom<top) continue;
             for(int y=top;y<=bottom;y++) {
@@ -31,6 +31,7 @@ public static class SnowMasterExport {
                 double fromBase=(bottom-y)/(double)Math.Max(1,bottom-top);
                 double texture=thaw ? .12*Math.Cos(x*.47)+.10*Math.Cos(x*.17) : .09*Math.Cos(x*.13);
                 double threshold=Clamp((thaw ? .23 : .12)+.70*fromBase+texture);
+                if(soft) threshold=Clamp(.04+.93*fromBase+(thaw ? .08*Math.Cos(x*.055) : .035*Math.Cos(x*.045)));
                 int grey=(int)Math.Round(255*threshold);
                 mask.SetPixel(x,y,Color.FromArgb(pixel.A,grey,grey,grey));
             }
@@ -152,91 +153,99 @@ public static class SnowMasterExport {
 "@
 $art=Join-Path $Repository 'docs/art/PlayerFrame-S02'
 $media=Join-Path $Repository 'Skycoat_Palettes/Media/PlayerFrame'
-$master=Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $art 'master.json') | ConvertFrom-Json
-$material=[Drawing.Bitmap]::new((Join-Path $art $master.material))
-$growthMask=[SnowMasterExport]::Mask($material,$false)
-$thawMask=[SnowMasterExport]::Mask($material,$true)
-$growthMask.Save((Join-Path $art $master.growth.mask),[Drawing.Imaging.ImageFormat]::Png)
-$thawMask.Save((Join-Path $art $master.thaw.mask),[Drawing.Imaging.ImageFormat]::Png)
-$growth=@{}
-$thaw=@{}
-$runtimeGrowing=[Collections.Generic.List[string]]::new()
-$runtimeThaw=[Collections.Generic.List[string]]::new()
-
-function Write-Phase([Drawing.Bitmap]$Bitmap,[string]$Name) {
-    [SnowMasterExport]::Tga($Bitmap,(Join-Path $media "PlayerFrame$Name.tga"))
-}
-function TextureList([string[]]$Names) {
-    return ($Names | ForEach-Object { 'texture("' + $_ + '")' }) -join (','+[Environment]::NewLine+'                    ')
-}
-
-$prefix=$master.effect+$master.variant
-for($i=1;$i -le $master.growth.count;$i++){
-    $growth[$i]=[SnowMasterExport]::Pose($material,$growthMask,$i/$master.growth.count,$false)
-    $name=if($i -eq $master.growth.count){$prefix+'Full'}else{$prefix+('Grow{0:00}' -f $i)}
-    Write-Phase $growth[$i] $name
-    $runtimeGrowing.Add($name)
-}
-for($i=1;$i -le $master.thaw.count;$i++){
-    $thaw[$i]=[SnowMasterExport]::Pose($material,$thawMask,$i/$master.thaw.count,$true)
-    $name=if($i -eq $master.thaw.count){$prefix+'Full'}else{$prefix+('Thaw{0:00}' -f $i)}
-    if($i -lt $master.thaw.count){ Write-Phase $thaw[$i] $name }
-    $runtimeThaw.Add($name)
-}
-
-$branches=@($master.breaks | Where-Object enabled)
-if($branches.Count -gt 1){throw 'This palette exporter supports one active preview branch per profile.'}
-$states=Join-Path $art 'states'
-New-Item -ItemType Directory -Force -Path $states | Out-Null
-$fracture=''
-if($branches.Count -eq 1){
-    $branch=$branches[0]
-    if($branch.trigger -ne 'windPreview'){throw 'Unsupported preview trigger.'}
-    $motion=$branch.motion
-    $pixelRatio=$master.canvas.widthPx/$master.canvas.widthUI
-    $stageLua=[Collections.Generic.List[string]]::new()
-    $motionPoints=[double[][]]::new($motion.keyframes.Count)
-    for($i=0;$i -lt $motionPoints.Length;$i++){
-        $key=$motion.keyframes[$i]
-        $motionPoints[$i]=@($key.progress,$key.xUI,$key.yUI,$key.clockwiseDegrees)
+$layers=[Collections.Generic.List[string]]::new()
+$folders=@($art) + @(Get-ChildItem -LiteralPath $art -Directory -Filter 'V??' | Sort-Object Name | ForEach-Object FullName)
+foreach($folder in $folders){
+    $master=Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $folder 'master.json') | ConvertFrom-Json
+    $material=[Drawing.Bitmap]::new((Join-Path $folder $master.material))
+    function Open-Mask($Spec,[bool]$Thaw) {
+        $file=Join-Path $folder $Spec.mask
+        if(Test-Path -LiteralPath $file){return [Drawing.Bitmap]::new($file)}
+        $bitmap=[SnowMasterExport]::Mask($material,$Thaw,$master.variant -ne 'V01')
+        $bitmap.Save($file,[Drawing.Imaging.ImageFormat]::Png)
+        return $bitmap
     }
-    foreach($stage in $branch.eligibleGrowthPhases){
-        $images=[SnowMasterExport]::Break($growth[[int]$stage],$branch.cutColumnPx)
-        $sourceStem=$branch.id+('-{0:00}' -f $stage)
-        $variants=@('crack','rest','fragment')
-        for($i=0;$i -lt $variants.Count;$i++){
-            $images[$i].Save((Join-Path $states ($sourceStem+'-'+$variants[$i]+'.png')),[Drawing.Imaging.ImageFormat]::Png)
+    $growthMask=Open-Mask $master.growth $false
+    $thawMask=Open-Mask $master.thaw $true
+    $growth=@{}
+    $thaw=@{}
+    $runtimeGrowing=[Collections.Generic.List[string]]::new()
+    $runtimeThaw=[Collections.Generic.List[string]]::new()
+
+    function Write-Phase([Drawing.Bitmap]$Bitmap,[string]$Name) {
+        [SnowMasterExport]::Tga($Bitmap,(Join-Path $media "PlayerFrame$Name.tga"))
+    }
+    function TextureList([string[]]$Names) {
+        return ($Names | ForEach-Object { 'texture("' + $_ + '")' }) -join (','+[Environment]::NewLine+'                    ')
+    }
+
+    $prefix=$master.effect+$master.variant
+    for($i=1;$i -le $master.growth.count;$i++){
+        $growth[$i]=[SnowMasterExport]::Pose($material,$growthMask,$i/$master.growth.count,$false)
+        $name=if($i -eq $master.growth.count){$prefix+'Full'}else{$prefix+('Grow{0:00}' -f $i)}
+        Write-Phase $growth[$i] $name
+        $runtimeGrowing.Add($name)
+    }
+    for($i=1;$i -le $master.thaw.count;$i++){
+        $thaw[$i]=[SnowMasterExport]::Pose($material,$thawMask,$i/$master.thaw.count,$true)
+        $name=if($i -eq $master.thaw.count){$prefix+'Full'}else{$prefix+('Thaw{0:00}' -f $i)}
+        if($i -lt $master.thaw.count){ Write-Phase $thaw[$i] $name }
+        $runtimeThaw.Add($name)
+    }
+
+    $branches=@($master.breaks | Where-Object enabled)
+    if($branches.Count -gt 1){throw 'This palette exporter supports one active preview branch per profile.'}
+    $states=Join-Path $folder 'states'
+    New-Item -ItemType Directory -Force -Path $states | Out-Null
+    $fracture=''
+    if($branches.Count -eq 1){
+        $branch=$branches[0]
+        if($branch.trigger -ne 'seededWind'){throw 'Unsupported fracture trigger.'}
+        $motion=$branch.motion
+        $pixelRatio=$master.canvas.widthPx/$master.canvas.widthUI
+        $stageLua=[Collections.Generic.List[string]]::new()
+        $motionPoints=[double[][]]::new($motion.keyframes.Count)
+        for($i=0;$i -lt $motionPoints.Length;$i++){
+            $key=$motion.keyframes[$i]
+            $motionPoints[$i]=@($key.progress,$key.xUI,$key.yUI,$key.clockwiseDegrees)
         }
-        $rebuild=$master.rebuildPreview
-        if($rebuild.branch -eq $branch.id -and $rebuild.breakPhase -eq $stage){
-            $restSource=[SnowMasterExport]::ThawRest($images[1],$thaw[[int]$rebuild.exampleVisibleRestThawPhase])
-            for($i=0;$i -le $rebuild.steps;$i++){
-                $snapshot=[SnowMasterExport]::Rebuild($restSource,$material,$growthMask,$i/$rebuild.steps)
-                $snapshot.Save((Join-Path $states ($sourceStem+('-rebuild-{0:00}.png' -f $i))),[Drawing.Imaging.ImageFormat]::Png)
-                $snapshot.Dispose()
+        foreach($stage in $branch.eligibleGrowthPhases){
+            $images=[SnowMasterExport]::Break($growth[[int]$stage],$branch.cutColumnPx)
+            $sourceStem=$branch.id+('-{0:00}' -f $stage)
+            $variants=@('crack','rest','fragment')
+            for($i=0;$i -lt $variants.Count;$i++){
+                $images[$i].Save((Join-Path $states ($sourceStem+'-'+$variants[$i]+'.png')),[Drawing.Imaging.ImageFormat]::Png)
             }
-            $restSource.Dispose()
-        }
-        $stem=$branch.effect+$master.variant+$branch.id+('Stage{0:00}' -f $stage)
-        $atlas=[SnowMasterExport]::Atlas($images[2],$motion.columns,$motion.rows,$motion.frames,
-            $motion.cellPx,$motion.canvasOffsetPx[0],$motion.canvasOffsetPx[1],$pixelRatio,
-            [double[]]$motion.pivotUIFromCanvasTopLeft,$motion.crackHoldFrames,$motionPoints)
-        Write-Phase $images[0] ($stem+'Crack')
-        Write-Phase $images[1] ($stem+'Rest')
-        Write-Phase $atlas ($stem+'Motion')
-        $after=[Collections.Generic.List[string]]::new()
-        for($i=1;$i -le $master.thaw.count;$i++){
-            $name=$stem+'Rest'
-            if($i -lt $stage){
-                $pose=[SnowMasterExport]::ThawRest($images[1],$thaw[$i])
-                $name=$stem+('Thaw{0:00}' -f $i)
-                Write-Phase $pose $name
-                $pose.Dispose()
+            $rebuild=$master.rebuildPreview
+            if($rebuild.branch -eq $branch.id -and $rebuild.breakPhase -eq $stage){
+                $restSource=[SnowMasterExport]::ThawRest($images[1],$thaw[[int]$rebuild.exampleVisibleRestThawPhase])
+                for($i=0;$i -le $rebuild.steps;$i++){
+                    $snapshot=[SnowMasterExport]::Rebuild($restSource,$material,$growthMask,$i/$rebuild.steps)
+                    $snapshot.Save((Join-Path $states ($sourceStem+('-rebuild-{0:00}.png' -f $i))),[Drawing.Imaging.ImageFormat]::Png)
+                    $snapshot.Dispose()
+                }
+                $restSource.Dispose()
             }
-            $after.Add($name)
-        }
-        $afterLua=TextureList $after
-        $stageLua.Add(@"
+            $stem=$branch.effect+$master.variant+$branch.id+('Stage{0:00}' -f $stage)
+            $atlas=[SnowMasterExport]::Atlas($images[2],$motion.columns,$motion.rows,$motion.frames,
+                $motion.cellPx,$motion.canvasOffsetPx[0],$motion.canvasOffsetPx[1],$pixelRatio,
+                [double[]]$motion.pivotUIFromCanvasTopLeft,$motion.crackHoldFrames,$motionPoints)
+            Write-Phase $images[0] ($stem+'Crack')
+            Write-Phase $images[1] ($stem+'Rest')
+            Write-Phase $atlas ($stem+'Motion')
+            $after=[Collections.Generic.List[string]]::new()
+            for($i=1;$i -le $master.thaw.count;$i++){
+                $name=$stem+'Rest'
+                if($i -lt $stage){
+                    $pose=[SnowMasterExport]::ThawRest($images[1],$thaw[$i])
+                    $name=$stem+('Thaw{0:00}' -f $i)
+                    Write-Phase $pose $name
+                    $pose.Dispose()
+                }
+                $after.Add($name)
+            }
+            $afterLua=TextureList $after
+            $stageLua.Add(@"
             {
                 phase = $stage,
                 cracked = texture("$($stem)Crack"),
@@ -245,15 +254,15 @@ if($branches.Count -eq 1){
                 after = {$afterLua},
             },
 "@)
-        $atlas.Dispose()
-        foreach($image in $images){$image.Dispose()}
-    }
-    $cellWidth=$motion.cellPx/$pixelRatio
-    $cellHeight=$motion.cellPx*$master.canvas.heightUI/$master.canvas.heightPx
-    $offsetX=$motion.canvasOffsetPx[0]/$pixelRatio
-    $offsetY=-$motion.canvasOffsetPx[1]*$master.canvas.heightUI/$master.canvas.heightPx
-    $stages=$stageLua -join [Environment]::NewLine
-    $fracture=@"
+            $atlas.Dispose()
+            foreach($image in $images){$image.Dispose()}
+        }
+        $cellWidth=$motion.cellPx/$pixelRatio
+        $cellHeight=$motion.cellPx*$master.canvas.heightUI/$master.canvas.heightPx
+        $offsetX=$motion.canvasOffsetPx[0]/$pixelRatio
+        $offsetY=-$motion.canvasOffsetPx[1]*$master.canvas.heightUI/$master.canvas.heightPx
+        $stages=$stageLua -join [Environment]::NewLine
+        $fracture=@"
     fracture = {
         x = 0, y = 0, seconds = $($motion.seconds), fadeSeconds = $($motion.fadeSeconds),
         flipbook = { columns = $($motion.columns), rows = $($motion.rows), frames = $($motion.frames),
@@ -263,19 +272,14 @@ $stages
         },
     },
 "@
-}
-$growthLua=TextureList $runtimeGrowing
-$thawLua=TextureList $runtimeThaw
-$lua=@"
--- Generated by dev/export_playerframe_snow.ps1 from the palette master.
-local addonName = ...
-local media = "Interface\\AddOns\\" .. addonName .. "\\Media\\PlayerFrame\\PlayerFrame"
-
-local function texture(name)
-    return media .. name .. ".tga"
-end
-
-local snow = {
+    }
+    $growthLua=TextureList $runtimeGrowing
+    $thawLua=TextureList $runtimeThaw
+    $site=$master.cycleSite
+    $choice=$master.cycleChoice
+    $layers.Add(@"
+{
+    snowSite = $site, snowChoice = $choice,
     class = "$($master.class)",
     point = "$($master.anchor.point)",
     relativePoint = "$($master.anchor.relativePoint)",
@@ -286,17 +290,29 @@ local snow = {
     phases = {$growthLua},
     thaw = {$thawLua},
 $fracture
+},
+"@)
+    foreach($bitmap in $growth.Values){$bitmap.Dispose()}
+    foreach($bitmap in $thaw.Values){$bitmap.Dispose()}
+    $material.Dispose()
+    $growthMask.Dispose()
+    $thawMask.Dispose()
+}
+$lua=@"
+-- Generated by dev/export_playerframe_snow.ps1 from the palette master.
+local addonName = ...
+local media = "Interface\\AddOns\\" .. addonName .. "\\Media\\PlayerFrame\\PlayerFrame"
+
+local function texture(name)
+    return media .. name .. ".tga"
+end
+
+local layers = {
+$($layers -join [Environment]::NewLine)
 }
 
-SkycoatWeatherProfiles.RegisterProfile("$($master.target)", "$($master.profile)", {
-    width = $($master.profileBoxUI.width),
-    height = $($master.profileBoxUI.height),
-    layers = {snow},
+SkycoatWeatherProfiles.RegisterProfile("player", "UI-HUD-UnitFrame-Player-PortraitOn", {
+    width = 198, height = 71, layers = layers,
 })
 "@
 [IO.File]::WriteAllText((Join-Path $Repository 'Skycoat_Palettes/PlayerFrameSnow.lua'), $lua + [Environment]::NewLine, [Text.UTF8Encoding]::new($false))
-foreach($bitmap in $growth.Values){$bitmap.Dispose()}
-foreach($bitmap in $thaw.Values){$bitmap.Dispose()}
-$material.Dispose()
-$growthMask.Dispose()
-$thawMask.Dispose()

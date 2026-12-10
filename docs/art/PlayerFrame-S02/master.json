@@ -35,7 +35,7 @@
       "id": "P1",
       "effect": "S04",
       "enabled": true,
-      "trigger": "windPreview",
+      "trigger": "seededWind",
       "eligibleGrowthPhases": [
         9,
         10,
@@ -233,13 +233,13 @@
       {
         "from": "growth or full",
         "to": "thaw",
-        "trigger": "warmer weather",
+        "trigger": "scheduled turnover or weather-driven thaw",
         "control": "remaining snow mass"
       },
       {
         "from": "growth or full",
         "to": "crack",
-        "trigger": "selected eligible P1 event; manual wind preview",
+        "trigger": "eligible mature cover, wind or storm; seeded in live mode, forced in wind preview",
         "control": "presented growth phase"
       },
       {
@@ -287,5 +287,7 @@
         "control": "remaining snow mass"
       }
     ]
-  }
+  },
+  "cycleSite": 1,
+  "cycleChoice": 1
 }

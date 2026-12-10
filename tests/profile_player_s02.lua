@@ -33,7 +33,12 @@ C.command("test night snow heavy")
 C.run(3,60)
 assert(A.profileRenderer:isBound("player"))
 
-assert(#profile.layers==1,"the snow cover must be painted by one continuous texture")
+assert(#profile.layers==6)
+for i,variant in ipairs(profile.layers) do
+    assert(variant.snowSite==math.ceil(i/2) and variant.snowChoice==(i-1)%2+1)
+    assert(#variant.phases==12 and #variant.thaw==12 and variant.phases[12]==variant.thaw[12])
+    assert(#assert(A.profileFracture(variant)).stages==4)
+end
 local split=layer.fracture
 assert(A.profileFracture(layer)==split)
 for i,stage in ipairs(split.stages) do
@@ -62,6 +67,16 @@ end
 local function shown(path)
     for _,texture in ipairs(group.texture.owner.textures) do
         if texture.shown and texture.path==leaf(path) then return true end
+    end
+end
+-- Put V01 on its intact plateau so all original growth and split checks
+-- exercise its exact authored phases through the production driver.
+for seed=1,100 do
+    if A.unit(A.hash(seed,1),703)<.5 then
+        world.coverSeed=seed
+        local first=math.floor(3*A.unit(seed,702))
+        world.coverTime=(first+1.50)*(12+8*A.unit(seed,701))
+        break
     end
 end
 for phase=1,12 do
@@ -95,13 +110,80 @@ local saved=A.restoreWeatherState(A.saveWeatherState(world),world.seed)
 assert(saved.snowlipBreakAmount==.79)
 local rebound=A.newProfilePlayback()
 assert(rebound:bind(parent,anchor,profile,w,h))
-rebound:setClass("snow",.42,now,true,false,false,.1,true,saved.snowlipBreakAmount)
+rebound:setClass("snow",.42,now,true,false,false,.1,true,saved.snowlipBreakAmount,saved)
 assert(rebound.pool[1].path==selected.after[6] and not rebound.pool[1].flight.shown,
     "restoration must keep the original branch without replaying flight")
-local snowClass
-for _,definition in ipairs(A.profileClasses) do
-    if definition.id=="snow" then snowClass=definition end
+
+-- Sample many generations, including catch-up and restoration at unrelated
+-- render rates. Never attach a fourth cover during an overlapping handoff.
+local function frameAt(seed,seconds,player)
+    local state={coverSeed=seed,coverTime=seconds}
+    player:setClass("snow",1,100,false,false,false,.1,false,nil,state)
+    local paths,seen={},{}
+    local growing,melting=false,false
+    for _,row in ipairs(player.pool) do
+        if row.shown then
+            assert(not seen[row.site],"two covers occupy the same authored site")
+            seen[row.site]=true
+            paths[#paths+1]=row.path
+            growing=growing or row.path:find("Grow",1,true)
+            melting=melting or row.path:find("Thaw",1,true)
+        end
+    end
+    assert(#paths<=3)
+    return table.concat(paths,";"),#paths,growing and melting
 end
+local seed=1729
+local seen,peak,handoff={},0,false
+for t=1,600 do
+    local paths,count,overlap=frameAt(seed,t,rebound)
+    peak=math.max(count,peak)
+    handoff=handoff or overlap
+    for variant in paths:gmatch("S02(V%d%d)") do seen[variant]=true end
+end
+assert(peak==3 and handoff,"a new cover grows as its predecessor thaws")
+for i=1,6 do assert(seen[("V%02d"):format(i)]) end
+local fresh=A.newProfilePlayback()
+assert(fresh:bind(parent,anchor,profile,w,h))
+assert(frameAt(seed,600,rebound)==frameAt(seed,600,fresh))
+local changed=false
+for t=10,80 do
+    if frameAt(10,t,rebound)~=frameAt(11,t,fresh) then changed=true end
+end
+assert(changed)
+local state=A.newWeatherState(17)
+A.advanceWeather(state,0,"snow",3,1,90,false,-10)
+local savedTime=assert(state.coverTime)
+local restore=A.restoreWeatherState(A.saveWeatherState(state),state.seed)
+assert(savedTime==restore.coverTime and state.coverSeed==restore.coverSeed)
+A.advanceWeather(restore,0,"snow",3,1,0,false,-10)
+assert(restore.coverTime==savedTime)
+A.advanceWeather(restore,0,"clear",3,1,5,false,16)
+assert(restore.coverTime==savedTime,"warming must not start a replacement")
+A.advanceWeather(restore,0,"clear",3,1,1000,false,16)
+assert(restore.snow==0 and not restore.coverTime)
+
+-- Wind can release a mature live cover only on its seeded branch. Restore
+-- a broken rest without replaying the native animation. Other sites are younger.
 A.runtime.mode="live"
-local _,_,serial=snowClass.sample(world)
-assert(serial==nil,"the preview event must not choose a live-world fracture")
+local released,retained=false,false
+for candidate=1,100 do
+    local site=(3-math.floor(3*A.unit(candidate,702)))%3+1
+    local roll=A.hash(candidate,site)
+    local idx=(site-1)*2+1+math.floor(2*A.unit(roll,703))
+    local interval=12+8*A.unit(candidate,701)
+    local weather={seed=candidate,coverSeed=candidate,coverTime=1.5*interval,coverBreakTime=1.5*interval}
+    fresh:setClass("snow",1,100,false,false,false,.1,false,nil,weather)
+    fresh:setClass("snow",1,100,false,true,false,.1,true,1,weather)
+    local row=fresh.pool[idx]
+    if A.unit(roll,706)<.5 then
+        assert(row.flight.shown and row.selectedSplit==row.split.stages[4])
+        row.flight.group.scripts.OnFinished()
+        released=true
+    else
+        assert(not row.flight.shown and row.path==row.phases[12])
+        retained=true
+    end
+    if released and retained then break end
+end
+assert(released and retained)
