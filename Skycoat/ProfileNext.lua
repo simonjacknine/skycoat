@@ -1,0 +1,332 @@
+local _, A = ...
+local available, readable = A.availableWeatherRegion, A.readableProfileValue
+local versions = {["1.9.1"]=true, ["1.9.2"]=true, ["1.9.3"]=true, ["1.9.3-hotfix"]=true, ["1.9.4"]=true}
+local function supported()
+    local metadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
+    local version = metadata and metadata("QuestTargets", "Version")
+    return readable(version) and versions[version]
+end
+
+local buttons = {"QuestTargetsMaster","QuestTargetsItemTree","QuestTargetsRareScannerMark","QuestTargetsMyTargets"}
+local creationKeys = {QuestTargetsFrame="next"}
+for _, name in ipairs(buttons) do creationKeys[name] = "nextbar" end
+local observedMaster,observedBorder
+local borderCheckPending=false
+local function checkBorder()
+    borderCheckPending=false
+    if A.builtinWeatherTargetActive("nextbar") and rawequal(QuestTargetsMaster,observedMaster)
+        and available(observedMaster) and not rawequal(observedMaster.barBorder,observedBorder) then
+        A.weatherProfileChanged("nextbar")
+    end
+end
+local observingCreation
+local function observeCreation()
+    if observingCreation or not hooksecurefunc then return end
+    -- Next's first Refresh is deferred, and integrations allocate their secure
+    -- buttons on demand. A name match schedules binding after creation returns.
+    hooksecurefunc("CreateFrame", function(kind, name, parent, template)
+        if not readable(name) then return end
+        local key = creationKeys[name]
+        if key and A.builtinWeatherTargetActive(key) then
+            A.weatherProfileChanged(key)
+        elseif not name and observedMaster and not observedBorder and not borderCheckPending
+            and readable(kind) and kind=="Frame" and rawequal(parent,UIParent) and readable(template) and not template
+            and A.builtinWeatherTargetActive("nextbar") and C_Timer and C_Timer.After then
+            -- The plate is unnamed and master.barBorder is assigned after the
+            -- constructor returns. Check identity once for this creation batch.
+            borderCheckPending=true
+            C_Timer.After(0,checkBorder)
+        end
+    end)
+    observingCreation = true
+end
+
+local ownerMethods = {"SetParent","SetScale","SetFrameStrata"}
+local placement = {"SetPoint","SetAllPoints","ClearAllPoints","SetParent","SetScale","SetFrameStrata"}
+local artMethods = {"SetAtlas","SetTexture","SetColorTexture","SetTexCoord","SetRotation","AddMaskTexture",
+    "RemoveMaskTexture","SetVertexOffset","ClearVertexOffsets","SetHorizTile","SetVertTile"}
+local alphaMethods = {"SetAlpha","SetVertexColor"}
+local function painted(region)
+    local alpha = region:GetAlpha()
+    if not A.finite(alpha) or alpha <= .002 then return false end
+    if region.GetVertexColor then
+        local _,_,_,vertex = region:GetVertexColor()
+        return A.finite(vertex) and vertex > .002
+    end
+    return true
+end
+
+local function observer(key)
+    local current = {}
+    local function changed(region)
+        if current[region] ~= nil and A.builtinWeatherTargetActive(key) then A.weatherProfileChanged(key) end
+    end
+    local function faded(region)
+        if current[region] == nil or not A.builtinWeatherTargetActive(key) then return end
+        if InCombatLockdown and InCombatLockdown() then
+            A.weatherProfileChanged(key)
+            return
+        end
+        local ok, visible = pcall(painted,region)
+        visible = ok and visible
+        if current[region] ~= visible then
+            current[region] = visible
+            changed(region)
+        end
+    end
+    local function watch(region,methods,art)
+        if not available(region) then return false end
+        if region.IsAnchoringSecret then
+            local restricted=region:IsAnchoringSecret()
+            if not readable(restricted) or restricted then return false end
+        end
+        current[region] = painted(region)
+        A.watchWeatherRegion(key,region,changed)
+        A.watchWeatherMethods(key,region,methods,changed)
+        A.watchWeatherMethods(key,region,alphaMethods,faded)
+        if art then A.watchWeatherMethods(key,region,artMethods,changed) end
+        return true
+    end
+    local function begin()
+        for region in pairs(current) do current[region] = nil end
+        if (InCombatLockdown and InCombatLockdown()) or not supported() then return false end
+        observeCreation()
+        return true
+    end
+    return watch,begin,changed
+end
+
+local function near(a,b,tolerance)
+    return A.finite(a) and A.finite(b) and math.abs(a-b) <= (tolerance or .02)
+end
+local function unchangedCanvas(art)
+    if art:GetNumMaskTextures() ~= 0 or not near(art:GetRotation(),0,.0001) then return false end
+    for i=1,4 do
+        local x,y=art:GetVertexOffset(i)
+        if not near(x,0) or not near(y,0) then return false end
+    end
+    return true
+end
+local function rectMatches(region,reference,x,y,w,h)
+    local rx,ry,rw,rh=region:GetRect()
+    return near(region:GetEffectiveScale(),reference:GetEffectiveScale()) and near(rx,x,.6)
+        and near(ry,y,.6) and near(rw,w,.6) and near(rh,h,.6)
+end
+
+-- Camelot's ButtonFrameTemplateNoPortrait uses fixed-size metal corners.
+-- A full-window composition therefore names its exact local size. The straight
+-- bottom tile is independently stretchable at all window sizes.
+local watchWindow,beginWindow=observer("next")
+local windowPieces={
+    {"TopEdge","_ui-frame-metal-edgetop",8069118}, {"BottomEdge","_ui-frame-metal-edgebottom",8069118},
+    {"LeftEdge","!ui-frame-metal-edgeleft",8069114}, {"RightEdge","!ui-frame-metal-edgeright",8069114},
+    {"TopLeftCorner","ui-frame-metal-cornertopleft",8069116}, {"TopRightCorner","ui-frame-metal-cornertopright",8069116},
+    {"BottomLeftCorner","ui-frame-metal-cornerbottomleft",8069116}, {"BottomRightCorner","ui-frame-metal-cornerbottomright",8069116},
+}
+local function window(_,layouts)
+    if not beginWindow() then return end
+    local frame=QuestTargetsFrame
+    if not watchWindow(frame,ownerMethods) or not A.edgeVisible(frame)
+        or not rawequal(frame:GetParent(),UIParent) or frame:GetFrameStrata() ~= "MEDIUM" then return end
+    local x,y,w,h=frame:GetRect()
+    if not (A.finite(x) and A.finite(y) and A.finite(w) and w >= 281.5 and w <= 700.5
+        and A.finite(h) and h >= 197.5 and h <= 900.5) then return end
+    local slice,bg,title=frame.NineSlice,frame.Bg,frame.TitleContainer
+    local function child(obj,parent)
+        return watchWindow(obj,placement) and rawequal(obj:GetParent(),parent) and A.edgeVisible(obj)
+    end
+    if not child(slice,frame) or not rectMatches(slice,frame,x,y,w,h)
+        or not child(bg,frame) or not rectMatches(bg,frame,x+6,y+2,w-8,h-22)
+        or not child(title,frame) or not rectMatches(title,frame,x+30,y+h-21,w-54,20) then return end
+    for _,edge in ipairs(windowPieces) do
+        local part=slice[edge[1]]
+        if not watchWindow(part,placement,true) or not rawequal(part:GetParent(),slice) or not A.edgeVisible(part)
+            or not painted(part) or A.edgeAtlas(part) ~= edge[2] or A.profileArtwork.sheet(part) ~= edge[3]
+            or not A.profileArtwork.unmasked(part) or not A.profileArtwork.original(part,part:GetSize())
+            or part:GetHorizTile() ~= (edge[3]==8069118) or part:GetVertTile() ~= (edge[3]==8069114) then return end
+    end
+    if not rectMatches(slice.TopEdge,slice,x+87,y+h-79,w-180,95)
+        or not rectMatches(slice.BottomEdge,slice,x+87,y-8,w-180,100)
+        or not rectMatches(slice.LeftEdge,slice,x-8,y+92,95,h-171)
+        or not rectMatches(slice.RightEdge,slice,x+w-93,y+92,95,h-171)
+        or not rectMatches(slice.TopLeftCorner,slice,x-8,y+h-79,95,95)
+        or not rectMatches(slice.TopRightCorner,slice,x+w-93,y+h-79,95,95)
+        or not rectMatches(slice.BottomLeftCorner,slice,x-8,y-8,95,100)
+        or not rectMatches(slice.BottomRightCorner,slice,x+w-93,y-8,95,100) then return end
+    local id=("QuestTargets-Window-Metal-%dx%d"):format(math.floor(w+.5),math.floor(h+.5))
+    if layouts[id] then return id,slice,slice,w,h end
+    local bw,bh=slice.BottomEdge:GetSize()
+    return "QuestTargets-Window-Metal-Bottom",slice,slice.BottomEdge,bw,bh
+end
+A.registerBuiltinWeatherTarget("next",window)
+
+-- QuestTargets 1.9.1–1.9.4 Master.lua: a row or column of equal compass
+-- buttons. The plate is a separate BACKGROUND-strata frame. The master picker
+-- arrow sits two levels above its compass, the lock at HIGH and picker/editor
+-- at DIALOG. Those controls and TOOLTIP keep their native draw/input priority.
+local watchBar,beginBar,barChanged=observer("nextbar")
+local faceChanges={"SetNormalTexture","SetPushedTexture","SetNormalAtlas","SetPushedAtlas"}
+local atlasCuts={0,.25,.75,1}
+local bands={[0]="Plate","Fill","Rim"}
+local dividerRatios={DividerWindrose=1/6,DividerBrassPin=1/13,DividerBronzeChain=2/13,TargetBarDivider=0}
+local textureDir="Interface\\AddOns\\QuestTargets\\Textures\\"
+
+local function asset(part,filename)
+    if not available(part) or not unchangedCanvas(part) or part:GetAtlas() then return false end
+    local expected=textureDir..filename
+    local file=part:GetTextureFilePath()
+    if not readable(file) then return false end
+    if type(file)=="string" then return file:lower():gsub("/","\\"):gsub("%.tga$","")==expected:lower() end
+    if GetFileIDFromPath and part.GetTextureFileID then
+        local id=GetFileIDFromPath(expected..".tga")
+        return A.finite(id) and id>0 and near(id,part:GetTextureFileID(),0)
+    end
+    return false
+end
+
+local function crop(part,l,r,t,b,vertical)
+    local ax,ay,bx,by,cx,cy,dx,dy=part:GetTexCoord()
+    if vertical then
+        return near(ax,l,.0001) and near(ay,b,.0001) and near(bx,r,.0001) and near(by,b,.0001)
+            and near(cx,l,.0001) and near(cy,t,.0001) and near(dx,r,.0001) and near(dy,t,.0001)
+    end
+    return near(ax,l,.0001) and near(ay,t,.0001) and near(bx,l,.0001) and near(by,b,.0001)
+        and near(cx,r,.0001) and near(cy,t,.0001) and near(dx,r,.0001) and near(dy,b,.0001)
+end
+
+local function centred(part,reference,x,y,w,h)
+    local cx,cy=reference:GetCenter()
+    return A.finite(cx) and A.finite(cy) and rectMatches(part,reference,cx+x-w/2,cy+y-h/2,w,h)
+end
+local anchored=A.profileArtwork.anchored
+
+local function face(button,part,filename,size)
+    -- Button state owns texture visibility, both pressed and released use the
+    -- same painted footprint even when the other state's texture is hidden.
+    return watchBar(part,placement,true) and rawequal(part:GetParent(),button)
+        and painted(part) and asset(part,filename) and crop(part,-.5/256,255.5/256,-6.5/256,249.5/256,false)
+        and centred(part,button,0,0,size,size)
+end
+
+local function plateParts(border,d,span,v,band)
+    if not readable(border.plate) or type(border.plate)~="table" then return false end
+    for i=1,3 do
+        local part=border.plate[i]
+        if not readable(part) then return false end
+        local length=i==2 and span or d/2
+        if band~=nil and length>0 then
+            local offset=(i-2)*(span/2+d/4)
+            local dx,dy=v and 0 or offset,v and -offset or 0
+            if not watchBar(part,placement,true) or not A.edgeVisible(part) or not painted(part)
+                or not rawequal(part:GetParent(),border) or not asset(part,"TargetBarPlate")
+                or not crop(part,atlasCuts[i],atlasCuts[i+1],band/4,(band+1)/4,v)
+                or not anchored(part,"CENTER",border,"CENTER",dx,dy)
+                or not centred(part,border,dx,dy,v and d or length,v and length or d) then return false end
+        elseif part and (not watchBar(part,placement,true) or A.actionRegionVisible(part)) then return false end
+    end
+    return true
+end
+
+local function dividerStyle(border,count,d,gap,v)
+    local n,parts=border.dividerCount,border.dividers
+    if not readable(n) or not readable(parts) or type(parts)~="table" or n~=1 and n~=count then return end
+    local style=border.dividerStyle
+    if not readable(style) or type(style)~="table" or not readable(style.texture) then return end
+    local ratio=dividerRatios[style.texture]
+    local pixel=border.dividerPixel
+    if not ratio or not A.finite(pixel) or pixel<=0 then return end
+    local function snap(value) return math.floor(value/pixel+.5)*pixel end
+    local length=snap(math.max(8,d-8))
+    local width=snap(math.max(3,math.min(6,gap)))
+    if ratio>0 then width=math.max(pixel,snap(math.min(length*ratio,gap+d*.1))) end
+    for i=1,3 do
+        local part=parts[i]
+        if not readable(part) then return end
+        if i<n then
+            if not watchBar(part,placement,true) or not A.edgeVisible(part) or not painted(part) or not rawequal(part:GetParent(),border)
+                or not asset(part,style.texture) or not crop(part,0,1,0,1,v) then return end
+            -- Dividers are pixel-snapped along the centreline between buttons.
+            local pw,ph=part:GetSize()
+            if not near(pw,v and length or width,.1) or not near(ph,v and width or length,.1)
+                or not near(part:GetEffectiveScale(),border:GetEffectiveScale()) then return end
+            local cx,cy=border:GetCenter()
+            local x,y=part:GetCenter()
+            local along=(i-n/2)*(d+gap)
+            if not near(x,cx+(v and 0 or along),pixel/2+.1)
+                or not near(y,cy-(v and along or 0),pixel/2+.1) then return end
+        elseif part and (not watchBar(part,placement,true) or A.actionRegionVisible(part)) then return end
+    end
+    return n==1 and "" or "-"..style.texture
+end
+
+local function bar()
+    observedMaster,observedBorder=nil,nil
+    if not beginBar() then return end
+    local master=QuestTargetsMaster
+    if not watchBar(master,ownerMethods) then return end
+    local d=master:GetHeight()
+    if not A.finite(d) or d<18 or d>120 or not near(d,math.floor(d+.5)) or not near(d,master:GetWidth())
+        or not rawequal(master:GetParent(),UIParent) then return end
+    d=math.floor(d+.5)
+    local border=master.barBorder
+    if not readable(border) or border and not watchBar(border,placement) then return end
+    observedMaster,observedBorder=master,border
+    local members={}
+    for i,name in ipairs(buttons) do
+        local b=_G[name]
+        if not readable(b) or b and not watchBar(b,i==1 and ownerMethods or placement) then return end
+        if b and A.actionRegionVisible(b) then
+            if i>1 and (not readable(b.inBar) or not b.inBar) then return end
+            A.watchWeatherMethods("nextbar",b,faceChanges,barChanged)
+            if b:GetObjectType()~="Button" or not rawequal(b:GetParent(),UIParent) or b:GetFrameStrata()~="MEDIUM"
+                or not near(b:GetWidth(),d) or not near(b:GetHeight(),d)
+                or not face(b,b:GetNormalTexture(),"QuestCompassUp",d)
+                or not face(b,b:GetPushedTexture(),"QuestCompassDown",d) then return end
+            members[#members+1]=b
+        end
+    end
+    local first,count=members[1],#members
+    if not first then return end
+    if first~=master and (not anchored(first,"CENTER",master,"CENTER",0,0) or not centred(first,master,0,0,d,d)) then return end
+    local decorated=A.actionRegionVisible(border)
+    local band,v,gap
+    if decorated then
+        band,v=border.plateBand,border.plateVertical
+        if not readable(band) or band~=nil and not bands[band] or not readable(v) or type(v)~="boolean" then return end
+    end
+    if count>1 then
+        local second=members[2]
+        if not readable(second.barEdge) or second.barEdge~="BOTTOM" and second.barEdge~="RIGHT" then return end
+        local vertical=second.barEdge=="BOTTOM"
+        if decorated and v~=vertical then return end
+        gap,v=second.barGap,vertical
+        if not A.finite(gap) or gap<0 or gap>32 or gap~=math.floor(gap) then return end
+    else gap=0 end
+    for i=2,count do
+        local offset=(i-1)*(d+gap)
+        if not anchored(members[i],v and "TOP" or "LEFT",members[i-1],v and "BOTTOM" or "RIGHT",
+            v and 0 or gap,v and -gap or 0) or not centred(members[i],first,v and 0 or offset,v and -offset or 0,d,d) then return end
+    end
+    local span=(count-1)*(d+gap)
+    local w,h=d+(v and 0 or span),d+(v and span or 0)
+    local dx,dy=v and 0 or span/2,v and -span/2 or 0
+    if not near(master.barWidth,w) or not near(master.barHeight,h) then return end
+    local suffix=""
+    if decorated then
+        if not rawequal(border:GetParent(),UIParent) or border:GetFrameStrata()~="BACKGROUND"
+            or not rawequal(border.barAnchor,first) or not anchored(border,"CENTER",first,"CENTER",dx,dy)
+            or not centred(border,first,dx,dy,w,h) or not near(border.plateDiameter,d)
+            or not near(border.plateSpan,span) or not plateParts(border,d,span,v,band) then return end
+        suffix=dividerStyle(border,count,d,gap,v)
+        if not suffix then return end
+    end
+    if not band and count==1 then return "QuestTargets-Compass",first,first,d,d end
+    local id="QuestTargets-"..(bands[band] or "Bare").."-"..(v and "V" or "H")..count
+    if count>1 then id=id.."-"..d.."x"..gap..suffix end
+    if band then return id,border,border,w,h end
+    -- Without a plate the remaining compasses are still linked to the first.
+    -- The profile's square reference canvas is that first compass. Authored
+    -- offsets to subsequent members can extend beyond its bounds.
+    return id,first,first,d,d
+end
+A.registerBuiltinWeatherTarget("nextbar",bar)

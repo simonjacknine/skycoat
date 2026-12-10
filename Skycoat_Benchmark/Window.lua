@@ -94,9 +94,9 @@ local function build()
         ui.duration:ClearFocus()
         B.start(scene,ui.duration:GetText(),detailed)
     end
-    label(window,"GameFontHighlightSmall","Visible snow uses a 10 s warm-up. Keep the Blizzard quest tracker visible.",16,85)
+    label(window,"GameFontHighlightSmall","Test snow uses a separate strip, a fixed seed and a 10 s warm-up.",16,85)
     ui.runButtons={
-        button(window,"Visible snow",16,104,120,function() run("snow") end),
+        button(window,"Test snow strip",16,104,120,function() run("snow") end),
         button(window,"Current scene",142,104,120,function() run("current") end),
     }
     ui.status=label(window,"GameFontHighlightSmall","",16,141)

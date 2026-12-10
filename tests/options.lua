@@ -1,5 +1,6 @@
 local C=dofile("tests/client.lua")
 local A=C.load()
+dofile("tests/material_profile_fixture.lua")(A)
 local R,db=A.runtime,SkycoatDB
 local ui=C.settings
 local root=assert(ui.current)
@@ -13,8 +14,9 @@ local modules=setting("tracker").category
 local demos=setting("mode").category
 assert(root.name=="Skycoat" and root.registered and not root.parent)
 assert(modules.parent==root and demos.parent==root and demos~=modules)
-assert(#ui.categories==3)
-on(root,{"enabled","effekt","effectSpeed","simulationSpeed","reduced","blitz","wischen","minimapIcon"})
+local weather=setting("class_rain").category
+assert(#ui.categories==4 and weather.parent==root and weather~=modules and weather~=demos)
+on(root,{"enabled","effekt","effectSpeed","simulationSpeed","reduced","blitz","minimapIcon"})
 on(modules,A.moduleKeys)
 on(demos,{"mode","seedRandom","testTime","testWeather","testLevel"})
 
@@ -44,16 +46,16 @@ assert(db.effectSpeed==300)
 C.command("speed 100")
 C.command("live")
 C.command("speed 0")
-local liveFlow,clock=R.real.flow,A.effectClock(GetTime())
+local clock=A.effectClock(GetTime())
 C.run(2,60)
-assert(R.real.flow==liveFlow and A.effectClock(GetTime())==clock)
+assert(A.effectClock(GetTime())==clock)
 C.command("speed 300")
 C.run(1,60)
-assert(R.real.flow~=liveFlow and math.abs(A.effectClock(GetTime())-clock-3)<.001)
+assert(math.abs(A.effectClock(GetTime())-clock-3)<.001)
 C.command("speed 100")
-ui.select("enabled",false); assert(not db.enabled and not R.edges.tracker.active)
-C.command("an"); displayed("enabled",true); assert(R.edges.tracker.active)
-for _,pair in ipairs({{"reduced","bewegung normal"},{"blitz","blitz aus"},{"wischen","wischen aus"}}) do
+ui.select("enabled",false); assert(not db.enabled and not A.profileRenderer:isBound("minimap"))
+C.command("an"); displayed("enabled",true); C.advance(0); assert(A.profileRenderer:isBound("minimap"))
+for _,pair in ipairs({{"reduced","bewegung normal"},{"blitz","blitz aus"}}) do
     ui.select(pair[1],true); assert(db[pair[1]])
     C.command(pair[2]); displayed(pair[1],false)
 end
@@ -61,7 +63,7 @@ ui.select("minimapIcon",false); assert(not C.minimapButton:IsVisible() and db.mi
 ui.select("minimapIcon",true); assert(C.minimapButton:IsVisible())
 go(modules)
 for _,key in ipairs(A.moduleKeys) do
-    ui.select(key,false); assert(not db[key] and not R.edges[key].active)
+    ui.select(key,false); assert(not db[key] and not A.profileRenderer:isBound(key))
     if key=="minimap" then assert(C.minimapButton:IsVisible()) end
     if key=="next" then displayed("nextbar",false) end
     C.command("modul "..key.." an"); displayed(key,true)

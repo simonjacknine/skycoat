@@ -5,12 +5,12 @@ A.modeCommands = {lang="extended", kanten="edges", schmelze="thaw", schmiede="fo
     klimawechsel="climate-tour", sandsturm="sandstorm"}
 A.modeNames = {
     live = "Live", demo = "Weather journey", lang = "Extended weather study", loop = "Five-second loop",
-    schmelze = "Snow to sunshine", kanten = "Weathered edges", schmiede = "Forge heat",
+    schmelze = "Snow to sunshine", kanten = "Weathered edges", schmiede = "Mountain to forge",
     klimawechsel = "Jungle and desert", sandsturm = "Tanaris sandstorm",
     material = "Surface deposits", test = "Manual test",
 }
 
-local root
+local root,weatherEffects
 local entries = {}
 
 -- The native proxy setter already notifies its own listeners. Cache its new
@@ -38,18 +38,54 @@ function A.refreshOptions()
     end
 end
 
-local function checkbox(category, db, key, label, tip, default, on, off)
+-- The companion can temporarily replace the active settings after these
+-- native controls have been registered.
+local function settingValue(key)
+    return function() return A.profileSettings[key] end
+end
+
+local function checkbox(category, key, label, tip, default, on, off)
     local setting = proxy(category, key, Settings.VarType.Boolean, label, default,
-        function() return db[key] end,
+        settingValue(key),
         function(value) A.runOptionCommand(value and on or off) end)
     return Settings.CreateCheckbox(category, setting, tip)
 end
 
+local function classCheckbox(class)
+    local id=class.id
+    local setting=proxy(weatherEffects,"class_"..id,Settings.VarType.Boolean,class.label,true,
+        function() return A.profileClassEnabled(id) end,function(value) A.setProfileClassEnabled(id,value) end)
+    local tip=id=="lightning" and "Requires Lightning reflections and normal motion."
+        or "Show this effect on frames with a matching weather palette."
+    Settings.CreateCheckbox(weatherEffects,setting,tip)
+end
+
+function A.addProfileClassOption(class)
+    if not weatherEffects then return end
+    classCheckbox(class)
+    -- Forever builds a snapshot of the layout when the category is displayed.
+    if SettingsPanel and SettingsPanel:IsShown() and SettingsPanel:GetCurrentCategory()==weatherEffects then
+        SettingsPanel:DisplayCategory(weatherEffects)
+    end
+end
+
+local function addWeatherEffects(category)
+    weatherEffects=Settings.RegisterVerticalLayoutSubcategory(category,"Weather effects")
+    for _,class in ipairs(A.profileClasses) do classCheckbox(class) end
+    for _,cadence in ipairs(A.profileCadences or {}) do
+        local id=cadence.id
+        local setting=proxy(weatherEffects,"hz_"..id,Settings.VarType.Number,cadence.label.." (Hz)",cadence.hz,
+            function() return A.profileCadenceHz(id) end,function(value) A.setProfileCadenceHz(id,value) end)
+        Settings.CreateSlider(weatherEffects,setting,Settings.CreateSliderOptions(1,60,1),
+            "Maximum updates per second for active effects in this category.")
+    end
+end
+
 local function profileOptions()
     local options = Settings.CreateControlTextContainer()
-    local tips = {"Slightly smaller deposits and fewer particles.",
-        "Classic Immersive size and density. This is the default.",
-        "Larger deposits, more particles, and deeper coverage across frame edges."}
+    local tips = {"Show the base layers of the registered palette.",
+        "Include the balanced layers. This is the default.",
+        "Include all layers authored for this palette."}
     for level, name in ipairs(A.effectProfileNames) do options:Add(level, name, tips[level]) end
     return options:GetData()
 end
@@ -98,7 +134,7 @@ local function levelOptions()
     return options:GetData()
 end
 
-local function addPresentations(category, db)
+local function addPresentations(category)
     local mode = proxy(category, "mode", Settings.VarType.String, "Mode", "live",
         function() return A.runtime.mode end, function(value)
             A.runOptionCommand(value == "test" and "test dusk rain moderate" or A.modeCommands[value] or value)
@@ -124,12 +160,12 @@ local function addPresentations(category, db)
     testDropdown("testLevel", Settings.VarType.Number, "Weather intensity", "Controls how quickly deposits build up in the manual test.",
         levelOptions, function() return A.runtime.manual.level or 0 end,
         function(value) if A.levelNames[value] then A.runOptionCommand("intensity " .. A.levelNames[value]:lower()) end end)
-    checkbox(category, db, "seedRandom", "Randomize demo seed",
+    checkbox(category, "seedRandom", "Randomize demo seed",
         "When off, demos use a fixed seed. Use /skycoat seed 1729 to set it. Changing the seed restarts the current demo.",
         false, "seed random", "seed fixed")
 end
 
-function A.registerOptions(db)
+function A.registerOptions()
     if root then return true end
     if not (Settings and Settings.VarType and Settings.RegisterVerticalLayoutCategory
         and Settings.RegisterVerticalLayoutSubcategory and Settings.RegisterAddOnCategory and Settings.RegisterProxySetting
@@ -138,47 +174,48 @@ function A.registerOptions(db)
     local category = Settings.RegisterVerticalLayoutCategory("Skycoat")
     local surfaces = Settings.RegisterVerticalLayoutSubcategory(category, "Frames")
     local demos = Settings.RegisterVerticalLayoutSubcategory(category, "Demos")
-    checkbox(category, db, "enabled", "Enable frame weather", "Shows lighting and weather on selected frames.",
+    if A.profileClasses then addWeatherEffects(category) end
+    checkbox(category, "enabled", "Enable frame weather", "Shows lighting and weather on selected frames.",
         true, "on", "off")
     local profile = proxy(category, "effekt", Settings.VarType.Number, "Effect intensity", 2,
-        function() return db.effekt end, function(value) A.runOptionCommand("effect " .. value) end)
+        settingValue("effekt"), function(value) A.runOptionCommand("effect " .. value) end)
     Settings.CreateDropdown(category, profile, profileOptions, "Adjusts effect size, particle count, and how far deposits extend across frame edges. All profiles use the same brightness.")
     local speed = proxy(category, "effectSpeed", Settings.VarType.Number, "Effect speed (%)", 100,
-        function() return db.effectSpeed end, function(value) A.runOptionCommand("speed " .. value) end)
+        settingValue("effectSpeed"), function(value) A.runOptionCommand("speed " .. value) end)
     Settings.CreateSlider(category, speed, Settings.CreateSliderOptions(0, 300, 1),
         "Set the speed of particles, slides, falling ice and ripples. At 0% motion pauses while deposits can grow or melt.")
     local simulation = proxy(category, "simulationSpeed", Settings.VarType.Number, "Simulation speed (%)", 100,
-        function() return db.simulationSpeed end, function(value) A.runOptionCommand("simulation " .. value) end)
+        settingValue("simulationSpeed"), function(value) A.runOptionCommand("simulation " .. value) end)
     local range = Settings.CreateSliderOptions(0, 200, 1)
     if range.SetLabelFormatter and MinimalSliderWithSteppersMixin then
         range:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value) return ("%d%%"):format(value) end)
     end
     Settings.CreateSlider(category, simulation, range,
         "Set how quickly snow accumulates, surfaces get wet, and wind builds. 100% is the original rate. Lower values run fewer material updates. At 0% deposits hold and airborne particles keep moving.")
-    checkbox(category, db, "reduced", "Reduce motion", "Reduces the motion of drops, flakes, and vapor and disables lightning reflections.",
+    checkbox(category, "reduced", "Reduce motion", "Holds weather animations and disables lightning reflections.",
         false, "motion reduced", "motion normal")
-    checkbox(category, db, "blitz", "Lightning reflections", "Shows a brief reflection on frames during thunderstorms.",
+    checkbox(category, "blitz", "Lightning reflections", "Shows a brief reflection on frames during thunderstorms.",
         false, "lightning on", "lightning off")
-    checkbox(category, db, "wischen", "Brush away deposits", "Move the cursor across snow, sand, or water without pressing a mouse button.",
-        false, "brush on", "brush off")
-    checkbox(category, db, "minimapIcon", "Show minimap button", "Adds a minimap button that opens these settings.",
+    checkbox(category, "minimapIcon", "Show minimap button", "Adds a minimap button that opens these settings.",
         true, "icon on", "icon off")
 
     for _, key in ipairs(A.moduleKeys) do
         local name, tip = A.moduleNames[key], "Shows weather on this frame."
         if key == "actionbar" then
-            tip = "Shows weather along the visible numbered action bars."
+            tip = "Shows weather along each visible action bar and its end caps. Vertical bars have a top and two side edges."
         elseif key == "xp" then
-            tip = "Shows weather along the visible experience bar."
+            tip = "Shows weather on the experience bar. Bars 3 and 4 each reserve one half when enabled."
+        elseif key == "chat" then
+            tip = "Shows weather on the outer edge of the selected chat window and visible undocked windows."
         elseif key == "next" then
             name, tip = "Next! Quest Window", "Toggles weather on the Next! quest window and objective bar together."
         elseif key == "nextbar" then
             tip = "Toggles weather on the Next! objective bar independently."
         end
         local command = "module " .. key
-        checkbox(surfaces, db, key, name, tip, true, command .. " on", command .. " off")
+        checkbox(surfaces, key, name, tip, true, command .. " on", command .. " off")
     end
-    addPresentations(demos, db)
+    addPresentations(demos)
     Settings.RegisterAddOnCategory(category)
     root = category
     return true

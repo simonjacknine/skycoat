@@ -1,0 +1,284 @@
+local _, A = ...
+local min, huge = math.min, math.huge
+
+A.profileCadences = {
+    {id="material", label="Surface deposits", hz=10},
+    {id="gentle", label="Slow motion", hz=5},
+    {id="fast", label="Fast motion", hz=15},
+    {id="flash", label="Lightning", hz=33},
+}
+
+local rates = {}
+for _, category in ipairs(A.profileCadences) do rates[category.id] = category end
+function A.profileCadenceHz(id)
+    local category = rates[id]
+    if not category then return end
+    local settings=A.profileSettings or SkycoatDB
+    local saved = settings and settings.profileRates
+    local hz = type(saved) == "table" and saved[id]
+    if A.finite(hz) then return math.max(1, min(60, math.floor(hz + .5))) end
+    return category.hz
+end
+
+-- Bindings survive between model samples. Only classes used by a bound profile
+-- subscribe, and a class shared by multiple surfaces samples the model once.
+local renderer = {nextDue=huge}
+A.profileRenderer = renderer
+local slots, groups, active, scheduled = {}, {}, {}, {}
+
+local eventGroups = {}
+local function advanceEvents(state, elapsed)
+    local melted=0
+    for _, group in pairs(eventGroups) do
+        local liquid=group.definition.advance(state, elapsed)
+        if A.finite(liquid) and liquid>0 then melted=melted+liquid end
+    end
+    return melted
+end
+local function deactivate(id)
+    active[id], scheduled[id], eventGroups[id] = nil, nil, nil
+    if not next(eventGroups) then A.advanceProfileEvents=nil end
+end
+
+local function activate(id, group)
+    for _, def in ipairs(A.profileClasses) do
+        if def.id == id and rates[def.category] and A.profileClassEnabled(id) then
+            group.definition, group.sampleNow = def, true
+            active[id], scheduled[id], group.deadline = group, group, 0
+            if def.advance then
+                eventGroups[id] = group
+                A.advanceProfileEvents = advanceEvents
+            end
+            renderer.nextDue = 0
+            return
+        end
+    end
+end
+
+function renderer:unbind(key)
+    local slot = slots[key]
+    if not slot or not slot.profile then return false end
+    for id in pairs(slot.player.classes) do
+        local group = groups[id]
+        group.views[slot] = nil
+        if not next(group.views) then deactivate(id); groups[id] = nil end
+    end
+    slot.player:bind(nil)
+    slot.profile, slot.layout, slot.anchor, slot.parent, slot.side = nil, nil, nil, nil, nil
+    if not next(active) then self.nextDue = huge end
+    return true
+end
+
+function renderer:bind(key, enabled)
+    local parent, anchor, profile, width, height, layout, side
+    if enabled then
+        if A.countBenchmark then A.countBenchmark("Profile resolutions", 1) end
+        parent, anchor, profile, width, height, layout, side = A.resolveWeatherProfile(key)
+    end
+    local slot = slots[key]
+    if not profile then return self:unbind(key) end
+    local tier=A.profileEffectTier()
+    local variant=A.profileVariant(profile, key)
+    if variant==nil then return self:unbind(key) end
+    if slot and slot.profile == profile and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
+        and slot.width == width and slot.height == height and slot.side == side then
+        slot.layout = layout
+        return false
+    end
+    local replaced = self:unbind(key)
+    if not slot then slot = {player=A.newProfilePlayback()}; slots[key] = slot end
+    if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant) then return replaced end
+    slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height
+    slot.layout, slot.side, slot.tier, slot.variant = layout, side, tier, variant
+    for id in pairs(slot.player.classes) do
+        local group = groups[id]
+        if not group then group = {views={}, at=0}; groups[id] = group end
+        group.views[slot] = {fresh=true}
+        activate(id, group)
+    end
+    return true
+end
+
+function renderer:clear()
+    for key in pairs(slots) do self:unbind(key) end
+end
+
+function renderer:invalidateVariants()
+    for key,slot in pairs(slots) do
+        if slot.profile and slot.profile.variants then A.weatherProfileChanged(key) end
+    end
+end
+
+function renderer:isBound(key)
+    return slots[key] and slots[key].profile ~= nil
+end
+
+function renderer:boundLayout(key)
+    return slots[key] and slots[key].layout
+end
+
+-- The companion reads the cached texture state without resolving layout.
+local function visibleRegions(slot)
+    if not slot or not slot.profile then return 0 end
+    local player=slot.player
+    if not A.edgeVisible(player.frame) then return 0 end
+    local count = 0
+    for i = 1, player.used do
+        local row=player.pool[i]
+        if row.shown then count=count+1 end
+        if row.flight and row.flight.shown then count=count+1 end
+    end
+    return count
+end
+
+function renderer:visibleRegionCount(key)
+    if key then return visibleRegions(slots[key]) end
+    local count=0
+    for _,slot in pairs(slots) do count=count+visibleRegions(slot) end
+    return count
+end
+
+function renderer:hasSubscribers()
+    return next(active) ~= nil
+end
+
+function renderer:classChanged(id, enabled)
+    local group = groups[id]
+    if not group then return end
+    if enabled then
+        group.at = 0
+        for _, view in pairs(group.views) do view.fresh = true end
+        activate(id, group)
+    else
+        deactivate(id)
+        for slot, view in pairs(group.views) do
+            slot.player:clearClass(id)
+            view.moving = false
+        end
+        if not next(active) then self.nextDue = huge end
+    end
+    return true
+end
+
+function A.setProfileCadenceHz(id, value)
+    if not rates[id] or not A.finite(value) or not SkycoatDB then return end
+    if A.interruptBenchmarkPreview then A.interruptBenchmarkPreview() end
+    value = math.max(1, min(60, math.floor(value + .5)))
+    if value == A.profileCadenceHz(id) then return end
+    if type(SkycoatDB.profileRates) ~= "table" then SkycoatDB.profileRates = {} end
+    SkycoatDB.profileRates[id] = value
+    local rescheduled = false
+    for _, group in pairs(active) do
+        if group.definition.category == id and group.lastDraw then
+            group.at = group.lastDraw + 1 / value
+            if group.moving or group.pending then
+                group.deadline=min(group.deadline or huge,group.at)
+                renderer.nextDue=min(renderer.nextDue,group.deadline)
+                rescheduled=true
+            end
+        end
+    end
+    if rescheduled and A.wakeProfileDriver then A.wakeProfileDriver() end
+    if A.refreshOptions then A.refreshOptions() end
+end
+
+-- A static strip can hold its painted stage across many distinct model samples.
+-- All subscribers agree on the intersection of their current mass ranges.
+local function stageChanged(binding, amount, thaw)
+    return not binding.lower or binding.thaw ~= thaw or amount <= binding.lower or amount > binding.upper
+end
+
+local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
+    if sample then
+        if A.countBenchmark then A.countBenchmark("Profile model samples", 1) end
+        local amount, thaw, serial = group.definition.sample(state)
+        group.amount = A.finite(amount) and math.max(0, min(1, amount)) or 0
+        group.isThaw,group.serial = thaw == true, serial
+        if changedWeather then group.paintedSerial=serial end
+    end
+    local due=huge
+    local motion=rate>0
+    local amount, thaw, phaseClock = group.amount, group.isThaw, clock
+    if group.definition.pulse and amount>0 then
+        local seconds
+        if not changedWeather and group.darkUntil and clock>=group.darkFrom and clock<group.darkUntil then
+            seconds=group.darkUntil-clock
+            amount=0
+        else
+            local lit,phase,duration=group.definition.pulse(state,clock)
+            amount,phaseClock,seconds=lit and amount or 0,phase,duration
+            group.darkFrom=clock
+            group.darkUntil=not lit and clock+duration or nil
+        end
+        if motion then due=now+seconds/rate end
+    else
+        group.darkUntil=nil
+    end
+    if not motion then group.paintedSerial=group.serial end
+    local fracture = group.serial~=nil and group.paintedSerial~=nil and group.serial>group.paintedSerial
+    local changed = fracture or stageChanged(group, amount, thaw)
+    -- Pulse edges have their own deadlines. The cadence limits intermediate frames.
+    local lit=amount>0
+    local ready = now + .000001 >= group.at or group.definition.pulse and lit~=group.lit
+    if group.sampleNow or ready and (changed or motion and group.moving) then
+        local moving, lower, upper = false, -huge, 1
+        local interval = 1 / A.profileCadenceHz(group.definition.category)
+        for slot, view in pairs(group.views) do
+            if view.fresh or ready and (fracture or stageChanged(view, amount, thaw) or motion and view.moving) then
+                if A.countBenchmark then A.countBenchmark("Profile playback updates", 1) end
+                view.moving, view.lower, view.upper = slot.player:setClass(id, amount, phaseClock, thaw,
+                    fracture and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval)
+                view.thaw, view.serial, view.fresh = thaw, group.serial, false
+            end
+            moving = moving or view.moving
+            lower, upper = math.max(lower, view.lower), min(upper, view.upper)
+        end
+        group.moving, group.lower, group.upper, group.sampleNow = moving, lower, upper, false
+        if ready then
+            group.thaw, group.lit, group.paintedSerial = thaw, lit, group.serial
+            group.lastDraw, group.at = now, now + interval
+            changed = false
+        elseif group.thaw ~= thaw then
+            -- Only new subscribers painted. Older views still hold the previous thaw state.
+            group.thaw = nil
+        end
+    end
+    group.pending=changed
+    if changed or motion and group.moving then due = min(due, group.at) end
+    return due
+end
+
+function renderer:update(state, now, clock, sample, motionRate, loopRestart)
+    -- Accept old boolean callers as well as an explicit effect-clock rate.
+    local rate=type(motionRate)=="number" and motionRate or motionRate and 1 or 0
+    local changedWeather=self.state~=state or self.episode~=state.episode
+    local settings=A.profileSettings or SkycoatDB
+    local reduced=settings and settings.reduced==true
+    if changedWeather or reduced and not self.reduced then A.stopProfileFlights() end
+    if self.state and self.state~=state then
+        -- Live and preview use independent clocks. Retire the previous scene's
+        -- pose and paint from the new clock even if motion is paused.
+        for id,group in pairs(active) do
+            group.at, group.sampleNow=0, true
+            for slot,view in pairs(group.views) do
+                slot.player:clearClass(id)
+                view.fresh=true
+            end
+        end
+    end
+    local reschedule=self.rate~=rate or self.reduced~=reduced
+    self.state,self.episode,self.rate,self.reduced=state,state.episode,rate,reduced
+    A.setProfileFlightRate(rate)
+    local due=huge
+    local sampleAll=sample or changedWeather or loopRestart
+    local visit=(sampleAll or reschedule) and active or scheduled
+    for id,group in pairs(visit) do
+        if loopRestart then group.at=0 end
+        if sampleAll or group.sampleNow or reschedule or now+.000001>=group.deadline then
+            group.deadline=updateGroup(id,group,state,now,clock,rate,sampleAll or group.sampleNow,changedWeather)
+            scheduled[id]=group.deadline<huge and group or nil
+        end
+        due=min(due,group.deadline)
+    end
+    self.nextDue=due
+end

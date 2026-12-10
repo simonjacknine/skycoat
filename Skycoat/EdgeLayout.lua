@@ -1,52 +1,12 @@
 local _, A = ...
 local abs, min, max = math.abs, math.min, math.max
-local function readable(value) return not issecretvalue or not issecretvalue(value) end
-local function frame(value)
-    return readable(value) and (type(value)=="table" or type(value)=="userdata")
-end
-local function blockedFrame(obj)
-    local forbidden=obj.IsForbidden and obj:IsForbidden()
-    return not readable(forbidden) or forbidden
-end
-A.moduleNames={minimap="Minimap",tracker="Quest Tracker",player="Player Frame",target="Target Frame",actionbar="Action Bars",xp="Experience Bar",
-    next="Next!",nextbar="Next! Objective Bar"}
-
-function A.edgeVisible(obj)
-    if not frame(obj) or blockedFrame(obj) then return false end
-    local shown=obj:IsVisible()
-    if (issecretvalue and issecretvalue(shown)) or not shown then return false end
-    local alpha=obj.GetEffectiveAlpha and obj:GetEffectiveAlpha() or obj:GetAlpha()
-    return A.finite(alpha) and alpha>.002
-end
-function A.edgeAtlas(obj)
-    if not frame(obj) or blockedFrame(obj) or not obj.GetAtlas then return end
-    local name=obj:GetAtlas()
-    if (not issecretvalue or not issecretvalue(name)) and type(name)=="string" then return name:lower() end
-end
-
--- Read positions in one coordinate system, including independently scaled button
--- containers in Edit Mode. The resulting box is local to the decorative anchor.
-function A.edgeBox(obj,anchor,pad,ax,ay,as,out)
-    if not frame(obj) or not frame(anchor) or blockedFrame(obj) or blockedFrame(anchor) or not obj.GetRect then return end
-    local x,y,w,h=obj:GetRect()
-    if not readable(as) then return end
-    if as==nil then ax,ay=anchor:GetCenter(); as=anchor:GetEffectiveScale() end
-    local os=obj:GetEffectiveScale()
-    if not (A.finite(x) and A.finite(y) and A.finite(w) and A.finite(h) and A.finite(ax) and A.finite(ay)
-        and A.finite(os) and A.finite(as) and as>0 and os>0 and w>=0 and h>=0) then return end
-    local k=os/as
-    pad=pad or 0
-    out=out or {}
-    out.left,out.bottom,out.right,out.top=x*k-ax-pad,y*k-ay-pad,(x+w)*k-ax+pad,(y+h)*k-ay+pad
-    return out
-end
-
+local readable, available = A.readableProfileValue, A.availableWeatherRegion
 -- Each caller keeps its own native snapshot while another slot can inspect a
 -- changed layout. Public queries without a slot still return independent data.
 -- Effect callbacks only see the geometry; neither side of this lookup owns a slot.
 local nativeScratch=setmetatable({},{__mode="kv"})
 function A.newEdgeScratch()
-    local scratch={boxes={},arcs={},lines={},obstacles={},lips={},upper={},lower={}}
+    local scratch={boxes={},arcs={},lines={},obstacles={},upper={},lower={}}
     scratch.geometry={segments={},blocks={},groups={top={},bottom={},side={},all={}}}
     nativeScratch[scratch.geometry]=scratch
     return scratch
@@ -65,7 +25,7 @@ local nativeFields={"unsafe","rotating",
     "mapLips","obstacles","upperBlocks","lowerBlocks"}
 function A.nativeEdgeGeometry(host,anchor,scratch,ax,ay,scale,w,h)
     if not scratch then return {owner=host,anchor=anchor,segments={},blocks={}} end
-    if not frame(host) or blockedFrame(host) or not frame(anchor) or blockedFrame(anchor) then return end
+    if not available(host) or not available(anchor) then return end
     if not readable(scale) then return end
     if scale==nil then
         ax,ay=anchor:GetCenter()
@@ -78,7 +38,6 @@ function A.nativeEdgeGeometry(host,anchor,scratch,ax,ay,scale,w,h)
     scratch.ax,scratch.ay,scratch.scale=ax,ay,scale
     g.owner,g.anchor,g.width,g.height=host,anchor,w,h
     clearList(scratch.obstacles)
-    clearList(scratch.lips)
     clearList(scratch.upper)
     clearList(scratch.lower)
     clearList(g.segments)
@@ -112,7 +71,7 @@ end
 local function block(geom,obj,pad)
     if not readable(obj) then geom.unsafe=true; return end
     if not obj then return end
-    if not frame(obj) or blockedFrame(obj) then geom.unsafe=true; return end
+    if not available(obj) then geom.unsafe=true; return end
     local scratch=nativeScratch[geom]
     local shown=obj:IsVisible()
     if issecretvalue and issecretvalue(shown) then geom.unsafe=true; return end
@@ -149,47 +108,6 @@ function A.uiBlock(g,obj,pad)
     end
 end
 
--- Keep the broad texture mask for paint on the native atlas. Outer deposits
--- have individual quads and can use even the free part of an occupied arc.
--- The short upper/lower tangent of an icon also supplies a ledge of its own.
-function A.mapControl(g,obj)
-    local start=#g.blocks
-    A.uiBlock(g,obj,2)
-    local box=g.blocks[start+1]
-    if not box or not (obj.icon or obj.Icon or obj.GetNormalTexture and obj:GetNormalTexture()) then return end
-    local w,h=box.right-box.left,box.top-box.bottom
-    if w<14 or h<14 or w>54 or h>54 or abs(w-h)>4 then return end
-    local x,y=(box.left+box.right)/2,(box.bottom+box.top)/2
-    local aw,ah=anchorSize(g)
-    local round=g.rotating or g.uiShape=="round" or not g.uiShape
-    local dx,dy=2*x/aw,2*y/ah
-    if round then
-        local squared=dx*dx+dy*dy
-        if squared<.73*.73 or squared>1.22*1.22 then return end
-    else
-        local d=max(abs(dx),abs(dy))
-        if d<.73 or d>1.22 then return end
-    end
-    local half=w*.23
-    if y>=-h*.5 then horizontal(g,x-half,x+half,box.top+.05,1,"top") end
-    if y<=h*.5 then
-        horizontal(g,x-half,x+half,box.bottom-.05,-1,"bottom")
-        local scratch=nativeScratch[g]
-        g.mapLips=g.mapLips or scratch and scratch.lips or {}
-        g.mapLips[#g.mapLips+1]=box
-    end
-end
-
-local function mapControls(geom,host,...)
-    for i=1,select("#",...) do
-        local obj=select(i,...)
-        if obj~=host and not A.ownedFrames[obj] then
-            if obj.IsForbidden and obj:IsForbidden() then geom.unsafe=true; return end
-            local kind=obj:GetObjectType()
-            if kind=="Button" or kind=="CheckButton" or obj:IsMouseEnabled() then A.mapControl(geom,obj) end
-        end
-    end
-end
 local function mapRegions(geom,host,...)
     for i=1,select("#",...) do
         local r=select(i,...)
@@ -219,12 +137,7 @@ local function mapLayout(host,anchor,arcs,scratch)
         end
     end
     if #g.segments==0 then return end
-    mapControls(g,host,Minimap:GetChildren()); mapControls(g,host,host:GetChildren())
     mapRegions(g,host,Minimap:GetRegions()); mapRegions(g,host,host:GetRegions())
-    block(g,MinimapCluster.ZoneTextButton,2); block(g,MinimapCluster.Tracking,2)
-    block(g,GameTimeFrame,2); block(g,AddonCompartmentFrame,2)
-    local landing=ExpansionLandingPageMinimapButton
-    if A.edgeVisible(landing) then block(g,landing.AlertText,2); block(g,landing.AlertBG,2) end
     return g
 end
 local function adjacent(g,host,...)
