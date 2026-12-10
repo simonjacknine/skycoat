@@ -1,0 +1,353 @@
+local _, A = ...
+local readable = A.readableProfileValue
+local Playback = {}
+Playback.__index = Playback
+
+local points = {TOPLEFT=0, TOP=.5, TOPRIGHT=1, LEFT=0, CENTER=.5, RIGHT=1,
+    BOTTOMLEFT=0, BOTTOM=.5, BOTTOMRIGHT=1}
+
+local function insideFreeHalf(layer, width, side)
+    if not side then return true end
+    local left = points[layer.relativePoint] * width + layer.x - points[layer.point] * layer.width
+    local dx = layer.fall and layer.fall.x or 0
+    if side == "LEFT" then return left + layer.width + math.max(0,dx) <= width end
+    return left + math.min(0,dx) >= 0
+end
+
+local function positive(value)
+    return A.finite(value) and value > 0
+end
+
+-- Authored sequences and variant families must not contain holes or metadata.
+local function array(items, allowEmpty)
+    if not readable(items) or type(items) ~= "table" or not allowEmpty and #items == 0 then return false end
+    local count = 0
+    for i in pairs(items) do
+        if not positive(i) or i ~= math.floor(i) or i > #items then return false end
+        count = count + 1
+    end
+    return count == #items
+end
+
+local function validSequence(paths)
+    if not array(paths) then return false end
+    for _, path in ipairs(paths) do
+        if not readable(path) or type(path) ~= "string" or path == "" then return false end
+    end
+    return true
+end
+A.validWeatherPhases = validSequence
+
+function A.profileEffectTier()
+    local settings=A.profileSettings or SkycoatDB
+    local tier=settings and settings.effekt
+    return A.finite(tier) and tier>=1 and tier<=3 and tier or 2
+end
+
+-- Choose one entire family of matching layers for this target and seed.
+function A.profileVariant(profile, key, seed)
+    if not readable(profile) or type(profile)~="table" or not readable(profile.layers)
+        or not readable(profile.variants) then return end
+    if profile.layers~=nil and not array(profile.layers,true) then return end
+    if profile.variants==nil then return profile.layers and 0 end
+    if not array(profile.variants) then return end
+    for _, family in ipairs(profile.variants) do
+        if not array(family) then return end
+    end
+    if not seed then
+        local runtime=A.runtime
+        local state=runtime and (runtime.mode=="live" and runtime.real or runtime.sim)
+        local settings=A.profileSettings or SkycoatDB
+        seed=state and state.seed or settings and settings.seed
+    end
+    if not A.finite(seed) then seed=1 end
+    local salt=0
+    for i=1,#key do salt=(salt*31+key:byte(i))%2147483647 end
+    return 1+math.floor(A.unit(seed,salt)*#profile.variants)
+end
+
+local function validFall(fall)
+    return readable(fall) and type(fall)=="table" and A.finite(fall.x) and A.finite(fall.y)
+        and positive(fall.seconds) and positive(fall.fadeSeconds) and fall.fadeSeconds<=fall.seconds
+        and readable(fall.texture) and (fall.texture==nil or type(fall.texture)=="string" and fall.texture~="")
+end
+
+local function validLayer(layer)
+    return readable(layer) and type(layer) == "table" and readable(layer.class) and type(layer.class) == "string" and layer.class ~= ""
+        and readable(layer.point) and points[layer.point] and readable(layer.relativePoint) and points[layer.relativePoint]
+        and A.finite(layer.x) and A.finite(layer.y) and positive(layer.width) and positive(layer.height)
+        and readable(layer.minEffect) and (layer.minEffect==nil or positive(layer.minEffect) and layer.minEffect<=3
+            and layer.minEffect==math.floor(layer.minEffect))
+        and readable(layer.frameSeconds) and (layer.frameSeconds == nil or positive(layer.frameSeconds))
+        and readable(layer.fall) and (layer.fall==nil or validFall(layer.fall) and layer.frameSeconds==nil) and validSequence(layer.phases)
+end
+
+local function hide(row)
+    row.loopPaths = nil
+    if row.shown then
+        row.texture:Hide()
+        row.shown = false
+    end
+end
+
+local flights = {}
+local flightRate = 1
+
+local function releaseFlight(flight)
+    flights[flight] = nil
+    hide(flight)
+end
+
+local function stopFlight(flight)
+    if flight and flights[flight] then
+        flight.group:Stop()
+        releaseFlight(flight)
+    end
+end
+
+function A.stopProfileFlights()
+    for flight in pairs(flights) do stopFlight(flight) end
+end
+
+function A.setProfileFlightRate(rate)
+    if rate==flightRate then return end
+    for flight in pairs(flights) do
+        if rate==0 then
+            flight.group:Pause()
+        else
+            flight.group:SetAnimationSpeedMultiplier(rate)
+            if flightRate==0 then flight.group:Play() end
+        end
+    end
+    flightRate=rate
+end
+
+local function prepareFlight(frame, row, layer, sx, sy)
+    local flight = row.flight
+    if not flight then
+        local texture = frame:CreateTexture(nil, "ARTWORK")
+        texture:Hide()
+        local group = texture:CreateAnimationGroup()
+        local move, fade = group:CreateAnimation("Translation"), group:CreateAnimation("Alpha")
+        move:SetOrder(1)
+        move:SetSmoothing("IN")
+        fade:SetOrder(1)
+        fade:SetFromAlpha(1)
+        fade:SetToAlpha(0)
+        flight = {texture=texture, group=group, move=move, fade=fade}
+        group:SetScript("OnFinished", function() releaseFlight(flight) end)
+        row.flight = flight
+    end
+    local fall = layer.fall
+    flight.texture:ClearAllPoints()
+    flight.texture:SetPoint(layer.point, frame, layer.relativePoint, layer.x*sx, layer.y*sy)
+    flight.texture:SetSize(layer.width*sx, layer.height*sy)
+    flight.move:SetOffset(fall.x*sx, fall.y*sy)
+    flight.move:SetDuration(fall.seconds)
+    flight.fade:SetStartDelay(fall.seconds-fall.fadeSeconds)
+    flight.fade:SetDuration(fall.fadeSeconds)
+    flight.asset = fall.texture or layer.phases[#layer.phases]
+    if not flight.ready then flight.path=nil end
+end
+
+function A.newProfilePlayback()
+    return setmetatable({pool={}, classes={}}, Playback)
+end
+
+function Playback:hide()
+    for _, row in ipairs(self.pool) do hide(row); stopFlight(row.flight) end
+end
+
+function Playback:clearClass(class)
+    local layers = self.classes[class]
+    if layers then
+        for _, row in ipairs(layers) do hide(row); stopFlight(row.flight) end
+    end
+end
+
+local function bindFrame(self, parent, anchor, width, height, side)
+    local frame = self.frame
+    if not frame then
+        frame = CreateFrame("Frame", nil, parent)
+        frame.ignoreInLayout = true
+        frame:EnableMouse(false)
+        frame:EnableMouseWheel(false)
+        if A.ownedFrames then A.ownedFrames[frame] = true end
+        frame:SetScript("OnHide", function()
+            self.hidden=true
+            for _, row in ipairs(self.pool) do stopFlight(row.flight) end
+        end)
+        frame:SetScript("OnShow", function() self.hidden=false end)
+        self.frame = frame
+    elseif self.frameParent ~= parent then
+        frame:SetParent(parent)
+    end
+    if self.frameAnchor ~= anchor or self.side ~= side then
+        frame:ClearAllPoints()
+        if side then frame:SetPoint(side, anchor, side, 0, 0)
+        else frame:SetAllPoints(anchor) end
+    end
+    if side and (self.side ~= side or self.width ~= width or self.height ~= height) then
+        frame:SetSize(width, height)
+    end
+    self.side = side
+    self.frameParent, self.frameAnchor = parent, anchor
+end
+
+-- Atlas measurements are already resolved into the parent's layout units by the adapter.
+function Playback:bind(parent, anchor, profile, width, height, side, tier, variant)
+    if not readable(profile) then profile = nil end
+    tier = tier or 3
+    if self.profile and self.tier==tier and self.variant==(variant or 0) and self.profile == profile and self.frameParent == parent and self.frameAnchor == anchor
+        and self.width == width and self.height == height and self.side == side then return true end
+    if self.profile then
+        for i = 1, self.used do
+            local row = self.pool[i]
+            hide(row)
+            stopFlight(row.flight)
+            row.phases, row.thaw = nil, nil
+        end
+        self.classes, self.profile = {}, nil
+    end
+    if not parent or not anchor or type(profile) ~= "table"
+        or not positive(profile.width) or not positive(profile.height) or not positive(width) or not positive(height)
+        or (side ~= nil and side ~= "LEFT" and side ~= "RIGHT")
+        or (InCombatLockdown and InCombatLockdown()) then return false end
+
+    if variant==nil then variant=A.profileVariant(profile, "", 1) end
+    if variant==nil then return false end
+    self.tier,self.variant=tier,variant
+    local sx, sy = width / profile.width, height / profile.height
+    local used = 0
+    local function prepare(layers)
+        for _, layer in ipairs(layers) do
+            if validLayer(layer) and tier >= (layer.minEffect or 1) and insideFreeHalf(layer, profile.width, side) then
+                if used == 0 then bindFrame(self, parent, anchor, width, height, side) end
+                used = used + 1
+                local row = self.pool[used]
+                if not row then
+                    local texture = self.frame:CreateTexture(nil, "ARTWORK")
+                    texture:Hide()
+                    row = {texture=texture}
+                    self.pool[used] = row
+                end
+                local texture = row.texture
+                texture:ClearAllPoints()
+                texture:SetPoint(layer.point, self.frame, layer.relativePoint, layer.x * sx, layer.y * sy)
+                texture:SetSize(layer.width * sx, layer.height * sy)
+                -- A profile without separate thaw art recedes through the same painted phases.
+                row.phases, row.thaw = layer.phases, layer.phases
+                if not readable(layer.thaw) then row.thaw = nil
+                elseif layer.thaw ~= nil then row.thaw = validSequence(layer.thaw) and layer.thaw end
+                row.canFall=layer.fall~=nil
+                if row.canFall then prepareFlight(self.frame,row,layer,sx,sy) end
+                row.frameSeconds = layer.frameSeconds
+                if not row.ready then row.path = nil end
+                local subscribers = self.classes[layer.class]
+                if not subscribers then subscribers = {}; self.classes[layer.class] = subscribers end
+                subscribers[#subscribers + 1] = row
+            end
+        end
+    end
+    if profile.layers then prepare(profile.layers) end
+    if variant>0 then prepare(profile.variants[variant]) end
+    if used == 0 then return false end
+    self.used, self.profile, self.width, self.height = used, profile, width, height
+    return true
+end
+
+local function paintPhase(row, path)
+    if path ~= row.path then
+        if A.countBenchmark then A.countBenchmark("Profile texture assignments", 1) end
+        row.ready = row.texture:SetTexture(path) ~= false
+        row.path = path
+    end
+    if not row.ready then
+        hide(row)
+        return false
+    end
+    if not row.shown then
+        row.texture:Show()
+        row.shown = true
+    end
+    return true
+end
+
+local function loopFrame(row, paths, clock, tickSeconds)
+    local step = math.floor(clock / row.frameSeconds)
+    local count = #paths
+    local index = 1 + step % count
+    if row.loopPaths == paths then
+        local elapsed = step - row.loopStep
+        if tickSeconds == 0 or elapsed == 0 then
+            index = row.loopIndex
+        elseif elapsed > 0 and elapsed % count == 0 and tickSeconds
+            and elapsed <= math.ceil(tickSeconds / row.frameSeconds) then
+            -- When each tick spans whole loops, rotate the sampled phase once
+            -- per tick. The clock keeps late subscribers on the same frame.
+            index = 1 + (step + math.floor(step / elapsed)) % count
+        end
+    end
+    row.loopPaths, row.loopStep, row.loopIndex = paths, step, index
+    return index
+end
+
+-- A clock deadline is useful only while an active strip has another frame to show.
+function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade, tickSeconds)
+    local layers = self.classes[class]
+    if not layers then return false, -math.huge, 1 end
+    if fracture and not self.hidden and flightRate>0 then
+        for _,row in ipairs(layers) do
+            if row.canFall and row.shown then
+                local flight=row.flight
+                stopFlight(flight)
+                if paintPhase(flight,flight.asset) then
+                    flights[flight]=true
+                    flight.group:SetAnimationSpeedMultiplier(flightRate)
+                    flight.group:Play()
+                end
+            end
+        end
+    end
+    if not positive(amount) then
+        for _,row in ipairs(layers) do hide(row) end
+        return false, -math.huge, 0
+    end
+    amount = math.min(amount, 1)
+    -- All amounts in (lower, upper] produce the current pose for these rows.
+    local moving, lower, upper = false, 0, 1
+    local opacity = 1
+    if fade then
+        local index=math.ceil(amount*32)
+        opacity=index/32
+        lower,upper=(index-1)/32,opacity
+    end
+    for _, row in ipairs(layers) do
+        if opacity~=(row.opacity or 1) then
+            row.texture:SetAlpha(opacity)
+            row.opacity=opacity
+        end
+        local paths = row.phases
+        if isThaw then paths = row.thaw end
+        if not paths then
+            hide(row)
+        elseif row.frameSeconds and #paths > 1 then
+            local clock = A.finite(motionClock) and motionClock or 0
+            local index = loopFrame(row, paths, clock, tickSeconds)
+            if paintPhase(row, paths[index]) then
+                moving = true
+            else
+                -- A missing frame makes this loop incomplete. Retry only on a fresh binding.
+                if paths == row.phases then row.phases = nil end
+                if paths == row.thaw then row.thaw = nil end
+            end
+        else
+            local count = #paths
+            local index = math.ceil(amount * count)
+            lower = math.max(lower, (index - 1) / count)
+            upper = math.min(upper, index / count)
+            paintPhase(row, paths[index])
+        end
+    end
+    return moving, lower, upper
+end

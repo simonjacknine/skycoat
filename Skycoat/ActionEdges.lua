@@ -67,18 +67,7 @@ local function line(g,scratch,x1,y1,x2,y2,nx,ny,face)
     g.segments[i]=s
 end
 
-local function visible(o)
-    if not o then return false end
-    -- An unreadable obstruction invalidates the binding just like an unreadable
-    -- anchor. No protected action attributes, spell IDs or text are needed.
-    if o.IsForbidden and o:IsForbidden() then error("inaccessible HUD region") end
-    local shown=A.edgeVisible(o)
-    if not shown and issecretvalue and (issecretvalue(o:IsVisible())
-        or issecretvalue(o.GetEffectiveAlpha and o:GetEffectiveAlpha() or o:GetAlpha())) then
-        error("unreadable HUD visibility")
-    end
-    return shown
-end
+local visible = A.actionRegionVisible
 local function contains(a,b)
     return a.left<=b.left and a.right>=b.right and a.bottom<=b.bottom and a.top>=b.top
 end
@@ -179,21 +168,6 @@ local function protectNeighbors(g,work)
                 end
             end
         end
-    end
-end
-
-function A.specialActionMode()
-    if visible(OverrideActionBar) or visible(PetBattleFrame) then return true end
-    if EditModeManagerFrame and EditModeManagerFrame:IsEditModeActive() then return true end
-    if InputUtil and InputUtil.IsGamepadUIEnabled and InputUtil.IsGamepadUIEnabled() then return true end
-    if KeybindFrames_InQuickKeybindMode and KeybindFrames_InQuickKeybindMode() then return true end
-    if ActionBarController_GetCurrentActionBarState and
-        ActionBarController_GetCurrentActionBarState()~=LE_ACTIONBAR_STATE_MAIN then return true end
-    if C_PetBattles and C_PetBattles.IsInBattle and C_PetBattles.IsInBattle() then return true end
-    if C_ActionBar then
-        return (C_ActionBar.HasOverrideActionBar and C_ActionBar.HasOverrideActionBar())
-            or (C_ActionBar.HasVehicleActionBar and C_ActionBar.HasVehicleActionBar())
-            or (C_ActionBar.HasTempShapeshiftActionBar and C_ActionBar.HasTempShapeshiftActionBar())
     end
 end
 

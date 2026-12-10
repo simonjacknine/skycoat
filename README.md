@@ -1,31 +1,16 @@
 # Skycoat
 
-Skycoat adds daylight, rain, snow, and sand to UI frames in WoW Forever. Extract the `Skycoat` folder into `Interface/AddOns`, then use `/skycoat options` to open settings, `/skycoat demo` to start the preview, or `/skycoat live` to return to live weather. [Addon guide and command reference](Skycoat/README.md)
+Skycoat plays prepared weather artwork on supported WoW Forever frames. It tracks rain, snow, ice, meltwater, sand, fog, wind and storms. Install `Skycoat/` in `Interface/AddOns` and open `/skycoat options`. Production HUD palettes are tracked in issue #5. Frames acquire weather when matching artwork is registered. [Addon guide](Skycoat/README.md) · [Artwork matrix](docs/Skycoat-Wetterpaletten-Matrix.md)
 
 ## Development
 
-Install the optional sibling folder `Skycoat_Benchmark/` alongside `Skycoat/` for development. Open **Settings → AddOns → Skycoat Benchmark → Open benchmark** or use `/skybench`. Choose **Visible snow** for a fresh heavy-snow scene with seed 1729 and a 10-second warm-up. Keep the Blizzard quest tracker visible for build comparisons. Choose **Current scene** to profile your own setup, including a disabled baseline. Select lightweight or detailed timing and a duration of 5–120 seconds.
-
-The Results pane keeps the last 12 reports for the current UI session. The first line of each report includes the Skycoat build. Closing the window lets the test continue. Stop or disable the benchmark to end a run early and restore the scene. For a release, package only `Skycoat/`. The main addon runs independently. With the companion installed, the original `/skycoat benchmark` commands also work. [Effect architecture and benchmark guide](docs/effect-architecture.md) · [0.17.4 snow performance measurements](docs/schnee-performance-0.17.4.md)
-
-The benchmark also reports Skycoat's net memory change for the selected interval and native CPU time when WoW script profiling is active. The local replay compares packaged builds under identical weather and pointer input. [0.17.10 performance measurements](docs/performance-0.17.10.md)
-
-The Lua modules and TGA textures live in `Skycoat/`. The offline tests load the addon from its TOC file and run with Python and Lupa.
-
-Skycoat uses separate simulation and animation clocks. Its 129-second seeded weather journey shows all effect families on the standard HUD. [Current update intervals](docs/effect-architecture.md) · [0.18.1 performance measurements](docs/performance-0.18.1.md)
+The Lua 5.1 suite loads the shipped addon from its TOC and exercises the weather clocks, storage, settings, layout bindings and playback. It also runs isolated regression tests for historical components.
 
 ```sh
 python -m pip install lupa
 python tests/run.py
 ```
 
-The `dev/` scripts generate weather textures and previews. They use NumPy and Pillow. The video renderers also use Lupa, FFmpeg, and the DejaVu and Open Sans fonts. Save your own terrain image to `.cache/terrain.png` before rendering.
+Install the optional sibling `Skycoat_Benchmark/` for measurements. Open `/skybench`, select **Test snow strip** to run a seeded visible sample, or **Current scene** to profile the active HUD. Results include callback time, client frame intervals and detailed counters. Native addon CPU is available when supported and enabled in the client. The benchmark artwork belongs to the companion. [Performance comparison and in-game protocol](docs/performance-0.19.0.md)
 
-```sh
-python -m pip install numpy Pillow lupa
-python dev/make_weather_palettes.py --check
-python dev/preview_art.py .cache/native
-python dev/render_preview.py still
-```
-
-Set `SKYCOAT_ART` and `SKYCOAT_TERRAIN` to override the reference-art and terrain paths.
+Use the public registration API to add artwork or a UI layout. The architecture guide lists layout IDs, reference sizes, supported addon versions, phase definitions and event routing. The legacy contour previews and CPU replays require their original checkout. [Renderer architecture](docs/effect-architecture.md) · [Historical tests](tests/historical/README.md)

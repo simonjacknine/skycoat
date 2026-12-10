@@ -10,6 +10,7 @@ C_Map={GetMapInfo=function(id)
     return infos[id]
 end}
 local A=C.load()
+dofile("tests/material_profile_fixture.lua")(A)
 A.climateCatalog={maps=ids}
 local R=A.runtime
 R.nextRead=0
@@ -29,8 +30,8 @@ A.readZoneClimate=function()
     if polls<=2 then return nil,nil,nil,nil,true end
     return 44,"Hot district","name"
 end
-local advance=A.advance
-A.advance=function(s,m,k,n,gain,dt,day,thermal,...)
+local advance=A.advanceWeather
+A.advanceWeather=function(s,m,k,n,gain,dt,day,thermal,...)
     if s==R.real and dt>0 then
         if thermal==27 then oldTime=oldTime+dt
         elseif thermal==44 then newTime=newTime+dt end
