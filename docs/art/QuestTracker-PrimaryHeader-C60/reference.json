@@ -1,0 +1,152 @@
+{
+  "target": "tracker",
+  "layoutID": "UI-QuestTracker-Primary-Objective-Header-C60",
+  "layout": "Primärer Kopfbereich des nativen Quest Trackers mit C60-Textur",
+  "client": {
+    "build": "71346",
+    "interface": 16001,
+    "version": "1.60.1"
+  },
+  "capture": {
+    "screenResolutionPx": {
+      "height": 2160,
+      "width": 3840
+    },
+    "previewScale": 1,
+    "effectiveUIScale": 0.639999985694885,
+    "backgroundRGB": "00FF00"
+  },
+  "rendererAnchor": {
+    "adapter": "Skycoat/ProfileTracker.lua",
+    "frame": "ObjectiveTrackerFrame.Header",
+    "region": "Background",
+    "atlas": "UI-QuestTracker-Primary-Objective-Header",
+    "atlasFileID": 8268353,
+    "point": "TOPLEFT",
+    "widthUI": 300,
+    "heightUI": 40,
+    "nativeAnchor": {
+      "point": "CENTER",
+      "relative": "Header",
+      "relativePoint": "CENTER",
+      "dxUI": 0,
+      "dyUI": 0
+    },
+    "ownerWidthUI": 260,
+    "ownerHeightUI": 32
+  },
+  "paletteConstraints": {
+    "protect": [
+      "Kopftitel",
+      "Filter- und Minimieren-Schaltflächen",
+      "Modulüberschriften",
+      "Quest- und Zieltexte",
+      "Symbole und Bedienelemente"
+    ],
+    "keepControlsClickable": true
+  },
+  "measurements": {
+    "native": {
+      "studioExport": "studio-export-native.json",
+      "studioProfileID": "quests.native",
+      "studioVariant": "Nativer Gesamtzustand",
+      "headerArtStudioRegion": "ObjectiveTrackerFrame.Header.Background",
+      "headerArtStudioPixelRange": {
+        "bottom": 1116,
+        "height": 73,
+        "left": 1649,
+        "right": 2191,
+        "top": 1043,
+        "width": 542
+      },
+      "studioReferenceBounds": {
+        "anchor": "TOPLEFT",
+        "widthUI": 300.000213623047,
+        "heightUI": 40.0000076293945,
+        "studioPixelRange": {
+          "bottom": 1116,
+          "height": 73,
+          "left": 1649,
+          "right": 2191,
+          "top": 1043,
+          "width": 542
+        }
+      },
+      "original": {
+        "relativeToGameDirectory": "Screenshots/WoWScrnShot_121026_201822.jpg",
+        "filename": "WoWScrnShot_121026_201822.jpg",
+        "sha256": "0d406d67850b3a21f7f2cbf917543ce719f206680896db136d05897f35821996"
+      },
+      "measurement": {
+        "studioRegion": "Gesamtes Element",
+        "screenshotPixelRange": {
+          "left": 1649,
+          "top": 1044,
+          "right": 2191,
+          "bottom": 1117,
+          "width": 542,
+          "height": 73
+        },
+        "filename": "QuestTracker-Messaufnahme-native.png",
+        "sha256": "9e1483391917a0ab1570fd5568d373042f79521ec8c057d827b711f5c2ae2843"
+      },
+      "studioAlphaContour": {
+        "method": "Nativer Screenshot erforderlich",
+        "status": "Nicht verifiziert"
+      }
+    },
+    "one-line": {
+      "studioExport": "studio-export-one-line.json",
+      "studioProfileID": "quests.line",
+      "studioVariant": "Geöffnet · eine Zielzeile",
+      "headerArtStudioRegion": "primaryArt",
+      "headerArtStudioPixelRange": {
+        "bottom": 1057,
+        "height": 73,
+        "left": 1650,
+        "right": 2190,
+        "top": 984,
+        "width": 540
+      },
+      "studioReferenceBounds": {
+        "anchor": "TOPLEFT",
+        "widthUI": 299.999938964844,
+        "heightUI": 106.444465637207,
+        "studioPixelRange": {
+          "bottom": 1176,
+          "height": 192,
+          "left": 1650,
+          "right": 2190,
+          "top": 984,
+          "width": 540
+        }
+      },
+      "original": {
+        "relativeToGameDirectory": "Screenshots/WoWScrnShot_121026_201813.jpg",
+        "filename": "WoWScrnShot_121026_201813.jpg",
+        "sha256": "e1a5c80e0bbb89088adfcc99192546e7a9ceebc8e0b3c9be0f87d5c312c3e724"
+      },
+      "measurement": {
+        "studioRegion": "Gesamtes Element",
+        "screenshotPixelRange": {
+          "left": 1650,
+          "top": 984,
+          "right": 2190,
+          "bottom": 1176,
+          "width": 540,
+          "height": 192
+        },
+        "filename": "QuestTracker-Messaufnahme-one-line.png",
+        "sha256": "b5197b635b68e40a8dcd29d6aad2ac476d11028476ec546539a80e61a9d0bae2"
+      },
+      "studioAlphaContour": {
+        "method": "Nativer Screenshot erforderlich",
+        "status": "Nicht verifiziert"
+      }
+    }
+  },
+  "verification": {
+    "status": "Beide Studio-Referenzen erfasst und mit Adapter abgeglichen",
+    "nativeClientVerified": false
+  }
+}
