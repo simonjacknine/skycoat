@@ -1,0 +1,317 @@
+{
+  "studioExport": "studio-export.json",
+  "studioProfileID": "actions.modular",
+  "studioVariant": "ActionBar-Module",
+  "nativeFrame": "MainActionBar",
+  "client": {
+    "build": "71346",
+    "interface": 16001,
+    "version": "1.60.1"
+  },
+  "capture": {
+    "screenResolutionPx": {
+      "height": 2160,
+      "width": 3840
+    },
+    "previewScale": 1,
+    "effectiveUIScale": 0.639999985694885,
+    "backgroundRGB": "00FF00",
+    "original": {
+      "relativeToGameDirectory": "Screenshots/WoWScrnShot_121026_203148.jpg",
+      "filename": "WoWScrnShot_121026_203148.jpg",
+      "resolutionPx": {
+        "width": 3840,
+        "height": 2160
+      },
+      "sha256": "8fc6a4f849668d6016c08fb758493450f8fde5f24ef1412b14abd3be03c2089d"
+    },
+    "measurement": {
+      "studioRegion": "Gesamtes Element",
+      "overlay": "Screen Captured",
+      "filename": "ActionBar-EXP-Bar2-Bar3-Messaufnahme.png",
+      "resolutionPx": {
+        "width": 3840,
+        "height": 2160
+      },
+      "sha256": "a8eb2d6b51a1777acd3ebe7522cb88ad7f55d50400bf27663d89311216b5d024"
+    },
+    "identicalOriginal": {
+      "relativeToGameDirectory": "Screenshots/WoWScrnShot_121026_203228.jpg",
+      "filename": "WoWScrnShot_121026_203228.jpg",
+      "resolutionPx": {
+        "width": 3840,
+        "height": 2160
+      },
+      "sha256": "8fc6a4f849668d6016c08fb758493450f8fde5f24ef1412b14abd3be03c2089d"
+    }
+  },
+  "composition": {
+    "modules": {
+      "bags": true,
+      "bar2": true,
+      "bar3": true,
+      "keyring": true,
+      "left": true,
+      "main": true,
+      "micro": true,
+      "page": false,
+      "right": true,
+      "xp": true
+    },
+    "anchor": "TOPLEFT",
+    "widthUI": 1438.50007629395,
+    "heightUI": 120.000095367432,
+    "studioPixelRange": {
+      "bottom": 1189,
+      "height": 218,
+      "left": 625,
+      "right": 3215,
+      "top": 971,
+      "width": 2590
+    }
+  },
+  "mainActionBar": {
+    "target": "actionbar",
+    "layoutID": "UI-HUD-ActionBar-Frame-Horizontal",
+    "adapter": "Skycoat/ProfileActionBars.lua",
+    "rendererAnchor": "MainActionBar.BorderArt",
+    "slots": {
+      "columns": 12,
+      "rows": 1,
+      "buttonSizeUI": 45,
+      "paddingUI": 2
+    },
+    "frame": {
+      "studioRegion": "mainFrame",
+      "resource": "UI-HUD-ActionBar-Frame",
+      "widthUI": 572,
+      "heightUI": 56,
+      "studioPixelRange": {
+        "bottom": 1189,
+        "height": 102,
+        "left": 837,
+        "right": 1868,
+        "top": 1087,
+        "width": 1031
+      }
+    }
+  },
+  "xpBar": {
+    "target": "xp",
+    "baseLayoutID": "UI-HUD-ExperienceBar-Frame",
+    "adapter": "Skycoat/ProfileBindings.lua",
+    "rendererAnchor": "BarFrameTexture des aktiven StatusTrackingBarContainers",
+    "shownSpanInStudio": "FULL",
+    "nativeSpanVerified": false,
+    "studioFrame": {
+      "studioRegion": "xpFrame",
+      "resource": "UI-HUD-ExperienceBar-Frame",
+      "widthUI": 1192,
+      "heightUI": 17,
+      "studioPixelRange": {
+        "bottom": 1091,
+        "height": 31,
+        "left": 848,
+        "right": 2995,
+        "top": 1060,
+        "width": 2147
+      }
+    },
+    "studioTrack": {
+      "studioRegion": "xpTrack",
+      "resource": "UI-HUD-ExperienceBar-Background",
+      "widthUI": 1189,
+      "heightUI": 14,
+      "studioPixelRange": {
+        "bottom": 1088,
+        "height": 26,
+        "left": 850,
+        "right": 2991,
+        "top": 1062,
+        "width": 2141
+      }
+    },
+    "atlasSizeInExportUI": {
+      "width": 1020,
+      "height": 13
+    },
+    "nativeAnchorSizeVerified": false,
+    "studioFillFraction": 0.475,
+    "studioFillSource": "Spieler",
+    "studioDividers": 19
+  },
+  "endCaps": {
+    "adapter": "Skycoat/ProfileEndCaps.lua",
+    "left": {
+      "studioRegion": "leftGryphon",
+      "resource": "ui-hud-actionbar-gryphon-left",
+      "widthUI": 154,
+      "heightUI": 95,
+      "studioPixelRange": {
+        "bottom": 1187,
+        "height": 172,
+        "left": 625,
+        "right": 903,
+        "top": 1015,
+        "width": 278
+      },
+      "target": "actioncapleft",
+      "layoutID": "UI-HUD-ActionBar-Gryphon-Left-C60",
+      "rendererAnchor": "MainActionBar.EndCaps.LeftEndCap.Texture"
+    },
+    "right": {
+      "studioRegion": "rightGryphon",
+      "resource": "ui-hud-actionbar-gryphon-right",
+      "widthUI": 154,
+      "heightUI": 95,
+      "studioPixelRange": {
+        "bottom": 1187,
+        "height": 172,
+        "left": 2937,
+        "right": 3215,
+        "top": 1015,
+        "width": 278
+      },
+      "target": "actioncapright",
+      "layoutID": "UI-HUD-ActionBar-Gryphon-Right-C60",
+      "rendererAnchor": "MainActionBar.EndCaps.RightEndCap.Texture"
+    }
+  },
+  "otherStudioModules": {
+    "microMenu": {
+      "studioRegion": "microFrame",
+      "resource": "UI-HUD-ActionBar-Frame",
+      "widthUI": 318,
+      "heightUI": 56,
+      "studioPixelRange": {
+        "bottom": 1187,
+        "height": 102,
+        "left": 1853,
+        "right": 2427,
+        "top": 1085,
+        "width": 574
+      }
+    },
+    "bagsAndKeyring": {
+      "studioRegion": "bagsFrame",
+      "resource": "UI-HUD-ActionBar-Frame",
+      "widthUI": 326,
+      "heightUI": 56,
+      "studioPixelRange": {
+        "bottom": 1189,
+        "height": 102,
+        "left": 2413,
+        "right": 3001,
+        "top": 1087,
+        "width": 588
+      }
+    }
+  },
+  "paletteConstraints": {
+    "protect": [
+      "Aktionssymbole und Hotkeys",
+      "Mikromenü",
+      "Taschen und Schlüsselbund",
+      "XP-Füllung, Teilstriche, Ruhebonus, Fortschrittstext und Tooltip"
+    ],
+    "keepControlsClickable": true
+  },
+  "verification": {
+    "status": "Studio-Komposition erfasst und mit vorhandenen Adaptern abgeglichen",
+    "studioAlphaContour": {
+      "method": "Nativer Screenshot erforderlich",
+      "status": "Nicht verifiziert"
+    },
+    "nativeClientVerified": false
+  },
+  "comparisonReferences": [
+    "../ActionBar-Mit-XP-Und-Bar2-Links/reference.json",
+    "../ActionBar-Mit-XP-Und-Bar3-Rechts/reference.json"
+  ],
+  "additionalActionBars": {
+    "bar2": {
+      "studioModule": "bar2",
+      "position": "Links oberhalb der EXP-Leiste",
+      "target": "actionbar2",
+      "adapter": "Skycoat/ProfileActionBars.lua",
+      "layoutID": "Blizzard-ActionBar-Horizontal",
+      "rendererAnchor": "MultiBarBottomLeft",
+      "slots": {
+        "columns": 12,
+        "rows": 1,
+        "buttonSizeUI": 45,
+        "paddingUI": 2
+      },
+      "grid": {
+        "widthUI": 562,
+        "heightUI": 45,
+        "studioPixelBounds": {
+          "left": 888,
+          "top": 971,
+          "right": 1900,
+          "bottom": 1053
+        }
+      },
+      "slotRims": {
+        "resource": "UI-HUD-ActionBar-IconFrame-AddRow",
+        "widthUI": 568,
+        "heightUI": 51,
+        "studioPixelBounds": {
+          "left": 888,
+          "top": 971,
+          "right": 1911,
+          "bottom": 1064
+        }
+      },
+      "slot1StudioAnchor": {
+        "dx": 22,
+        "dy": 70,
+        "point": "BOTTOMLEFT",
+        "relative": "native",
+        "relativePoint": "BOTTOMLEFT"
+      }
+    },
+    "bar3": {
+      "studioModule": "bar3",
+      "position": "Rechts oberhalb der EXP-Leiste",
+      "target": "actionbar3",
+      "adapter": "Skycoat/ProfileActionBars.lua",
+      "layoutID": "Blizzard-ActionBar-Horizontal",
+      "rendererAnchor": "MultiBarBottomRight",
+      "slots": {
+        "columns": 12,
+        "rows": 1,
+        "buttonSizeUI": 45,
+        "paddingUI": 2
+      },
+      "grid": {
+        "widthUI": 562,
+        "heightUI": 45,
+        "studioPixelBounds": {
+          "left": 1939,
+          "top": 971,
+          "right": 2951,
+          "bottom": 1053
+        }
+      },
+      "slotRims": {
+        "resource": "UI-HUD-ActionBar-IconFrame-AddRow",
+        "widthUI": 568,
+        "heightUI": 51,
+        "studioPixelBounds": {
+          "left": 1939,
+          "top": 971,
+          "right": 2962,
+          "bottom": 1064
+        }
+      },
+      "slot1StudioAnchor": {
+        "dx": 606,
+        "dy": 70,
+        "point": "BOTTOMLEFT",
+        "relative": "native",
+        "relativePoint": "BOTTOMLEFT"
+      }
+    }
+  }
+}
