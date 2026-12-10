@@ -32,3 +32,9 @@ Der aktuelle P1-Testauslöser ist Wind im manuellen Wettertest. Die Ereignisausw
 `powershell -NoProfile -File dev/export_playerframe_snow.ps1` erzeugt die Masken, die TGA-Spieltexturen und die aus dem Master abgeleitete Lua-Registrierung. Die Originalaufnahme und Prüfvorschauen mit Spielbild bleiben lokal.
 
 Mit `/skycoat test night snow heavy` und `/skycoat temperature cold` die Auflage wachsen lassen. Für einen Durchlauf ohne Bruch zu `/skycoat weather clear` und `/skycoat temperature mild` wechseln. In einem separaten Durchlauf in einer der späten Wachstumsstufen `/skycoat weather wind` setzen. Vor dem Auslösen muss die Auflage geschlossen sein. Danach Rissbild, Ablösepunkt, Abrutsch und Rest beim Tauen prüfen. `/skycoat live` beendet die Vorschau.
+
+## Zustandsraster und Wiederaufbau
+
+Das Raster in `master.json` ordnet den Ebenen Auflage, Riss, Rest und Fragment ihre sichtbaren Zustände, Versätze und Steuergrößen zu. Die stufengenauen RGBA-Ebenen liegen unter [states](states). Die Bewegungsatlanten sind separate Exporte daraus.
+
+Die Wiederaufbauvorschau startet mit genau der sichtbaren Resttextur von P1 nach Bruch in Stufe 10 und anschließendem Tauen bis Reststufe 6. Aus diesem Bild wächst die Auflage in vier Zwischenschritten zur vollen Materialtextur zurück. Die frei wählbare Fortsetzung aus einem tatsächlich sichtbaren Rest braucht noch eine Wiedergabe im Client. Sie ist als Renderer-Übergang in [#12](https://github.com/simonjacknine/skycoat/issues/12) erfasst.
