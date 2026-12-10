@@ -18,16 +18,16 @@ Für den Renderer aus [Issue #7](https://github.com/simonjacknine/skycoat/issues
 | 1 | Minimap, Standardring | P/S | P/S | K | P/S | P | Ring in Bögen segmentieren. Kartenscheibe und Kompass schützen. Zoom-, Tracking- und angedockte Minimap-Buttons beeinflussen weder die Profilwahl noch die Wetterspur (#7). |
 | 2 | TargetFrame, Normal / Elite als getrennte Profile | P/S | P/S | K | P/S | P | Portrait, Titel, Level, Elite-Ornament, Status- und Cast-Anzeigen schützen. Eigenes Profil statt PlayerFrame zu spiegeln. |
 | 2 | Nativer Quest Tracker | P/S | P/S | K | P/S | P | Kopfzeile und Randsegmente; Questzeilen, Icons, Buttons, Scrollfläche und Ein-/Ausklappen schützen. |
-| 2 | Hauptaktionsleiste: MainActionBar | P/S | P/S | – | P/S | P | Slotkante, Zwischenräume und äußere Ränder trennen. Icons, Hotkeys, Stacks, Cooldowns und Proc-Glows frei. |
-| 2 | Mehrfachleisten 2–8: MultiBarBottomLeft, MultiBarBottomRight, MultiBarRight, MultiBarLeft, MultiBar5/6/7 | P/S je Formtyp | P/S je Formtyp | – | P/S je Formtyp | P je Formtyp | Alle sieben separat zuordnen und testen. Horizontale, vertikale und mehrreihige Layouts; Enden, Mittelstücke, Ecken und Slots getrennt. |
+| 2 | Hauptaktionsleiste: MainActionBar | P/S | P/S | – | P/S | P | Durchgehende Auflage an der Oberkante der Leiste. Icons, Hotkeys, Stacks, Cooldowns und Proc-Glows frei. |
+| 2 | Mehrfachleisten 2–8: MultiBarBottomLeft, MultiBarBottomRight, MultiBarRight, MultiBarLeft, MultiBar5/6/7 | P/S je Formtyp | P/S je Formtyp | – | P/S je Formtyp | P je Formtyp | Alle sieben separat zuordnen und testen. Waagerecht ein durchgehender Streifen, senkrecht Kopf und beide Außenseiten. Mehrreihige Layouts benötigen ein eigenes Profil. |
 | 2 | Linkes und rechtes Action-Bar-Endstück | P/S | P/S | – | P/S | P | Zwei getrennte Geometrien. Nur rendern, wenn das native Endstück sichtbar ist. |
-| 2 | XP-Leiste | P/S | P/S | – | P/S | P | Enden und Mittelstücke. Füllstand, Teilstriche, Ruhebonus, Fortschritts-Text und Tooltip schützen; bei geringer Fläche nur Außenkante. |
+| 2 | XP-Leiste | P/S | P/S | – | P/S | P | Volle Breite sowie getrennte linke und rechte Hälfte für die Belegung durch Leisten 3 und 4. Bei beiden aktiven Leisten ruht XP-Wetter. Füllstand, Teilstriche, Ruhebonus, Fortschritts-Text und Tooltip schützen; bei geringer Fläche nur Außenkante. |
 | 2 | Chatfenster, neu | P/S, außen | P/S, außen | K, optional | S, außen | P, Rahmen | Nachrichten, Links, Tabs, Eingabezeile, Caret, Scrollleiste und Resize-Griff schützen. Varianten: primär/abgedockt, mit/ohne Eingabefokus, unterschiedliche Breiten/Höhen. Keine Effekte auf dem Text; bei transparentem oder fehlendem Rahmen freigegebene Außenkante nutzen oder Effekt auslassen. |
 | 3 | Next! Master Button, optional | P/S, außen | P/S, außen | – | S, außen | P, Rand | Symbol, Picker-Pfeil und Klickfläche nicht überdecken. |
 | 3 | Next! Objective Bar, optional | P/S | P/S | – | P/S | P | Tatsächliche Button-Anordnung, Enden und Zwischenräume; horizontal und vertikal prüfen. Picker und Tooltips als dynamische Sperrflächen. |
 | 3 | DaylightUI und FlareUI, vorhandene Adapter | Nach Profil | Nach Profil | Nach Profil | Nach Profil | Nach Profil | Je Adapter tatsächlich ersetzte/angebundene Module einzeln erfassen. Native Assets nur bei nachweislich identischer Kontur wiederverwenden. Fehlende Profile bleiben ohne Auflage. |
 
-Chat ist ein neues geplantes Ziel, kein bereits unterstütztes Modul. Unbekannte UI-Skins werden nicht approximiert. Weitere native Frames wie Taschen, Gruppen-/Raidframes, Menü, Karte und Tooltips sind **nicht** Teil dieses Produktionslaufs; sie können später eigene Karten erhalten.
+Die Profilbindung für die rechte Außenkante der zehn nativen Chatfenster ist implementiert. Die Freigabe der Chatgrafiken steht aus. Unbekannte UI-Skins werden nicht approximiert. Weitere native Frames wie Taschen, Gruppen-/Raidframes, Menü, Karte und Tooltips sind **nicht** Teil dieses Produktionslaufs; sie können später eigene Karten erhalten.
 
 ---
 
@@ -158,4 +158,4 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [ ] **Prüfung:** transparente Kanten, korrekte Anker, stabile Variante, Übergänge mit Vorgänger/Nachfolger, Ingame-Abnahme bei drei Skalen
 - [ ] **Status / Belege:** `offen` · Prüflink · Freigabe
 
-**Codebezug:** [Module und Action-Bar-Ziele](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/Model.lua), [vorhandene Paletten-Gruppen](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/WeatherPalettes.lua), [Zeichenklassen](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/RenderCadence.lua). Neue Wetterpaletten und Chat sind Planung, nicht als implementiert markiert.
+**Codebezug:** [Module und Action-Bar-Ziele](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/Model.lua), [vorhandene Paletten-Gruppen](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/WeatherPalettes.lua), [Zeichenklassen](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/RenderCadence.lua). Den Stand der implementierten Profilbindungen dokumentiert die [Effektarchitektur](effect-architecture.md).

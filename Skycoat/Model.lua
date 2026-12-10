@@ -25,6 +25,15 @@ for i,key in ipairs({"actioncapleft","actioncapright"}) do
     A.lazyRunoff[key]=true
     A.moduleSalts[key]=8849+331*i
 end
+-- Chat windows are palette-only targets. They share one switch and never
+-- allocate the contour model, runoff or brush state associated with edgeKeys.
+A.moduleKeys[#A.moduleKeys+1]="chat"
+A.chatWindowKeys={"chat"}
+for index=2,10 do
+    local key="chat"..index
+    A.chatWindowKeys[index]=key
+    A.edgeSettings[key]="chat"
+end
 local modulus = 2147483647
 -- A private Park–Miller sequence. Products stay exact in Lua 5.1 doubles.
 function A.hash(seed, salt)

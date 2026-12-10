@@ -10,8 +10,8 @@ local light={}
 A.mixLight(light,720,true)
 local bindCircle=dofile("tests/contour_reference_fixture.lua")
 local map=bindCircle(A)
-local edges={minimap=map}
-for _,key in ipairs(C.nativeContourKeys) do edges[key]=A.runtime.edges[key] end
+local edges=bar.contours(A)
+edges.minimap=map
 local families={"sandCurl","sandRibbon","sandHop","sandEddy"}
 local limit={sandCurl=3,sandRibbon=3,sandHop=4,sandEddy=1}
 local function draw(key)
@@ -240,7 +240,7 @@ end
 state.kind,state.windX="sand",1
 
 bar.layout{horizontal=false,count=6,rows=1,scale=.8}
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+bar.contour(A,edges.actionbar)
 local vertical=false
 for i=0,150 do
     state.sandTravel=i/25; draw("actionbar")

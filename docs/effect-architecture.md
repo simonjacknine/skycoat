@@ -2,17 +2,42 @@
 
 ## Vorbereitete Wetterprofile · Issue #7
 
-Spielerrahmen, Minimap und XP-Leiste verwenden im Live-Modus und in den Demos den Palettenrenderer. Auf diesen Flächen bleibt das Wetter bis zur Registrierung der passenden Grafiken aus Issue #5 ausgeblendet. Zielrahmen, Questtracker, Aktionsleisten und Next! verwenden weiterhin ihre bisherigen Konturen. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md)
+Spielerrahmen, Minimap, XP-Leiste, Aktionsleisten mit Endstücken und native Chatfenster verwenden im Live-Modus und in den Demos den Palettenrenderer. Auf diesen Flächen bleibt das Wetter bis zur Registrierung der passenden Grafiken aus Issue #5 ausgeblendet. Zielrahmen, Questtracker und Next! verwenden weiterhin ihre bisherigen Konturen. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md)
 
 | Oberfläche | Layout-ID für die Grafikproduktion | Anker |
 | --- | --- | --- |
 | Nativer Spielerrahmen | `UI-HUD-UnitFrame-Player-PortraitOn` | Die 198 × 71 Einheiten große Rahmentextur im Spielerrahmen. Fahrzeug- und Ersatzrahmen benötigen eigene Profile. |
 | Native Minimap | `UI-HUD-Minimap-Frame` bei fester Karte, `UI-HUD-Minimap-Frame-Circle` bei rotierender Karte | Bei Rotation trägt die stehende Ringunterlage die Auflage. Eine ausdrücklich mit `-C60` benannte Atlasvariante benötigt ihre eigene Layout-ID mit diesem Suffix. |
 | Native XP-Leiste | `UI-HUD-ExperienceBar-Frame` | Die Rahmenkunst der tatsächlich angezeigten XP-Leiste. Beim Wechsel zu Ruf verschwindet das Wetter auf der Leiste. |
+| Hauptleiste mit Rahmen | `UI-HUD-ActionBar-Frame-Horizontal`, `UI-HUD-ActionBar-Frame-Vertical` | `MainActionBar.BorderArt`, Referenz 572 × 56 bzw. 55 × 573. |
+| Leisten 1–8 ohne Rahmengrafik | `Blizzard-ActionBar-Horizontal`, `Blizzard-ActionBar-Vertical` | Der gesamte native Leistenrahmen. Eine Reihe oder Spalte aus zwölf Feldern mit zwei Einheiten Abstand ergibt 562 × 45 bzw. 45 × 562. Die Form folgt der Ausrichtung im Bearbeitungsmodus. |
+| Greif oder Wyvern | `UI-HUD-ActionBar-Gryphon-Left-C60`, `UI-HUD-ActionBar-Gryphon-Right-C60`, entsprechend `Wyvern` | Jeweils die eigene sichtbare Textur des linken oder rechten Endstücks, 154 × 95. |
+| Chatfenster 1–10 | `Blizzard-Chat-Docked`, `Blizzard-Chat-Undocked`, bei Eingabefokus jeweils mit `-Typing` | Die 16 Einheiten breite rechte Außenkante. Die Höhe folgt dem Fenster. Angedockt zeichnet nur der ausgewählte Tab. |
 | FlareUI 7.2.7 | `FlareUI-7.2.7-Player-Ring-Left` und `FlareUI-7.2.7-Minimap-Bronze-244` | Linker Porträtring ohne Stufenscheibe bzw. quadratische Minimap mit sichtbarer Bronzefassung in der 244er-Größe. |
 | DaylightUI 2.6.3 | `DaylightUI-2.6.3-Player-Portrait-Band` und `DaylightUI-2.6.3-Minimap-Bare-Ring` | Angedocktes linkes Porträtband bzw. freistehender Kartenring mit runder Maske. |
 
 Die Bindung prüft die benannte Originalgrafik und ihre Maße bei einer Layoutänderung. Bei mehrdeutiger Zuständigkeit bleibt die Auflage ausgeblendet. Weder Bewegungen der Minimap-Buttons noch normale Änderungen am Porträtinhalt erfordern eine Profilauflösung. Mehrere Strukturänderungen im selben Spielbild teilen sich einen Aufruf des Treibers. Geometrie und Aussparungen der späteren Wettergrafik werden in der Grafikproduktion festgelegt. [Spielerrahmen](../Skycoat/ProfilePlayer.lua) · [Minimap](../Skycoat/ProfileMinimap.lua) · [XP-Leiste](../Skycoat/ProfileBindings.lua) · [Addon-Layouts](../Skycoat/ProfileSkins.lua)
+
+### Belegung der XP-Leiste
+
+Maßgeblich sind die WoW-Spieloptionen für Leiste 3 und 4. Die gespeicherten Skycoat-Schalter für Aktionsleisten und XP bleiben unabhängig. Die Belegung gilt auch für ein per Addon registriertes XP-Profil. Der Anbieter liefert immer den vollständigen Anker und seine Maße. [XP-Bindung](../Skycoat/ProfileBindings.lua) · [Test aller vier Kombinationen](../tests/profile_xp_split.lua)
+
+| Leiste 3 | Leiste 4 | XP-Fläche bei eingeschaltetem XP-Wetter | Layout-ID |
+| --- | --- | --- | --- |
+| aus | aus | volle Breite | Basis-ID |
+| an | aus | linke Hälfte | Basis-ID mit `-Left` |
+| aus | an | rechte Hälfte | Basis-ID mit `-Right` |
+| an | an | XP-Wetter pausiert | keine Bindung |
+
+Beide Hälften haben eigene Paletten. Skycoat setzt ihre Zeichenfläche am jeweiligen Außenrand an und schützt die Naht zur belegten Hälfte. Beim Ausschalten einer Leiste kann die freie Hälfte sofort wieder Wetter tragen. Bei ausgeschaltetem XP-Wetter bleibt sie frei.
+
+### Paletten für Aktionsleisten und Chat
+
+Ein Grafikpaket registriert mit `SkycoatWeatherProfiles.RegisterActionBarPalette(layoutID, strips)` einmal die passenden Streifen für alle Leisten dieser Form. Jeder Eintrag enthält die Effektklasse `class` und einen Streifen `top`. Senkrechte Formen benötigen zusätzlich `left` und `right`. Jeder Streifen hat eine Dicke `depth` in Referenzeinheiten und die vorbereiteten Texturpfade `phases`. Eigene Taubilder (`thaw`) und die Bilddauer (`frameSeconds`) sind optional. Waagerecht läuft ein Streifen über die ganze Breite. Senkrecht schließt der Kopf über beiden Seitenstreifen ab. Die Knöpfe, ihre Texte und der Fuß bleiben frei. Das Profil verwendet die tatsächliche Ausrichtung, auch wenn Leiste 5 oder 6 im Editor gedreht wird. [Leistenprofile](../Skycoat/ProfileActionBars.lua) · [Beispiel mit sichtbaren Testtexturen](../tests/profile_actionbars.lua)
+
+Für kürzere Leisten oder ein vollständig belegtes Rechteck kann die Grafikproduktion eine eigene Layout-ID registrieren. Die Endung `-<Spalten>x<Zeilen>-P<Abstand>` beschreibt das physische Raster. So verwendet eine halblange waagerechte Leiste `Blizzard-ActionBar-Horizontal-6x1-P2`, eine senkrechte Leiste mit zwei Spalten zu je drei Feldern `Blizzard-ActionBar-Vertical-2x3-P4`. Der Resolver akzeptiert die Werte des Forever-Editors mit 6–12 Feldern, bis zu vier Reihen bzw. Spalten und 2–10 Einheiten Abstand. Bei einem unvollständigen Raster oder fehlender Variante bleibt die Leiste frei.
+
+Chatpaletten werden mit `RegisterProfile` für `chat`, `chat2` bis `chat10` registriert. Eine Palette lässt sich auf mehreren Fenstern verwenden. Der Anker ist bei einem normalen Fenster von 430 × 120 Einheiten 16 × 121 groß. Die Auflage muss in den freien Teil der rechten Außenkante passen. Beim Binden prüft Skycoat den Abstand zu Tabs, Scrollleiste, Eingabe, Filterleiste des Kampflogs und Größenanfasser. Fehlt die passende Variante beim Tippen, ruht der Effekt. Nachrichten, Links und Eingabetext lösen keine Layoutabfrage aus. [Chatbindung](../Skycoat/ProfileChat.lua) · [Chat-Test](../tests/profile_chat.lua)
 
 **Ein neues Layout anbinden.** Ein Addon mit TOC-Abhängigkeit `Skycoat` verwendet die Funktionen von `SkycoatWeatherProfiles` mit Punktnotation. `RegisterTarget(key, resolver)` hinterlegt für einen stabilen Zielschlüssel eine Funktion, die Layout-ID, Elternframe, Ankerregion, Breite und Höhe in lokalen Einheiten des Elternframes zurückgibt. `RegisterProfile(key, layoutID, profile)` ordnet der Layout-ID eine unveränderliche Profiltabelle zu. Beide Registrierungen können in beliebiger Reihenfolge eintreffen. Der Anbieter ruft `Invalidate(key)` bei Austausch, Größen-, Sichtbarkeits- oder Layoutwechsel auf. Gewöhnliches Verschieben folgt dem relativen Anker. Ein neues Tabellenobjekt ersetzt das Profil, `nil` entfernt es. [Ausführbares Integrationsbeispiel](../tests/profile_driver.lua)
 

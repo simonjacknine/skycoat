@@ -1,17 +1,15 @@
 local C=dofile("tests/client.lua")
-local bar=dofile("tests/action_fixture.lua")(C)
-bar.layout{x=540,y=90,rows=2,endcaps=false,paging=false}
 SkycoatDB={effectSetupComplete=true,simulationSpeed=0,effectSpeed=100,effekt=3,wischen=false}
 local A=C.load()
 local R=A.runtime
 local s=R.real
 A.restoreRunoff(s)
-local c=s.runoff.actionbar[1]
+local c=s.runoff.tracker[1]
 c.icicle,c.glaze,c.drift=.08,.3,.7
-local other=s.runoff.actionbar[2]
+local other=s.runoff.tracker[2]
 other.drop,other.dropP=.05,.1
 s.runoffActive,s.fall=1,.8
-local edge=R.edges.actionbar
+local edge=R.edges.tracker
 local bodyCalls,terrainCalls,falls=0,0,0
 local runoff=A.drawRunoff
 function A.drawRunoff(layer,state,light,fx,reduced,loop,put,...)

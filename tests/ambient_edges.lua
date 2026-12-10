@@ -8,7 +8,7 @@ local opts={effekt=3,reduced=false,blitz=false}
 local light={}
 A.mixLight(light,720,true)
 A.restoreRunoff(state,nil)
-local edges,surfaces=A.runtime.edges,A.runtime.surfaces
+local edges,surfaces=bar.contours(A),A.runtime.surfaces
 local function draw(key)
     if surfaces[key] then surfaces[key]:draw(state,light,opts,0,false) end
     edges[key]:draw(state,light,opts,0,false)
@@ -40,9 +40,9 @@ local function film(key)
     end
     return n,opacity
 end
-for _,key in ipairs(C.nativeContourKeys) do draw(key); assert(film(key)==0) end
+for key in pairs(edges) do draw(key); assert(film(key)==0) end
 state.condensation=.84
-for _,key in ipairs(C.nativeContourKeys) do
+for key in pairs(edges) do
     local previous=0
     for level=1,3 do
         opts.effekt=level; draw(key)
@@ -54,7 +54,7 @@ for _,key in ipairs(C.nativeContourKeys) do
     assert(not next(visible(edges[key],"heatContact")) and state.rain==0 and state.mist==0)
 end
 state.condensation=0
-for _,key in ipairs(C.nativeContourKeys) do draw(key); assert(film(key)==0) end
+for key in pairs(edges) do draw(key); assert(film(key)==0) end
 
 -- Exercise real humid air as the sole supply. Follow the same water token
 -- along a curved section and one detached liquid drop below a lower pocket.
@@ -78,7 +78,7 @@ end
 assert(curved and falling and jungle.rain==0 and jungle.dew==0 and jungle.melt==0,
     "humid air must send an actual bead around the bezel and a liquid drop off the action bar")
 
-for _,key in ipairs(C.nativeContourKeys) do
+for key in pairs(edges) do
     local edge=edges[key]
     for i,c in ipairs(state.runoff[key]) do c.drift=i==1 and .18 or .80; c.driftSeed=881+i end
     draw(key)
@@ -129,7 +129,7 @@ local medium=impacts(.62,1)
 local high,fast=impacts(1,1)
 assert(low<medium and medium<high and fast>slow*1.4,"weather strength must change density and actual grain travel")
 impacts(1,-1)
-for _,key in ipairs(C.nativeContourKeys) do
+for key in pairs(edges) do
     for _,wind in ipairs({1,-1}) do
         local arriving,leaving=false,false
         state.windX=wind
@@ -158,7 +158,7 @@ assert(not next(visible(edge,"sandStrike")) and visible(edge,"sandDrift")[2].ass
 local ax,ay=edge.geom.anchor:GetCenter()
 local x,y=A.runoffPoint(edge.routes[1],0)
 MainStatusTrackingBarContainer=C.native(UIParent,"Frame",ax+x,ay+y+5,37,17)
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+bar.contour(A,edge)
 state.sandImpact,state.windX,state.condensation=1,1,.85
 draw("actionbar")
 assert(not visible(edge,"sandDrift")[1] and visible(edge,"sandDrift")[2])

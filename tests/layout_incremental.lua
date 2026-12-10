@@ -153,7 +153,7 @@ check("global repairs after combat and Edit Mode",function()
     cost=0
     assert(eventBuilds<=1 and afterCombat<=1,"combat release rebuilt the entire HUD")
     assert(peak<=1 and not R.layoutBatch,"Edit Mode release exceeded the geometry budget")
-    assert(R.edges.actionbar.active and R.edges.target.active and R.surfaces.tracker.active)
+    assert(not R.edges.actionbar.active and R.edges.target.active and R.surfaces.tracker.active)
 end)
 
 check("native unit hide, show and drag",function()
@@ -181,7 +181,7 @@ check("signal with unreadable obstacle bounds",function()
     reset()
     signal("player")
     run(.24)
-    assert(byKey.actionbar and byKey.tracker and byKey.standby and peak<=2,
+    assert(not byKey.actionbar and byKey.target and byKey.tracker and byKey.standby and peak<=2,
         "unknowable bounds require bounded revalidation of neighbours after a signal")
     A.unregisterUIAdapter("Private control")
 end)

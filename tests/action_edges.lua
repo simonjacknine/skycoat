@@ -160,12 +160,14 @@ assert(A.actionEdges()==nil)
 foreign.visible=false
 geometry()
 
--- Exercise the normal renderer binding with particles on both sides of the
+-- Exercise the isolated contour renderer with particles on both sides of the
 -- actual border and ensure the complete quads stay clear of protected content.
 C.command("seed 1729")
 C.command("test nacht schnee stark")
 C.run(18)
-local edge=A.runtime.edges.actionbar
+local edge=fixture.contour(A)
+local function draw() edge:draw(A.runtime.sim,A.runtime.light,SkycoatDB,A.runtime.play,A.runtime.mode=="loop") end
+draw()
 assert(edge.active and edge.frame:GetParent()==UIParent and edge.frame.anchor==art)
 local function projected(family,sign)
     local count=0
@@ -182,6 +184,6 @@ end
 assert(projected("bank",1)>0)
 C.command("loop")
 local dripping=0
-for i=1,25 do C.advance(.05); dripping=dripping+projected("rainOutlets",-1) end
+for i=1,25 do C.advance(.05); draw(); dripping=dripping+projected("rainOutlets",-1) end
 assert(dripping>0)
 print("Außenkontur der Aktionsleiste, Edit-Mode-Raster, Skalierung, geschützte Inhalte, Überlappungen und Ersatzlayouts geprüft.")

@@ -3,7 +3,7 @@
 local C={clock=0,frames={},messages={},reads=0,weather={type=0,intensity=0}}
 dofile("tests/settings_fixture.lua")(C)
 C.nativeModuleKeys={"minimap","tracker","player","target","actionbar"}
-C.nativeContourKeys={"tracker","target","actionbar"}
+C.nativeContourKeys={"tracker","target"}
 local Native={}
 Native.__index=Native
 function Native:GetParent() return self.parent end
@@ -117,13 +117,13 @@ function Frame:SetFrameStrata(v) self.strata=v end
 function Frame:SetAlpha(v) self.alpha=v end
 function Frame:SetFrameLevel(v) self.level=v end
 function Frame:SetSize(w,h) self.w,self.h=w,h end
-function Frame:SetPoint(a,target,b,x,y) self.anchor=target; self.x,self.y=x,y end
+function Frame:SetPoint(a,target,b,x,y) self.anchor=target; self.point,self.relativePoint=a,b; self.x,self.y=x,y end
 function Frame:SetBackdrop(data) self.backdrop=data end
 function Frame:SetBackdropColor(...) self.backdropColor={...} end
 function Frame:SetBackdropBorderColor(...) self.borderColor={...} end
 function Frame:SetText(text) self.text=text end
 function Frame:SetAllPoints(t) self.anchor=t; self.w,self.h=t:GetSize() end
-function Frame:ClearAllPoints() self.anchor=nil end
+function Frame:ClearAllPoints() self.anchor,self.point,self.relativePoint=nil,nil,nil end
 function Frame:GetCenter()
     if self==C.minimapButton and self.anchor then
         local x,y=self.anchor:GetCenter()

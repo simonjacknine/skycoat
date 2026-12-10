@@ -3,7 +3,7 @@ local units=dofile("tests/unit_fixture.lua")(C)
 local bar=dofile("tests/action_fixture.lua")(C)
 local A=C.load()
 local R=A.runtime
-local keys={"tracker","target","actionbar"}
+local keys=C.nativeContourKeys
 local labels={minimap="minimap",player="spieler",tracker="tracker",target="ziel",actionbar="aktionsleiste"}
 
 local function textures(edge)
@@ -25,7 +25,7 @@ local function bankArea(edge)
     return sum
 end
 local function visibility(key,except)
-    for _,k in ipairs({"minimap","player"}) do
+    for _,k in ipairs({"minimap","player","actionbar"}) do
         assert(A.weatherTargets[k] and not R.edges[k].active and not A.profileRenderer:isBound(k),k)
     end
     assert(not R.surfaces.minimap.active)
@@ -53,20 +53,19 @@ for _,k in ipairs(keys) do
     C.command("modul "..labels[k].." an")
     assert(e.active and textures(e)==before,k)
 end
-for _,k in ipairs({"minimap","player"}) do
+for _,k in ipairs({"minimap","player","actionbar"}) do
     C.command("modul "..labels[k].." aus")
     assert(not SkycoatDB[k]); visibility(nil,true)
     C.command("modul "..labels[k].." an")
     assert(SkycoatDB[k]); visibility(nil,true)
 end
 local stable=textures(R.edges.target)
-local horizontal=textures(R.edges.actionbar)
 bar.layout{rows=2}
 C.layout("EDIT_MODE_LAYOUTS_UPDATED")
-assert(horizontal~=textures(R.edges.actionbar) and stable==textures(R.edges.target))
+assert(not R.edges.actionbar.geom and stable==textures(R.edges.target))
 bar.layout{horizontal=false,count=6,rows=1}
 C.layout("EDIT_MODE_LAYOUTS_UPDATED")
-assert(R.edges.actionbar.geom.height>R.edges.actionbar.geom.width*3)
+assert(not R.edges.actionbar.geom and not A.profileRenderer:isBound("actionbar"))
 units.scale("target",1.3); units.move("target",640,775)
 C.layout("UI_SCALE_CHANGED")
 assert(R.edges.target.frame.scale==1.3 and textures(R.edges.target)==stable)

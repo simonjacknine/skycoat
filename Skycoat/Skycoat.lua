@@ -324,11 +324,11 @@ end
 local function hidden()
     if not db.enabled then return true end
     for _,key in ipairs(A.moduleKeys) do
-        if db[key] and (key~="target" or not targetAbsent)
+        if R.edges[key] and db[key] and (key~="target" or not targetAbsent)
             and (not A.optionalModules[key] or nextLoaded) then return false end
     end
     for key in pairs(A.weatherTargets) do
-        if not R.edges[key] and db[key] ~= false then return false end
+        if not R.edges[key] and db[A.moduleSettingKey(key)] ~= false and A.hasWeatherProfile(key) then return false end
     end
     return true
 end
@@ -358,9 +358,6 @@ local nativeGeometry={
     tracker={A.newEdgeScratch(),A.newEdgeScratch()},
     target={A.newEdgeScratch(),A.newEdgeScratch()},
 }
-for _,key in ipairs(A.edgeKeys) do
-    if A.actionBarNames[key] or A.actionCaps[key] then nativeGeometry[key]={A.newEdgeScratch(),A.newEdgeScratch()} end
-end
 local function bindKey(key,ui)
     local changedLayout=false
     local surface,edge=R.surfaces[key],R.edges[key]
@@ -636,14 +633,13 @@ local function queueFallback(now)
     local fast=A.uiAdapterKeys(fastKeys)
     fast.tracker=true
     for key in pairs(fast) do if not A.weatherTargets[key] then polls[key]=true end end
-    local added=0
-    for i=1,#A.edgeKeys do
+    -- Keep the inspection interval of each legacy target stable as more targets
+    -- migrate. A prepared slot consumes its turn without probing UI geometry.
+    for i=1,math.min(3,#A.edgeKeys) do
         local key=A.edgeKeys[pollCursor]
         pollCursor=pollCursor%#A.edgeKeys+1
         if not A.weatherTargets[key] and not fast[key] and (key~="target" or not targetAbsent) then
             polls[key]=true
-            added=added+1
-            if added==3 then break end
         end
     end
 end
@@ -1128,11 +1124,11 @@ local function requestLayout(keys,throttle,checkObstacles)
     local now = GetTime()
     local wake = false
     for key in pairs(keys) do
-        if A.weatherTargets[key] then
+        if A.weatherTargets[key] and A.hasWeatherProfile(key) and db[A.moduleSettingKey(key)] ~= false then
             profileDirty[key] = true
             if locked then profiles:unbind(key) else wake = true end
         end
-        if not locked and not R.profileOnly and (not A.weatherTargets[key] or checkObstacles) then
+        if single[key] and not locked and not R.profileOnly and (not A.weatherTargets[key] or checkObstacles) then
             if not R.uiSnapshot then A.deferLayoutRefresh(); return end
             R.dirtyKeys = dirtyKeys
             local due = throttle and lastSignal[key] and math.max(now, lastSignal[key] + .16) or now
@@ -1181,7 +1177,7 @@ end
 -- their fixed profiles without access to the addon's private namespace.
 SkycoatWeatherProfiles = {
     RegisterTarget=A.registerWeatherTarget, RegisterProfile=A.registerWeatherProfile,
-    RegisterClass=A.registerProfileClass, Invalidate=A.weatherProfileChanged,
+    RegisterActionBarPalette=A.registerActionBarPalette, RegisterClass=A.registerProfileClass, Invalidate=A.weatherProfileChanged,
 }
 
 function A.onUIAdapterChanged(keys)
@@ -1271,17 +1267,27 @@ end
 for _,event in ipairs({"ADDON_LOADED","PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PLAYER_LEAVING_WORLD","PLAYER_LOGOUT","ZONE_CHANGED",
     "ZONE_CHANGED_INDOORS","ZONE_CHANGED_NEW_AREA","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED"}) do driver:RegisterEvent(event) end
 local layoutEvents={PLAYER_TARGET_CHANGED=true,UNIT_CLASSIFICATION_CHANGED=true,UNIT_PORTRAIT_UPDATE=true,
-    UNIT_AURA=true,UPDATE_SHAPESHIFT_FORM=true,ACTIONBAR_PAGE_CHANGED=true,UPDATE_BONUS_ACTIONBAR=true,
+    UNIT_AURA=true,UPDATE_SHAPESHIFT_FORM=true,UPDATE_BONUS_ACTIONBAR=true,
     UPDATE_OVERRIDE_ACTIONBAR=true,UPDATE_VEHICLE_ACTIONBAR=true,PLAYER_SPECIALIZATION_CHANGED=true,
-    SPELL_ACTIVATION_OVERLAY_GLOW_SHOW=true,SPELL_ACTIVATION_OVERLAY_GLOW_HIDE=true}
+    PET_BATTLE_OPENING_START=true,PET_BATTLE_CLOSE=true,GAME_PAD_ACTIVE_CHANGED=true}
 local unitKeys={player=true,target=true}
+local chatKeys={}
+for _,key in ipairs(A.chatWindowKeys) do chatKeys[key]=true end
+local actionAddonKeys={xp=true}
+for key in pairs(barKeys) do actionAddonKeys[key]=true end
 local addonLayouts={Blizzard_Minimap=single.minimap,Blizzard_ObjectiveTracker=single.tracker,
     DaylightUI_InfoPanel=single.minimap,DaylightUI_UnitFrames=single.player,
-    Blizzard_StatusTrackingBar=single.xp,Blizzard_UnitFrame=unitKeys,Blizzard_ActionBar=barKeys,QuestTargets={next=true,nextbar=true}}
+    Blizzard_StatusTrackingBar=single.xp,Blizzard_UnitFrame=unitKeys,Blizzard_ActionBar=actionAddonKeys,
+    Blizzard_ChatFrameBase=chatKeys,DaylightUI_ActionBars=barKeys,QuestTargets={next=true,nextbar=true}}
+if EventRegistry and EventRegistry.RegisterCallback then
+    local function keybindModeChanged() requestLayout(barKeys) end
+    EventRegistry:RegisterCallback("QuickKeybindFrame.QuickKeybindModeEnabled",keybindModeChanged,A)
+    EventRegistry:RegisterCallback("QuickKeybindFrame.QuickKeybindModeDisabled",keybindModeChanged,A)
+end
 for event in pairs(layoutEvents) do registerOptional(event) end
 weatherEvent=registerOptional("WEATHER_CHANGED")
 for _,event in ipairs({"DIEL_CYCLE_CHANGED","UI_SCALE_CHANGED","DISPLAY_SIZE_CHANGED","CVAR_UPDATE","QUEST_LOG_UPDATE",
-    "EDIT_MODE_LAYOUTS_UPDATED"}) do registerOptional(event) end
+    "EDIT_MODE_LAYOUTS_UPDATED","UPDATE_CHAT_WINDOWS","UPDATE_FLOATING_CHAT_WINDOWS"}) do registerOptional(event) end
 driver:SetScript("OnEvent",function(_,event,arg)
     if event=="ADDON_LOADED" then
         if arg=="QuestTargets" then
@@ -1378,6 +1384,8 @@ driver:SetScript("OnEvent",function(_,event,arg)
                 requestLayout(single.player,true)
             end
         end
+    elseif event=="UPDATE_CHAT_WINDOWS" or event=="UPDATE_FLOATING_CHAT_WINDOWS" then
+        requestLayout(chatKeys)
     elseif event=="QUEST_LOG_UPDATE" then
         requestLayout(single.tracker,true)
     elseif event=="EDIT_MODE_LAYOUTS_UPDATED" or event=="UI_SCALE_CHANGED" or event=="DISPLAY_SIZE_CHANGED" then
@@ -1525,20 +1533,31 @@ local function status()
     describeClimate()
     local parts={}
     for _,k in ipairs(A.moduleKeys) do
-        local active=profiles:isBound(k) or R.edges[k].active or (R.surfaces[k] and R.surfaces[k].active)
-        local bars
+        local edge=R.edges[k]
+        local active=profiles:isBound(k) or edge and edge.active or (R.surfaces[k] and R.surfaces[k].active)
+        local members
         if k=="actionbar" then
-            bars={}
+            members={}
             for i=1,8 do
                 local key=i==1 and k or k..i
-                if R.edges[key].active or profiles:isBound(key) then bars[#bars+1]=tostring(i) end
+                if profiles:isBound(key) then members[#members+1]=tostring(i) end
             end
-            active=#bars>0
+            for _,key in ipairs({"actioncapleft","actioncapright"}) do
+                if profiles:isBound(key) then members[#members+1]=A.actionCaps[key] end
+            end
+            active=#members>0
+        elseif k=="chat" then
+            members={}
+            for i,key in ipairs(A.chatWindowKeys) do
+                if profiles:isBound(key) then members[#members+1]=tostring(i) end
+            end
+            active=#members>0
         end
         local state=not db[k] and "off" or (active and "active" or "idle")
-        local source=profiles:boundLayout(k) or R.edges[k].active and R.edges[k].geom.provider
+        if k=="xp" and db.xp and A.xpWeatherSpan()=="COVERED" then state="covered (bars 3 + 4)" end
+        local source=profiles:boundLayout(k) or edge and edge.active and edge.geom.provider
         if source then state=state.." ("..source..")" end
-        if bars and active then state=state.." ["..table.concat(bars,", ").."]" end
+        if members and active then state=state.." ["..table.concat(members,", ").."]" end
         parts[#parts+1]=A.moduleNames[k].." "..state
     end
     say(table.concat(parts," · "))
@@ -1556,7 +1575,7 @@ local function help()
     say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
     say("/skycoat on · off · icon <on|off> · brush <on|off> · motion <reduced|normal> · lightning <on|off>")
     say("/skycoat simulation <0-200> · Material development. /skycoat speed <0-300> · Effect motion.")
-    say("/skycoat module <minimap|tracker|player|target|actionbar|xp|next|nextbar> <on|off>")
+    say("/skycoat module <minimap|tracker|player|target|actionbar|xp|chat|next|nextbar> <on|off>")
     if benchmark then say("/skybench · Open benchmark controls and results.") end
     say("/skycoat seed <number|fixed|random> · measure [light|moderate|heavy] · Capture a live weather reference.")
 end

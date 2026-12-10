@@ -60,6 +60,8 @@ function A.registerWeatherProfile(key, layout, profile)
 end
 
 local xpLayout = "UI-HUD-ExperienceBar-Frame"
+local xpSuffix = {FULL="", LEFT="-Left", RIGHT="-Right"}
+local bar3Setting, bar4Setting = "PROXY_SHOW_ACTIONBAR_3", "PROXY_SHOW_ACTIONBAR_4"
 local nativeXP
 local watched = setmetatable({}, {__mode="kv"})
 
@@ -112,11 +114,66 @@ function A.watchWeatherRegion(key, region, callback)
     end
 end
 
+local function xpHasArt()
+    if targets.xp ~= nativeXP then return profiles.xp ~= nil end
+    return A.hasWeatherProfile("xp", xpLayout) or A.hasWeatherProfile("xp", xpLayout .. "-Left")
+        or A.hasWeatherProfile("xp", xpLayout .. "-Right")
+end
+local function xpBarsChanged()
+    if xpHasArt() and (not SkycoatDB or (SkycoatDB.enabled ~= false and SkycoatDB.xp ~= false)) then
+        changed("xp")
+    end
+end
+
+local observedSettings
+local function observeXPBars()
+    if Settings and Settings.SetOnValueChangedCallback then
+        if observedSettings ~= Settings then
+            Settings.SetOnValueChangedCallback(bar3Setting, xpBarsChanged)
+            Settings.SetOnValueChangedCallback(bar4Setting, xpBarsChanged)
+            observedSettings = Settings
+        end
+    else
+        -- Clients without the settings callbacks can still report bar visibility changes.
+        A.watchWeatherRegion("xp", MultiBarBottomRight, xpBarsChanged)
+        A.watchWeatherRegion("xp", MultiBarRight, xpBarsChanged)
+    end
+end
+
+local function shownBar(bar)
+    if not readable(bar) then return end
+    if not bar then return false end
+    if available(bar) then return bar:IsShown() end
+end
+
+-- Forever numbers the first optional bar as Bar 2. Bar 3 owns the right
+-- half of the prepared rim and Bar 4 the left, even in an edited layout.
+local function xpSpan()
+    local bar3, bar4
+    if Settings and Settings.GetValue then
+        bar3, bar4 = Settings.GetValue(bar3Setting), Settings.GetValue(bar4Setting)
+    elseif GetActionBarToggles then
+        bar3, bar4 = select(2, GetActionBarToggles())
+    else
+        bar3, bar4 = shownBar(MultiBarBottomRight), shownBar(MultiBarRight)
+    end
+    if not readable(bar3) or type(bar3) ~= "boolean" or not readable(bar4) or type(bar4) ~= "boolean" then return end
+    if bar3 and bar4 then return "COVERED" end
+    if bar3 then return "LEFT" end
+    if bar4 then return "RIGHT" end
+    return "FULL"
+end
+
+function A.xpWeatherSpan()
+    local ok, span = pcall(xpSpan)
+    if ok then return span end
+end
+
 local function xpChanged(region)
     local container = watched[region]
-    if targets.xp == nativeXP and profiles.xp and profiles.xp[xpLayout] and container
+    if targets.xp == nativeXP and container
         and (rawequal(container, MainStatusTrackingBarContainer) or rawequal(container, SecondaryStatusTrackingBarContainer)) then
-        changed("xp")
+        xpBarsChanged()
     end
 end
 local layoutScripts = {"OnShow", "OnHide", "OnSizeChanged"}
@@ -209,8 +266,7 @@ local function xpClaimed()
     return ui and ui.xp
 end
 nativeXP = function()
-    local profile = profiles.xp[xpLayout]
-    if not readable(profile) or not profile or not readable(FlareUI_XPBar) or FlareUI_XPBar or xpClaimed() then return end
+    if not readable(FlareUI_XPBar) or FlareUI_XPBar or xpClaimed() then return end
     local main, secondary = MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer
     local ok, layout, parent, anchor, w, h = pcall(xpIn, main)
     if ok and layout then
@@ -222,8 +278,9 @@ end
 A.registerBuiltinWeatherTarget("xp", nativeXP)
 
 -- Providers return layout, parent frame, anchor region, width and height in
--- the parent's units. Signal A.weatherProfileChanged(key) on local layout
--- changes. Passing nil releases the adapter and restores any native resolver.
+-- the parent's units. XP providers describe the full rim for every bar state.
+-- Signal A.weatherProfileChanged(key) on local layout changes. Passing nil
+-- releases the adapter and restores any native resolver.
 function A.registerWeatherTarget(key, resolver)
     if not name(key) or not readable(resolver) or (resolver ~= nil and type(resolver) ~= "function") then return end
     resolver = resolver or builtins[key]
@@ -234,24 +291,36 @@ function A.registerWeatherTarget(key, resolver)
 end
 
 local function resolve(key, resolver, layouts)
-    local layout, parent, anchor, w, h
+    local layout, parent, anchor, w, h, span
+    if key == "xp" then
+        if not xpHasArt() then return end
+        observeXPBars()
+        span = xpSpan()
+        if not span or span == "COVERED" then return end
+        if resolver == nativeXP and not A.hasWeatherProfile(key, xpLayout .. xpSuffix[span]) then return end
+    end
     local claimed = false
     if resolver == builtins[key] and resolver ~= nativeXP and A.resolveSkinWeatherTarget then
         if A.hasUnmappedWeatherAdapter(key, A.profileSkinAdapters) then return end
         claimed, layout, parent, anchor, w, h = A.resolveSkinWeatherTarget(key)
         if not readable(claimed) then return end
     end
-    if not claimed then layout, parent, anchor, w, h = resolver(key) end
+    if not claimed then
+        if resolver == builtins[key] then layout, parent, anchor, w, h = resolver(key, layouts)
+        else layout, parent, anchor, w, h = resolver(key) end
+    end
     if not name(layout) then return end
+    if span then layout = layout .. xpSuffix[span] end
     local profile = layouts[layout]
     if not readable(profile) or not profile or not readable(parent) or not A.edgeVisible(parent) or not parent.GetFrameLevel
         or not readable(anchor) or not A.edgeVisible(anchor) or not anchor.GetRect
         or not A.finite(w) or w <= 0 or not A.finite(h) or h <= 0 then return end
+    if span and span ~= "FULL" then return parent, anchor, profile, w / 2, h, layout, span end
     return parent, anchor, profile, w, h, layout
 end
 
 function A.resolveWeatherProfile(key)
     if not name(key) or not profiles[key] or not targets[key] then return end
-    local ok, parent, anchor, profile, w, h, layout = pcall(resolve, key, targets[key], profiles[key])
-    if ok and parent then return parent, anchor, profile, w, h, layout end
+    local ok, parent, anchor, profile, w, h, layout, span = pcall(resolve, key, targets[key], profiles[key])
+    if ok and parent then return parent, anchor, profile, w, h, layout, span end
 end

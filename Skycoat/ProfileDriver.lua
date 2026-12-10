@@ -45,29 +45,29 @@ function renderer:unbind(key)
         if not next(group.views) then active[id], groups[id] = nil, nil end
     end
     slot.player:bind(nil)
-    slot.profile, slot.layout, slot.anchor, slot.parent = nil, nil, nil, nil
+    slot.profile, slot.layout, slot.anchor, slot.parent, slot.side = nil, nil, nil, nil, nil
     if not next(active) then self.nextDue = huge end
     return true
 end
 
 function renderer:bind(key, enabled)
-    local parent, anchor, profile, width, height, layout
+    local parent, anchor, profile, width, height, layout, side
     if enabled then
         if A.countBenchmark then A.countBenchmark("Profile resolutions", 1) end
-        parent, anchor, profile, width, height, layout = A.resolveWeatherProfile(key)
+        parent, anchor, profile, width, height, layout, side = A.resolveWeatherProfile(key)
     end
     local slot = slots[key]
     if not profile then return self:unbind(key) end
     if slot and slot.profile == profile and slot.anchor == anchor and slot.parent == parent
-        and slot.width == width and slot.height == height then
+        and slot.width == width and slot.height == height and slot.side == side then
         slot.layout = layout
         return false
     end
     local replaced = self:unbind(key)
     if not slot then slot = {player=A.newProfilePlayback()}; slots[key] = slot end
-    if not slot.player:bind(parent, anchor, profile, width, height) then return replaced end
+    if not slot.player:bind(parent, anchor, profile, width, height, side) then return replaced end
     slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height
-    slot.layout = layout
+    slot.layout, slot.side = layout, side
     for id in pairs(slot.player.classes) do
         local group = groups[id]
         if not group then group = {views={}, at=0}; groups[id] = group end

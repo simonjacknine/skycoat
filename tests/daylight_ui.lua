@@ -19,8 +19,8 @@ end
 local A=C.load()
 local function refresh() C.layout("EDIT_MODE_LAYOUTS_UPDATED") end
 local function geometry(key)
-    if key=="minimap" or key=="player" then
-        assert(A.weatherTargets[key] and not A.runtime.edges[key].active and not A.profileRenderer:isBound(key))
+    if A.weatherTargets[key] then
+        assert(not A.runtime.edges[key].active and not A.profileRenderer:isBound(key))
         -- These claims still describe the skin to neighbouring modules.
         local claim=A.runtime.uiSnapshot[key]
         return claim and claim.geometry

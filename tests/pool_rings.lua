@@ -1,18 +1,16 @@
 local C=dofile("tests/client.lua")
 dofile("tests/unit_fixture.lua")(C)
-local bar=dofile("tests/action_fixture.lua")(C)
-bar.layout{x=540,y=90,rows=2,endcaps=false,paging=false}
 local A=C.load()
 local light,opts={}, {effekt=2,blitz=false,reduced=false}
 A.mixLight(light,720,true)
-local edge=A.runtime.edges.actionbar
+local edge=A.runtime.edges.tracker
 local function basin(pool,ice,id)
     local s=A.newState(1701)
     A.advance(s,720,"clear",nil,1,0,true)
     A.restoreRunoff(s)
     -- At equilibrium neither freeze, melt nor evaporation obscures the ledger.
     s.surfaceC,s.runoffActive=0,1
-    local c=s.runoff.actionbar[id or 1]
+    local c=s.runoff.tracker[id or 1]
     c.pool,c.glaze=pool,ice or 0
     return s,c
 end
@@ -71,7 +69,7 @@ approach(bare,.13); approach(bare,.12)
 tick(dry); draw(dry)
 assert(bare.pool==.25 and #waves(1)==0,"simultaneous beads cannot reflect on a pool they are only now forming")
 local ordered,corner=basin(0)
-local travel=A.runoffTimes.actionbar[1]
+local travel=A.runoffTimes.tracker[1]
 -- Reverse queue order and let a later parcel overtake its neighbour inside
 -- one update. The earlier arrival wets the site for the actual later one.
 local later=approach(corner,.14,0,0,1-.21/travel)
@@ -98,7 +96,7 @@ assert(#waves(2)==0 and edge.pool.basin[2].shown,"reduced motion keeps the stand
 opts.reduced=false
 local restored=A.restoreState(A.saveState(many),811)
 draw(restored); assert(#waves(2)==0,"a restored pool must not manufacture a new landing")
-assert(A.displace(many,"actionbar","outer","pool",2,1)=="water")
+assert(A.displace(many,"tracker","outer","pool",2,1)=="water")
 draw(many); assert(#waves(2)==0)
 approach(pocket,.14); tick(many); draw(many)
 assert(#waves(2)==0,"re-wetting a wiped basin must not replay old ripples")

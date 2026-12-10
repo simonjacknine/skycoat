@@ -11,10 +11,10 @@ local function current(key)
 end
 local nativeKeys = {"minimap", "tracker", "player", "target", "actionbar"}
 local function checkNative()
-    for _, key in ipairs({"tracker", "target", "actionbar"}) do
+    for _, key in ipairs(C.nativeContourKeys) do
         assert(current(key) and not current(key).provider, key)
     end
-    for _, key in ipairs({"minimap", "player"}) do
+    for _, key in ipairs({"minimap", "player", "actionbar"}) do
         assert(A.weatherTargets[key] and not A.profileRenderer:isBound(key) and not current(key), key)
     end
 end
@@ -45,21 +45,8 @@ local function component(parent, kind, x, y, w, h, atlas)
     end
     return obj
 end
-local window = component(UIParent, "Frame", 850, 700, 282, 354)
-QuestTargetsFrame = window
-function QuestTargets_ToggleTargetTracker() error("Skycoat should observe the window") end
-local slice = component(window, "Frame", 850, 700, 282, 354)
-window.NineSlice = slice
-local topAtlas = "_UI-Frame-Metal-EdgeTop"
-slice.TopEdge = component(slice, "Texture", 847, 845.5, 102, 95, topAtlas)
-slice.BottomEdge = component(slice, "Texture", 847, 565, 102, 100, "_UI-Frame-Metal-EdgeBottom")
-slice.LeftEdge = component(slice, "Texture", 748.5, 706.5, 95, 183, "!UI-Frame-Metal-EdgeLeft")
-slice.RightEdge = component(slice, "Texture", 945.5, 706.5, 95, 183, "!UI-Frame-Metal-EdgeRight")
-window.Bg = component(window, "Frame", 852, 691, 274, 332)
-window.TitleContainer = component(window, "Frame", 853, 866, 228, 20)
-local close = component(window, "Button", 975, 866, 20, 20)
-local row = component(window, "Button", 838, 799, 238, 20)
-QuestTargetsTarget1 = row
+local window, slice, close, row = dofile("tests/next_window_fixture.lua")(component)
+local topAtlas = slice.TopEdge.atlas
 row.IsProtected = function() return true end
 local click = function() return "original secure action" end
 row.GetScript = function(_, event) if event == "PreClick" then return click end end

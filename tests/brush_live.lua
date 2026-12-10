@@ -1,5 +1,4 @@
 local C=dofile("tests/client.lua")
-dofile("tests/action_fixture.lua")(C)
 C.day=true
 C_Map={
     GetBestMapForUnit=function() return 1446 end,
@@ -12,10 +11,10 @@ local A=C.load()
 local R=A.runtime
 C.run(36)
 assert(reads>0 and R.mode=="live","a saved opt-in must use the live pointer after login")
-local corner=R.real.runoff.actionbar[1]
-local other=R.real.runoff.actionbar[2]
+local corner=R.real.runoff.tracker[1]
+local other=R.real.runoff.tracker[2]
 local function aim(offset)
-    local edge=R.edges.actionbar
+    local edge=R.edges.tracker
     local r=edge.pool.sandDrift[1]
     assert(r and r.shown)
     local ax,ay=edge.geom.anchor:GetCenter()
@@ -33,18 +32,17 @@ C.event("PLAYER_LOGOUT")
 assert(SkycoatDB.wischen and SkycoatSurface.world)
 local saved=corner.drift
 local fresh=dofile("tests/client.lua")
-dofile("tests/action_fixture.lua")(fresh)
 local reloaded=fresh.load().runtime
-assert(SkycoatDB.wischen and math.abs(reloaded.real.runoff.actionbar[1].drift-saved)<.00001
-    and math.abs(reloaded.real.runoff.actionbar[2].drift-other.drift)<.00001,
+assert(SkycoatDB.wischen and math.abs(reloaded.real.runoff.tracker[1].drift-saved)<.00001
+    and math.abs(reloaded.real.runoff.tracker[2].drift-other.drift)<.00001,
     "reload must preserve the option and each bank's remaining amount")
-local loaded=reloaded.real.runoff.actionbar[1].furrow
+local loaded=reloaded.real.runoff.tracker[1].furrow
 assert(loaded and loaded.at==corner.furrow.at and math.abs(sum(loaded.cuts)-sum(corner.furrow.cuts))<.00001
-    and math.abs(sum(loaded.piles)-sum(corner.furrow.piles))<.00001 and not reloaded.real.runoff.actionbar[2].furrow)
+    and math.abs(sum(loaded.piles)-sum(corner.furrow.piles))<.00001 and not reloaded.real.runoff.tracker[2].furrow)
 fresh.command("aus")
 local count=reads
 fresh.run(1)
-assert(reads==count and not reloaded.edges.actionbar.active,"globally hidden weather must not sample the pointer")
+assert(reads==count and not reloaded.edges.tracker.active,"globally hidden weather must not sample the pointer")
 fresh.command("an"); fresh.run(.12)
 fresh.command("wischen aus")
 fresh.command("status")

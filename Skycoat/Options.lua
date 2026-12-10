@@ -198,9 +198,11 @@ function A.registerOptions(db)
     for _, key in ipairs(A.moduleKeys) do
         local name, tip = A.moduleNames[key], "Shows weather on this frame."
         if key == "actionbar" then
-            tip = "Shows weather along the visible numbered action bars."
+            tip = "Shows weather along each visible action bar and its end caps. Vertical bars have a top and two side edges."
         elseif key == "xp" then
-            tip = "Shows weather along the visible experience bar."
+            tip = "Shows weather on the experience bar. Bars 3 and 4 each reserve one half when enabled."
+        elseif key == "chat" then
+            tip = "Shows weather on the outer edge of the selected chat window and visible undocked windows."
         elseif key == "next" then
             name, tip = "Next! Quest Window", "Toggles weather on the Next! quest window and objective bar together."
         elseif key == "nextbar" then

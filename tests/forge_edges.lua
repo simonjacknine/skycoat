@@ -3,7 +3,7 @@ dofile("tests/unit_fixture.lua")(C)
 local bar=dofile("tests/action_fixture.lua")(C)
 bar.layout{x=540,y=90,rows=2,endcaps=false,paging=false}
 local A=C.load()
-local edges=A.runtime.edges
+local edges=bar.contours(A)
 local s=A.newState(1729)
 local light={}
 A.mixLight(light,720,true)
@@ -41,12 +41,12 @@ end
 
 -- A hot zone name or an aggregate steam value cannot paint a dry surface.
 s.steam=1; s.glow=0
-for _,key in ipairs(C.nativeContourKeys) do
+for key in pairs(edges) do
     draw(key)
     assert(count(edges[key],"^Heat")==0)
 end
 s.glow=1
-for _,key in ipairs(C.nativeContourKeys) do
+for key in pairs(edges) do
     local e=edges[key]
     local previous=0
     for level=1,3 do
@@ -161,13 +161,13 @@ settings.reduced=true; draw("actionbar"); assert(not shown(action,"passSteam",1)
 c.packets[1]=nil; c.footSteam=.92
 local ax,ay=action.geom.anchor:GetCenter()
 MainStatusTrackingBarContainer=C.native(UIParent,"Frame",ax+x,ay+y-5,28,13)
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+bar.contour(A,action)
 draw("actionbar")
 assert(not shown(action,"footSteam",1),"a neighbouring HUD frame must occlude the emitting pocket")
 MainStatusTrackingBarContainer.visible=false
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+bar.contour(A,action)
 c.footSteam=0; s.glow=0
-for _,key in ipairs(C.nativeContourKeys) do
+for key in pairs(edges) do
     draw(key); assert(count(edges[key],"^Heat")==0,"residual heat sprites on "..key)
 end
 

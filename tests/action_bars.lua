@@ -6,13 +6,10 @@ local main=dofile("tests/action_fixture.lua")(C)
 local A=C.load()
 local R=A.runtime
 local function refresh() C.layout("EDIT_MODE_LAYOUTS_UPDATED") end
-local function deposits(key)
+local function bare(key)
     local edge=R.edges[key]
-    assert(edge.active and edge.frame:IsVisible() and edge.frame:GetParent()==UIParent,key)
-    for _,particle in pairs(edge.pool.bank or {}) do
-        if particle.shown then return true end
-    end
-    return false
+    assert(A.weatherTargets[key] and not A.profileRenderer:isBound(key),key)
+    assert(not edge.active and not edge.geom and not edge.frame,key)
 end
 local function xpBar()
     local container=C.native(UIParent,"Frame",480,35,540,11)
@@ -110,34 +107,23 @@ do
     art.w,art.GetCenter=548,nil
 end
 C.command("test night snow heavy")
-local function snowCoverage(key)
-    local area,low,high=0,math.huge,0
-    for _,patch in pairs(R.edges[key].pool.bank or {}) do
-        if patch.shown then
-            area=area+patch.w*patch.h
-            low,high=math.min(low,patch.h),math.max(high,patch.h)
-        end
-    end
-    return area,high-low
-end
 C.run(2)
-local first=snowCoverage("actionbar")
-C.run(16)
-local mature,variation=snowCoverage("actionbar")
-assert(mature>first*2 and variation>1,"main-bar snow must build unevenly over time")
-assert(deposits("actionbar"),"main action bar without auxiliary bars")
-assert(not R.edges.xp.active and not R.edges.xp.geom,"XP requires prepared artwork")
+bare("actionbar")
+bare("actioncapleft")
+bare("actioncapright")
+bare("xp")
 track.w=320
 refresh()
-assert(not R.edges.xp.active,"resized XP must never fall back to procedural edges")
+bare("xp")
 track.w=540
 track.isExpBar=false
 refresh()
-assert(not R.edges.xp.active,"reputation in the same container")
+bare("xp")
 track.isExpBar=true
 container.visible=false
 refresh()
-assert(not R.edges.xp.active and R.edges.actionbar.active)
+bare("xp")
+bare("actionbar")
 container.visible=true
 
 -- A 45-unit button inside a 47-unit grid step. AddRow art in the shipped
@@ -176,72 +162,43 @@ local function makeBar(index)
     end
     return bar
 end
-for i=2,5 do makeBar(i) end
-refresh()
-local function visibleCount(key,family)
-    local n=0
-    for _,r in pairs(R.edges[key].pool[family] or {}) do
-        if r.shown then
-            n=n+1
-            assert(A.edgeClear(R.edges[key].geom,r.x,r.y,r.nx,r.ny,r.w*.5,r.h*.5),key.." "..family)
-        end
-    end
-    return n
+for i=2,8 do makeBar(i) end
+local function checkBars()
+    for key in pairs(A.actionBarNames) do bare(key) end
+    for key in pairs(A.actionCaps) do bare(key) end
 end
-for _,key in ipairs({"actionbar","actionbar2","actionbar3","actionbar4","actionbar5","actioncapleft","actioncapright"}) do
-    assert(deposits(key),key.." must carry settled snow with 2–5 enabled")
-    assert(visibleCount(key,"flakes")>0,key.." must carry falling flakes with 2–5 enabled")
-end
-assert(visibleCount("actionbar3","bank")>=5,"the exposed top row needs multiple snow patches")
--- Three empty slots in the middle of bar 2 leave a real shelf across bar 1.
--- Redistribute onto that opening even though every other top position is covered.
-for i=4,6 do MultiBarBottomLeft.actionButtons[i].visible=false end
 refresh()
-local mainTop=R.edges.actionbar.geom.groups.snow
-assert(mainTop.length>95 and deposits("actionbar") and visibleCount("actionbar","flakes")>0)
-for _,ledge in ipairs(mainTop) do assert(ledge.ny==1 and ledge.x1>-155 and ledge.x2<5) end
-for i=4,6 do MultiBarBottomLeft.actionButtons[i].visible=true end
-MultiBarBottomRight.visible=false
-refresh()
-assert(not R.edges.actionbar3.frame:IsShown() and deposits("actionbar2"))
-assert(R.edges.actionbar2.geom.groups.snow.length>400 and visibleCount("actionbar2","bank")>=5)
-MultiBarBottomRight.visible=true
-refresh()
-local cap=main.bar.EndCaps.RightEndCap
-cap.visible=false
-C.advance(.15)
-assert(not R.edges.actioncapright.frame:IsShown() and R.edges.actioncapleft.frame:IsShown())
-cap.visible=true
-local prev=cap.Texture.atlas
-cap.Texture.atlas="UI-HUD-ActionBar-Gryphon-Right-C60"
-refresh()
-assert(deposits("actioncapright") and R.edges.actioncapright.geom.anchor==cap.Texture)
-cap.Texture.atlas=prev
-for i=6,8 do makeBar(i) end
-refresh()
+checkBars()
+
+-- Exercise retained geometry queries independently of live routing.
 for i=2,8 do
     local key="actionbar"..i
-    local bar=_G[A.actionBarNames[key]]
-    assert(deposits(key),key.." must draw visible snow")
-    assert(R.edges[key].geom.owner==bar and R.edges[key].geom.anchor==bar)
-    assert(#R.edges[key].geom.segments>=4)
+    local g=assert(A.resolveEdges(key))
+    assert(g.owner==_G[A.actionBarNames[key]] and g.anchor==g.owner and #g.segments>=4)
 end
-C.command("module actionbar off")
-for key in pairs(A.actionBarNames) do assert(not R.edges[key].active,key) end
-for key in pairs(A.actionCaps) do assert(not R.edges[key].frame:IsShown(),key) end
-assert(not R.edges.xp.active,"XP still has no registered profile")
-C.command("module actionbar on")
-C.command("status")
-assert(table.concat(C.messages,"\n"):find("Action Bars active [1, 2, 3, 4, 5, 6, 7, 8]",1,true),
-    "status must list the individual bars Skycoat has actually bound")
-C.command("module xp off")
-assert(not R.edges.xp.active and R.edges.actionbar5.active)
-MultiBarLeft.visible=false
+-- Missing artwork suppresses the legacy renderer across changes to native
+-- slot visibility, individual bars, artwork variants and module settings.
+for i=4,6 do MultiBarBottomLeft.actionButtons[i].visible=false end
+local top=assert(A.resolveEdges("actionbar")).groups.snow
+assert(top.length>95)
+for _,ledge in ipairs(top) do assert(ledge.ny==1 and ledge.x1>-155 and ledge.x2<5) end
+for i=4,6 do MultiBarBottomLeft.actionButtons[i].visible=true end
+MultiBarBottomRight.visible=false
+assert(not A.resolveEdges("actionbar3") and A.resolveEdges("actionbar2").groups.snow.length>400)
+main.bar.EndCaps.RightEndCap.visible=false
 refresh()
-assert(not R.edges.actionbar5.active and R.edges.actionbar4.active)
+checkBars()
+main.bar.EndCaps.RightEndCap.visible=true
+main.bar.EndCaps.RightEndCap.Texture.atlas="UI-HUD-ActionBar-Gryphon-Right-C60"
+C.command("module actionbar off")
+checkBars()
+C.command("module actionbar on")
+refresh()
+checkBars()
+C.command("module xp off")
+bare("xp")
+checkBars()
 
--- Main-bar artwork can be disabled independently in Edit Mode. Its button
--- borders still carry deposits even with no additional action bars enabled.
 for key,name in pairs(A.actionBarNames) do
     if key~="actionbar" then _G[name].visible=false end
 end
@@ -254,5 +211,6 @@ for _,b in ipairs(main.buttons) do
     b.NormalTexture.atlas="UI-HUD-ActionBar-IconFrame-AddRow"
 end
 refresh()
-assert(deposits("actionbar") and R.edges.actionbar.geom.anchor==main.bar)
-print("Numbered bars, single-bar layouts, hidden spacers and unprofiled XP passed.")
+checkBars()
+assert(A.resolveEdges("actionbar").anchor==main.bar)
+print("Unprofiled XP, numbered action bars and both endcaps stay bare across native layout changes.")

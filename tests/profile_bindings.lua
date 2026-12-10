@@ -179,6 +179,10 @@ A.runtime.uiSnapshot={xp={provider="LegacySkin"}}
 assert(A.resolveWeatherProfile("xp")==otherTrack and calls==2,"stale shared claims must expire")
 A.unregisterUIAdapter("LegacySkin")
 assert(A.resolveWeatherProfile("xp")==otherTrack and calls==2)
+A.registerWeatherProfile("xp",layout,nil)
+before=#changes
+secondary:ApplyPendingBarToShow()
+assert(#changes==before,"unused Blizzard observers must remain asleep with only addon XP art installed")
 print("Prepared target registration, native XP artwork and read restrictions passed")
 
 -- Exercise the native resolver, real scheduler and real player together.

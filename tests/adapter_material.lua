@@ -74,8 +74,7 @@ local function validate(edge)
     end
 end
 
-for _,key in ipairs({"tracker","target","actionbar"}) do
-    local edge=A.runtime.edges[key]
+for key,edge in pairs(bar.contours(A)) do
     local native=assert(edge.geom)
     -- Reuse the same pools, including native contact textures allocated before
     -- an unmasked replacement takes over and when Blizzard's frame returns.

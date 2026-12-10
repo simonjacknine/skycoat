@@ -3,8 +3,15 @@ local readable = A.readableProfileValue
 local Playback = {}
 Playback.__index = Playback
 
-local points = {TOPLEFT=true, TOP=true, TOPRIGHT=true, LEFT=true, CENTER=true, RIGHT=true,
-    BOTTOMLEFT=true, BOTTOM=true, BOTTOMRIGHT=true}
+local points = {TOPLEFT=0, TOP=.5, TOPRIGHT=1, LEFT=0, CENTER=.5, RIGHT=1,
+    BOTTOMLEFT=0, BOTTOM=.5, BOTTOMRIGHT=1}
+
+local function insideFreeHalf(layer, width, side)
+    if not side then return true end
+    local left = points[layer.relativePoint] * width + layer.x - points[layer.point] * layer.width
+    if side == "LEFT" then return left + layer.width <= width end
+    return left >= 0
+end
 
 local function positive(value)
     return A.finite(value) and value > 0
@@ -21,6 +28,8 @@ local function validSequence(paths)
     end
     return count == #paths
 end
+
+A.validWeatherPhases = validSequence
 
 local function validLayer(layer)
     return readable(layer) and type(layer) == "table" and readable(layer.class) and type(layer.class) == "string" and layer.class ~= ""
@@ -51,10 +60,11 @@ function Playback:clearClass(class)
     end
 end
 
-local function bindFrame(self, parent, anchor)
+local function bindFrame(self, parent, anchor, width, height, side)
     local frame = self.frame
     if not frame then
         frame = CreateFrame("Frame", nil, parent)
+        frame.ignoreInLayout = true
         frame:EnableMouse(false)
         frame:EnableMouseWheel(false)
         if A.ownedFrames then A.ownedFrames[frame] = true end
@@ -62,18 +72,23 @@ local function bindFrame(self, parent, anchor)
     elseif self.frameParent ~= parent then
         frame:SetParent(parent)
     end
-    if self.frameAnchor ~= anchor then
+    if self.frameAnchor ~= anchor or self.side ~= side then
         frame:ClearAllPoints()
-        frame:SetAllPoints(anchor)
+        if side then frame:SetPoint(side, anchor, side, 0, 0)
+        else frame:SetAllPoints(anchor) end
     end
+    if side and (self.side ~= side or self.width ~= width or self.height ~= height) then
+        frame:SetSize(width, height)
+    end
+    self.side = side
     self.frameParent, self.frameAnchor = parent, anchor
 end
 
 -- Atlas measurements are already resolved into the parent's layout units by the adapter.
-function Playback:bind(parent, anchor, profile, width, height)
+function Playback:bind(parent, anchor, profile, width, height, side)
     if not readable(profile) then profile = nil end
     if self.profile and self.profile == profile and self.frameParent == parent and self.frameAnchor == anchor
-        and self.width == width and self.height == height then return true end
+        and self.width == width and self.height == height and self.side == side then return true end
     if self.profile then
         for i = 1, self.used do
             local row = self.pool[i]
@@ -84,13 +99,14 @@ function Playback:bind(parent, anchor, profile, width, height)
     end
     if not parent or not anchor or type(profile) ~= "table" or not readable(profile.layers) or type(profile.layers) ~= "table"
         or not positive(profile.width) or not positive(profile.height) or not positive(width) or not positive(height)
+        or (side ~= nil and side ~= "LEFT" and side ~= "RIGHT")
         or (InCombatLockdown and InCombatLockdown()) then return false end
 
     local sx, sy = width / profile.width, height / profile.height
     local used = 0
     for _, layer in ipairs(profile.layers) do
-        if validLayer(layer) then
-            if used == 0 then bindFrame(self, parent, anchor) end
+        if validLayer(layer) and insideFreeHalf(layer, profile.width, side) then
+            if used == 0 then bindFrame(self, parent, anchor, width, height, side) end
             used = used + 1
             local row = self.pool[used]
             if not row then

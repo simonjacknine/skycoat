@@ -9,7 +9,7 @@ local function blockedFrame(obj)
     return not readable(forbidden) or forbidden
 end
 A.moduleNames={minimap="Minimap",tracker="Quest Tracker",player="Player Frame",target="Target Frame",actionbar="Action Bars",xp="Experience Bar",
-    next="Next!",nextbar="Next! Objective Bar"}
+    next="Next!",nextbar="Next! Objective Bar",chat="Chat Windows"}
 
 function A.edgeVisible(obj)
     if not frame(obj) or blockedFrame(obj) then return false end
