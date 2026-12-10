@@ -13,7 +13,8 @@ local modules=setting("tracker").category
 local demos=setting("mode").category
 assert(root.name=="Skycoat" and root.registered and not root.parent)
 assert(modules.parent==root and demos.parent==root and demos~=modules)
-assert(#ui.categories==3)
+local weather=setting("class_rain").category
+assert(#ui.categories==4 and weather.parent==root and weather~=modules and weather~=demos)
 on(root,{"enabled","effekt","effectSpeed","simulationSpeed","reduced","blitz","wischen","minimapIcon"})
 on(modules,A.moduleKeys)
 on(demos,{"mode","seedRandom","testTime","testWeather","testLevel"})

@@ -8,6 +8,8 @@ Extract the ZIP into `Interface/AddOns` so the addon loads from `Interface/AddOn
 
 **Balanced** is the default and uses the size and density of the Immersive profile from 0.18.2. **Subtle** uses slightly smaller effects and fewer particles. **Immersive** adds larger, denser effects and lets deposits extend farther across exposed frame edges. All three profiles use the same material opacity and lighting strength. The **Frames** page controls individual surfaces, and **Demos** selects live weather, a demo, or a manual test.
 
+**Weather effects** controls individual prepared-palette effects and their update rates. The experience bar displays weather when its active layout has a matching artwork profile. The native XP artwork is awaiting production in issue #5.
+
 Each snowflake gets a seeded flight and landing point. Snowbanks, puddles, and dunes form at seeded sites and stay anchored while they grow. Effect intensity allows up to one, two, or four additional deposits of each kind per exposed ledge. Icicles form at surveyed points on the underside of a frame, and mature frost crystals can break away and grow back elsewhere. Live weather and previews share these renderers. Use `/skycoat seed 1729` followed by `/skycoat demo` to replay the same weather journey.
 
 ## Commands

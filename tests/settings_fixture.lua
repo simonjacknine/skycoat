@@ -79,17 +79,24 @@ return function(C)
         assert(type(options)=="function")
         return control(page, setting, "dropdown", options)
     end
+    function SettingsPanel:DisplayCategory(page)
+        C.settings.visible={}
+        for _,setting in ipairs(page.controls) do
+            C.settings.visible[setting]=true
+            setting:NotifyUpdate()
+        end
+    end
     function api.OpenToCategory(id)
         assert(not C.combat, "Blizzard Settings opened in combat")
         local page = assert(categories[id])
         assert((page.parent or page).registered)
         C.settings.opened[#C.settings.opened+1] = page
         C.settings.current = page
-        for _,setting in ipairs(page.controls) do setting:NotifyUpdate() end
+        SettingsPanel:DisplayCategory(page)
     end
     function C.settings.select(key, value)
         local setting = assert(variables["SKYCOAT_"..key], key)
-        assert(setting.category==C.settings.current, "control must be on the visible page")
+        assert(C.settings.visible[setting] and setting.category==C.settings.current, "control must be on the visible page")
         assert(not setting.enabled or setting.enabled(), "control is disabled")
         if setting.widget=="dropdown" then
             for _,option in ipairs(setting.options()) do

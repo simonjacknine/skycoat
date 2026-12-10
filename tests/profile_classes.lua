@@ -1,0 +1,82 @@
+local function loadClasses()
+    local A={}
+    for _,name in ipairs({"Scene","Model","ProfileClasses"}) do
+        local chunk=loadfile("Skycoat/"..name..".lua")
+        assert(chunk,"missing weather profile class module: "..name)
+        chunk("Skycoat",A)
+    end
+    return A
+end
+local A=loadClasses()
+local classes={}
+for _,class in ipairs(A.profileClasses) do classes[class.id]=class end
+for _,id in ipairs({"rain","snow","snowfall","ice","storm","sand","sandstorm","fog","lightning","meltwater"}) do
+    assert(classes[id] and A.profileClassEnabled(id),id.." should be available on a fresh install")
+end
+
+local s=A.newState(1729)
+local function weather(kind,temperature,seconds,ambient)
+    for _=1,seconds*4 do A.advance(s,720,kind,3,1,.25,true,temperature,ambient) end
+end
+local function sample(id)
+    local amount,thaw=classes[id].sample(s)
+    assert(type(amount)=="number" and amount>=0 and amount<=1 and type(thaw)=="boolean",id)
+    return amount,thaw
+end
+weather("clear",29,30,{humidity=1})
+assert(s.wet>0 and s.condensation>0,"humid reference must contain condensation")
+for id in pairs(classes) do assert(sample(id)==0,"humid, warm metal activated "..id) end
+weather("rain",10,10)
+assert(sample("rain")>0 and sample("meltwater")==0 and sample("storm")==0)
+weather("storm",10,10)
+SkycoatDB={blitz=true}
+assert(sample("storm")>0 and sample("lightning")>0)
+SkycoatDB.reduced=true
+assert(sample("storm")>0 and sample("lightning")==0)
+SkycoatDB.reduced,SkycoatDB.blitz=false,false
+assert(sample("lightning")==0)
+weather("sand",18,16)
+assert(sample("sand")>0 and sample("sandstorm")>0)
+weather("clear",18,20)
+assert(sample("sand")>0 and sample("sandstorm")==0,"settled sand should outlast the storm")
+weather("fog",14,10)
+assert(sample("fog")>0)
+s=A.newState(29)
+weather("clear",40,20)
+weather("snow",40,1)
+assert(sample("snowfall")>0 and sample("snow")<.001,"airborne snow can cross warm metal before a deposit forms")
+s=A.newState(29)
+weather("clear",-12,20)
+assert(sample("ice")>0 and sample("snow")==0,"rime can grow without precipitation")
+weather("snow",-12,18)
+local snow,thaw=sample("snow")
+assert(snow>0 and not thaw and sample("meltwater")==0)
+weather("clear",12,5)
+local remain,thawing=sample("snow")
+assert(remain>0 and thawing and sample("meltwater")>0 and sample("rain")==0)
+assert(select(2,sample("ice")),"melting bonded ice must use thaw phases")
+weather("snow",-20,2)
+local refrozen,stillThawing=sample("snow")
+assert(s.surfaceC<0 and s.melt>0 and refrozen>0 and not stillThawing,
+    "return to cold accumulation even while the last meltwater drains")
+
+local changes={}
+function A.profileClassChanged(id,enabled)
+    assert(A.profileClassEnabled(id)==enabled,"apply the setting before notifying playback")
+    changes[#changes+1]=id
+end
+A.setProfileClassEnabled("rain",false)
+A.setProfileClassEnabled("rain",false)
+assert(#changes==1 and changes[1]=="rain" and A.profileClassEnabled("storm"))
+local custom={id="pollen",label="Pollen",category="gentle",sample=function() return .25,false end}
+A.registerProfileClass(custom)
+assert(A.profileClasses[#A.profileClasses]==custom and A.profileClassEnabled("pollen"))
+assert(#changes==2 and changes[2]=="pollen","waiting profile layers must wake for a newly registered class")
+assert(not pcall(A.registerProfileClass,custom),"a repeated class must not add another switch")
+A.setProfileClassEnabled("pollen",false)
+A=loadClasses()
+A.registerProfileClass(custom)
+assert(not A.profileClassEnabled("pollen") and not A.profileClassEnabled("rain"),"disabled classes survive reload")
+A.setProfileClassEnabled("pollen",true)
+assert(A.profileClassEnabled("pollen") and not A.profileClassEnabled("rain"))
+print("Profile classes sample weather and thermal deposits independently and persist custom switches.")

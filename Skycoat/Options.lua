@@ -10,7 +10,7 @@ A.modeNames = {
     material = "Surface deposits", test = "Manual test",
 }
 
-local root
+local root,weatherEffects
 local entries = {}
 
 -- The native proxy setter already notifies its own listeners. Cache its new
@@ -43,6 +43,36 @@ local function checkbox(category, db, key, label, tip, default, on, off)
         function() return db[key] end,
         function(value) A.runOptionCommand(value and on or off) end)
     return Settings.CreateCheckbox(category, setting, tip)
+end
+
+local function classCheckbox(class)
+    local id=class.id
+    local setting=proxy(weatherEffects,"class_"..id,Settings.VarType.Boolean,class.label,true,
+        function() return A.profileClassEnabled(id) end,function(value) A.setProfileClassEnabled(id,value) end)
+    local tip=id=="lightning" and "Requires Lightning reflections and normal motion."
+        or "Show this effect on frames with a matching weather palette."
+    Settings.CreateCheckbox(weatherEffects,setting,tip)
+end
+
+function A.addProfileClassOption(class)
+    if not weatherEffects then return end
+    classCheckbox(class)
+    -- Forever builds a snapshot of the layout when the category is displayed.
+    if SettingsPanel and SettingsPanel:IsShown() and SettingsPanel:GetCurrentCategory()==weatherEffects then
+        SettingsPanel:DisplayCategory(weatherEffects)
+    end
+end
+
+local function addWeatherEffects(category)
+    weatherEffects=Settings.RegisterVerticalLayoutSubcategory(category,"Weather effects")
+    for _,class in ipairs(A.profileClasses) do classCheckbox(class) end
+    for _,cadence in ipairs(A.profileCadences or {}) do
+        local id=cadence.id
+        local setting=proxy(weatherEffects,"hz_"..id,Settings.VarType.Number,cadence.label.." (Hz)",cadence.hz,
+            function() return A.profileCadenceHz(id) end,function(value) A.setProfileCadenceHz(id,value) end)
+        Settings.CreateSlider(weatherEffects,setting,Settings.CreateSliderOptions(1,60,1),
+            "Maximum updates per second for active effects in this category.")
+    end
 end
 
 local function profileOptions()
@@ -138,6 +168,7 @@ function A.registerOptions(db)
     local category = Settings.RegisterVerticalLayoutCategory("Skycoat")
     local surfaces = Settings.RegisterVerticalLayoutSubcategory(category, "Frames")
     local demos = Settings.RegisterVerticalLayoutSubcategory(category, "Demos")
+    if A.profileClasses then addWeatherEffects(category) end
     checkbox(category, db, "enabled", "Enable frame weather", "Shows lighting and weather on selected frames.",
         true, "on", "off")
     local profile = proxy(category, "effekt", Settings.VarType.Number, "Effect intensity", 2,
