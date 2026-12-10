@@ -25,6 +25,7 @@ end
 
 function A.setProfileClassEnabled(id,enabled)
     assert(byID[id] and type(enabled)=="boolean","invalid profile class setting")
+    if A.interruptBenchmarkPreview then A.interruptBenchmarkPreview() end
     if A.profileClassEnabled(id)==enabled then return end
     if type(SkycoatDB)~="table" then SkycoatDB={} end
     if type(SkycoatDB.profileClasses)~="table" then SkycoatDB.profileClasses={} end
@@ -36,16 +37,13 @@ end
 local function channel(key)
     return function(s) return min(1,max(0,s[key] or 0)),false end
 end
+local function thawing(s)
+    local _,warmth=A.profileWeatherPhase(s)
+    return warmth>0
+end
 local function frozen(s,mass)
     -- Meltwater drains for a while after the surface freezes again.
-    local thaw=mass>0 and (s.melt or 0)>0
-    if thaw then
-        if s.surfaceC then
-            thaw=s.surfaceC>0
-        else
-            thaw=(s.cold or 0)<.42
-        end
-    end
+    local thaw=mass>0 and (s.melt or 0)>0 and thawing(s)
     return min(1,max(0,mass)),thaw
 end
 local function add(id,label,category,sample,fade)
@@ -70,9 +68,9 @@ add("fog","Fog","gentle",channel("mist"),true)
 -- Only this normalized load and its release serial survive a save or rebind.
 local function growIcicle(s, dt)
     local cold = s.cold or 0
-    local temp = s.surfaceC
-    local freeze = temp and max(0, -temp / (5 + math.abs(temp))) or max(0, (cold-.34)/.66)
-    local warmth = temp and max(0, temp / (5 + math.abs(temp))) or max(0, (.58-cold)/.58)
+    local freeze,warmth
+    if s.surfaceC then freeze,warmth=A.profileWeatherPhase(s)
+    else freeze,warmth=max(0,(cold-.34)/.66),max(0,(.58-cold)/.58) end
     local moisture = max(s.rain or 0, s.fall or 0, s.melt or 0, s.kind=="frost" and (s.frost or 0) or 0)
     local mass = s.icicle or 0
     if mass==0 and moisture*freeze==0 then return end
@@ -92,8 +90,7 @@ A.registerProfileClass({
     id="icicle",label="Hanging and falling icicles",category="material",advance=growIcicle,
     sample=function(s)
         local amount = s.icicle or 0
-        local thaw = amount>0 and (s.surfaceC and s.surfaceC>0 or not s.surfaceC and (s.cold or 0)<.42)
-        return amount, thaw==true, s.icicleBreaks or 0
+        return amount, amount>0 and thawing(s), s.icicleBreaks or 0
     end,
 })
 

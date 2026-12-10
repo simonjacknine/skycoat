@@ -229,7 +229,7 @@ local function newBenchmark(addonName)
 
     frame:SetScript("OnEvent",function() benchmark:stop("interrupted by loading screen") end)
 
-    function benchmark:command(arg,duration,fromMenu)
+    function benchmark:command(arg,duration,fromMenu,checkStrip)
         if arg=="report" and not duration then
             if last then report(last,say) else say("No completed benchmark in this session.") end
             return
@@ -258,7 +258,7 @@ local function newBenchmark(addonName)
         A.measureBenchmarkRoot=measureRoot
         if detail then
             for _,name in ipairs(detailCounters) do run.counters[name]=0 end
-            run.peaks["Visible effect regions"]=0
+            run.peaks["Visible effect regions"]=run.visibleAtStart
             A.countBenchmark=count
             A.sampleBenchmarkPeak=samplePeak
         end
@@ -268,6 +268,10 @@ local function newBenchmark(addonName)
         run.started=GetTime()
         frame:RegisterEvent("PLAYER_LEAVING_WORLD")
         frame:SetScript("OnUpdate",function(_,elapsed)
+            if checkStrip and not checkStrip() then
+                self:stop("interrupted because the snow strip is unavailable")
+                return
+            end
             if sample then sample() end
             if run.renderedFrames>0 and A.finite(elapsed) and elapsed>0 then
                 local ms=elapsed*1000

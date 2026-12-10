@@ -29,8 +29,8 @@ local function observeCreation()
         local key = creationKeys[name]
         if key and A.builtinWeatherTargetActive(key) then
             A.weatherProfileChanged(key)
-        elseif not name and readable(kind) and kind=="Frame" and rawequal(parent,UIParent)
-            and readable(template) and not template and observedMaster and not borderCheckPending
+        elseif not name and observedMaster and not observedBorder and not borderCheckPending
+            and readable(kind) and kind=="Frame" and rawequal(parent,UIParent) and readable(template) and not template
             and A.builtinWeatherTargetActive("nextbar") and C_Timer and C_Timer.After then
             -- The plate is unnamed and master.barBorder is assigned after the
             -- constructor returns. Check identity once for this creation batch.
@@ -243,7 +243,7 @@ local function dividerStyle(border,count,d,gap,v)
         local part=parts[i]
         if not readable(part) then return end
         if i<n then
-            if not watchBar(part,placement,true) or not A.edgeVisible(part) or not rawequal(part:GetParent(),border)
+            if not watchBar(part,placement,true) or not A.edgeVisible(part) or not painted(part) or not rawequal(part:GetParent(),border)
                 or not asset(part,style.texture) or not crop(part,0,1,0,1,v) then return end
             -- Dividers are pixel-snapped along the centreline between buttons.
             local pw,ph=part:GetSize()

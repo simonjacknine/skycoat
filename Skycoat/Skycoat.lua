@@ -80,6 +80,17 @@ function A.effectClock(now)
     return R.play+math.max(0,now-R.playAt)*R.effectRate
 end
 
+local lastLoopCycle,lastModelCycle
+local function loopPosition(clock)
+    local cycle=math.floor((clock+.000001)/A.period.loop)
+    return math.max(0,clock-cycle*A.period.loop),cycle
+end
+local function paletteClock(now)
+    local clock=A.effectClock(now)
+    if R.mode=="loop" then return loopPosition(clock) end
+    return clock
+end
+
 local function runLiveSteps(now,steps,dt)
     beginBudget(now)
     while steps>0 and not first and modelTimeLeft() do
@@ -216,6 +227,19 @@ local function sceneAt(t)
     return src.minute,src.kind,src.level,1,src.day,src.thermal,src.place,src.ambient
 end
 
+local function presentationTime(now)
+    if R.mode~="demo" then return R.modelPlay end
+    if R.previewAsleep then return R.scenePlay end
+    return R.scenePlay+math.max(0,now-R.playAt)
+end
+
+local function sampleLoop(state,t,dt)
+    local minute,kind,level,rain=A.loopScene(t)
+    A.advanceWeather(state,minute,kind,level,rain,dt)
+    state.rain,state.wind,state.mist,state.wet=A.loopRainPose(t,rain)
+    state.windX=state.wind*state.windBearing
+end
+
 local simulationSpeeds={demo=3,schmelze=3,lang=1.5}
 local function simulation(now)
     if R.mode=="live" then advanceReal(now); return R.real end
@@ -225,20 +249,14 @@ local function simulation(now)
     -- Loading screens or a sleeping client can return minutes in a single frame.
     -- The analytic loop is seekable. Other demos resume at the suspended tick.
     if elapsed>2 and R.mode~="loop" then elapsed=0 end
-    local previousScene,previousModel=R.scenePlay,R.modelPlay
-    R.scenePlay=R.scenePlay+elapsed
+    local previousModel=R.modelPlay
+    R.scenePlay=R.scenePlay+(R.mode=="demo" and playElapsed or elapsed)
     R.play=R.play+playElapsed*R.effectRate
     local rate=R.mode=="test" and R.manual.simulationRate or R.simulationRate
     R.modelPlay=R.modelPlay+elapsed*rate
     local finish=math.floor(R.modelPlay*20+.000001)
     if R.mode=="loop" then
-        local minute,kind,level,gain=A.loopScene(R.modelPlay)
-        if finish~=R.ticks or not R.sim.kind then
-            local elapsedModel=(finish-R.ticks)/20
-            A.advanceWeather(R.sim,minute,kind,level,gain,elapsedModel)
-            -- The published five-second loop is seekable even after a loading screen.
-            R.sim.rain=.62*gain
-        end
+        if finish~=R.ticks then sampleLoop(R.sim,finish/20,(finish-R.ticks)/20) end
         R.ticks=finish
         return R.sim
     end
@@ -247,7 +265,7 @@ local function simulation(now)
     local dt=sceneSpeed/20
     for i=R.ticks+1,finish do
         local sample=(i-.5)/20
-        if R.mode=="demo" then sample=previousScene+(sample-previousModel)/rate end
+        if R.mode=="demo" then sample=R.scenePlay-elapsed+(sample-previousModel)/rate end
         local minute,kind,level,gain,day,thermal,_,ambient=sceneAt(sample)
         A.advanceWeather(R.sim,minute,kind,level,gain,dt,day,thermal,ambient)
     end
@@ -319,14 +337,27 @@ local function paint(now,force)
     local rate=db.reduced and 0 or R.effectRate
     local sample=force or changed or R.paused or now+.000001>=R.nextDraw
     R.paused=false
+    if not sample and now+.000001<profiles.nextDue then return end
+    local state=R.mode=="live" and R.real or R.sim
+    local modelRestart=false
     if sample then
-        local state=simulation(now)
-        profiles:update(state,now,A.effectClock(now),true,rate)
+        state=simulation(now)
         -- Material time and playback deadlines are independent.
         local modelRate=R.mode=="test" and R.manual.simulationRate or R.simulationRate
         R.nextDraw=modelRate==0 and math.huge or now+(R.mode=="live" and .1 or .05)
-    elseif now+.000001>=profiles.nextDue then
-        profiles:update(R.mode=="live" and R.real or R.sim,now,A.effectClock(now),false,rate)
+        if R.mode=="loop" and modelRate>0 then
+            local phase,cycle=loopPosition(R.modelPlay)
+            R.nextDraw=math.min(R.nextDraw,now+(A.period.loop-phase)/modelRate)
+            modelRestart=cycle~=lastModelCycle
+            lastModelCycle=cycle
+        end
+    end
+    local clock,cycle=paletteClock(now)
+    profiles:update(state,now,clock,sample,rate,modelRestart or cycle and cycle~=lastLoopCycle)
+    lastLoopCycle=cycle
+    if cycle and rate>0 and profiles.nextDue<math.huge then
+        -- A capture boundary can fall between both the model and strip deadlines.
+        R.nextDraw=math.min(R.nextDraw,now+(A.period.loop-clock)/rate)
     end
 end
 local function timerWake()
@@ -353,7 +384,7 @@ local function onUpdate()
     local now=GetTime()
     if R.layoutPending and not layoutLocked() then
         R.layoutPending=nil
-        A.updateMinimapButton(db,requestOptions)
+        A.updateMinimapButton(SkycoatDB,requestOptions)
         openRequestedOptions()
     end
     if first or R.climatePending then
@@ -393,7 +424,7 @@ end
 
 local function benchmarkContext()
     local state=R.mode=="live" and R.real or R.sim
-    local _,kind,level=sceneAt(R.mode=="demo" and R.scenePlay or R.modelPlay)
+    local _,kind,level=sceneAt(presentationTime(GetTime()))
     return ("%s/%s/%s · seed %s · effect %s · %s motion · prepared palettes · Skycoat %s")
         :format(R.mode,kind or "unknown",level or "-",state.seed or "-",db.effekt,
             db.reduced and "reduced" or "normal",db.enabled and "on" or "off")
@@ -421,7 +452,7 @@ openRequestedOptions=function()
         A.deferLayoutRefresh()
         return
     end
-    if A.registerOptions(db) and A.openOptions() then
+    if A.registerOptions() and A.openOptions() then
         optionsRequested=false
         db.effectSetupComplete=true
     end
@@ -483,8 +514,12 @@ local function activate(mode)
     else
         local seed=db.seedRandom and newSeed() or db.seed
         R.sim=A.newWeatherState(seed)
-        local m,k,n,g,day,thermal,_,ambient=sceneAt(0)
-        A.advanceWeather(R.sim,m,k,n,g,0,day,thermal,ambient)
+        if mode=="loop" then
+            sampleLoop(R.sim,0,0)
+        else
+            local m,k,n,g,day,thermal,_,ambient=sceneAt(0)
+            A.advanceWeather(R.sim,m,k,n,g,0,day,thermal,ambient)
+        end
     end
     local state=mode=="live" and R.real or R.sim
     if not previous or previous.seed~=state.seed then profiles:invalidateVariants() end
@@ -525,7 +560,7 @@ local function initialize()
     invalidateProfiles()
     ready=true
     activate("live")
-    A.registerOptions(db)
+    A.registerOptions()
 end
 local function registerOptional(event)
     if C_EventUtils and C_EventUtils.IsEventValid and not C_EventUtils.IsEventValid(event) then return false end
@@ -550,7 +585,7 @@ local addonLayouts={Blizzard_Minimap=single.minimap,Blizzard_ObjectiveTracker=si
     QuestTargets=nextKeys}
 local barEvents={UPDATE_SHAPESHIFT_FORM=true,UPDATE_BONUS_ACTIONBAR=true,UPDATE_OVERRIDE_ACTIONBAR=true,
     UPDATE_VEHICLE_ACTIONBAR=true,PLAYER_SPECIALIZATION_CHANGED=true,PET_BATTLE_OPENING_START=true,
-    PET_BATTLE_CLOSE=true,GAME_PAD_ACTIVE_CHANGED=true}
+    PET_BATTLE_CLOSE=true,GAME_PAD_ACTIVE_CHANGED=true,INPUT_DEVICE_INTERFACE_TRANSITION=true}
 if EventRegistry and EventRegistry.RegisterCallback then
     local function keybindChanged() requestLayout(barKeys) end
     EventRegistry:RegisterCallback("QuickKeybindFrame.QuickKeybindModeEnabled",keybindChanged,A)
@@ -576,9 +611,9 @@ driver:SetScript("OnEvent",function(_,event,arg)
         if not ready then return end
         local keys=A.uiAddonLoaded and A.uiAddonLoaded(arg)
         if keys then requestLayout(keys) end
-        if arg=="Blizzard_Settings_Shared" then A.registerOptions(db); openRequestedOptions()
+        if arg=="Blizzard_Settings_Shared" then A.registerOptions(); openRequestedOptions()
         elseif addonLayouts[arg] then
-            if arg=="Blizzard_Minimap" then A.updateMinimapButton(db,requestOptions) end
+            if arg=="Blizzard_Minimap" then A.updateMinimapButton(SkycoatDB,requestOptions) end
             requestLayout(addonLayouts[arg])
         end
         return
@@ -602,7 +637,7 @@ driver:SetScript("OnEvent",function(_,event,arg)
         for key in pairs(profileDirty) do profiles:unbind(key) end
     elseif event=="PLAYER_REGEN_ENABLED" then
         R.combat=false
-        A.updateMinimapButton(db,requestOptions)
+        A.updateMinimapButton(SkycoatDB,requestOptions)
         if next(profileDirty) or R.layoutPending then wakeDriver() end
         openRequestedOptions()
     elseif event=="CVAR_UPDATE" then
@@ -618,8 +653,9 @@ driver:SetScript("OnEvent",function(_,event,arg)
     else
         if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_LOGIN" then
             R.leavingWorld=nil
+            R.combat=InCombatLockdown and InCombatLockdown()
             invalidateProfiles()
-            A.updateMinimapButton(db,requestOptions)
+            A.updateMinimapButton(SkycoatDB,requestOptions)
             if event=="PLAYER_LOGIN" and not db.effectSetupComplete then optionsRequested=true end
             openRequestedOptions()
         end
@@ -703,7 +739,7 @@ local function currentSelection()
         local t=R.manual
         return t.minute,t.kind,t.level,1,t.day,t.thermal,t.place,t.zoneAmbient,t.humidityOverride
     end
-    return sceneAt(R.mode=="demo" and R.scenePlay or R.modelPlay)
+    return sceneAt(presentationTime(GetTime()))
 end
 local function nameKey(text)
     -- Lua 5.1 lowercases bytes using the host locale. Keep UTF-8 bytes intact.
@@ -711,10 +747,16 @@ local function nameKey(text)
         :gsub("Ü","ue"):gsub("ü","ue"):gsub("ß","ss"):gsub("[A-Z]",string.lower)
         :gsub("%s+"," "):match("^%s*(.-)%s*$"))
 end
+-- User edits belong to the scene that will still be active after the test.
+-- A current-scene measurement leaves this hook unset so transitions are measurable.
+local function interruptBenchmarkPreview()
+    if A.interruptBenchmarkPreview then A.interruptBenchmarkPreview() end
+end
 local function probeZone(name)
     local wanted=nameKey(name)
     for place,temperature in pairs(A.climateCatalog.names) do
         if nameKey(place)==wanted then
+            interruptBenchmarkPreview()
             local m,k,n=currentSelection()
             manual(m,k,n,temperature,true,place,A.climateCatalog.ambientByName[place])
             return
@@ -737,13 +779,15 @@ local function measurements()
     end
 end
 local function status()
-    readLive(GetTime())
-    local m,k,n,_,_,thermal,place,ambient=sceneAt(R.mode=="demo" and R.scenePlay or R.modelPlay)
+    local now=GetTime()
+    readLive(now)
+    local t=presentationTime(now)
+    local m,k,n,_,_,thermal,place,ambient=sceneAt(t)
     say(modes[R.mode].." · "..timeText(m).." · "..label(k,n).." · Effect "..A.effectProfileNames[db.effekt]
         ..(R.mode~="live" and (" · Seed "..R.sim.seed.." · Air "..airText(thermal,place)..ambientText(ambient)..metalText(R.sim.surfaceC)) or ""))
     if R.mode=="demo" then
-        local chapter=A.demoChapter(R.scenePlay,R.sim.seed)
-        say(("Weather journey · %s · %d / %d s"):format(chapter,R.scenePlay%A.period.demo,A.period.demo))
+        local chapter=A.demoChapter(t,R.sim.seed)
+        say(("Weather journey · %s · %d / %d s"):format(chapter,t%A.period.demo,A.period.demo))
     end
     say("Client · "..signal().." · WEATHER_CHANGED "..(weatherEvent and (R.events.." received") or "unavailable"))
     describeClimate()
@@ -834,6 +878,7 @@ local function command(input)
             say(("Usage: /skycoat %s <0-%d>"):format(cmd,limit))
             return
         end
+        interruptBenchmarkPreview()
         if percent==(cmd=="simulation" and db.simulationSpeed or db.effectSpeed) then return end
         local now=GetTime()
         advanceReal(now)
@@ -850,6 +895,7 @@ local function command(input)
         return
     end
     if modes[cmd] and cmd~="test" and #words==1 then
+        interruptBenchmarkPreview()
         activate(cmd); say(modes[cmd]..(cmd=="live" and " · current game data." or (" · Simulation · Seed "..R.sim.seed)))
     elseif cmd=="klima" then
         if arg then probeZone(input:match("^%s*%S+%s+(.+)$"))
@@ -857,6 +903,7 @@ local function command(input)
     elseif cmd=="test" and (#words==3 or #words==4) then
         local m,k,n=timeArgument(arg),kinds[third],levels[argumentAliases[words[4]] or words[4] or "leicht"]
         if not m or not k or not n or (not hasLevel(k) and words[4]) then help(); return end
+        interruptBenchmarkPreview()
         local selection=R.mode=="test" and R.manual or nil
         manual(m,k,hasLevel(k) and n or nil,selection and selection.thermal,false,selection and selection.place,
             selection and selection.zoneAmbient,selection and selection.humidityOverride)
@@ -881,19 +928,25 @@ local function command(input)
             n=levels[arg]
         end
         if not m or not k or (hasLevel(k) and not n) then help(); return end
+        -- Re-read the restored weather and time before applying a relative edit.
+        if A.interruptBenchmarkPreview then A.interruptBenchmarkPreview(); return command(input) end
         manual(m,k,n,thermal,cmd=="temperatur" or cmd=="feuchte",cmd~="temperatur" and place or nil,base,humidity)
     elseif (cmd=="effekt" or cmd=="optionen") and #words==1 then
         requestOptions()
         if R.combat or (InCombatLockdown and InCombatLockdown()) then say("Settings will open after combat.") end
     elseif cmd=="symbol" and #words==2 and (arg=="an" or arg=="aus") then
+        interruptBenchmarkPreview()
         db.minimapIcon=arg=="an"
-        A.updateMinimapButton(db,requestOptions)
+        A.updateMinimapButton(SkycoatDB,requestOptions)
         refresh()
     elseif cmd=="effekt" and #words==2 and (effectLevels[arg] or levels[arg]) then
+        interruptBenchmarkPreview()
         chooseEffect(effectLevels[arg] or levels[arg])
     elseif (cmd=="aus" or cmd=="an") and #words==1 then
+        interruptBenchmarkPreview()
         db.enabled=cmd=="an"; invalidateProfiles(); refresh(); say("Skycoat "..(db.enabled and "on" or "off")..".")
     elseif cmd=="modul" and #words==3 and A.moduleNames[arg] and (third=="an" or third=="aus") then
+        interruptBenchmarkPreview()
         db[arg]=third=="an"
         if arg=="next" then db.nextbar=db.next end
         for key in pairs(A.weatherTargets) do
@@ -905,18 +958,23 @@ local function command(input)
         end
         refresh(); say(A.moduleNames[arg].." "..(db[arg] and "on" or "off")..".")
     elseif cmd=="bewegung" and #words==2 and (arg=="weniger" or arg=="normal") then
+        interruptBenchmarkPreview()
         db.reduced=arg=="weniger"; refresh(); say("Motion "..(db.reduced and "reduced" or "normal")..".")
     elseif cmd=="blitz" and #words==2 and (arg=="an" or arg=="aus") then
+        interruptBenchmarkPreview()
         db.blitz=arg=="an"; refresh(); say("Lightning reflections "..(db.blitz and "on" or "off")..".")
     elseif cmd=="seed" and #words==2 then
         local n=tonumber(arg)
-        if arg=="zufall" then db.seedRandom=true
-        elseif arg=="fest" then db.seedRandom=false
-        elseif n and A.finite(n) and n==math.floor(n) and n>=1 and n<=2147483646 then db.seed=n; db.seedRandom=false
-        else say("Seed must be an integer from 1 to 2147483646, fixed, or random."); return end
+        if arg~="zufall" and arg~="fest" and not (A.finite(n) and n==math.floor(n) and n>=1 and n<=2147483646) then
+            say("Seed must be an integer from 1 to 2147483646, fixed, or random."); return
+        end
+        interruptBenchmarkPreview()
+        db.seedRandom=arg=="zufall"
+        if n then db.seed=n end
         if R.mode~="live" then activate(R.mode) end
         say(db.seedRandom and "A new seed is chosen each time a demo starts." or ("Fixed seed "..db.seed.."."))
     elseif cmd=="messen" and (not arg or (levels[arg] and #words==2)) then
+        if arg then interruptBenchmarkPreview() end
         readLive(GetTime())
         if arg then
             if R.mode~="live" then say("Switch to /skycoat live before capturing a weather reference."); return end
@@ -941,9 +999,10 @@ SlashCmdList.SKYCOAT=A.runOptionCommand
 function Skycoat_RegisterBenchmark(controller)
     benchmark=controller
     return A,wrapDriver,benchmarkContext,say,function(overrides,scene)
+        local now=GetTime()
+        suspendPreview(now)
         local previousDB,previousMode,previousManual=db,R.mode,R.manual
         local previousSim,previousPlay,previousModelPlay,previousTicks,previousScene=R.sim,R.play,R.modelPlay,R.ticks,R.scenePlay
-        local now=GetTime()
         advanceReal(now)
         flushLiveRemainder(now)
         local oldRate,oldSimulation=R.effectRate,R.simulationRate
@@ -956,6 +1015,7 @@ function Skycoat_RegisterBenchmark(controller)
         invalidateProfiles()
         R.manual=scene
         activate("test")
+        A.refreshOptions()
         local function restoreScene()
             clearProfiles()
             db,R.manual,R.mode=previousDB,previousManual,previousMode
@@ -966,6 +1026,7 @@ function Skycoat_RegisterBenchmark(controller)
             R.sim,R.play,R.modelPlay,R.ticks,R.scenePlay=previousSim,previousPlay,previousModelPlay,previousTicks,previousScene
             R.playAt=GetTime()
             refresh()
+            A.refreshOptions()
         end
         local function finishWarmup()
             -- End the controlled warm-up at its actual frame boundary.

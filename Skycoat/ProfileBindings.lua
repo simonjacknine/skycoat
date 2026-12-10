@@ -107,12 +107,35 @@ local function xpBarsChanged()
     end
 end
 
-local observedSettings
+local observedSettings, pendingToggles = nil, {}
+-- The stock ActionBars settings use a ten-second write cache while the server
+-- mirrors GetActionBarToggles. A second click can arrive before the first ack.
+local mirrorTimeout = 10
+local function observeToggle(variable)
+    Settings.SetOnValueChangedCallback(variable, function(_, _, value)
+        if readable(value) and type(value) == "boolean" then
+            local pending = {value=value, expires=GetTime()+mirrorTimeout}
+            pendingToggles[variable] = pending
+            if C_Timer and C_Timer.After then
+                C_Timer.After(mirrorTimeout, function()
+                    if pendingToggles[variable] ~= pending then return end
+                    pendingToggles[variable] = nil
+                    local ok, mirrored = pcall(Settings.GetValue, variable)
+                    if not ok or not readable(mirrored) or mirrored ~= value then xpBarsChanged() end
+                end)
+            end
+        else
+            pendingToggles[variable] = nil
+        end
+        xpBarsChanged()
+    end)
+end
 local function observeXPBars()
     if Settings and Settings.SetOnValueChangedCallback then
         if observedSettings ~= Settings then
-            Settings.SetOnValueChangedCallback(bar3Setting, xpBarsChanged)
-            Settings.SetOnValueChangedCallback(bar4Setting, xpBarsChanged)
+            pendingToggles = {}
+            observeToggle(bar3Setting)
+            observeToggle(bar4Setting)
             observedSettings = Settings
         end
     else
@@ -120,6 +143,14 @@ local function observeXPBars()
         A.watchWeatherRegion("xp", MultiBarBottomRight, xpBarsChanged)
         A.watchWeatherRegion("xp", MultiBarRight, xpBarsChanged)
     end
+end
+
+local function settingToggle(variable)
+    local mirrored = Settings.GetValue(variable)
+    local pending = pendingToggles[variable]
+    if not pending or not readable(mirrored) or type(mirrored) ~= "boolean" then return mirrored end
+    if observedSettings == Settings and GetTime() < pending.expires then return pending.value end
+    return mirrored
 end
 
 local function shownBar(bar)
@@ -133,7 +164,7 @@ end
 local function xpSpan()
     local bar3, bar4
     if Settings and Settings.GetValue then
-        bar3, bar4 = Settings.GetValue(bar3Setting), Settings.GetValue(bar4Setting)
+        bar3, bar4 = settingToggle(bar3Setting), settingToggle(bar4Setting)
     elseif GetActionBarToggles then
         bar3, bar4 = select(2, GetActionBarToggles())
     else
@@ -151,40 +182,59 @@ function A.xpWeatherSpan()
     if ok then return span end
 end
 
-local function xpChanged(region)
+local function xpContainerFor(region)
     local container = watched[region]
     if A.builtinWeatherTargetActive("xp") and (A.hasWeatherProfile("xp", xpLayout) or A.hasWeatherProfile("xp", xpLayout.."-Left")
         or A.hasWeatherProfile("xp", xpLayout.."-Right")) and container
         and (rawequal(container, MainStatusTrackingBarContainer) or rawequal(container, SecondaryStatusTrackingBarContainer)) then
+        return container
+    end
+end
+local function xpChanged(region)
+    if xpContainerFor(region) then xpBarsChanged() end
+end
+local xpPlacement = {"SetParent", "SetScale", "SetPoint", "ClearAllPoints", "SetAllPoints"}
+local xpArtwork = {"SetAtlas", "SetTexture", "SetColorTexture"}
+local xpSwitch = {"ApplyPendingBarToShow"}
+local xpOpacity = {"SetAlpha", "SetVertexColor"}
+local paintedXP = setmetatable({}, {__mode="k"})
+local function xpFaded(region)
+    local container = xpContainerFor(region)
+    if not container or not rawequal(region, container.BarFrameTexture) then return end
+    local ok, painted = pcall(A.weatherRegionPainted, region)
+    painted = ok and painted
+    if paintedXP[region] ~= painted then
+        paintedXP[region] = painted
         xpBarsChanged()
     end
 end
-local layoutScripts = {"OnShow", "OnHide", "OnSizeChanged"}
-local fadeScripts = {"OnFinished"}
-local function observe(region, container, scripts)
+local function observe(region, container, methods)
     if not available(region) or watched[region] then return end
     watched[region] = container
-    if region.HookScript then
-        for _, event in ipairs(scripts) do
-            local supported = not region.HasScript or region:HasScript(event)
-            if readable(supported) and supported then region:HookScript(event, xpChanged) end
-        end
-    end
+    A.watchWeatherRegion("xp", region, xpChanged)
+    if methods then A.watchWeatherMethods("xp", region, methods, xpChanged) end
     return true
 end
 local function observeXP(container)
     if not available(container) then return end
-    if observe(container, container, layoutScripts) and hooksecurefunc and type(container.ApplyPendingBarToShow) == "function" then
-        hooksecurefunc(container, "ApplyPendingBarToShow", xpChanged)
+    observe(container, container, xpSwitch)
+    local fade = container.FadeInAnimation
+    if available(fade) and not watched[fade] and fade.HookScript then
+        watched[fade] = container
+        subscribe("xp", fade, "OnFinished", xpChanged, true)
     end
-    observe(container.FadeInAnimation, container, fadeScripts)
-    observe(container.Selection, container, layoutScripts)
-    observe(container.BarFrameTexture, container, layoutScripts)
+    observe(container.Selection, container)
+    local art = container.BarFrameTexture
+    if observe(art, container, xpPlacement) then
+        A.watchWeatherMethods("xp", art, xpArtwork, xpChanged)
+        A.watchWeatherMethods("xp", art, xpOpacity, xpFaded)
+    end
+    if available(art) then paintedXP[art] = A.weatherRegionPainted(art) end
     local index = StatusTrackingBarInfo and StatusTrackingBarInfo.BarsEnum.Experience
     local bars = container.bars
     if A.finite(index) and readable(bars) and type(bars) == "table" then
         local track = bars[index]
-        observe(track, container, layoutScripts)
+        observe(track, container, xpPlacement)
         return track, index
     end
 end
@@ -207,7 +257,7 @@ local function xpIn(container)
     local track, art = container:GetShownBar(), container.BarFrameTexture
     if not A.edgeVisible(track) or not readable(experience) or track ~= experience
         or not readable(track.barIndex) or track.barIndex ~= index or not readable(track.isExpBar) or track.isExpBar ~= true
-        or not A.edgeVisible(art) or A.edgeAtlas(art) ~= "ui-hud-experiencebar-frame" then return end
+        or not A.edgeVisible(art) or not paintedXP[art] or A.edgeAtlas(art) ~= "ui-hud-experiencebar-frame" then return end
     local trackParent, artParent = track:GetParent(), art:GetParent()
     if not readable(trackParent) or not readable(artParent)
         or trackParent ~= container or artParent ~= container then return end

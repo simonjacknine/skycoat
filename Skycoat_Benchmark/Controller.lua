@@ -23,15 +23,22 @@ end
 
 local function cleanup()
     clearWarmup()
+    B.core.interruptBenchmarkPreview=nil
     if removeSnowProfile then removeSnowProfile(); removeSnowProfile=nil end
     if restoreScene then restoreScene(); restoreScene=nil end
 end
 
-local function measure()
+local function stop(reason)
+    if B.profiler:stop(reason) then return end
+    cleanup()
+    sceneName=nil
+    B.running=false
+    status("Warm-up "..reason..".")
+end
+
+local function measure(checkStrip)
     clearWarmup()
-    local ok
-    if detail then ok=B.profiler:command("detail",seconds,true)
-    else ok=B.profiler:command(seconds,nil,true) end
+    local ok=B.profiler:command(detail and "detail" or seconds,detail and seconds or nil,true,checkStrip)
     if not ok then
         cleanup()
         sceneName=nil
@@ -48,13 +55,14 @@ local function warmUpSnow()
     for key in pairs(B.core.weatherTargets) do overrides[B.core.moduleSettingKey(key)]=false end
     removeSnowProfile=B.mountSnowProfile()
     restoreScene,finishWarmup=B.beginPreview(overrides,{minute=1170,kind="snow",level=3,thermal="cold",simulationRate=1})
+    B.core.interruptBenchmarkPreview=function() stop("interrupted by settings change") end
     status(("Warming up test snow · %d s"):format(warmupSeconds))
     local started=GetTime()
     warmup:RegisterEvent("PLAYER_LEAVING_WORLD")
     warmup:SetScript("OnUpdate",function()
         if GetTime()-started+.000001>=warmupSeconds then
             if finishWarmup then finishWarmup() end
-            if B.snowVisible() then measure()
+            if B.snowVisible() then measure(B.snowVisible)
             else
                 cleanup()
                 sceneName=nil
@@ -98,14 +106,6 @@ function B.completed(result,lines)
     sceneName=nil
     B.running=false
     status("Benchmark "..result.reason..".")
-end
-
-local function stop(reason)
-    if B.profiler:stop(reason) then return end
-    cleanup()
-    sceneName=nil
-    B.running=false
-    status("Warm-up "..reason..".")
 end
 
 function B.stop()

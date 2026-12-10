@@ -54,3 +54,21 @@ assert(P:isBound("chat2") and P:isBound("chat10"))
 C.command("module actionbar off")
 assert(not P:isBound("actionbar3") and not P:isBound("actionbar5") and not P:isBound("actioncapright") and P:isBound("chat2"))
 print("Chat and bar switches own all their prepared surfaces and skip content-only events.")
+
+C.command("module actionbar on")
+local gamepad=false
+InputUtil={IsGamepadUIEnabled=function() return gamepad end}
+A.registerWeatherTarget("actionbar5",function()
+    if not A.specialActionMode() then return "surface",UIParent,MinimapBackdrop,215,226 end
+end)
+C.run(.3,60)
+assert(P:isBound("actionbar5"))
+local chatBefore=probes.chat2
+gamepad=true
+C.event("INPUT_DEVICE_INTERFACE_TRANSITION")
+C.run(.3,60)
+assert(not P:isBound("actionbar5"),"a switch to gamepad UI must retire old keyboard bar artwork")
+gamepad=false
+C.event("INPUT_DEVICE_INTERFACE_TRANSITION")
+C.run(.3,60)
+assert(P:isBound("actionbar5") and probes.chat2==chatBefore,"returning to keyboard UI must rebind just affected HUD surfaces")

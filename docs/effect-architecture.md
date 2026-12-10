@@ -2,7 +2,7 @@
 
 ## Vorbereitete Wetterprofile · Issue #7
 
-Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrenderer. Der Treiber bindet eine Fläche erst, wenn ein Grafikanbieter ein passendes Layout registriert hat. Fehlt es, bleibt die Fläche frei. Der Zweig enthält die Bindungen und den optionalen Benchmark mit eigenem Teststreifen. Die Freigabe und Auslieferung der Grafiken für das Spiel-HUD erfolgt in Issue #5. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md) · [Teststreifen und Messergebnis](performance-0.19.0.md)
+Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrenderer. Der Treiber bindet eine Fläche erst, wenn ein Grafikanbieter ein passendes Layout registriert hat. Fehlt es, bleibt die Fläche frei. Der Zweig enthält die Bindungen und den optionalen Benchmark mit eigenem Teststreifen. Die Freigabe und Auslieferung der Grafiken für das Spiel-HUD erfolgt in Issue #5. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md) · [Teststreifen und Messergebnis](performance-0.19.0.md) · [Code-Review und Regressionstests](code-review-0.19.0.md)
 
 | Oberfläche | Layout-ID für die Grafikproduktion | Anker |
 | --- | --- | --- |

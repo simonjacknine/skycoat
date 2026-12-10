@@ -41,5 +41,5 @@ function B.mountSnowProfile()
 end
 
 function B.snowVisible()
-    return B.core.profileRenderer:isBound(key) and B.core.profileRenderer:visibleRegionCount(key) == #profile.layers
+    return B.core.profileRenderer:visibleRegionCount(key) == #profile.layers
 end

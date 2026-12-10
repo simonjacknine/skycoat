@@ -4,6 +4,10 @@ local left,right=base.."-Left",base.."-Right"
 local bar3,bar4="PROXY_SHOW_ACTIONBAR_3","PROXY_SHOW_ACTIONBAR_4"
 local values={[bar3]=false,[bar4]=false}
 local callbacks={}
+local timers={}
+C_Timer={After=function(seconds,callback)
+    timers[#timers+1]={at=GetTime()+seconds,callback=callback}
+end}
 Settings.GetValue=function(variable) return values[variable] end
 Settings.SetOnValueChangedCallback=function(variable,callback)
     callbacks[variable]=callback
@@ -18,11 +22,11 @@ STATUS_BAR_CONTAINER_WIDTH,STATUS_BAR_CONTAINER_HEIGHT,STATUS_BAR_SIZE_ADJUSTMEN
 StatusTrackingBarInfo={BarsEnum={Experience=4}}
 local atlasInfo=C_Texture.GetAtlasInfo
 C_Texture.GetAtlasInfo=function(name)
-    if name==base then return {width=1192,height=17} end
+    if name==base then return {width=1020,height=13,file=8141489} end
     return atlasInfo(name)
 end
 local container=C.native(UIParent,"Frame",650,50,1192,17)
-local art=C.native(container,"Texture",650,50,1192,17,base)
+local art=C.native(container,"Texture",650,50,1020,13,base)
 local track=C.native(container,"Frame",649.5,50.5,1189,14)
 track.isExpBar,track.barIndex=true,4
 container.bars={[4]=track}
@@ -39,27 +43,48 @@ assert(A.xpWeatherSpan()==nil,"unavailable settings must stay distinct from both
 values[bar3],values[bar4]=false,false
 assert(A.xpWeatherSpan()=="FULL" and not next(callbacks),"reading status must not install observers")
 local function palette(width)
-    return {width=width,height=17,layers={{class="snow",point="TOP",relativePoint="TOP",
+    return {width=width,height=13,layers={{class="snow",point="TOP",relativePoint="TOP",
         x=3,y=2,width=28,height=6,phases={"Interface\\AddOns\\Skycoat\\Media\\OverBank1.tga"}}}}
 end
 local register=SkycoatWeatherProfiles.RegisterProfile
-register("xp",base,palette(1192))
-register("xp",left,palette(596))
-register("xp",right,palette(596))
+register("xp",base,palette(1020))
+register("xp",left,palette(510))
+register("xp",right,palette(510))
 C.command("test night snow heavy")
 C.run(3,60)
 local renderer=A.profileRenderer
 assert(renderer:boundLayout("xp")==base)
+-- ActionBars.lua writes a toggle before its server mirror is updated. The
+-- Settings callback already carries the committed value during that interval.
+callbacks[bar3](nil,nil,true)
+C.run(.2,60)
+assert(renderer:boundLayout("xp")==left and A.xpWeatherSpan()=="LEFT",
+    "bar 3 must claim its half even when GetActionBarToggles still reports the old mask")
+callbacks[bar4](nil,nil,true)
+C.run(.2,60)
+assert(not renderer:isBound("xp") and A.xpWeatherSpan()=="COVERED",
+    "both pending toggle values must survive a rapid change")
+values[bar3],values[bar4]=true,true
+assert(A.xpWeatherSpan()=="COVERED")
+toggle(bar3,false)
+toggle(bar4,false)
+callbacks[bar3](nil,nil,true)
+C.run(.2,60)
+assert(renderer:boundLayout("xp")==left)
+C.run(10,30)
+for _,timer in ipairs(timers) do if timer.at<=GetTime() then timer.callback() end end
+C.run(.2,60)
+assert(renderer:boundLayout("xp")==base,"a superseded toggle must reconcile with the mirror after the stock cache interval")
 toggle(bar3,true)
 assert(renderer:boundLayout("xp")==left,
     "Bar 3 must leave weather on the left half, even with action-bar weather off")
 local parent,anchor,_,width,height,_,side=A.resolveWeatherProfile("xp")
-assert(parent==track and anchor==art and width==596 and height==17 and side=="LEFT")
+assert(parent==track and anchor==art and width==510 and height==13 and side=="LEFT")
 local overlay
 for _,frame in ipairs(C.frames) do
     if frame.parent==track and #frame.textures>0 then overlay=frame end
 end
-assert(overlay.anchor==art and overlay.point=="LEFT" and overlay.w==596 and overlay.h==17)
+assert(overlay.anchor==art and overlay.point=="LEFT" and overlay.w==510 and overlay.h==13)
 UIParent.scale=.75
 C.layout("UI_SCALE_CHANGED")
 assert(overlay:GetEffectiveScale()==.75 and overlay.textures[1].w==28 and overlay.textures[1].x==3,
@@ -72,7 +97,7 @@ assert(table.concat(C.messages,"\n"):find("Experience Bar covered (bars 3 + 4)",
 toggle(bar3,false)
 assert(renderer:boundLayout("xp")==right,"toggling Bar 3 must wake the suppressed XP profile")
 local _,_,_,w,h,_,alignment=A.resolveWeatherProfile("xp")
-assert(w==596 and h==17 and alignment=="RIGHT")
+assert(w==510 and h==13 and alignment=="RIGHT")
 assert(overlay.anchor==art and overlay.point=="RIGHT" and overlay.relativePoint=="RIGHT")
 toggle(bar4,false)
 assert(renderer:boundLayout("xp")==base,"disabling both bars must restore the full rim")

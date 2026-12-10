@@ -38,9 +38,15 @@ function A.refreshOptions()
     end
 end
 
-local function checkbox(category, db, key, label, tip, default, on, off)
+-- The companion can temporarily replace the active settings after these
+-- native controls have been registered.
+local function settingValue(key)
+    return function() return A.profileSettings[key] end
+end
+
+local function checkbox(category, key, label, tip, default, on, off)
     local setting = proxy(category, key, Settings.VarType.Boolean, label, default,
-        function() return db[key] end,
+        settingValue(key),
         function(value) A.runOptionCommand(value and on or off) end)
     return Settings.CreateCheckbox(category, setting, tip)
 end
@@ -128,7 +134,7 @@ local function levelOptions()
     return options:GetData()
 end
 
-local function addPresentations(category, db)
+local function addPresentations(category)
     local mode = proxy(category, "mode", Settings.VarType.String, "Mode", "live",
         function() return A.runtime.mode end, function(value)
             A.runOptionCommand(value == "test" and "test dusk rain moderate" or A.modeCommands[value] or value)
@@ -154,12 +160,12 @@ local function addPresentations(category, db)
     testDropdown("testLevel", Settings.VarType.Number, "Weather intensity", "Controls how quickly deposits build up in the manual test.",
         levelOptions, function() return A.runtime.manual.level or 0 end,
         function(value) if A.levelNames[value] then A.runOptionCommand("intensity " .. A.levelNames[value]:lower()) end end)
-    checkbox(category, db, "seedRandom", "Randomize demo seed",
+    checkbox(category, "seedRandom", "Randomize demo seed",
         "When off, demos use a fixed seed. Use /skycoat seed 1729 to set it. Changing the seed restarts the current demo.",
         false, "seed random", "seed fixed")
 end
 
-function A.registerOptions(db)
+function A.registerOptions()
     if root then return true end
     if not (Settings and Settings.VarType and Settings.RegisterVerticalLayoutCategory
         and Settings.RegisterVerticalLayoutSubcategory and Settings.RegisterAddOnCategory and Settings.RegisterProxySetting
@@ -169,28 +175,28 @@ function A.registerOptions(db)
     local surfaces = Settings.RegisterVerticalLayoutSubcategory(category, "Frames")
     local demos = Settings.RegisterVerticalLayoutSubcategory(category, "Demos")
     if A.profileClasses then addWeatherEffects(category) end
-    checkbox(category, db, "enabled", "Enable frame weather", "Shows lighting and weather on selected frames.",
+    checkbox(category, "enabled", "Enable frame weather", "Shows lighting and weather on selected frames.",
         true, "on", "off")
     local profile = proxy(category, "effekt", Settings.VarType.Number, "Effect intensity", 2,
-        function() return db.effekt end, function(value) A.runOptionCommand("effect " .. value) end)
+        settingValue("effekt"), function(value) A.runOptionCommand("effect " .. value) end)
     Settings.CreateDropdown(category, profile, profileOptions, "Adjusts effect size, particle count, and how far deposits extend across frame edges. All profiles use the same brightness.")
     local speed = proxy(category, "effectSpeed", Settings.VarType.Number, "Effect speed (%)", 100,
-        function() return db.effectSpeed end, function(value) A.runOptionCommand("speed " .. value) end)
+        settingValue("effectSpeed"), function(value) A.runOptionCommand("speed " .. value) end)
     Settings.CreateSlider(category, speed, Settings.CreateSliderOptions(0, 300, 1),
         "Set the speed of particles, slides, falling ice and ripples. At 0% motion pauses while deposits can grow or melt.")
     local simulation = proxy(category, "simulationSpeed", Settings.VarType.Number, "Simulation speed (%)", 100,
-        function() return db.simulationSpeed end, function(value) A.runOptionCommand("simulation " .. value) end)
+        settingValue("simulationSpeed"), function(value) A.runOptionCommand("simulation " .. value) end)
     local range = Settings.CreateSliderOptions(0, 200, 1)
     if range.SetLabelFormatter and MinimalSliderWithSteppersMixin then
         range:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value) return ("%d%%"):format(value) end)
     end
     Settings.CreateSlider(category, simulation, range,
         "Set how quickly snow accumulates, surfaces get wet, and wind builds. 100% is the original rate. Lower values run fewer material updates. At 0% deposits hold and airborne particles keep moving.")
-    checkbox(category, db, "reduced", "Reduce motion", "Holds weather animations and disables lightning reflections.",
+    checkbox(category, "reduced", "Reduce motion", "Holds weather animations and disables lightning reflections.",
         false, "motion reduced", "motion normal")
-    checkbox(category, db, "blitz", "Lightning reflections", "Shows a brief reflection on frames during thunderstorms.",
+    checkbox(category, "blitz", "Lightning reflections", "Shows a brief reflection on frames during thunderstorms.",
         false, "lightning on", "lightning off")
-    checkbox(category, db, "minimapIcon", "Show minimap button", "Adds a minimap button that opens these settings.",
+    checkbox(category, "minimapIcon", "Show minimap button", "Adds a minimap button that opens these settings.",
         true, "icon on", "icon off")
 
     for _, key in ipairs(A.moduleKeys) do
@@ -207,9 +213,9 @@ function A.registerOptions(db)
             tip = "Toggles weather on the Next! objective bar independently."
         end
         local command = "module " .. key
-        checkbox(surfaces, db, key, name, tip, true, command .. " on", command .. " off")
+        checkbox(surfaces, key, name, tip, true, command .. " on", command .. " off")
     end
-    addPresentations(demos, db)
+    addPresentations(demos)
     Settings.RegisterAddOnCategory(category)
     root = category
     return true

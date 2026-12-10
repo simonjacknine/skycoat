@@ -56,3 +56,14 @@ C.event("PLAYER_REGEN_ENABLED")
 C.run(1,60)
 assert(A.profileRenderer:isBound("minimap"))
 print("Player content leaves bindings asleep and map rotation retires stale art during lockdown.")
+
+-- Combat can end during a loading screen, when layout events are suspended.
+C.combat=true
+C.event("PLAYER_REGEN_DISABLED")
+C.event("PLAYER_LEAVING_WORLD")
+C.combat=false
+C.event("PLAYER_REGEN_ENABLED")
+C.event("PLAYER_ENTERING_WORLD")
+C.run(.3,60)
+assert(A.profileRenderer:isBound("player") and A.profileRenderer:isBound("minimap"),
+    "entering a peaceful instance after combat must restore artwork without another combat cycle")

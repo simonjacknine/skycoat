@@ -16,6 +16,17 @@ end
 
 A.availableWeatherRegion = available
 
+function A.weatherRegionPainted(region)
+    if not available(region) then return false end
+    local alpha = (region.GetEffectiveAlpha or region.GetAlpha)(region)
+    if not A.finite(alpha) or alpha <= .002 then return false end
+    if region.GetVertexColor then
+        local _,_,_,vertex = region:GetVertexColor()
+        return A.finite(vertex) and vertex > .002
+    end
+    return true
+end
+
 A.moduleNames={minimap="Minimap",tracker="Quest Tracker",player="Player Frame",target="Target Frame",actionbar="Action Bars",xp="Experience Bar",
     next="Next!",nextbar="Next! Objective Bar",chat="Chat Windows"}
 

@@ -145,4 +145,21 @@ api.Invalidate("runeLeft")
 C.run(.3,120)
 assert(playCalls.powder==before,"same binding must preserve the visible phase")
 api.RegisterTarget("runeLeft",nil)
+-- Binding a second HUD surface between category ticks should draw only its
+-- new strip and preserve the deadline shared by the existing subscribers.
+local joined={width=100,height=20,layers={layer("rain",.09)}}
+A.setProfileCadenceHz("fast",1)
+api.RegisterTarget("runeLeft",function() return "one",owner,anchor,100,20 end)
+api.RegisterProfile("runeLeft","one",joined)
+api.RegisterTarget("runeRight",function() return "one",extra,extraArt,100,20 end)
+api.RegisterProfile("runeRight","one",joined)
+local driver=A.profileRenderer
+assert(driver:bind("runeLeft",true))
+local state={seed=123,kind="rain",episode=1,rain=1}
+driver:update(state,20,0,true,1)
+local beforeJoin=playCalls.rain
+assert(driver:bind("runeRight",true))
+driver:update(state,20.1,.1,true,1)
+assert(playCalls.rain==beforeJoin+1 and driver.nextDue==21,
+    "a new subscriber repainted an existing target or postponed its 1 Hz deadline")
 print("Prepared profiles use shared model samples, independent clocks and event-driven layouts.")

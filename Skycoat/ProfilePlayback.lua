@@ -83,6 +83,7 @@ local function validLayer(layer)
 end
 
 local function hide(row)
+    row.loopPaths = nil
     if row.shown then
         row.texture:Hide()
         row.shown = false
@@ -272,8 +273,27 @@ local function paintPhase(row, path)
     return true
 end
 
+local function loopFrame(row, paths, clock, tickSeconds)
+    local step = math.floor(clock / row.frameSeconds)
+    local count = #paths
+    local index = 1 + step % count
+    if row.loopPaths == paths then
+        local elapsed = step - row.loopStep
+        if tickSeconds == 0 or elapsed == 0 then
+            index = row.loopIndex
+        elseif elapsed > 0 and elapsed % count == 0 and tickSeconds
+            and elapsed <= math.ceil(tickSeconds / row.frameSeconds) then
+            -- When each tick spans whole loops, rotate the sampled phase once
+            -- per tick. The clock keeps late subscribers on the same frame.
+            index = 1 + (step + math.floor(step / elapsed)) % count
+        end
+    end
+    row.loopPaths, row.loopStep, row.loopIndex = paths, step, index
+    return index
+end
+
 -- A clock deadline is useful only while an active strip has another frame to show.
-function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade)
+function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade, tickSeconds)
     local layers = self.classes[class]
     if not layers then return false, -math.huge, 1 end
     if fracture and not self.hidden and flightRate>0 then
@@ -313,7 +333,7 @@ function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade)
             hide(row)
         elseif row.frameSeconds and #paths > 1 then
             local clock = A.finite(motionClock) and motionClock or 0
-            local index = 1 + math.floor(clock / row.frameSeconds) % #paths
+            local index = loopFrame(row, paths, clock, tickSeconds)
             if paintPhase(row, paths[index]) then
                 moving = true
             else
