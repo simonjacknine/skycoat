@@ -1,4 +1,5 @@
 local C=dofile("tests/client.lua")
+local groups=dofile("tests/native_flight_fixture.lua")()
 local units=dofile("tests/unit_fixture.lua")(C)
 local atlas="UI-HUD-UnitFrame-Player-PortraitOn"
 local getAtlas=C_Texture.GetAtlasInfo
@@ -17,8 +18,8 @@ C.loadAddon("Skycoat_Palettes")
 local parent,anchor,profile,w,h=A.resolveWeatherProfile("player")
 assert(parent==units.player.PlayerFrameContainer and anchor==parent.FrameTexture and w==198 and h==71)
 local layer=profile.layers[1]
-assert(layer.class=="snow" and #layer.phases==4 and #layer.thaw==4)
-assert(layer.phases[4]==layer.thaw[4],"full snow must meet the first thaw frame")
+assert(layer.class=="snow" and #layer.phases==12 and #layer.thaw==12)
+assert(layer.phases[12]==layer.thaw[12],"full snow must meet the first thaw frame")
 for _,series in ipairs({layer.phases,layer.thaw}) do
     for _,path in ipairs(series) do
         local file=assert(io.open(path:gsub("^Interface\\AddOns\\",""):gsub("\\","/"),"rb"))
@@ -31,3 +32,26 @@ end
 C.command("test night snow heavy")
 C.run(3,60)
 assert(A.profileRenderer:isBound("player"))
+
+local lip=profile.layers[2]
+assert(lip.class=="snowlip" and A.profileFracture(lip)==lip.fracture)
+local split=lip.fracture
+assert(lip.phases[6]==split.intact and lip.phases[8]==split.cracked)
+assert(lip.x==layer.x and lip.y==layer.y and lip.width==layer.width and lip.height==layer.height)
+for _,path in ipairs({split.intact,split.cracked,split.texture,split.rest,unpack(split.after)}) do
+    local file=assert(io.open(path:gsub("^Interface\\AddOns\\",""):gsub("\\","/"),"rb"))
+    file:close()
+end
+
+C.command("temperature cold")
+C.run(120,30)
+local world=A.runtime.sim
+assert(world.snowlipStage=="armed")
+local group=assert(groups[1],"the native snow lip must have a bound animation")
+local plays=group.plays
+C.command("weather wind")
+C.run(4,30)
+assert(world.snowlipStage=="broken" and group.plays==plays+1,"the snow lip must slide once")
+assert(group.texture.shown and group.Translation.x>0 and group.Translation.y<0)
+C.run(4,30)
+assert(group.plays==plays+1,"wind must not replay the same break")
