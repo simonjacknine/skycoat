@@ -1,0 +1,89 @@
+{
+  "target": "minimap",
+  "layoutID": "UI-HUD-Minimap-Frame",
+  "layout": "Runder Standardring mit festem Kompass",
+  "studioExport": "studio-export.json",
+  "studioProfileID": "minimap.cluster",
+  "studioVariant": "Runde Minimap · Gesamtansicht",
+  "client": {
+    "build": "71346",
+    "interface": 16001,
+    "version": "1.60.1"
+  },
+  "capture": {
+    "screenResolutionPx": {
+      "height": 2160,
+      "width": 3840
+    },
+    "previewScale": 1,
+    "effectiveUIScale": 0.639999985694885,
+    "backgroundRGB": "00FF00",
+    "original": {
+      "relativeToGameDirectory": "Screenshots/WoWScrnShot_121026_201335.jpg",
+      "filename": "WoWScrnShot_121026_201335.jpg",
+      "sha256": "471b0aaf5ea80df37a5fb380bd120535920e5411e8ccae1753c817500369b434"
+    },
+    "measurement": {
+      "studioRegion": "mapViewport",
+      "missingRegions": [
+        "mapViewport"
+      ],
+      "filename": "Minimap-Messaufnahme.png",
+      "sha256": "25a1803b5a945b8e1a8e97cc112a5221748fd2cba180ae5abd8ee93cd62899c1"
+    }
+  },
+  "rendererAnchor": {
+    "adapter": "Skycoat/ProfileMinimap.lua",
+    "frame": "MinimapBackdrop",
+    "region": "MinimapCompassTexture",
+    "studioRegion": "compass",
+    "atlas": "UI-HUD-Minimap-Frame",
+    "atlasFileID": 8026708,
+    "point": "TOPLEFT",
+    "widthUI": 253,
+    "heightUI": 253,
+    "studioPixelRange": {
+      "bottom": 1335,
+      "height": 456,
+      "left": 1692,
+      "right": 2148,
+      "top": 879,
+      "width": 456
+    }
+  },
+  "mapViewport": {
+    "widthUI": 198,
+    "heightUI": 198,
+    "anchor": "CENTER",
+    "topLeftFromRingUI": {
+      "x": 27.5,
+      "y": -27.5
+    },
+    "studioPixelRange": {
+      "bottom": 1286,
+      "height": 358,
+      "left": 1741,
+      "right": 2099,
+      "top": 928,
+      "width": 358
+    },
+    "terrainRenderedInStudio": false
+  },
+  "paletteConstraints": {
+    "protect": [
+      "Kartenscheibe",
+      "feste Kompassmarke"
+    ],
+    "keepControlsClickable": true,
+    "useButtonBoundsForMasks": false,
+    "useButtonBoundsForRuntimeCollision": false
+  },
+  "verification": {
+    "status": "Studio-Referenz erfasst und mit Adapter abgeglichen",
+    "studioAlphaContour": {
+      "method": "Nativer Screenshot erforderlich",
+      "status": "Nicht verifiziert"
+    },
+    "nativeClientVerified": false
+  }
+}
