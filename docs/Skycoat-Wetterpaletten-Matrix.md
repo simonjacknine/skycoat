@@ -40,7 +40,7 @@ Die Profilbindung für die rechte Außenkante der zehn nativen Chatfenster ist i
 | Klar / trocken | Keine neuen Wettereffekte | Vorhandene Auflagen halten, tauen oder trocknen je nach Zustand | Restmaterial kontrolliert auslaufen lassen |
 | Regen | R01 + R02 → R03, W01 bei Wind | Wasserfilm, Ablauf bei Sättigung | Neue Tropfen stoppen; Perlen und Rinnsale laufen aus, Flächen trocknen |
 | Schnee | S01 → S02 + S03, an freien Kanten S04 | erreichte Auflage hält ohne Animation | Bei Wärme tauen; bei Kälte halten; Wind trägt nur lose Schicht ab |
-| Frost / gefrierender Zustand | I01 + I02, wenn Wasser/Kante vorhanden I03 | Reif, Glasur oder Eiszapfen bleiben stabil | Tauen, ggf. Bruch mit passendem Fragment, danach Nässe |
+| Frost / gefrierender Zustand | I01 + I02, wenn Wasser/Kante vorhanden I03 | Reif, Glasur oder Eiszapfen bleiben stabil | Tauen; Zapfenbruch (I04) oder an freigegebener Kante Eisplattenabriss (I05), danach Nässe |
 | Nebel / Dunst | H02 | niedrige Deckkraft, langsame Bewegung | sanft ausdünnen, keine Ablagerung allein |
 | Wind | W01; bei losem Material W02 | Böen mit Pausen | lose Partikel auslaufen lassen, haftende Ablagerungen bleiben |
 | Sandsturm / Staub | D01 + W01 + H02 → D02 | Windschatten und ungleichmäßige Ablagerung | Sand setzt sich, wird abgetragen oder bildet bei Regen Schlamm |
@@ -66,6 +66,7 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 | I02 | Auflage · feuchte Glasur, dünnes Eis, gefrorene Pfütze | P | 3 → 6 | 5: nass, beginnend gefroren, Eis, tauend, restnass | Wassermaske → Eis → Wasser passt am selben Ort |
 | I03 | Kantenanhang · Eiszapfen, gefrorene Perlen | P/S | 4 → 8 | 5 Wachstum, 2 Tauzustände; passende Bruchform | Ansatzpunkt bleibt fix; Zweige und Spitze passen zu I04 |
 | I04 | Übergang · Eisbruch, splitterndes Eis und fallende Zapfen | S, gekoppelt | 4 → 8 | 6–8: Bruch, Fall, Ausblenden | Fragment-IDs an I03 koppeln; kein fremder Zapfen beim Bruch |
+| I05 | Übergang · Eisplattenabriss mit rutschender Scholle und verbleibender Bruchkante | P/S, an I02 gekoppelt | 2 → 4 | 4 Zustände: geschlossen, angerissen, gelöst/rutschend, verbleibende Restkante (danach I02-Taufolge) | Scholle und Rest aus derselben I02-Variante ableiten; entlang des vordefinierten Wegs gleiten und abgehen lassen. Nur an freigegebenen Außenkanten. |
 | R01 | Partikel · Regen, schräge Tropfen, Einschlag | S | 4 → 8 | 4–6 Fallbilder; 4–6 Spritzbilder | Bewegungsrichtung stimmt; dezent am UI, keine Vollbildwand |
 | R02 | Auflage · Tropfenperlen aus Regen oder Schmelzwasser | P/S | 3 → 6 | 5: Ansatz, klein, groß, Ablauf, Rest | Entstehen nur durch Regen oder Schmelzwasser; nie durch Luftfeuchtigkeit |
 | R03 | Auflage · Wasserfilm, nasser Rand, Pfütze | P | 3 → 6 | 5: erste Nässe, Film, Pool, trocknender Rand, trocken | Nässe bleibt nach dem Wetterwechsel sichtbar; keine Textverdeckung |
@@ -78,6 +79,8 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 | D02 | Auflage · Sandbank, Kamm, Saum, nasser Sand | P | 4 → 8 | 6: Ansatz, leicht, mittel, voll, nass, Rest | Nass/Trocken behalten zusammengehörige Kontur |
 | D03 | Übergang · Sandspülung, Schlamm, Rinnen | P/S | 3 → 6 | 5–7: Benetzen, Abdunkeln, Abfluss, Rückstand | Regen entschärft Staub; trocknender Schlamm bleibt zunächst sichtbar |
 | L03 | Lichtimpuls · Blitzreflex und Sturmlicht | S mit P-Maske | 3 → 5 | 3–5: Anstieg, Spitze, Abklang | Keine schnellen Dauerschleifen; Option „aus“ und reduzierte Bewegung |
+
+**Produktionsregel I05:** Die volle I02-Auflage, Rissmaske, ablösbare Platte und Restkante erhalten denselben Ursprung und dieselbe transparente Leinwand. Am Ablösepunkt ergänzen sich Platte und Restkante pixelgenau zur vorher sichtbaren Eisauflage. Bahn und Skalierung sind pro Layout vorgegeben. Die Bahn muss beim Erstellen frei von geschützten Bereichen sein; passt sie nicht, wird I05 dort ausgelassen. Kein Nachmessen, keine Live-Kollisionen. I05 ist ein eigener, separat schaltbarer Effekt; Grafik, Auslöser und Wiedergabe sind noch zu liefern.
 
 **Verbindliche Kennung:** `<build>/<ui-profil>/<effekt-id>/<variante>/<phase>`. Zu jedem Paket: Original-Screenshot, Quellen-/Buildreferenz, normierte Anker, Schutzmaske, gemeinsame transparente Leinwand, Phasenfolge mit Dauer, Kontaktbild der Folge, Test-Loop, RGBA-Master und WoW-Textur-Export. Produktionsdatei zeigt nur den Effekt, nie den Rahmen oder einen Hintergrund. Passgenaue Teilbilder werden nicht bei jeder Skalierung neu generiert.
 
@@ -96,8 +99,8 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 | Regen → Schnee | Tropfen nehmen ab; Wasserfilm bleibt oder friert; Schnee baut darauf auf | R01 ↓, R03 → optional I02, S01/S02 ↑ |
 | Regen → klar / trocken | Film und Pfützen trocknen nach | R01 aus, R04/R03 auslaufen lassen |
 | Regen → Frost | Wasserperlen und Wasserfilm gefrieren am gleichen Ort | R02/R03 → I02; I03 nur an gültiger Kante |
-| Frost → Regen / warm | Eis wird nass, schrumpft oder bricht wo passend; Rinnsale übernehmen | I01–I04 → R03/R04; R01 setzt ein |
-| Frost → trocken / warm | Reif zieht sich zurück, dünne Restnässe trocknet | I01 → R02/R03 → trocken |
+| Frost → Regen / warm | Eis wird nass; an freigegebener Kante kann eine Platte anreißen, sich lösen und abrutschen. Die Bruchkante taut danach weiter. | I02 → optional I05 → I02-Restkante → R03/R04; Zapfen separat über I04; R01 setzt ein |
+| Frost → trocken / warm | Reif zieht sich zurück; eine geeignete Eisauflage kann abrutschen. Bruchkante und dünne Restnässe gehen sanft in trocken über. | I01 bzw. I02 → optional I05 → I02-Restkante → R02/R03 → trocken |
 | Klar ↔ Nebel | einziehen und sanft ausdünnen, keine Kantenablagerung | H02 |
 | Schneefall ↔ Schneesturm | Wind nimmt zu/ab, lose Schneeschicht driftet; Auflage bleibt | W01/W02, S03/S04; S02 nicht neu würfeln |
 | Ruhig ↔ Wind | Windkurve verändert Richtung und Dichte; vorhandene Auflage nur bei lockerem Material verändern | W01, optional W02/S04 |
@@ -126,8 +129,10 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [ ] In der Wiedergabe keine Laufzeitgeometrie oder UI-Abfragen; bei fehlendem Profil Effekt auslassen. Minimap-Buttons bei der Asset-Erstellung und zur Laufzeit ignorieren, Klickbarkeit prüfen.
 
 ### Welle 1 · Erste Produktionswelle für den kompletten Zyklus
-- [ ] PlayerFrame und Minimap: S01/S02/S03, I03/I04, R03/R04/R05 produzieren. Für noch nicht abgedeckte Familien keine Freigabe behaupten.
+- [ ] PlayerFrame und Minimap: S01/S02/S03, I02/I03/I04, R03/R04/R05 produzieren. Für noch nicht abgedeckte Familien keine Freigabe behaupten.
 - [ ] Mindestens vier sichtbar verschiedene Schnee-Silhouetten pro Profil; jede mit konsistenten Aufbau- und Tauphasen. Eine Variante auf derselben Stelle stabil halten.
+- [ ] I05 an einer freigegebenen PlayerFrame-Außenkante produzieren; Minimap nur mit geeigneter eigener Ringvariante und freier Bahn. Kontaktbogen mit intakter Auflage, Riss, abgelöster Platte und Restkante liefern.
+- [ ] I05 im Client auf zwei UI-Skalierungen prüfen: kein Sprung beim Ablösen, Restkante bleibt liegen und taut; kein zweiter Abriss derselben Platte beim Wetterwechsel, Schutzflächen bleiben frei. Mit I05 aus muss I02 ohne Abriss normal abtauen.
 - [ ] Tests: Klar → Schnee → kalt halten → Sonne → Tauen → trocken; alternativ Schnee → Regen. Dazu Wachstum und Bruch desselben Zapfens.
 - [ ] Mit identischer Szene Alt/Neu messen: CPU-Zeit im Mittel und P95, Layout-/Koordinatenabfragen, Texture-/UV-Schreibvorgänge, Textur- und Speicherbudget, FPS separat. Sichtbarer Schnee, sichtbare eingefrorene Effekte und versteckte Effekte getrennt messen. Kein Zielwert aus Tests ohne WoW-Client ableiten.
 
