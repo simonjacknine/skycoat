@@ -106,7 +106,7 @@ for i=1,1600 do
         else lastY=nil end
     end
     if i>1000 and i%7==0 then
-        for _,key in ipairs({"minimap","target","actionbar"}) do
+        for _,key in ipairs(C.nativeContourKeys) do
             local e=A.runtime.edges[key]
             e:draw(s,light,opts,i*.1,false)
             local snow,flakes=false,false
@@ -115,8 +115,8 @@ for i=1,1600 do
             if snow and flakes then snowSeen[key]=true end
         end
     end
-    if secondBreak and snowSeen.minimap and snowSeen.target and snowSeen.actionbar then break end
+    if secondBreak and snowSeen.tracker and snowSeen.target and snowSeen.actionbar then break end
 end
 assert(firstBreak and regrown and secondBreak)
-assert(snowSeen.minimap and snowSeen.target and snowSeen.actionbar)
+assert(snowSeen.tracker and snowSeen.target and snowSeen.actionbar)
 print("Eiszapfen aus überschüssigem Wasser, Spitzentropfen, lokaler Dampf und Schwerkraft geprüft.")

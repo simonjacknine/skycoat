@@ -11,8 +11,11 @@ local function current(key)
 end
 local nativeKeys = {"minimap", "tracker", "player", "target", "actionbar"}
 local function checkNative()
-    for _, key in ipairs(nativeKeys) do
+    for _, key in ipairs({"tracker", "target", "actionbar"}) do
         assert(current(key) and not current(key).provider, key)
+    end
+    for _, key in ipairs({"minimap", "player"}) do
+        assert(A.weatherTargets[key] and not A.profileRenderer:isBound(key) and not current(key), key)
     end
 end
 assert(SkycoatDB.next and not current("next"))

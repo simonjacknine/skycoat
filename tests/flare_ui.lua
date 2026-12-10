@@ -82,14 +82,12 @@ MinimapCompassTexture.atlas = "ui-hud-minimap-frame-pointer"
 MinimapCompassTextureUnderlay.visible = true
 g=binding("minimap")
 assert(g.rotating and g.segments[1].r==102)
-C.facing = 0/0
-local rim=A.runtime.edges.minimap
-rim:bind(binding("minimap"))
-rim:guardCompass()
-assert(rim.active and rim.compassUnavailable and not rim.frame:IsShown())
-C.facing = 1.5
-rim:guardCompass()
-assert(rim.active and rim.compassDirty and not rim.compassUnavailable)
+for _, facing in ipairs({0/0, 1.5}) do
+    C.facing = facing
+    C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+    assert(not A.runtime.edges.minimap.active and not A.runtime.surfaces.minimap.active)
+    assert(not A.profileRenderer:isBound("minimap"))
+end
 MinimapCompassTextureUnderlay.visible = false
 claimedOnly("minimap")
 MinimapCompassTexture.atlas = "other"
@@ -189,7 +187,10 @@ xp.visible=false
 
 C.command("test nacht schnee stark")
 C.run(3)
-for _, key in ipairs(C.nativeModuleKeys) do
+for _, key in ipairs({"minimap","player"}) do
+    assert(A.weatherTargets[key] and not A.runtime.edges[key].active and not A.profileRenderer:isBound(key),key)
+end
+for _, key in ipairs({"tracker","target","actionbar"}) do
     local edge = A.runtime.edges[key]
     local drawn = 0
     for _, family in pairs(edge.pool) do

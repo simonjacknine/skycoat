@@ -3,6 +3,7 @@
 local C={clock=0,frames={},messages={},reads=0,weather={type=0,intensity=0}}
 dofile("tests/settings_fixture.lua")(C)
 C.nativeModuleKeys={"minimap","tracker","player","target","actionbar"}
+C.nativeContourKeys={"tracker","target","actionbar"}
 local Native={}
 Native.__index=Native
 function Native:GetParent() return self.parent end

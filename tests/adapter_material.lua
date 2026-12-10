@@ -74,7 +74,7 @@ local function validate(edge)
     end
 end
 
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs({"tracker","target","actionbar"}) do
     local edge=A.runtime.edges[key]
     local native=assert(edge.geom)
     -- Reuse the same pools, including native contact textures allocated before
@@ -112,7 +112,7 @@ for _,key in ipairs(C.nativeModuleKeys) do
     assert(edge:bind(native))
     edge:draw(heat,light,settings,0,false)
     assert(shown(edge,"heatRim") and not shown(edge,"rimCondensate"))
-    if key=="player" or key=="target" or key=="actionbar" then
+    if key=="target" or key=="actionbar" then
         assert(shown(edge,"heatContact") and edge.contactMask.atlas==native.anchor:GetAtlas())
     end
 end

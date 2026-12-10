@@ -19,12 +19,18 @@ end
 local A=C.load()
 local function refresh() C.layout("EDIT_MODE_LAYOUTS_UPDATED") end
 local function geometry(key)
+    if key=="minimap" or key=="player" then
+        assert(A.weatherTargets[key] and not A.runtime.edges[key].active and not A.profileRenderer:isBound(key))
+        -- These claims still describe the skin to neighbouring modules.
+        local claim=A.runtime.uiSnapshot[key]
+        return claim and claim.geometry
+    end
     local e=A.runtime.edges[key]
     return e.active and e.geom or nil
 end
 local function bound(key,anchor)
     local g=assert(geometry(key),key)
-    assert(g.provider=="DaylightUI" and g.anchor==anchor,key)
+    assert(g.provider=="DaylightUI" and g.anchor==anchor and not g.unsafe,key)
     return g
 end
 local function blocked(g,x,y) return not A.edgeClear(g,x,y,0,1,1,1) end
@@ -151,7 +157,8 @@ secondary.visible=false
 refresh()
 assert(not geometry("actionbar2") and geometry("actionbar"))
 C.run(1)
-assert(A.runtime.edges.minimap.frame.mouse==false and A.runtime.edges.minimap.frame.wheel==false)
+assert(not A.runtime.surfaces.minimap.active)
+assert(A.runtime.edges.tracker.frame.mouse==false and A.runtime.edges.tracker.frame.wheel==false)
 
 map.areasAway=true
 ring.visible=false
@@ -171,7 +178,8 @@ refresh()
 assert(not geometry("minimap"),"transparent panel border")
 units.frames.player.tab.forbidden=true
 refresh()
-assert(not geometry("player"))
+local restricted=geometry("player")
+assert(not restricted or restricted.unsafe,"a forbidden tab must invalidate the player geometry")
 units.frames.player.tab.forbidden=false
 
 -- InfoPanel-only tracker and a unit explicitly left native on login.

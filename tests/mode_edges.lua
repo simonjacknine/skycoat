@@ -10,7 +10,7 @@ C.command("seed "..seed)
 C.command("effect 3")
 C.command("demo")
 C.run(15,20)
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs(C.nativeContourKeys) do
     local e=R.edges[key]
     local crossed=false
     for i,face in pairs(e.pool.snowFront or {}) do
@@ -18,7 +18,7 @@ for _,key in ipairs(C.nativeModuleKeys) do
         if face.shown and bank.shown then
             local depth=(bank.x-face.x)*bank.nx+(bank.y-face.y)*bank.ny+(face.h-bank.h)*.5
             assert(A.edgeClear(e.geom,face.x,face.y,face.nx,face.ny,face.w/2,face.h/2,true))
-            if key=="tracker" or key=="minimap" then assert(face.t.masks[2]==e.contactCutout) end
+            if key=="tracker" then assert(face.t.masks[2]==e.contactCutout) end
             crossed=crossed or depth>.1
         end
     end

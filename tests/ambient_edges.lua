@@ -40,9 +40,9 @@ local function film(key)
     end
     return n,opacity
 end
-for _,key in ipairs(C.nativeModuleKeys) do draw(key); assert(film(key)==0) end
+for _,key in ipairs(C.nativeContourKeys) do draw(key); assert(film(key)==0) end
 state.condensation=.84
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs(C.nativeContourKeys) do
     local previous=0
     for level=1,3 do
         opts.effekt=level; draw(key)
@@ -54,7 +54,7 @@ for _,key in ipairs(C.nativeModuleKeys) do
     assert(not next(visible(edges[key],"heatContact")) and state.rain==0 and state.mist==0)
 end
 state.condensation=0
-for _,key in ipairs(C.nativeModuleKeys) do draw(key); assert(film(key)==0) end
+for _,key in ipairs(C.nativeContourKeys) do draw(key); assert(film(key)==0) end
 
 -- Exercise real humid air as the sole supply. Follow the same water token
 -- along a curved section and one detached liquid drop below a lower pocket.
@@ -63,8 +63,8 @@ local previousWater,lastDrop={},{}
 local curved,falling=false,false
 for tick=1,900 do
     A.advance(jungle,720,"clear",nil,1,.1,true,29,{humidity=.96,sand=0})
-    for _,key in ipairs({"minimap","actionbar"}) do edges[key]:draw(jungle,light,opts,tick*.1,false) end
-    for _,bead in pairs(visible(edges.minimap,"runnel")) do
+    for _,key in ipairs({"target","actionbar"}) do edges[key]:draw(jungle,light,opts,tick*.1,false) end
+    for _,bead in pairs(visible(edges.target,"runnel")) do
         local old=previousWater[bead.token]
         if old and bead.y<old.y-.01 and math.abs(bead.nx-old.nx)>.0001 then curved=true end
         previousWater[bead.token]={y=bead.y,nx=bead.nx}
@@ -78,7 +78,7 @@ end
 assert(curved and falling and jungle.rain==0 and jungle.dew==0 and jungle.melt==0,
     "humid air must send an actual bead around the bezel and a liquid drop off the action bar")
 
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs(C.nativeContourKeys) do
     local edge=edges[key]
     for i,c in ipairs(state.runoff[key]) do c.drift=i==1 and .18 or .80; c.driftSeed=881+i end
     draw(key)
@@ -129,7 +129,7 @@ local medium=impacts(.62,1)
 local high,fast=impacts(1,1)
 assert(low<medium and medium<high and fast>slow*1.4,"weather strength must change density and actual grain travel")
 impacts(1,-1)
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs(C.nativeContourKeys) do
     for _,wind in ipairs({1,-1}) do
         local arriving,leaving=false,false
         state.windX=wind
@@ -166,11 +166,14 @@ assert(not visible(edge,"sandStrike")[1] and not visible(edge,"sandBounce")[1])
 assert(next(visible(edge,"condensate")))
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.layout("EDIT_MODE_LAYOUTS_UPDATED"); draw("minimap")
-assert(surfaces.minimap.rotating and surfaces.minimap.guarded and film("minimap")>0)
-for _,r in ipairs(surfaces.minimap.condensate) do
-    assert(r.texture.masks[3]==surfaces.minimap.guard)
+local host,art,arcs,clip=A.findSurface("minimap")
+local circle=A.newSurface("minimap")
+assert(circle:bind(host,art,arcs,clip))
+circle:draw(state,light,opts,0,false)
+assert(circle.rotating and circle.guarded)
+for _,r in ipairs(circle.condensate) do
+    assert(r.texture.shown and r.texture.masks[3]==circle.guard)
 end
 C.combat=true; C.event("PLAYER_REGEN_DISABLED")
-for _,key in ipairs(C.nativeModuleKeys) do assert(edges[key].active and edges[key].frame:IsVisible()) end
-print("Five masked humid rims, fixed leeward dunes, directed impact and rebound, graded movement and combat verified")
+for _,key in ipairs(C.nativeContourKeys) do assert(edges[key].active and edges[key].frame:IsVisible()) end
+print("Masked humid rims, fixed leeward dunes, directed impact and rebound, graded movement and combat verified")

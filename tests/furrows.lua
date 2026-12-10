@@ -14,14 +14,14 @@ local function drawn(e,name)
     end
     return rows
 end
-local function pose(key,id)
+local function pose(key,id,reference)
     local s=A.newState(1701)
     A.advance(s,720,"clear",nil,1,0,true)
     A.restoreRunoff(s,nil)
     local c=s.runoff[key][id]
     c.drift,s.drift=.86,.86
     s.runoff[key][3-id].drift=.08
-    local e=A.runtime.edges[key]
+    local e=reference or A.runtime.edges[key]
     e:draw(s,light,settings,0,false)
     local base=e.pool.sandDrift[id]
     assert(base and base.shown,"missing real dune on "..key)
@@ -110,7 +110,7 @@ end
 -- The two shores and curved shoulders use actual painted tangents in both
 -- directions. A cursor can run past a footprint without dropping its berm
 -- in empty screen space. The native clearance and the outer band still apply.
-for _,key in ipairs(C.nativeModuleKeys) do
+for _,key in ipairs(C.nativeContourKeys) do
     for _,id in ipairs({1,2}) do
         local world,corner,e,q=pose(key,id)
         local tx,ty=q.ny,-q.nx
@@ -147,8 +147,9 @@ for _,key in ipairs(C.nativeModuleKeys) do
 end
 -- Push back toward the fixed north marker. Check the actual swept angle
 -- of every vertex, including the berm corner closest to the compass point.
+local fixed=dofile("tests/contour_reference_fixture.lua")(A)
 for id=1,2 do
-    local world,corner,e,q=pose("minimap",id)
+    local world,corner,e,q=pose("minimap",id,fixed)
     assert(stroke(world,e,q,.5,id==1 and 1.26 or -.26,.32))
     e:draw(world,light,settings,.1,false)
     local heap=assert(drawn(e,"sandBerm")[1])
@@ -175,8 +176,8 @@ for id=1,2 do
 end
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.facing=0; C.layout("EDIT_MODE_LAYOUTS_UPDATED")
-local world,corner,map,q=pose("minimap",1)
+C.facing=0
+local world,corner,map,q=pose("minimap",1,dofile("tests/contour_reference_fixture.lua")(A))
 settings.reduced=false
 corner.sandToe,corner.slipScar,corner.slipMass,corner.slipP=.107,.11,.11,.53
 map:draw(world,light,settings,0,false)

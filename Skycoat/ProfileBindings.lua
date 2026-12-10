@@ -1,5 +1,5 @@
 local _, A = ...
-local profiles, targets = {}, {}
+local profiles, targets, builtins = {}, {}, {}
 A.weatherTargets = targets
 
 local function readable(value)
@@ -11,8 +11,35 @@ A.readableProfileValue = readable
 local function name(value)
     return readable(value) and type(value) == "string" and value ~= ""
 end
-local function changed(key)
-    if A.weatherProfileChanged then A.weatherProfileChanged(key) end
+local function changed(key, membershipChanged)
+    if A.weatherProfileChanged then A.weatherProfileChanged(key, membershipChanged) end
+end
+
+function A.hasWeatherProfile(key, layout)
+    local layouts = profiles[key]
+    if not layouts then return false end
+    if not layout then return true end
+    local profile = layouts[layout]
+    return readable(profile) and profile ~= nil
+end
+
+function A.builtinWeatherTargetActive(key, layout)
+    local db = SkycoatDB
+    if type(db) == "table" and (db.enabled == false or db[A.moduleSettingKey and A.moduleSettingKey(key) or key] == false) then
+        return false
+    end
+    return builtins[key] ~= nil and targets[key] == builtins[key] and A.hasWeatherProfile(key, layout)
+end
+
+function A.registerBuiltinWeatherTarget(key, resolver)
+    assert(name(key) and type(resolver) == "function", "invalid built-in profile resolver")
+    local useBuiltin = targets[key] == builtins[key]
+    builtins[key] = resolver
+    if useBuiltin then
+        local first = not targets[key]
+        targets[key] = resolver
+        changed(key, first)
+    end
 end
 
 -- Issue #5 supplies the actual profile tables. A resolver names the layout it
@@ -40,6 +67,49 @@ local function available(region)
     if not readable(region) or (type(region) ~= "table" and type(region) ~= "userdata") then return false end
     local forbidden = region.IsForbidden and region:IsForbidden()
     return readable(forbidden) and not forbidden
+end
+
+A.availableWeatherRegion = available
+
+-- Register observers once. A replaced layout can update its callback, since
+-- native script and secure method hooks last until the next UI reload.
+local subscriptions = setmetatable({}, {__mode="k"})
+local function subscribe(key, region, event, callback, script)
+    local events = subscriptions[region]
+    if not events then events = {}; subscriptions[region] = events end
+    local owners = events[event]
+    if not owners then
+        owners = {}
+        local function dispatch(self)
+            for _, listener in pairs(owners) do listener(self) end
+        end
+        local ok
+        if script then ok = pcall(region.HookScript, region, event, dispatch)
+        else ok = pcall(hooksecurefunc, region, event, dispatch) end
+        if not ok then return end
+        events[event] = owners
+    end
+    owners[key] = callback
+end
+
+function A.watchWeatherMethods(key, region, methods, callback)
+    if not hooksecurefunc or not available(region) then return end
+    for _, method in ipairs(methods) do
+        if type(region[method]) == "function" then subscribe(key, region, method, callback, false) end
+    end
+end
+
+local layoutSignals = {
+    OnShow={"Show","SetShown"}, OnHide={"Hide","SetShown"},
+    OnSizeChanged={"SetSize","SetWidth","SetHeight"},
+}
+function A.watchWeatherRegion(key, region, callback)
+    if not available(region) then return end
+    for script, methods in pairs(layoutSignals) do
+        local supported = region.HookScript and (not region.HasScript or region:HasScript(script))
+        if readable(supported) and supported then subscribe(key, region, script, callback, true)
+        else A.watchWeatherMethods(key, region, methods, callback) end
+    end
 end
 
 local function xpChanged(region)
@@ -149,31 +219,39 @@ nativeXP = function()
     end
     return xpIn(secondary)
 end
-targets.xp = nativeXP
+A.registerBuiltinWeatherTarget("xp", nativeXP)
 
 -- Providers return layout, parent frame, anchor region, width and height in
 -- the parent's units. Signal A.weatherProfileChanged(key) on local layout
 -- changes. Passing nil releases the adapter and restores any native resolver.
 function A.registerWeatherTarget(key, resolver)
     if not name(key) or not readable(resolver) or (resolver ~= nil and type(resolver) ~= "function") then return end
-    if not resolver and key == "xp" then resolver = nativeXP end
+    resolver = resolver or builtins[key]
     if targets[key] == resolver then return end
+    local membershipChanged = (targets[key] == nil) ~= (resolver == nil)
     targets[key] = resolver
-    changed(key)
+    changed(key, membershipChanged)
 end
 
 local function resolve(key, resolver, layouts)
-    local layout, parent, anchor, w, h = resolver(key)
+    local layout, parent, anchor, w, h
+    local claimed = false
+    if resolver == builtins[key] and resolver ~= nativeXP and A.resolveSkinWeatherTarget then
+        if A.hasUnmappedWeatherAdapter(key, A.profileSkinAdapters) then return end
+        claimed, layout, parent, anchor, w, h = A.resolveSkinWeatherTarget(key)
+        if not readable(claimed) then return end
+    end
+    if not claimed then layout, parent, anchor, w, h = resolver(key) end
     if not name(layout) then return end
     local profile = layouts[layout]
     if not readable(profile) or not profile or not readable(parent) or not A.edgeVisible(parent) or not parent.GetFrameLevel
         or not readable(anchor) or not A.edgeVisible(anchor) or not anchor.GetRect
         or not A.finite(w) or w <= 0 or not A.finite(h) or h <= 0 then return end
-    return parent, anchor, profile, w, h
+    return parent, anchor, profile, w, h, layout
 end
 
 function A.resolveWeatherProfile(key)
     if not name(key) or not profiles[key] or not targets[key] then return end
-    local ok, parent, anchor, profile, w, h = pcall(resolve, key, targets[key], profiles[key])
-    if ok and parent then return parent, anchor, profile, w, h end
+    local ok, parent, anchor, profile, w, h, layout = pcall(resolve, key, targets[key], profiles[key])
+    if ok and parent then return parent, anchor, profile, w, h, layout end
 end

@@ -56,55 +56,54 @@ end
 assert(bank and fall,"light snow must be visible on a selected target")
 local ps=A.newState(831)
 A.advance(ps,720,"snow",3,1,.1,true,-10)
-local pe=A.runtime.edges.player
-local previous=0
+local target=A.runtime.edges.target
+local previousArea,firstWidth=0,nil
 for _,mass in ipairs({.06,.22,.48,.82}) do
     for _,site in ipairs(ps.sites.snow) do site.mass=mass end
-    pe:draw(ps,light,{effekt=2,reduced=false,blitz=false},1,false)
-    local area,lo,hi=0,math.huge,0
-    for _,patch in pairs(pe.pool.bank) do
+    target:draw(ps,light,{effekt=2,reduced=false,blitz=false},1,false)
+    local area,width=0,0
+    for _,patch in pairs(target.pool.bank) do
         if patch.shown then
             area=area+patch.w*patch.h
-            lo,hi=math.min(lo,patch.w),math.max(hi,patch.w)
+            width=math.max(width,patch.w)
         end
     end
-    assert(area>previous and hi>lo*1.2,"the player needs gradual buildup with unequal patch widths")
-    previous=area
+    assert(area>previousArea,"increasing snow mass must grow the target banks")
+    if firstWidth then assert(width>firstWidth,"the banks must spread across the ledge") end
+    previousArea,firstWidth=area,firstWidth or width
 end
 local function snowAt(progress)
-    for id,c in ipairs(ps.runoff.player) do
+    for id,c in ipairs(ps.runoff.target) do
         c.bank,c.footSnow=.62,.38
         c.packets={{serial=id,shape=183,p=progress,snow=.19,water=0,ice=0}}
     end
-    pe:draw(ps,light,{effekt=2,reduced=false,blitz=false},1,false)
-    local left,right=pe.pool.sliding[1],pe.pool.sliding[11]
-    assert(left and left.shown and right and right.shown,"snow should slide down both portrait shoulders")
-    return left.x,left.y,right.x,right.y
+    target:draw(ps,light,{effekt=2,reduced=false,blitz=false},1,false)
+    local left=target.pool.sliding[1]
+    assert(left and left.shown,"snow should slide along the target plate")
+    return left.x,left.y
 end
-local lx,ly,rx,ry=snowAt(.18)
-local xx,yy,xx2,yy2=snowAt(.30)
-assert(xx<lx and yy<ly and xx2>rx and yy2<ry and xx2< -34 and rx> -62,
-    "the two clumps should separate downhill on the portrait")
-local pocket=assert(pe.pool.toe[2])
-assert(pocket.shown and math.abs(pocket.x+34)<1 and math.abs(pocket.y-pocket.h*.5-24)<1,
-    "the inward clump should pile up at the frame junction")
+local startX,startY=snowAt(0)
+local ledgeX,ledgeY=snowAt(.30)
+local endX,endY=snowAt(1)
+assert(ledgeX<startX and ledgeY==startY and endY<0 and endX>ledgeX,
+    "snow must traverse the upper plate and return underneath the lower rail")
+local toe=assert(target.pool.toe[2])
+assert(toe.shown and math.abs(toe.x-61)<1 and math.abs(toe.y+toe.h*.5+29)<1,
+    "snow leaving the portrait must collect beneath its ring")
 C.command("test nacht schnee stark")
 C.run(19)
-for _,key in ipairs({"player","target"}) do
-    local edge=A.runtime.edges[key]
-    assert(edge.active and edge.frame:IsVisible())
-    local bank=false
-    for _,sprite in ipairs(edge.frame.textures) do
-        if sprite.shown and sprite.path:match("OverBank%d+$") and sprite.y>24 then bank=true end
-    end
-    assert(bank,"outer snow missing on "..key)
+assert(target.active and target.frame:IsVisible())
+local outerSnow=false
+for _,sprite in ipairs(target.frame.textures) do
+    if sprite.shown and sprite.path:match("OverBank%d+$") and sprite.y>24 then outerSnow=true end
 end
+assert(outerSnow,"outer snow missing on the target")
 C.unitTargetExists=false
 C.event("PLAYER_TARGET_CHANGED")
-assert(not A.runtime.edges.target.active and A.runtime.edges.player.active)
+assert(not target.active and not A.runtime.edges.player.active and not A.profileRenderer:isBound("player"))
 C.unitTargetExists=true
 C.layout("PLAYER_TARGET_CHANGED")
-assert(A.runtime.edges.target.active)
+assert(target.active)
 units.move("player",84,456)
 units.scale("player",.78)
 units.move("target",764,320)
@@ -247,8 +246,8 @@ assert(guards(edges("player"),pc.LeaderIcon),"an unreadable visibility flag can 
 pc.LeaderIcon.IsVisible=nil
 pc.GroupIndicator.IsVisible=function() return secret end
 C.layout("EDIT_MODE_LAYOUTS_UPDATED")
-assert(A.runtime.edges.player.active and guards(edges("player"),pc.GroupIndicator),
-    "private group visibility must reserve the public indicator bounds and keep the player active")
+assert(A.weatherTargets.player and not A.runtime.edges.player.active and guards(edges("player"),pc.GroupIndicator),
+    "the public indicator bounds remain available to geometry consumers")
 pc.GroupIndicator.IsVisible=nil
 PlayerCastingBarFrame.IsVisible=function() return secret end
 assert(guards(edges("player"),PlayerCastingBarFrame),"a private cast bar can reserve its public footprint")

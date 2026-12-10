@@ -25,7 +25,7 @@ while A.runtime.layoutBatch do
     ticks=ticks+1
     assert(ticks<=18)
 end
-assert(scans==#A.edgeKeys and A.runtime.edges.player.active)
+assert(scans==#A.edgeKeys and A.runtime.edges.target.active)
 
 local timers={}
 C_Timer={NewTimer=function(delay,callback)
@@ -50,5 +50,5 @@ local last=timers[#timers]
 assert(last.cancelled)
 last.callback()
 C.event("PLAYER_ENTERING_WORLD")
-assert(A.runtime.edges.player.active)
+assert(A.runtime.edges.target.active)
 print("Target event coalescing, bounded scale rebuild and stale timer cancellation passed.")

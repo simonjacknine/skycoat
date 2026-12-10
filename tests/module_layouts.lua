@@ -3,7 +3,8 @@ local units=dofile("tests/unit_fixture.lua")(C)
 local bar=dofile("tests/action_fixture.lua")(C)
 local A=C.load()
 local R=A.runtime
-local labels={minimap="minimap",tracker="tracker",player="spieler",target="ziel",actionbar="aktionsleiste"}
+local keys={"tracker","target","actionbar"}
+local labels={minimap="minimap",player="spieler",tracker="tracker",target="ziel",actionbar="aktionsleiste"}
 
 local function textures(edge)
     local rows={}
@@ -24,7 +25,11 @@ local function bankArea(edge)
     return sum
 end
 local function visibility(key,except)
-    for _,k in ipairs(C.nativeModuleKeys) do
+    for _,k in ipairs({"minimap","player"}) do
+        assert(A.weatherTargets[k] and not R.edges[k].active and not A.profileRenderer:isBound(k),k)
+    end
+    assert(not R.surfaces.minimap.active)
+    for _,k in ipairs(keys) do
         local expected=except and k~=key or not except and k==key
         assert(R.edges[k].frame:IsVisible()==expected,k)
     end
@@ -35,7 +40,7 @@ C.command("test nacht schnee stark")
 C.run(19)
 local state=R.sim
 local mass,shape,episode=state.snow,state.sites.snow[1].shape,state.episode
-for _,k in ipairs(C.nativeModuleKeys) do
+for _,k in ipairs(keys) do
     local e=R.edges[k]
     assert(e.active and e.frame.anchor==e.geom.anchor and e.frame:GetParent()==UIParent)
     assert(e.frame.mouse==false and e.frame.wheel==false and e.frame.strata=="BACKGROUND")
@@ -48,17 +53,23 @@ for _,k in ipairs(C.nativeModuleKeys) do
     C.command("modul "..labels[k].." an")
     assert(e.active and textures(e)==before,k)
 end
-local stable=textures(R.edges.player)
+for _,k in ipairs({"minimap","player"}) do
+    C.command("modul "..labels[k].." aus")
+    assert(not SkycoatDB[k]); visibility(nil,true)
+    C.command("modul "..labels[k].." an")
+    assert(SkycoatDB[k]); visibility(nil,true)
+end
+local stable=textures(R.edges.target)
 local horizontal=textures(R.edges.actionbar)
 bar.layout{rows=2}
 C.layout("EDIT_MODE_LAYOUTS_UPDATED")
-assert(horizontal~=textures(R.edges.actionbar) and stable==textures(R.edges.player))
+assert(horizontal~=textures(R.edges.actionbar) and stable==textures(R.edges.target))
 bar.layout{horizontal=false,count=6,rows=1}
 C.layout("EDIT_MODE_LAYOUTS_UPDATED")
 assert(R.edges.actionbar.geom.height>R.edges.actionbar.geom.width*3)
-units.scale("player",1.3); units.move("player",110,780)
+units.scale("target",1.3); units.move("target",640,775)
 C.layout("UI_SCALE_CHANGED")
-assert(R.edges.player.frame.scale==1.3 and textures(R.edges.player)==stable)
+assert(R.edges.target.frame.scale==1.3 and textures(R.edges.target)==stable)
 assert(R.sim==state and state.snow==mass and state.sites.snow[1].shape==shape and state.episode==episode)
 
 C.unitTargetExists=false; C.event("PLAYER_TARGET_CHANGED"); visibility("target",true)
@@ -70,10 +81,10 @@ C.command("an"); visibility(nil,true)
 
 C.command("loop")
 local seam={}
-for _,k in ipairs(C.nativeModuleKeys) do seam[k]=textures(R.edges[k]); assert(#seam[k]>0) end
+for _,k in ipairs(keys) do seam[k]=textures(R.edges[k]); assert(#seam[k]>0) end
 for cycle=1,2 do
     C.run(5,cycle*20)
-    for _,k in ipairs(C.nativeModuleKeys) do assert(textures(R.edges[k])==seam[k],k) end
+    for _,k in ipairs(keys) do assert(textures(R.edges[k])==seam[k],k) end
 end
 C.command("lang"); assert(R.mode=="lang")
 for _,sample in ipairs({{1,"rain"},{25,"clear"},{35,"snow"},{61,"clear"},{75,"fog"},{87,"sand"},{94,"rain"}}) do
@@ -83,4 +94,4 @@ for _,sample in ipairs({{1,"rain"},{25,"clear"},{35,"snow"},{61,"clear"},{75,"fo
 end
 C.command("live")
 assert(R.mode=="live" and R.real and R.live.kind=="clear")
-print("Fünf Module, getrennte Effektstärken, Layoutwechsel, Zustandserhalt und GIF-Naht geprüft.")
+print("Modulsichtbarkeit, getrennte Effektstärken, Layoutwechsel, Zustandserhalt und GIF-Naht geprüft.")

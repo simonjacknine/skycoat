@@ -13,8 +13,8 @@ end
 local A=C.load()
 C.command("symbol aus")
 C.layout("EDIT_MODE_LAYOUTS_UPDATED")
-local edge=A.runtime.edges.minimap
-local surface=A.runtime.surfaces.minimap
+local bindRing=dofile("tests/contour_reference_fixture.lua")
+local edge,surface=bindRing(A,nil,A.newSurface("minimap"))
 local cx,cy=Minimap:GetCenter()
 local snow,light=A.newState(1729),{}
 A.mixLight(light,720,true)
@@ -46,12 +46,12 @@ for _,suffix in ipairs({"","-c60"}) do
     MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"..suffix
     MinimapCompassTextureUnderlay.atlas="UI-HUD-Minimap-Frame-Circle"..suffix
     MinimapCompassTextureUnderlay.visible=true
-    C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+    bindRing(A,edge,surface)
     assert(edge.geom.rotating and surface.rotating)
     checkRim()
     MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame"..suffix
     MinimapCompassTextureUnderlay.visible=false
-    C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+    bindRing(A,edge,surface)
     assert(not edge.geom.rotating and not surface.rotating)
     checkRim()
 end
@@ -65,7 +65,7 @@ local depositX,depositY=upper.x,upper.y
 metal(depositX,depositY)
 local button=C.native(Minimap,"Button",cx+depositX,cy+depositY,28,28)
 button.icon=C.native(button,"Texture",button.x,button.y,24,24)
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+bindRing(A,edge,surface)
 surface:draw(snow,light,options,20,false)
 assert(upper.alpha>0 and upper.x==depositX and upper.y==depositY)
 -- Move within the same quadrant. The patch must stay at its exact
@@ -80,7 +80,7 @@ host,art,arcs,clip=A.findSurface("minimap")
 assert(arcs==unchangedArcs and clip.open==unchangedLocalArcs)
 assert(surface:bind(host,art,arcs,clip) and surface.drawnState==snow,
     "moving a button must preserve the rendered state")
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+bindRing(A,edge,surface)
 surface:draw(snow,light,options,20,false)
 assert(upper.alpha>0 and upper.x==depositX and upper.y==depositY and #edge.routes==2)
 assert(not surface.clip,"the button must not create a local clipping mask")
@@ -89,7 +89,7 @@ local route=edge.routes[1]
 local x,y=A.runoffPoint(route,1)
 local pendantX,pendantY=route.pendantX,route.pendantY
 button.x,button.y=cx+x,cy+y
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+bindRing(A,edge,surface)
 route=edge.routes[1]
 assert(#edge.routes==2 and route.pendantScale and route.pendantX==pendantX and route.pendantY==pendantY)
 local corner=snow.runoff.minimap[route.id]
@@ -99,7 +99,7 @@ local pendant=edge.pool.icicle[route.id]
 assert(pendant.shown and edge:clearQuad(pendant.x,pendant.y,pendant.nx,pendant.ny,pendant.w,pendant.h))
 for _,delta in ipairs({3,6}) do
     button.x=cx+x+delta
-    C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+    bindRing(A,edge,surface)
     edge:draw(snow,light,options,20,false)
     assert(pendant.shown and edge.routes[1].pendantX==pendantX and edge.routes[1].pendantY==pendantY)
 end

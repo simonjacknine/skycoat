@@ -157,7 +157,7 @@ local old=legacy.runoff.actionbar[1]
 old.iceCycle,old.iceBranches,old.iceDrop,old.drop,old.icicle=nil,nil,nil,0,.08
 draw(A.restoreState(legacy,23))
 assert(shown("icicle",1).x==edge.routes[1].pendantX,"an older save moved its existing ice")
-local map=A.runtime.edges.minimap
+local map=dofile("tests/contour_reference_fixture.lua")(A)
 local narrow=map.routes[2]
 assert(#narrow.pendantHooks==1)
 for cycle=1,3 do

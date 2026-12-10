@@ -8,14 +8,18 @@ local R=A.runtime
 C.command("icon off")
 C.command("test 19:30 snow heavy")
 
-local full,builds,peak,frameBuilds,byKey
+local full,builds,peak,frameBuilds,byKey,inspected
 local function reset()
-    full,builds,peak,frameBuilds,byKey=0,0,0,0,{}
+    full,builds,peak,frameBuilds,byKey,inspected=0,0,0,0,{},{}
 end
 reset()
 local inspect,resolve=A.inspectUI,A.resolveEdges
 A.inspectUI=function(keys,...)
-    if not keys then full=full+1 end
+    if keys then
+        for key in pairs(keys) do inspected[key]=(inspected[key] or 0)+1 end
+    else
+        full=full+1
+    end
     return inspect(keys,...)
 end
 A.resolveEdges=function(key,host,art,arcs,ui,standby)
@@ -42,7 +46,7 @@ local function check(name,test)
 end
 
 check("stable snow",function()
-    local edge=R.edges.minimap
+    local edge=R.edges.tracker
     for i=1,600 do
         local pass,scheduled=edge.pass,R.nextDraw
         step(1/120)
@@ -52,7 +56,8 @@ check("stable snow",function()
     end
     assert(full==0,"stable HUD triggered "..full.." full scans in five seconds")
     assert(peak<=2 and builds<85,"periodic geometry cost "..builds.." builds, peak "..peak)
-    assert((byKey.minimap or 0)>=7 and (byKey.tracker or 0)>=7,"lost the short obstacle poll")
+    assert((byKey.tracker or 0)>=7,"lost the short tracker obstacle poll")
+    assert(not inspected.minimap and not inspected.player,"prepared targets need no periodic legacy inspections")
     assert((byKey.standby or 0)<4,"rebuilding combat standby on unrelated polls")
 end)
 
@@ -67,6 +72,12 @@ check("quest and unit events",function()
     run(.25)
     assert(byKey.target and not byKey.player and not byKey.actionbar and full==0,
         "target portrait events must stay local")
+    reset()
+    C.event("UNIT_AURA","player")
+    C.event("CVAR_UPDATE","rotateMinimap")
+    run(.11)
+    assert(not inspected.player and not inspected.minimap and full==0,
+        "player auras and map rotation must avoid legacy adapter scans")
 end)
 
 check("zone weather update",function()
@@ -93,38 +104,40 @@ check("measured layout budget",function()
     for i=1,20 do step(1/120) end
     cost=0
     assert(peak<=1,"another geometry build started after a 2 ms build, peak "..peak)
-    assert(not R.layoutBatch and byKey.standby and R.edges.player.active)
+    assert(not R.layoutBatch and byKey.standby and R.edges.target.active)
 end)
 
 check("silent obstacles",function()
-    local map,tracker=R.surfaces.minimap,R.surfaces.tracker
+    local tracker,target=R.surfaces.tracker,R.edges.target
     local moving=C.native(UIParent,"Button",100,950,30,30)
-    A.registerUIAdapter({id="Floating control",keys={"player"},inspect=function()
+    A.registerUIAdapter({id="Floating control",keys={"nextbar"},inspect=function()
         return nil,true,moving
     end})
-    C.command("module player off")
+    C.command("module nextbar off")
     reset()
-    moving.x,moving.y=299,334
+    moving.x,moving.y=478,768
     run(.8)
-    assert(map.active and map.openArcs<15,"unannounced control on disabled module missed the minimap")
+    assert(not A.edgeClear(target.geom,-62,28,0,1,3,2) and tracker.active,
+        "an unannounced control on a disabled module must still clip the target")
     moving.x,moving.y=675,263
     run(.8)
-    assert(map.active and map.openArcs==15 and not tracker.active,"old and new neighbours both need a repair")
+    assert(A.edgeClear(target.geom,-62,28,0,1,3,2) and not tracker.active,
+        "old and new neighbours both need a repair")
     moving.visible=false
     run(.8)
     assert(tracker.active,"a fully occluded native surface must recover")
     assert(full==0 and peak<=2,"adapter polling exceeded the incremental budget")
     A.unregisterUIAdapter("Floating control")
-    local native=C.native(Minimap,"Button",299,334,30,30)
+    local native=C.native(ObjectiveTrackerFrame.Header,"Texture",675,263,30,30)
     run(.8)
-    assert(map.openArcs==15,"new minimap controls must not clip the ring")
+    assert(not tracker.active,"a new native decoration must reserve the tracker band")
     native.x,native.y=390,390
     run(.8)
-    assert(map.openArcs==15,"moving minimap control left a stale cutout")
+    assert(tracker.active,"moving the native decoration must release the tracker band")
 end)
 
 check("global repairs after combat and Edit Mode",function()
-    C.command("module player on")
+    C.command("module nextbar on")
     C.combat=true
     C.event("PLAYER_REGEN_DISABLED")
     cost=2
@@ -140,21 +153,21 @@ check("global repairs after combat and Edit Mode",function()
     cost=0
     assert(eventBuilds<=1 and afterCombat<=1,"combat release rebuilt the entire HUD")
     assert(peak<=1 and not R.layoutBatch,"Edit Mode release exceeded the geometry budget")
-    assert(R.edges.player.active and R.edges.target.active and R.surfaces.minimap.active)
+    assert(R.edges.actionbar.active and R.edges.target.active and R.surfaces.tracker.active)
 end)
 
 check("native unit hide, show and drag",function()
     C.command("test 19:30 snow heavy")
     reset()
-    PlayerFrame.visible=false
+    TargetFrame.visible=false
     run(.15)
-    assert(not R.edges.player.active)
-    PlayerFrame.visible=true
+    assert(not R.edges.target.active)
+    TargetFrame.visible=true
     run(.35)
-    assert(R.edges.player.active,"a briefly hidden unit frame waited for the slow fallback")
-    units.move("player",185,702)
+    assert(R.edges.target.active,"a briefly hidden unit frame waited for the slow fallback")
+    units.move("target",785,702)
     run(.35)
-    assert(R.edges.player.geom.screenX==185 and R.edges.player.geom.screenY==702,
+    assert(R.edges.target.geom.screenX==785 and R.edges.target.geom.screenY==702,
         "an unreported move left the old collision geometry")
 end)
 
@@ -168,25 +181,26 @@ check("signal with unreadable obstacle bounds",function()
     reset()
     signal("player")
     run(.24)
-    assert(byKey.minimap and byKey.tracker and byKey.standby and peak<=2,
+    assert(byKey.actionbar and byKey.tracker and byKey.standby and peak<=2,
         "unknowable bounds require bounded revalidation of neighbours after a signal")
     A.unregisterUIAdapter("Private control")
 end)
 
 check("fallback while an adapter is signalling",function()
     local signal
-    A.registerUIAdapter({id="Moving window",keys={"player"},inspect=function() end,
+    A.registerUIAdapter({id="Moving window",keys={"nextbar"},inspect=function() end,
         subscribe=function(notify) signal=notify end})
     C.command("test 19:30 snow heavy")
-    local icon=C.native(Minimap,"Texture",299,334,30,30)
+    local icon=C.native(ObjectiveTrackerFrame.Header,"Texture",675,263,30,30)
     cost=2
     reset()
-    for i=1,60 do signal("player"); step(1/60) end
+    for i=1,60 do signal("nextbar"); step(1/60) end
     cost=0
-    local clipped=R.surfaces.minimap.openArcs<15
+    local clipped=not R.surfaces.tracker.active
+    assert(inspected.nextbar and inspected.nextbar>1,"the signalling provider must share the work queue")
     icon.visible=false
     A.unregisterUIAdapter("Moving window")
-    assert(clipped and peak<=1,"adapter events starved the minimap fallback")
+    assert(clipped and peak<=1,"adapter events starved the tracker fallback")
 end)
 
 check("first appearance of a hidden stock frame",function()
@@ -205,9 +219,22 @@ check("first provider after hidden login",function()
     SkycoatDB={effectSetupComplete=true,minimap=false,tracker=false,player=false,target=false,
         actionbar=false,xp=false,next=true,nextbar=true}
     local addon=fresh.load()
+    local frame=fresh.native(UIParent,"Frame",750,900,170,50)
+    local control=fresh.native(UIParent,"Button",740,927,16,16)
+    addon.registerUIAdapter({id="Disabled unit control",keys={"player"},inspect=function()
+        return nil,true,control
+    end})
+    addon.registerUIAdapter({id="Late window",keys={"next"},addons={"QuestTargets"},inspect=function()
+        return addon.uiOuterEdge(frame,frame,"rect"),true
+    end})
     fresh.event("ADDON_LOADED","QuestTargets")
     fresh.run(.5)
-    assert(addon.runtime.uiSnapshot,"the first visible provider needs a complete collision snapshot")
+    local snapshot=assert(addon.runtime.uiSnapshot)
+    local edge=addon.runtime.edges.next
+    assert(snapshot.player.obstacles[1]==control and snapshot.next.provider=="Late window" and edge.active,
+        "the first visible provider needs a snapshot including disabled owners")
+    assert(not addon.edgeClear(edge.geom,-10,27,0,1,1,1) and addon.edgeClear(edge.geom,30,27,0,1,1,1),
+        "reserve the overlapping control and retain the clear part of the window rim")
 end)
 assert(#failures==0,table.concat(failures,"\n"))
 print("Scoped layout events, bounded fallback, stable paint cadence and silent obstacle movement passed.")

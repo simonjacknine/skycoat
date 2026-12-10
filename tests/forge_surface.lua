@@ -27,7 +27,9 @@ end
 local dry=A.newState(71)
 A.advance(dry,720,"clear",nil,1,1,true)
 dry.glow=1
-for _,surface in pairs(R.surfaces) do
+local ring=A.newSurface("minimap")
+assert(ring:bind(A.findSurface("minimap")))
+for _,surface in ipairs({ring,R.surfaces.tracker}) do
     local last=0
     for level=1,3 do
         surface:draw(dry,R.light,{effekt=level,reduced=true},0,false)
@@ -43,7 +45,7 @@ end
 -- With no rain, wind, moon, snow or steam, the live scheduler must still draw
 -- the heating transition, and then let a steady, warm daytime view rest.
 C.run(6)
-local metal=R.surfaces.minimap
+local metal=R.surfaces.tracker
 assert(emissive(metal)==0)
 current=1455; C.event("ZONE_CHANGED_INDOORS")
 assert(emissive(metal)==0,"entering the forge with cool metal must not light it immediately")
@@ -52,9 +54,9 @@ assert(R.real.surfaceC>37 and emissive(metal)>.06 and (R.real.steam or 0)==0,
     "clear dry live daylight must redraw the increasing heat independently of weather")
 C.run(48)
 local hot=emissive(metal)
-local pass=R.edges.minimap.pass
+local pass=R.edges.tracker.pass
 C.run(2)
-assert(emissive(metal)==hot and R.edges.minimap.pass<=pass+1,"steady dry heat must not animate continuously")
+assert(emissive(metal)==hot and R.edges.tracker.pass<=pass+1,"steady dry heat must not animate continuously")
 current=1429; C.event("ZONE_CHANGED_NEW_AREA")
 assert(emissive(metal)>.06,"warmth must survive the zone event")
 C.run(14)

@@ -324,6 +324,18 @@ function A.inspectUI(keys, snapshot)
     return snapshot
 end
 
+-- A legacy provider without a prepared binding may own this key. Calling
+-- its inspector here could scan minimap controls or compute old contours.
+function A.hasUnmappedWeatherAdapter(key, knownOwners)
+    local providers = byKey[key]
+    if providers then
+        for _, provider in ipairs(providers) do
+            if provider.active and not (knownOwners and knownOwners[provider.id]) then return true end
+        end
+    end
+    return false
+end
+
 function A.uiAdapterKeys(keys)
     if keys then for key in pairs(keys) do keys[key] = nil end else keys = {} end
     for key, providers in pairs(byKey) do

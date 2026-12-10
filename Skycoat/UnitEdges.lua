@@ -62,6 +62,7 @@ local function originalUV(art,w,h)
         and A.finite(info.topTexCoord) and A.finite(info.bottomTexCoord)
         and matchesUV(left,right,top,bottom,w,h,info.leftTexCoord,info.rightTexCoord,info.topTexCoord,info.bottomTexCoord)
 end
+A.originalEdgeUV = originalUV
 local function child(seen,obj,parent)
     if A.edgeVisible(obj) and obj:GetParent()==parent then
         seen.parents[obj],seen.visible[obj]=parent,true

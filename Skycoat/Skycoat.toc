@@ -36,6 +36,9 @@ EffectSnowfall.lua
 BrushView.lua
 BrushInput.lua
 ProfileBindings.lua
+ProfilePlayer.lua
+ProfileMinimap.lua
+ProfileSkins.lua
 ProfileClasses.lua
 ProfilePlayback.lua
 ProfileDriver.lua

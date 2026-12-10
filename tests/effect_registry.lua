@@ -1,4 +1,5 @@
 local C=dofile("tests/client.lua")
+dofile("tests/unit_fixture.lua")(C)
 local A=C.load()
 local original=A.effects.snowfall
 assert(original and A.effectChannels.fall[1]==original and A.effectLayers.edge[1]==original)
@@ -44,9 +45,9 @@ tracker:draw(s,l,db,0,false)
 local firstPose=pose()
 assert(next(firstPose))
 local instance=assert(tracker.snowfallInstance)
-local map=A.runtime.edges.minimap
-map:draw(s,l,db,0,false)
-assert(map.snowfallInstance and map.snowfallInstance~=instance)
+local target=A.runtime.edges.target
+target:draw(s,l,db,0,false)
+assert(target.snowfallInstance and target.snowfallInstance~=instance)
 local group=tracker.pool.flakes
 local region
 for _,r in pairs(group) do if r.shown then region=r; break end end
@@ -69,7 +70,7 @@ local sizes={}
 for i,r in pairs(group) do sizes[i]=r.t end
 tracker:hide()
 assert(instance.released and not tracker.snowfallInstance)
-assert(map.snowfallInstance and not map.snowfallInstance.released)
+assert(target.snowfallInstance and not target.snowfallInstance.released)
 for _,r in pairs(group) do assert(not r.shown and not r.flight) end
 tracker:bind(tracker.geom)
 tracker:draw(s,l,db,0,false)
@@ -204,7 +205,8 @@ end
 local loadState=A.newState(3188)
 loadState.load=true
 for _,key in ipairs(A.edgeKeys) do
-    local e=A.runtime.edges[key]
+    -- The ribbon already allocated one of the tracker's reserved textures.
+    local e=key=="tracker" and tracker or A.newOverhang(key)
     e:bind(tracker.geom)
     regions[#regions+1]=e
     A.publishEdgeEffects(e,loadState,db,C.clock,false,C.clock)

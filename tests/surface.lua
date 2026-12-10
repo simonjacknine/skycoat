@@ -40,12 +40,11 @@ end
 C.command("seed 445")
 C.command("test nacht schnee stark"); C.run(19,20)
 local s=A.runtime.sim
-local surf=A.runtime.surfaces.minimap
 local tracker=A.runtime.surfaces.tracker
 local mass,shape=s.snow,s.sites.snow[1].shape
 local function measure()
     local sum=0
-    for _,r in ipairs(surf.snow) do if r.alpha>0 then sum=sum+r.size*r.size end end
+    for _,r in ipairs(tracker.snow) do if r.alpha>0 then sum=sum+r.size*r.size end end
     return sum
 end
 C.command("effekt leicht"); local light=measure()
@@ -69,18 +68,18 @@ C.event("QUEST_LOG_UPDATE"); C.run(.6)
 assert(tracker.art==primary.Background and #A.runtime.edges.tracker.routes==2)
 primary.Background.atlas=atlas
 C.event("QUEST_LOG_UPDATE"); C.run(.6)
-assert(s.sites.snow[1].shape==shape and surf.snow[1].phase~=tracker.snow[1].phase)
+assert(s.sites.snow[1].shape==shape and bandX()==x)
 local opts={effekt=2,reduced=false,blitz=true}
 local lightState={}
 A.mixLight(lightState,0,false)
 s.glow=.85
 local function reflections()
-    surf:draw(s,lightState,opts,0,false)
-    local edge=A.runtime.edges.minimap
+    tracker:draw(s,lightState,opts,0,false)
+    local edge=A.runtime.edges.tracker
     edge:draw(s,lightState,opts,0,false)
-    local a={surf.heatHighlight.alpha,surf.heatPatina.alpha,surf.glints[1].alpha,surf.stars[1].alpha}
+    local a={tracker.heatHighlight.alpha,tracker.heatPatina.alpha,tracker.glints[1].alpha,tracker.stars[1].alpha}
     for _,q in ipairs(edge.pool.stars or {}) do a[#a+1]=q.alpha end
-    assert(surf.flash.alpha==0 and not (edge.pool.flash and edge.pool.flash[1].shown))
+    assert(tracker.flash.alpha==0 and not (edge.pool.flash and edge.pool.flash[1].shown))
     return a
 end
 local previous=reflections()
@@ -94,16 +93,16 @@ end
 s.flow=flow
 C.command("test nacht gewitter stark"); C.run(8)
 local sum=0
-for i=1,240 do C.advance(.05); sum=sum+surf.flash.alpha end
+for i=1,240 do C.advance(.05); sum=sum+tracker.flash.alpha end
 assert(sum==0)
 C.command("blitz an")
-for i=1,240 do C.advance(.05); sum=sum+surf.flash.alpha end
+for i=1,240 do C.advance(.05); sum=sum+tracker.flash.alpha end
 assert(sum>0)
 C.command("bewegung weniger"); C.run(4)
-local drop=surf.drops[1]; local a,b=drop.x,drop.y
-for i=1,80 do C.advance(.17); assert(surf.flash.alpha==0 and drop.x==a and drop.y==b) end
-C.command("modul minimap aus"); assert(not surf.frame:IsVisible())
-C.command("modul minimap an"); assert(surf.frame:IsVisible())
+local drop=tracker.drops[1]; local a,b=drop.x,drop.y
+for i=1,80 do C.advance(.17); assert(tracker.flash.alpha==0 and drop.x==a and drop.y==b) end
+C.command("modul tracker aus"); assert(not tracker.frame:IsVisible())
+C.command("modul tracker an"); assert(tracker.frame:IsVisible())
 local warning=C.native(primary,"FontString",691,primary.y+15,70,10)
 C.run(1); assert(not tracker.active and not tracker.frame:IsVisible())
 warning.visible=false; C.run(1); assert(tracker.active)

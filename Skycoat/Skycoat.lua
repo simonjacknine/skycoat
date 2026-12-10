@@ -354,11 +354,8 @@ local function layerVisible(layer,locked,tick)
 end
 
 
-local mapMasks={{blocks={},pool={}},{blocks={},pool={}}}
 local nativeGeometry={
-    minimap={A.newEdgeScratch(),A.newEdgeScratch()},
     tracker={A.newEdgeScratch(),A.newEdgeScratch()},
-    player={A.newEdgeScratch(),A.newEdgeScratch()},
     target={A.newEdgeScratch(),A.newEdgeScratch()},
 }
 for _,key in ipairs(A.edgeKeys) do
@@ -378,8 +375,7 @@ local function bindKey(key,ui)
     local host,art,arcs,clip
     if surface then
         if db[key] and not ui[key] then
-            local mask=key=="minimap" and (surface.clip==mapMasks[1] and mapMasks[2] or mapMasks[1]) or nil
-            host,art,arcs,clip=A.findSurface(key,ui,mask)
+            host,art,arcs,clip=A.findSurface(key,ui)
         end
         local changed=not surface.active or art~=surface.art or arcs~=surface.openArcs or (art and
             (surface.w~=art:GetWidth() or surface.h~=art:GetHeight() or art:GetAtlas()~=surface.atlas))
@@ -578,7 +574,6 @@ local function inspectSource(key,signalled)
     local ui=A.inspectUI(single[key],R.uiSnapshot)
     local old=R.blockerBounds[key]
     local current=updateBounds(ui,key)
-    if signalled and A.weatherTargets[key] then profileDirty[key] = true end
     if not sameBounds(old,current) or signalled and not current then
         invalidateNeighbours(key,old,current,true)
     end
@@ -636,10 +631,10 @@ end
 local function queueFallback(now)
     R.nextBind=now+.55
     if next(polls) then return end
-    -- Minimap icons, tracker contents and adapter-owned frames can change
+    -- Tracker contents and adapter-owned frames can change
     -- without an event. Rotate the other targets through the same queue.
     local fast=A.uiAdapterKeys(fastKeys)
-    fast.minimap,fast.tracker=true,true
+    fast.tracker=true
     for key in pairs(fast) do if not A.weatherTargets[key] then polls[key]=true end end
     local added=0
     for i=1,#A.edgeKeys do
@@ -765,10 +760,8 @@ local function hideLayers(layers,locked)
 end
 
 local renderPlan={}
-local function syncDirtyProfiles(onlyExtra)
-    for key in pairs(profileDirty) do
-        if not onlyExtra or not R.edges[key] then syncProfile(key) end
-    end
+local function syncDirtyProfiles()
+    for key in pairs(profileDirty) do syncProfile(key) end
 end
 
 local function sampleProfiles(now)
@@ -833,7 +826,7 @@ local function paint(now,force,touched,layoutNow,tick)
         return
     end
     if R.profileOnly then
-        if not locked and next(profileDirty) then syncDirtyProfiles(false) end
+        if not locked and next(profileDirty) then syncDirtyProfiles() end
         sampleProfiles(now)
         return
     end
@@ -899,10 +892,9 @@ local function paint(now,force,touched,layoutNow,tick)
     if A.hasRegisteredEdgeEffects then A.beginEffectPublication(s) end
     local lightChanging=l.power~=oldPower or l.x~=oldX or l.y~=oldY or l.r~=oldR or l.g~=oldG
     local changed=sample and observeWeather(s,l)
-    local compass=R.edges.minimap.active and R.edges.minimap.compassDirty
     local seam=loop and math.floor((clock+.000001)/5)~=renderPlan.cycle
     if loop then renderPlan.cycle=math.floor((clock+.000001)/5) end
-    local invalid=force or touched or compass or seam or R.hadDynamic and not dynamic
+    local invalid=force or touched or seam or R.hadDynamic and not dynamic
     R.hadDynamic=dynamic
     local due=A.planWeatherRender(renderPlan,s,R.edges,db,now,clock,R.simulationRate,R.effectRate,
         sample,invalid,brushDraw,lightChanging,loop)
@@ -966,9 +958,6 @@ end
 local function sleepUntilDraw(now)
     if (not R.profileOnly and R.mode~="live" and R.effectRate~=0) or R.layoutPending or R.layoutBatch or R.climatePending or pendingLayout() or A.liveWorkPending()
         or not (C_Timer and C_Timer.NewTimer) or R.nextDraw-now<.024 then return end
-    local map=R.edges.minimap
-    local surface=R.surfaces.minimap
-    if not R.profileOnly and (map.active and map.geom.rotating or surface.active and surface.rotating) then return end
     local s=R.real
     if not R.profileOnly and db.wischen and not R.paused and s.snow+s.wet+s.dust+s.fall+s.rain+s.blow+
         s.condensation+s.drift+(s.runoffActive or 0)>.0005 then return end
@@ -1002,7 +991,7 @@ local function onUpdate()
             openRequestedOptions()
             if hidden() then refresh(false); return end
         end
-        if not locked and next(profileDirty) then syncDirtyProfiles(false) end
+        if not locked and next(profileDirty) then syncDirtyProfiles() end
         if R.climatePending and timeLeft() then readClimate(now,timeLeft) end
         if now + .000001 >= R.nextDraw then
             if now >= R.nextRead then readLive(now,timeLeft) end
@@ -1028,7 +1017,7 @@ local function onUpdate()
         if not R.layoutBatch then return end
     end
     if R.climatePending and timeLeft() then readClimate(now,timeLeft) end
-    if not locked and next(profileDirty) then syncDirtyProfiles(true) end
+    if not locked and next(profileDirty) then syncDirtyProfiles() end
     local changed,worked,polled
     if not locked and not R.layoutPending and (R.layoutBatch or pendingLayout() or now>=R.nextBind
         or now>=(R.nextLayoutCheck or 0)) and timeLeft() then
@@ -1040,7 +1029,6 @@ local function onUpdate()
             changed=advanceLayout(now)
         end
     end
-    R.edges.minimap:guardCompass()
     R.visibilityTick=(R.visibilityTick or 0)+1
     local touched=not R.dirtyKeys and not R.layoutPending and not R.layoutBatch and db.wischen and A.pollBrush(R,db,now,R.visibilityTick)
     if not touched and not changed and now+.000001<R.nextDraw then
@@ -1049,8 +1037,6 @@ local function onUpdate()
             profiles:update(R.mode == "live" and R.real or R.sim, now, A.effectClock(now), false,
                 R.effectRate > 0 and not db.reduced)
         end
-        -- A native rotating compass can move between ordinary material ticks.
-        R.surfaces.minimap:guardCompass()
         runEffectsDue(now)
         if worked or polled or profileTick then sleepUntilDraw(now) end
         return
@@ -1136,25 +1122,25 @@ requestOptions=function()
     openRequestedOptions()
 end
 
-local function requestLayout(keys,throttle)
+local function requestLayout(keys,throttle,checkObstacles)
     if not ready or hidden() or R.leavingWorld or not next(keys) then return end
-    if R.combat or (InCombatLockdown and InCombatLockdown()) then return end
-    if R.profileOnly then
-        local relevant = false
-        for key in pairs(keys) do
-            if A.weatherTargets[key] then profileDirty[key], relevant = true, true end
-        end
-        if relevant then wakeDriver() end
-        return
-    end
-    if not R.uiSnapshot then A.deferLayoutRefresh(); return end
-    local now=GetTime()
-    R.dirtyKeys=dirtyKeys
+    local locked = R.combat or (InCombatLockdown and InCombatLockdown())
+    local now = GetTime()
+    local wake = false
     for key in pairs(keys) do
-        local due=throttle and lastSignal[key] and math.max(now,lastSignal[key]+.16) or now
-        R.dirtyKeys[key]=math.min(due,R.dirtyKeys[key] or due)
+        if A.weatherTargets[key] then
+            profileDirty[key] = true
+            if locked then profiles:unbind(key) else wake = true end
+        end
+        if not locked and not R.profileOnly and (not A.weatherTargets[key] or checkObstacles) then
+            if not R.uiSnapshot then A.deferLayoutRefresh(); return end
+            R.dirtyKeys = dirtyKeys
+            local due = throttle and lastSignal[key] and math.max(now, lastSignal[key] + .16) or now
+            dirtyKeys[key] = math.min(due, dirtyKeys[key] or due)
+            wake = true
+        end
     end
-    wakeDriver()
+    if wake then wakeDriver() end
 end
 function A.wakeProfileDriver()
     if ready and not R.leavingWorld and not hidden() then wakeDriver() end
@@ -1162,7 +1148,9 @@ end
 function A.profileClassChanged(id, enabled)
     if profiles:classChanged(id, enabled) then A.wakeProfileDriver() end
 end
-function A.weatherProfileChanged(key)
+function A.weatherProfileChanged(key, membershipChanged)
+    if not A.readableProfileValue(key) or type(key) ~= "string" then return end
+    local pending = profileDirty[key]
     if not A.weatherTargets[key] then
         profiles:unbind(key)
         profileDirty[key], profileEnabled[key] = nil, nil
@@ -1183,8 +1171,11 @@ function A.weatherProfileChanged(key)
         profiles:unbind(key)
         return
     end
-    refreshProfileMode(GetTime())
-    if single[key] then requestLayout(single[key]) else A.wakeProfileDriver() end
+    if membershipChanged then
+        refreshProfileMode(GetTime())
+        if single[key] then requestLayout(single[key]); return end
+    end
+    if not pending then wakeDriver() end
 end
 -- Optional artwork and UI integrations can depend on Skycoat and register
 -- their fixed profiles without access to the addon's private namespace.
@@ -1197,7 +1188,7 @@ function A.onUIAdapterChanged(keys)
     if R.targetIdle and targetAbsent and not R.leavingWorld then
         A.deferLayoutRefresh()
     else
-        requestLayout(keys)
+        requestLayout(keys, nil, true)
     end
 end
 
@@ -1285,6 +1276,7 @@ local layoutEvents={PLAYER_TARGET_CHANGED=true,UNIT_CLASSIFICATION_CHANGED=true,
     SPELL_ACTIVATION_OVERLAY_GLOW_SHOW=true,SPELL_ACTIVATION_OVERLAY_GLOW_HIDE=true}
 local unitKeys={player=true,target=true}
 local addonLayouts={Blizzard_Minimap=single.minimap,Blizzard_ObjectiveTracker=single.tracker,
+    DaylightUI_InfoPanel=single.minimap,DaylightUI_UnitFrames=single.player,
     Blizzard_StatusTrackingBar=single.xp,Blizzard_UnitFrame=unitKeys,Blizzard_ActionBar=barKeys,QuestTargets={next=true,nextbar=true}}
 for event in pairs(layoutEvents) do registerOptional(event) end
 weatherEvent=registerOptional("WEATHER_CHANGED")
@@ -1376,7 +1368,8 @@ driver:SetScript("OnEvent",function(_,event,arg)
         elseif R.targetIdle and targetAbsent then
             return
         elseif event=="UNIT_AURA" or event=="UNIT_CLASSIFICATION_CHANGED" or event=="UNIT_PORTRAIT_UPDATE" then
-            if not (issecretvalue and issecretvalue(arg)) and unitKeys[arg] and (arg~="target" or not targetAbsent) then
+            if not (issecretvalue and issecretvalue(arg)) and unitKeys[arg] and not (arg=="player" and A.weatherTargets.player)
+                and (arg~="target" or not targetAbsent) then
                 requestLayout(single[arg],true)
             end
         else
@@ -1543,7 +1536,8 @@ local function status()
             active=#bars>0
         end
         local state=not db[k] and "off" or (active and "active" or "idle")
-        if R.edges[k].active and R.edges[k].geom.provider then state=state.." ("..R.edges[k].geom.provider..")" end
+        local source=profiles:boundLayout(k) or R.edges[k].active and R.edges[k].geom.provider
+        if source then state=state.." ("..source..")" end
         if bars and active then state=state.." ["..table.concat(bars,", ").."]" end
         parts[#parts+1]=A.moduleNames[k].." "..state
     end

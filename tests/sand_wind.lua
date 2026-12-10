@@ -8,7 +8,10 @@ local state=A.newState(1701)
 local settings={effekt=3,reduced=false,blitz=false}
 local light={}
 A.mixLight(light,720,true)
-local edges=A.runtime.edges
+local bindCircle=dofile("tests/contour_reference_fixture.lua")
+local map=bindCircle(A)
+local edges={minimap=map}
+for _,key in ipairs(C.nativeContourKeys) do edges[key]=A.runtime.edges[key] end
 local families={"sandCurl","sandRibbon","sandHop","sandEddy"}
 local limit={sandCurl=3,sandRibbon=3,sandHop=4,sandEddy=1}
 local function draw(key)
@@ -28,7 +31,6 @@ local function each(edge,family,visit)
     return count
 end
 local function ring(r)
-    local map=edges.minimap
     for _,h in ipairs({-.5,.5}) do
         for _,w in ipairs({-.5,.5}) do
             local x=r.x+r.ny*w*r.w+r.nx*h*r.h
@@ -84,9 +86,8 @@ local eddyKeys,stationary,rotation={},false,0
 for step=0,300 do
     state.sandTravel=step/40
     local eddies=0
-    for _,key in ipairs(C.nativeModuleKeys) do
+    for key,edge in pairs(edges) do
         draw(key)
-        local edge=edges[key]
         seen[key]=seen[key] or {}
         for _,family in ipairs(families) do
             local n=each(edge,family,function(i,r)
@@ -126,7 +127,7 @@ for step=0,300 do
     end
     assert(eddies<=2,"only individual frames should carry a corner vortex at the same time")
 end
-for _,key in ipairs(C.nativeModuleKeys) do
+for key in pairs(edges) do
     for _,family in ipairs({"sandCurl","sandRibbon","sandHop"}) do
         assert(seen[key][family]>0,"missing "..family.." on "..key)
     end
@@ -248,7 +249,6 @@ end
 assert(vertical,"a tall Edit Mode bar needs a gust along its vertical rail")
 TargetFrame.visible=false; C.event("PLAYER_TARGET_CHANGED"); draw("target")
 assert(not edges.target.frame:IsVisible())
-local map=edges.minimap
 local blockers={}
 local ax,ay=map.geom.anchor:GetCenter()
 for i,seg in ipairs(map.geom.segments) do
@@ -257,7 +257,7 @@ for i,seg in ipairs(map.geom.segments) do
         blockers[#blockers+1]=C.native(Minimap,"Texture",ax+seg.cx+seg.r*math.cos(a),ay+seg.cy+seg.r*math.sin(a),6,6)
     end
 end
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+bindCircle(A,map)
 assert(#map.geom.segments==1 and #map.routes==0,"fixture must leave a single unconnected map sector")
 local inSector=0
 for i=0,120 do
@@ -268,11 +268,11 @@ assert(inSector>5,"the remaining free sector must still carry a travelling curl"
 for _,obj in ipairs(blockers) do obj.visible=false end
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
-local g=edges.minimap.geom
+bindCircle(A,map)
+local g=map.geom
 for i=0,120 do
     state.sandTravel=i/30; C.facing=i*.06; draw("minimap")
-    for _,family in ipairs(families) do each(edges.minimap,family,function(_,v) ring(v) end) end
+    for _,family in ipairs(families) do each(map,family,function(_,v) ring(v) end) end
 end
 assert(g.rotating)
-print("Geometrische Böen, ortsfeste Leewirbel und springende Sandkörner an fünf geschützten Rahmen geprüft.")
+print("Geometrische Böen, ortsfeste Leewirbel und springende Sandkörner an geschützten Konturen geprüft.")

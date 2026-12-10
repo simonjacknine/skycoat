@@ -1,6 +1,9 @@
 local C=dofile("tests/client.lua")
 local A=C.load()
-local surfaces,edges=A.runtime.surfaces,A.runtime.edges
+local bindRing=dofile("tests/contour_reference_fixture.lua")
+local ring,mapSurface=bindRing(A,nil,A.newSurface("minimap"))
+local surfaces={tracker=A.runtime.surfaces.tracker,minimap=mapSurface}
+local edges={tracker=A.runtime.edges.tracker,minimap=ring}
 assert(type(surfaces.tracker.brush)=="function","the masked native surface needs a swept brush")
 local light={}
 A.mixLight(light,720,true)
@@ -102,7 +105,7 @@ assert(brush("minimap",s,ax,ay,bx,by,.1),"a minimap button must not clip this br
 pin.visible=false
 MinimapCompassTexture.atlas="UI-HUD-Minimap-Frame-Pointer"
 MinimapCompassTextureUnderlay.visible=true
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+bindRing(A,ring,mapSurface)
 draw("minimap",s)
 C.facing=angle
 assert(map.rotating and not brush("minimap",s,ax,ay,bx,by),"rotating compass notch")
@@ -114,7 +117,8 @@ rim:guardCompass()
 assert(rim.active and not rim.frame:IsShown(),"an unknown heading suspends the outer rim without losing its binding")
 assert(map:guardCompass() and map.active and map.guardTile==0,"missing heading needs a recoverable closed compass mask")
 assert(not brush("minimap",s,ax,ay,bx,by))
-C.layout("EDIT_MODE_LAYOUTS_UPDATED")
+bindRing(A,ring,mapSurface)
+map:guardCompass()
 assert(rim.active and map.active and map.guardTile==0,"a layout pass must retain the guarded compass")
 GetPlayerFacing=facing
 rim:guardCompass()

@@ -304,7 +304,7 @@ local function newBenchmark(addonName)
 end
 
 local function sampleVisibleRegions()
-    local visible=0
+    local visible=A.profileRenderer:visibleRegionCount()
     for _,surface in pairs(R.surfaces) do
         if surface.active and surface.frame:IsVisible() then
             for _,layer in pairs(surface.layers) do
@@ -331,8 +331,8 @@ function B.install(profiler,detail)
     if detail then
         A.seedAdapterBenchmarkCounters(A.countBenchmark)
         profiler:watch("Brush input",A,"pollBrush")
-        profiler:watch("Minimap edge guard",R.edges.minimap,"guardCompass")
-        profiler:watch("Minimap surface guard",R.surfaces.minimap,"guardCompass")
+        profiler:watch("Profile playback",A.profileRenderer,"update")
+        profiler:watch("Profile bindings",A,"resolveWeatherProfile")
         profiler:watch("Inspect UI",A,"inspectUI")
         profiler:watch("Resolve edges",A,"resolveEdges")
         profiler:watch("Material simulation",A,"advance")

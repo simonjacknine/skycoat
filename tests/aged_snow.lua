@@ -1,5 +1,6 @@
 local C=dofile("tests/client.lua")
-dofile("tests/unit_fixture.lua")(C)
+local bar=dofile("tests/action_fixture.lua")(C)
+bar.layout{count=3,horizontal=false,rows=2,endcaps=false,paging=false}
 local A=C.load()
 local s=A.newState(60432)
 local function advance(kind,temp,count)
@@ -18,7 +19,7 @@ assert(A.restoreState(saved,23).snowPack==0,"pre-existing saves begin with fresh
 saved.snowPack=0/0
 assert(A.restoreState(saved,23).snowPack==0)
 
-local edge=A.runtime.edges.player
+local edge=A.runtime.edges.actionbar
 local light,opts={}, {effekt=3,reduced=false,blitz=false}
 A.mixLight(light,720,true)
 local function draw() edge:draw(s,light,opts,0,false) end
@@ -26,7 +27,7 @@ local function shown(family,i)
     local q=edge.pool[family] and edge.pool[family][i]
     return q and q.shown and q
 end
-local c=s.runoff.player[2]
+local c=s.runoff.actionbar[2]
 c.icicle,c.tipWater,c.dropP,c.drop,c.iceDrop=.18,0,1,0,nil
 s.snowPack=0
 draw()
@@ -59,7 +60,7 @@ c.fractureMass=.17
 A.advanceRunoff(s,.05,0)
 assert(c.iceDrop and c.dropPack==1)
 s=A.restoreState(A.saveState(s),23)
-c=s.runoff.player[2]
+c=s.runoff.actionbar[2]
 assert(c.dropPack==1 and c.iceDrop)
 s.snowPack=0
 draw()
