@@ -49,7 +49,7 @@ local function addLayer(layers, class, strip, point, relative, x, w, h)
     -- Each strip touches the button canvas. Only tangent or outward
     -- translation keeps the complete authored strip outside the buttons.
     local split=A.profileFracture(layer)
-    if split and (point=="BOTTOMLEFT" and split.y<0 or point=="TOPRIGHT" and split.x>0
+    if split and (split.flipbook or point=="BOTTOMLEFT" and split.y<0 or point=="TOPRIGHT" and split.x>0
         or point=="TOPLEFT" and split.x<0) then layer.fracture=nil end
     layers[#layers+1]=layer
 end

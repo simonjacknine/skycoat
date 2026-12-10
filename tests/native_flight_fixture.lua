@@ -5,7 +5,10 @@ return function()
             SetDuration=function(self, v) self.duration=v end, SetStartDelay=function(self,v) self.delay=v end,
             SetOffset=function(self,x,y) self.x,self.y=x,y end,
             SetFromAlpha=function(self,v) self.start=v end, SetToAlpha=function(self,v) self.finish=v end,
-            SetSmoothing=function(self,v) self.smoothing=v end}
+            SetSmoothing=function(self,v) self.smoothing=v end,
+            SetFlipBookRows=function(self,v) self.rows=v end,
+            SetFlipBookColumns=function(self,v) self.columns=v end,
+            SetFlipBookFrames=function(self,v) self.frames=v end}
     end
     local function newGroup(texture)
         local group = {texture=texture, plays=0, scripts={}}
