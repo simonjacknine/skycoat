@@ -52,7 +52,14 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
     local thawRate=.10*warmth
     local retain=exp(-thawRate*dt)
     local thaw
+    local oldSnow=s.snow
     s.snow,thaw=settleSnow(s.snow,input.snow,sticking,thawRate,retain,dt)
+    -- Count material time only while this weather can deposit snow. A warm
+    -- front drains the visible covers in place.
+    if input.snow>0 and sticking>0 and s.snow>0 and (warmth==0 or s.snow>=oldSnow) then
+        if not s.coverSeed then s.coverSeed=A.hash(s.seed,s.episode+A.moduleSalts.player) end
+        s.coverTime=(s.coverTime or 0)+dt
+    end
     local previous=s.frost+s.ice
     s.frost,s.ice=s.frost*retain,s.ice*retain
     if warmth>0 then
@@ -60,6 +67,7 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
         if s.frost<.00025 then s.frost=0 end
         if s.ice<.00025 then s.ice=0 end
     end
+    if s.snow==0 then s.coverTime,s.coverSeed=nil,nil end
     thaw=thaw+max(0,previous-(s.frost+s.ice))
     if A.advanceProfileEvents then thaw=thaw+(A.advanceProfileEvents(s,dt) or 0) end
     local liquid=thaw/dt+.065*input.snow*(1-sticking)
@@ -76,7 +84,7 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
 end
 
 function A.saveWeatherState(s)
-    local data={version=2}
+    local data={version=3}
     for k,v in pairs(s) do data[k]=v end
     return data
 end
@@ -109,6 +117,14 @@ function A.restoreWeatherState(data,seed)
     for _,field in ipairs(fractions) do s[field]=normalized(data[field]) end
     s.windX=s.wind*s.windBearing
     s.age=A.finite(data.age) and max(0,data.age) or 0
+    if A.finite(data.coverSeed) and data.coverSeed>=1 and data.coverSeed<2147483647
+        and A.finite(data.coverTime) and data.coverTime>=0 then
+        s.coverSeed,s.coverTime=math.floor(data.coverSeed),data.coverTime
+    end
+    -- A saved fracture from the overlapping covers has no single matching variant.
+    if data.version==3 and A.finite(data.coverBreakTime) and data.coverBreakTime>=0 then
+        s.coverBreakTime=data.coverBreakTime
+    end
     s.surfaceC=A.finite(data.surfaceC) and data.surfaceC or nil
     s.climateMemory=A.finite(data.climateMemory) and normalized(data.climateMemory) or nil
     s.icicleBreaks=restoreCounter(data.icicleBreaks,0)
@@ -116,6 +132,8 @@ function A.restoreWeatherState(data,seed)
         local stage,serial=id.."Stage",id.."Breaks"
         if data[stage]=="armed" or data[stage]=="broken" then s[stage]=data[stage] end
         if data[serial]~=nil then s[serial]=restoreCounter(data[serial],0) end
+        local mass=data[id.."BreakAmount"]
+        if s[stage]=="broken" and A.finite(mass) and mass>0 and mass<=1 then s[id.."BreakAmount"]=mass end
     end
     if type(data.sites)=="table" then
         s.snow=oldMean(data.sites,"snow",1)
@@ -125,6 +143,10 @@ function A.restoreWeatherState(data,seed)
         -- The old film mixed rain and humidity. Keep only the amount
         -- supported by both the saved film and the rain signal.
         s.wet=min(oldMean(data.sites,"wet",1),s.rain)
+    end
+    if s.snow>0 and not s.coverSeed then
+        s.coverSeed=A.hash(s.seed,s.episode+A.moduleSalts.player)
+        s.coverTime=12+8*A.unit(s.coverSeed,701)
     end
     return s
 end
