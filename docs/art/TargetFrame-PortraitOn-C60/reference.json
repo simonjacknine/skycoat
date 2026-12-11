@@ -1,0 +1,94 @@
+{
+  "target": "target",
+  "layoutID": "UI-HUD-UnitFrame-Target-PortraitOn-C60",
+  "layout": "Rechtsseitiges Porträt, Standardrahmen ohne Boss-Ornament, C60-Textur",
+  "studioExport": "studio-export.json",
+  "studioProfileID": "target.native",
+  "studioVariant": "Nativer Gesamtzustand",
+  "client": {
+    "build": "71346",
+    "interface": 16001,
+    "version": "1.60.1"
+  },
+  "capture": {
+    "screenResolutionPx": {
+      "height": 2160,
+      "width": 3840
+    },
+    "previewScale": 1,
+    "effectiveUIScale": 0.639999985694885,
+    "backgroundRGB": "00FF00",
+    "original": {
+      "relativeToGameDirectory": "Screenshots/WoWScrnShot_121026_201627.jpg",
+      "filename": "WoWScrnShot_121026_201627.jpg",
+      "sha256": "a40e2b438df1a7d810150d13250a35dc943443a52bf5499deec822fa06884c65"
+    },
+    "measurement": {
+      "studioRegion": "Gesamtes Element",
+      "missingRegions": [
+        "TargetFrame.TargetFrameContent.TargetFrameContentMain.HealthBarsContainer.HealthBar.region3",
+        "TargetFrame.TargetFrameContent.TargetFrameContentMain.ManaBar.region6",
+        "TargetFrame.TargetFrameContent.TargetFrameContentContextual.frame2"
+      ],
+      "filename": "TargetFrame-Messaufnahme.png",
+      "sha256": "53a1e603792106d2ccc97606d31c95a630cc35cd9098e99e7190d52ac212eaad"
+    }
+  },
+  "rendererAnchor": {
+    "adapter": "Skycoat/ProfileTarget.lua",
+    "frame": "TargetFrame.TargetFrameContainer",
+    "region": "FrameTexture",
+    "studioRegion": "TargetFrame.TargetFrameContainer.FrameTexture",
+    "atlas": "UI-HUD-UnitFrame-Target-PortraitOn",
+    "atlasFileID": 8036209,
+    "point": "TOPLEFT",
+    "widthUI": 194,
+    "heightUI": 68,
+    "nativeAnchor": {
+      "dxUI": 0,
+      "dyUI": 0,
+      "point": "CENTER",
+      "relative": "TargetFrameContainer",
+      "relativePoint": "CENTER"
+    },
+    "studioPixelRange": {
+      "bottom": 1134,
+      "height": 124,
+      "left": 1743,
+      "right": 2093,
+      "top": 1010,
+      "width": 350
+    }
+  },
+  "studioReferenceBounds": {
+    "anchor": "TOPLEFT",
+    "widthUI": 204.000118255615,
+    "heightUI": 76.9999465942383,
+    "studioPixelRange": {
+      "bottom": 1150,
+      "height": 140,
+      "left": 1736,
+      "right": 2104,
+      "top": 1010,
+      "width": 368
+    }
+  },
+  "paletteConstraints": {
+    "protect": [
+      "Porträt und Porträtmaske",
+      "Name",
+      "Stufenanzeige",
+      "Lebens- und Ressourcenleisten",
+      "native Symbole und Bedienelemente"
+    ],
+    "keepControlsClickable": true
+  },
+  "verification": {
+    "status": "Studio-Referenz erfasst und mit Adapter abgeglichen",
+    "studioAlphaContour": {
+      "method": "Nativer Screenshot erforderlich",
+      "status": "Nicht verifiziert"
+    },
+    "nativeClientVerified": false
+  }
+}
