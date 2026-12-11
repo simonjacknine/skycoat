@@ -16,3 +16,9 @@ Refs #5
 Der [Minimap-Adapter](../../../Skycoat/ProfileMinimap.lua) verwendet die Box der Ringtextur als Bezug. Diese umfasst transparente Pixel. Die 358 × 358 px im Messbild gehören zur zentrierten Kartenscheibe. Studio liefert dafür die Positionsdaten. Das Kartengelände fehlt in der isolierten Vorschau, wie der Export unter `sample.omissions` ausweist. Die Alpha-Kontur des Rings ist offen. Der Studio-Export meldet für `previewResolution.width` 3841, während die Bilddateien und `screenResolution.width` 3840 px ergeben. Die Rohwerte sind unverändert erhalten.
 
 Für die spätere Palette sind Kartenscheibe und feste Kompassmarke freizuhalten. Die im Studio exportierten Button-Bounds dienen der Dokumentation. Skycoat hält die Bedienbarkeit der nativen Buttons aufrecht und verwendet sie weder als Masken noch für Kollisionen. Drehende Karte und C60-Artwork benötigen eigene Referenzen.
+
+## Original-Screenshots
+
+Unveränderte WoW-Forever-Aufnahmen aus dem Screenshot-Ordner (3840 × 2160, grüner Studio-Hintergrund). Die Originaldateien sind JPEGs und nicht für die verlustfreie Alpha-Rekonstruktion gedacht.
+
+- [WoWScrnShot_121026_201335.jpg](WoWScrnShot_121026_201335.jpg)

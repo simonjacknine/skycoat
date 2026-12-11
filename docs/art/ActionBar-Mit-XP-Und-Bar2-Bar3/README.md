@@ -17,3 +17,11 @@ Im Studio stehen beide horizontalen Zusatzleisten nebeneinander über der durchg
 Maße und Koordinaten der Slots und ihrer Rahmen entsprechen den Einzelaufnahmen für [ActionBar 2 links](../ActionBar-Mit-XP-Und-Bar2-Links/README.md) und [ActionBar 3 rechts](../ActionBar-Mit-XP-Und-Bar3-Rechts/README.md). Der [ActionBar-Adapter](../../../Skycoat/ProfileActionBars.lua) verwendet für jede Zusatzleiste das Layout `Blizzard-ActionBar-Horizontal` mit ihrem eigenen Anker. Die [EXP-Bindung](../../../Skycoat/ProfileBindings.lua) bestimmt den aktiven Ausschnitt im Client separat. Die volle EXP-Leiste in der Studio-Ansicht belegt nur den gezeigten Vorschauzustand.
 
 Die Alpha-Konturen und die native Abnahme bleiben offen.
+
+## Original-Screenshots
+
+Unveränderte WoW-Forever-Aufnahmen aus dem Screenshot-Ordner (3840 × 2160, grüner Studio-Hintergrund). Die Originaldateien sind JPEGs und nicht für die verlustfreie Alpha-Rekonstruktion gedacht.
+
+- [WoWScrnShot_121026_203148.jpg](WoWScrnShot_121026_203148.jpg)
+
+`WoWScrnShot_121026_203228.jpg` ist mit der verlinkten Datei bytegleich.
