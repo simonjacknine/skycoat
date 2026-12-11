@@ -79,26 +79,46 @@ local function validFlipBook(book)
         and A.finite(book.offsetX) and A.finite(book.offsetY)
 end
 
-local function validFall(fall)
+local function validFall(fall, staged)
     return readable(fall) and type(fall)=="table" and A.finite(fall.x) and A.finite(fall.y)
         and positive(fall.seconds) and positive(fall.fadeSeconds) and fall.fadeSeconds<=fall.seconds
         and readable(fall.texture) and (fall.texture==nil or type(fall.texture)=="string" and fall.texture~="")
         and readable(fall.flipbook)
-        and (fall.flipbook == nil or validFlipBook(fall.flipbook) and type(fall.texture) == "string")
+        and (fall.flipbook == nil or validFlipBook(fall.flipbook) and (staged or type(fall.texture) == "string"))
 end
 
--- A complete authored split shares the base layer's canvas. Ignore an
--- incomplete split so the ordinary material layer can still grow and thaw.
 local function path(value)
     return readable(value) and type(value)=="string" and value~=""
 end
 
+local function validStages(stages, phases)
+    if not array(stages) then return false end
+    local previous = 0
+    for _, stage in ipairs(stages) do
+        if not readable(stage) or type(stage) ~= "table" or not integer(stage.phase)
+            or stage.phase <= previous or stage.phase > #phases
+            or not path(stage.cracked) or stage.cracked == phases[stage.phase]
+            or not path(stage.texture) or not path(stage.rest) or not validSequence(stage.after) then return false end
+        previous = stage.phase
+    end
+    return true
+end
+
+-- A complete authored split shares the base layer's anchor. An incomplete
+-- transition leaves the ordinary material sequence available.
 function A.profileFracture(layer)
     local split=layer.fracture
     if not readable(split) or type(split)~="table" or layer.frameSeconds or layer.fall
-        or not validFall(split) or not split.flipbook and split.x==0 and split.y==0
+        or not readable(split.stages) or not validSequence(layer.phases) then return end
+    local staged = split.stages ~= nil
+    if not validFall(split, staged) then return end
+    if staged then
+        if split.flipbook and validStages(split.stages, layer.phases) then return split end
+        return
+    end
+    if not split.flipbook and split.x==0 and split.y==0
         or not path(split.intact) or not path(split.texture) or not path(split.rest)
-        or not validSequence(split.after) or not validSequence(layer.phases) then return end
+        or not validSequence(split.after) then return end
     local last=#layer.phases
     if not readable(split.cracked) then return end
     if split.cracked~=nil then
@@ -112,6 +132,8 @@ local function validLayer(layer)
     return readable(layer) and type(layer) == "table" and readable(layer.class) and type(layer.class) == "string" and layer.class ~= ""
         and readable(layer.point) and points[layer.point] and readable(layer.relativePoint) and points[layer.relativePoint]
         and A.finite(layer.x) and A.finite(layer.y) and positive(layer.width) and positive(layer.height)
+        and readable(layer.snowCycle)
+        and (layer.snowCycle==nil or layer.snowCycle==true and layer.class=="snow")
         and readable(layer.minEffect) and (layer.minEffect==nil or positive(layer.minEffect) and layer.minEffect<=3
             and layer.minEffect==math.floor(layer.minEffect))
         and readable(layer.frameSeconds) and (layer.frameSeconds == nil or positive(layer.frameSeconds))
@@ -298,6 +320,9 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     if variant==nil then return false end
     self.tier,self.variant,self.blocked=tier,variant,blocked
     local sx, sy = width / profile.width, height / profile.height
+    local snowCovers,staticSnow={},{}
+    self.cyclingSnow,self.activeCover=nil,nil
+    self.coverGeneration,self.coverSeed=nil,nil
     local used = 0
     local function prepare(layers)
         for _, layer in ipairs(layers) do
@@ -322,10 +347,22 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 local split
                 if not (blocked and blocked[layer]) then split=A.profileFracture(layer) end
                 if split and not insideFreeHalf(layer,profile.width,side,split) then split=nil end
-                row.split=split
+                row.split, row.stageSplits, row.selectedSplit, row.restoreSplit=split,nil,nil,false
+                if split and split.stages then
+                    row.stageSplits, row.restoreSplit = {}, true
+                    for _, stage in ipairs(split.stages) do
+                        row.stageSplits[layer.phases[stage.phase]] = stage
+                    end
+                end
                 local flight=split or layer.fall
                 row.canFall=flight~=nil
                 if flight then prepareFlight(self.frame,row,layer,sx,sy,flight) end
+                if layer.snowCycle then
+                    snowCovers[#snowCovers+1]=row
+                    row.single={row}
+                elseif layer.class=="snow" then
+                    staticSnow[#staticSnow+1]=row
+                end
                 row.frameSeconds = layer.frameSeconds
                 if not row.ready then row.path = nil end
                 local subscribers = self.classes[layer.class]
@@ -337,6 +374,9 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     if profile.layers then prepare(profile.layers) end
     if variant>0 then prepare(profile.variants[variant]) end
     if used == 0 then return false end
+    if #snowCovers>0 then
+        self.cyclingSnow,self.staticSnow=snowCovers,staticSnow
+    end
     self.used, self.profile, self.width, self.height = used, profile, width, height
     return true
 end
@@ -361,17 +401,24 @@ local function loopFrame(row, paths, clock, tickSeconds)
 end
 
 -- A clock deadline is useful only while an active strip has another frame to show.
-function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade, tickSeconds, broken)
-    local layers = self.classes[class]
-    if not layers then return false, -math.huge, 1 end
+local function paintRows(self, layers, amount, motionClock, isThaw, fracture, fade, tickSeconds, broken, breakAmount)
     if fracture and not self.hidden and flightRate>0 then
         for _,row in ipairs(layers) do
-            local split=row.split
-            if row.canFall and row.shown and (not split or row.path==split.intact or row.path==split.cracked) then
+            local split = row.split
+            local selected
+            if row.stageSplits then
+                selected = row.stageSplits[row.path]
+                row.restoreSplit = false
+            elseif split and (row.path == split.intact or row.path == split.cracked) then
+                selected = split
+            end
+            if row.canFall and row.shown and (not split or selected) then
                 local flight=row.flight
                 stopFlight(flight)
-                if paintPhase(flight,flight.asset) and (not split or paintPhase(row,split.rest)) then
-                    row.holding=split~=nil
+                if paintPhase(flight,selected and selected.texture or flight.asset)
+                    and (not selected or paintPhase(row,selected.rest)) then
+                    row.holding = selected ~= nil
+                    row.selectedSplit = selected
                     flights[flight]=true
                     flight.group:SetAnimationSpeedMultiplier(flightRate)
                     flight.group:Play()
@@ -379,7 +426,7 @@ function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade, t
                     hide(flight)
                     -- An unavailable split asset leaves the ordinary material
                     -- in control until a fresh bind can retry the palette.
-                    if split then row.split,row.canFall=nil,false end
+                    if split then row.split,row.stageSplits,row.selectedSplit,row.canFall=nil,nil,nil,false end
                 end
             end
         end
@@ -403,7 +450,19 @@ function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade, t
             row.opacity=opacity
         end
         local paths = row.phases
-        if broken and row.split then paths=row.split.after
+        if row.stageSplits then
+            if row.restoreSplit then
+                if broken and A.finite(breakAmount) and breakAmount > 0 then
+                    local source = row.phases[math.ceil(math.min(breakAmount, 1)*#row.phases)]
+                    row.selectedSplit = row.stageSplits[source]
+                end
+                row.restoreSplit = false
+            end
+            if not broken then row.selectedSplit = nil end
+        end
+        local selected = row.stageSplits and row.selectedSplit
+        if broken and selected then paths = selected.after
+        elseif broken and row.split and not row.stageSplits then paths = row.split.after
         elseif isThaw then paths = row.thaw end
         if not paths then
             basePose(row,nil)
@@ -426,4 +485,61 @@ function Playback:setClass(class, amount, motionClock, isThaw, fracture, fade, t
         end
     end
     return moving, lower, upper
+end
+
+-- Select one full cover for the entire growth, hold and thaw cycle.
+-- Retire its texture and any moving fragment before showing its replacement.
+local function activeSnowCover(self, seed, time)
+    if self.coverSeed~=seed then
+        self.coverSeed=seed
+        self.coverInterval=12+8*A.unit(seed,701)
+        self.coverGeneration=nil
+    end
+    local beat=time/self.coverInterval
+    local generation=math.floor(beat/3)
+    if self.coverGeneration~=generation then
+        local previous=self.activeCover
+        if previous then
+            stopFlight(previous.flight)
+            hide(previous)
+        end
+        local roll=A.hash(seed,generation+1)
+        local covers=self.cyclingSnow
+        local row=covers[1+math.floor(#covers*A.unit(roll,703))]
+        self.activeCover,self.coverGeneration=row,generation
+        self.coverGrowTime=.78+.48*A.unit(roll,704)
+        self.coverThawTime=.70+.30*A.unit(roll,705)
+        self.coverCanRelease=A.unit(roll,706)<.5
+        row.selectedSplit,row.restoreSplit=nil,row.stageSplits~=nil
+    end
+    return self.activeCover,beat-3*generation
+end
+
+function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, broken, breakAmount, state)
+    local layers=self.classes[class]
+    if not layers then return false,-math.huge,1 end
+    if not self.cyclingSnow or class~="snow" then
+        return paintRows(self,layers,amount,clock,thaw,fracture,fade,tick,broken,breakAmount)
+    end
+    local moving,lower,upper=paintRows(self,self.staticSnow,amount,clock,thaw,fracture,fade,tick,broken,breakAmount)
+    local seed=state and (state.coverSeed or state.seed) or 1
+    local row,age=activeSnowCover(self,seed,state and state.coverTime or 0)
+    local localThaw=age>=2
+    local scale=localThaw and math.max(0,1-(age-2)/self.coverThawTime) or math.min(1,age/self.coverGrowTime)
+    local eligible,releaseMass=false,nil
+    if broken and scale>0 and row.stageSplits and state and state.coverBreakTime and breakAmount
+        and (self.coverCanRelease or A.runtime and A.runtime.mode=="test") then
+        local releaseAge=state.coverBreakTime/self.coverInterval-3*self.coverGeneration
+        if releaseAge>=0 and releaseAge<2 then
+            releaseMass=breakAmount*math.min(1,releaseAge/self.coverGrowTime)
+            eligible=row.stageSplits[row.phases[math.ceil(releaseMass*#row.phases)]]~=nil
+        end
+    end
+    if scale*amount<=0 then stopFlight(row.flight) end
+    local rowMoving,lo,hi=paintRows(self,row.single,amount*scale,clock,thaw or localThaw,
+        fracture and eligible,fade,tick,eligible,releaseMass)
+    if scale>0 then
+        lower,upper=math.max(lower,lo/scale),math.min(upper,hi/scale)
+    end
+    return moving or rowMoving,lower,upper
 end
