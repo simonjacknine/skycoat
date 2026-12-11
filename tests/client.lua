@@ -62,6 +62,7 @@ end}
 
 local Region={}
 Region.__index=Region
+-- Test-only texture identifiers may use legacy basenames. This stub does not read media files.
 function Region:SetTexture(path)
     if self.owner==C.minimapButton and path:match("^Interface\\") then
         self.path=path
