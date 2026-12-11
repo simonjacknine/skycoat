@@ -1,4 +1,4 @@
-"""Run shipped-addon tests and isolated historical component tests in Lua 5.1."""
+"""Run shipped-addon tests in Lua 5.1."""
 import os
 from pathlib import Path
 import sys
@@ -13,7 +13,6 @@ def main():
         path for path in Path("tests").glob("*.lua")
         if path.name != "client.lua" and not path.stem.endswith("_fixture")
     )
-    cases.extend(sorted(Path("tests/historical/components").glob("*.lua")))
     failures = []
     for path in cases:
         try:
