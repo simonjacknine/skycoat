@@ -17,3 +17,9 @@ Die Aufnahme zeigt die Hauptleiste mit EXP-Leiste, beiden Greifen, Mikromenü, S
 Der [ActionBar-Adapter](../../../Skycoat/ProfileActionBars.lua) verwendet für die gezeigte Rahmenform `MainActionBar.BorderArt` und das Layout `UI-HUD-ActionBar-Frame-Horizontal`. Die [Endstücke](../../../Skycoat/ProfileEndCaps.lua) haben je einen eigenen Anker. Der [EXP-Adapter](../../../Skycoat/ProfileBindings.lua) bindet an die `BarFrameTexture` des aktiven Statusleisten-Containers und prüft dafür die native Atlasgröße. Im Export steht die Atlasgröße 1020 × 13 neben der auf 1192 × 17 gestreckten Studio-Darstellung. Die native Ankergröße und der aktive EXP-Ausschnitt im HUD sind daher noch offen.
 
 Aktionssymbole, Hotkeys, Bedienleisten, EXP-Füllung, Teilstriche und Tooltip bleiben für die Palettenarbeit frei. Die Alpha-Konturen und die native Abnahme sind offen.
+
+## Original-Screenshots
+
+Unveränderte WoW-Forever-Aufnahmen aus dem Screenshot-Ordner (3840 × 2160, grüner Studio-Hintergrund). Die Originaldateien sind JPEGs und nicht für die verlustfreie Alpha-Rekonstruktion gedacht.
+
+- [WoWScrnShot_121026_202555.jpg](WoWScrnShot_121026_202555.jpg)
