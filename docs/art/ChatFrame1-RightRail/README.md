@@ -17,3 +17,11 @@ Refs #5
 Der [Chat-Adapter](../../../Skycoat/ProfileChat.lua) bindet Effekte an die rechte Außenkante. Ihre Höhe folgt der Fenstergröße. Nachrichten, Links, Tabs, Eingabezeile, Caret und Bedienelemente sind Schutzflächen. Die Aufnahmen zeigen das Chatfenster ohne sichtbare Eingabezeile. Andockzustand und Eingabefokus lassen sich aus den erfassten Daten nicht bestätigen. Die Zuordnung zu `Blizzard-Chat-Docked` oder `Blizzard-Chat-Undocked` und die Referenz für die jeweilige Eingabevariante bleiben offen.
 
 Die Alpha-Kontur und die native Abnahme sind offen. Die Bilddateien sind 3840 px breit. Der gerundete Vorschauwert 3841 unter `previewResolution.width` ist im Studio-Originalexport erhalten.
+
+## Original-Screenshots
+
+Unveränderte WoW-Forever-Aufnahmen aus dem Screenshot-Ordner (3840 × 2160, grüner Studio-Hintergrund). Die Originaldateien sind JPEGs und nicht für die verlustfreie Alpha-Rekonstruktion gedacht.
+
+- [WoWScrnShot_121026_202244.jpg](WoWScrnShot_121026_202244.jpg)
+
+`WoWScrnShot_121026_202313.jpg` ist mit der verlinkten Datei bytegleich.

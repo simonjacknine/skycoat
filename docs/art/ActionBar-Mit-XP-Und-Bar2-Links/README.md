@@ -17,3 +17,9 @@ Die Studio-Komposition zeigt ActionBar 2 als linke horizontale Zusatzreihe oberh
 Der [ActionBar-Adapter](../../../Skycoat/ProfileActionBars.lua) verwendet für die horizontal angeordnete Zusatzleiste das Layout `Blizzard-ActionBar-Horizontal` mit `MultiBarBottomLeft` als Anker. Die größere Studio-Box entsteht durch die einzelnen Slot-Rahmen. Die [EXP-Bindung](../../../Skycoat/ProfileBindings.lua) bestimmt den aktiven Ausschnitt im Client separat. Die volle EXP-Leiste in der Studio-Ansicht belegt nur den gezeigten Vorschauzustand.
 
 Die Alpha-Konturen und die native Abnahme bleiben offen.
+
+## Original-Screenshots
+
+Unveränderte WoW-Forever-Aufnahmen aus dem Screenshot-Ordner (3840 × 2160, grüner Studio-Hintergrund). Die Originaldateien sind JPEGs und nicht für die verlustfreie Alpha-Rekonstruktion gedacht.
+
+- [WoWScrnShot_121026_202706.jpg](WoWScrnShot_121026_202706.jpg)
