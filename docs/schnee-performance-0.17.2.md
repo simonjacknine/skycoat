@@ -25,7 +25,7 @@ Die 14 % neben Skycoat berechnet WoW aus dem Mittel der letzten 60 Profiler-Tick
 | 214.267 Positionsänderungen, 188.134 Größenänderungen und 360.264 Änderungen an Textur-Eckpunkten. Im zusätzlichen Lua-Renderer-Zähllauf waren alle drei Anzahlen identisch. | Der Wechsel der äußeren Trackerflocken lässt einen großen gemeinsamen Strom an Texturaufrufen bestehen. |
 | 51 vollständige Layoutprüfungen und 918 Kantenauflösungen bei null erkannten Layoutänderungen. Ein Zeichenzyklus mit Vollprüfung dauerte im Median 4,29 ms, ohne Vollprüfung 2,16 ms. | Das periodische Auflösen aller Rahmen trägt zu den Spitzen bei. Ein Teil des Renderaufwands fällt auch auf diesen Frames an. |
 
-[Kantenzeichnung und Beläge](../Skycoat/Overhang.lua) · [Kontur- und Kollisionsprüfung](../Skycoat/EdgeLayout.lua) · [Profiler](../Skycoat_Benchmark/Profiler.lua)
+[Kantenzeichnung und Beläge](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Overhang.lua) · [Kontur- und Kollisionsprüfung](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/EdgeLayout.lua) · [Profiler](../Skycoat_Benchmark/Profiler.lua)
 
 ## Welche Änderungen etwas brachten
 
@@ -37,7 +37,7 @@ Die 14 % neben Skycoat berechnet WoW aus dem Mittel der letzten 60 Profiler-Tick
 | Beide Änderungen zusammen | 39,54 | −15,0 % | 3,70 ms |
 | Kontrollversuch mit ausgesetzten periodischen Vollprüfungen bei festem HUD | 42,14 | −9,4 % | 2,71 ms |
 
-**1. Platzierung zwischenspeichern.** Skycoat berechnet aus denselben Werten für Seed, Slot und Slotanzahl wiederholt Position, Texturvariante und Variation. Ein begrenzter Cache hält je Slot das letzte Ergebnis und ersetzt es, sobald sich die Eingaben ändern. Dadurch sank die Zahl der Hash-Aufrufe von 895.794 auf 59.666. Bei allen 563 Zeichnungen waren die verglichenen sichtbaren Texturdaten identisch. Alle 68 vorhandenen Lua-Testprogramme bestanden mit diesem Prototyp. Dies ist die erste Änderung, die ich für den Ingame-A/B-Test übernehmen würde. [Berechnung der Platzierung](../Skycoat/Overhang.lua)
+**1. Platzierung zwischenspeichern.** Skycoat berechnet aus denselben Werten für Seed, Slot und Slotanzahl wiederholt Position, Texturvariante und Variation. Ein begrenzter Cache hält je Slot das letzte Ergebnis und ersetzt es, sobald sich die Eingaben ändern. Dadurch sank die Zahl der Hash-Aufrufe von 895.794 auf 59.666. Bei allen 563 Zeichnungen waren die verglichenen sichtbaren Texturdaten identisch. Alle 68 vorhandenen Lua-Testprogramme bestanden mit diesem Prototyp. Dies ist die erste Änderung, die ich für den Ingame-A/B-Test übernehmen würde. [Berechnung der Platzierung](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Overhang.lua)
 
 **2. Wachsenden Schnee von bewegtem Schnee trennen.** Der Prototyp verwendet die zuletzt gezeichnete Schneeauflage, wenn sie schon angewachsen ist, ihr Massenzuwachs seit dem letzten Zeichnen höchstens 0,001 beträgt und Slot, Form und Geometrie passen. Die Kontrollzeitpunkte sind über Slots und Kanten verteilt, mit fünf Zeitabschnitten pro Sekunde. Größere Zuwächse, Abrutschen und Verdampfen lösen weiter die reguläre Zeichnung aus. Flockenflug und Materialmodell behalten ihren Takt. Die Kombination mit dem Cache reduzierte die Positionsaufrufe auf 173.946, die Größenaufrufe auf 147.813 und die Eckpunktaufrufe auf 299.184.
 
