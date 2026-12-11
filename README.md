@@ -4,7 +4,7 @@ Skycoat plays prepared weather artwork on supported WoW Forever frames. It track
 
 ## Development
 
-The Lua 5.1 suite loads the shipped addon from its TOC and exercises the weather clocks, storage, settings, layout bindings and playback. It also runs isolated regression tests for historical components.
+The Lua 5.1 suite loads the shipped addon from its TOC and exercises the weather clocks, storage, settings, layout bindings and playback. Historical contour-renderer tests can be run from their pinned checkout.
 
 ```sh
 python -m pip install lupa
