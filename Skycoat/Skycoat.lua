@@ -475,8 +475,7 @@ end
 function A.profileClassChanged(id,on)
     if profiles:classChanged(id,on) and ready then R.nextDraw=0; wakeDriver() end
 end
-function A.weatherProfileChanged(key)
-    if not A.readableProfileValue(key) or type(key)~="string" or not ready then return end
+local function markProfileDirty(key)
     if not enabled(key) then
         profileDirty[key]=nil
         if profiles:unbind(key) then wakeDriver() end
@@ -488,10 +487,16 @@ function A.weatherProfileChanged(key)
         wakeDriver()
     end
 end
+function A.weatherProfileChanged(key)
+    if not A.readableProfileValue(key) or type(key)~="string" or not ready then return end
+    markProfileDirty(key)
+    if key=="minimap" and A.hasWeatherProfile("minimapHeader") then markProfileDirty("minimapHeader") end
+end
 -- Optional artwork and UI integrations can depend on Skycoat and register
 -- their fixed profiles without access to the addon's private namespace.
 SkycoatWeatherProfiles = {
     RegisterTarget=A.registerWeatherTarget, RegisterProfile=A.registerWeatherProfile,
+    RegisterParticleClass=A.registerParticleClass,
     RegisterActionBarPalette=A.registerActionBarPalette, RegisterClass=A.registerProfileClass, Invalidate=A.weatherProfileChanged,
 }
 

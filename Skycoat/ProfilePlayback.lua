@@ -71,11 +71,14 @@ local function integer(value)
     return positive(value) and math.floor(value) == value
 end
 
-local function validFlipBook(book)
+local function validGrid(book)
     return readable(book) and type(book) == "table"
         and integer(book.rows) and integer(book.columns) and integer(book.frames)
         and book.frames <= book.rows * book.columns
-        and positive(book.width) and positive(book.height)
+end
+
+local function validFlipBook(book)
+    return validGrid(book) and positive(book.width) and positive(book.height)
         and A.finite(book.offsetX) and A.finite(book.offsetY)
 end
 
@@ -111,7 +114,8 @@ function A.profileFracture(layer)
     if not readable(split) or type(split)~="table" or layer.frameSeconds or layer.fall
         or not readable(split.stages) or not validSequence(layer.phases) then return end
     local staged = split.stages ~= nil
-    if not validFall(split, staged) then return end
+    if not validFall(split, staged) or not readable(split.rebuild)
+        or split.rebuild~=nil and not validSequence(split.rebuild) then return end
     if staged then
         if split.flipbook and validStages(split.stages, layer.phases) then return split end
         return
@@ -128,21 +132,89 @@ function A.profileFracture(layer)
     if layer.phases[last]==split.intact then return split end
 end
 
+local function validColor(value)
+    return A.finite(value) and value>=0 and value<=1
+end
+
+local function validTint(tint)
+    return readable(tint) and (tint==nil or type(tint)=="table"
+        and validColor(tint[1]) and validColor(tint[2]) and validColor(tint[3]))
+end
+
+local function applyTint(row,tint)
+    if tint then row.texture:SetVertexColor(tint[1],tint[2],tint[3])
+    elseif row.tinted then row.texture:SetVertexColor(1,1,1) end
+    row.tinted=tint~=nil
+end
+
 local function validLayer(layer)
     return readable(layer) and type(layer) == "table" and readable(layer.class) and type(layer.class) == "string" and layer.class ~= ""
         and readable(layer.point) and points[layer.point] and readable(layer.relativePoint) and points[layer.relativePoint]
         and A.finite(layer.x) and A.finite(layer.y) and positive(layer.width) and positive(layer.height)
+        and validTint(layer.tint) and readable(layer.snowCover)
+        and (layer.snowCover==nil or layer.snowCover==true and layer.class=="snow")
         and readable(layer.snowCycle)
         and (layer.snowCycle==nil or layer.snowCycle==true and layer.class=="snow")
         and readable(layer.minEffect) and (layer.minEffect==nil or positive(layer.minEffect) and layer.minEffect<=3
             and layer.minEffect==math.floor(layer.minEffect))
         and readable(layer.frameSeconds) and (layer.frameSeconds == nil or positive(layer.frameSeconds))
         and readable(layer.fall) and (layer.fall==nil or validFall(layer.fall) and layer.frameSeconds==nil) and validSequence(layer.phases)
+        and readable(layer.loop) and (layer.loop==nil or validGrid(layer.loop)
+            and positive(layer.loop.seconds) and readable(layer.loop.byAmount)
+            and (layer.loop.byAmount==true or layer.loop.byAmount==nil and #layer.phases==1)
+            and layer.frameSeconds==nil
+            and layer.fall==nil and readable(layer.fracture) and layer.fracture==nil
+            and readable(layer.thaw) and layer.thaw==nil)
+end
+A.validWeatherLayer = validLayer
+
+-- Native repeats never subscribe to the Lua frame clock. Only visible
+-- animations take part in rate changes. A paused first paint shows cell 1.
+local flights, repeats = {}, {}
+local flightRate = 1
+
+local function setGrid(animation, book)
+    animation:SetFlipBookRows(book.rows)
+    animation:SetFlipBookColumns(book.columns)
+    animation:SetFlipBookFrames(book.frames)
+end
+
+local function prepareRepeat(row, loop)
+    if not row.repeatGroup then
+        local group=row.texture:CreateAnimationGroup()
+        group:SetLooping("REPEAT")
+        row.repeatGroup=group
+        row.book=group:CreateAnimation("FlipBook")
+        row.book:SetOrder(1)
+    end
+    setGrid(row.book,loop)
+    row.book:SetDuration(loop.seconds)
+end
+
+local function startRepeat(row)
+    if repeats[row] then return end
+    repeats[row]=true
+    if flightRate==0 then
+        row.texture:SetTexCoord(0,1/row.loop.columns,0,1/row.loop.rows)
+        row.firstCell=true
+    else
+        row.repeatGroup:SetAnimationSpeedMultiplier(flightRate)
+        row.repeatGroup:Play()
+    end
+end
+
+local function stopRepeat(row)
+    if not repeats[row] then return end
+    repeats[row]=nil
+    if not row.firstCell then row.repeatGroup:Stop() end
+    row.firstCell=nil
+    row.texture:SetTexCoord(0,1,0,1)
 end
 
 local function hide(row)
     row.loopPaths = nil
     if row.shown then
+        if row.loop then stopRepeat(row) end
         row.texture:Hide()
         row.shown = false
     end
@@ -161,6 +233,7 @@ local function paintPhase(row, path)
     if not row.shown then
         row.texture:Show()
         row.shown = true
+        if row.loop and not row.owner.hidden then startRepeat(row) end
     end
     return true
 end
@@ -172,9 +245,6 @@ local function basePose(row, asset)
     elseif asset then return paintPhase(row,asset)
     else hide(row) end
 end
-
-local flights = {}
-local flightRate = 1
 
 local function releaseFlight(flight)
     flights[flight] = nil
@@ -198,15 +268,24 @@ function A.stopProfileFlights()
     for flight in pairs(flights) do stopFlight(flight) end
 end
 
+local function applyRate(group,rate)
+    if rate==0 then
+        group:Pause()
+    else
+        group:SetAnimationSpeedMultiplier(rate)
+        if flightRate==0 then group:Play() end
+    end
+end
+
 function A.setProfileFlightRate(rate)
     if rate==flightRate then return end
-    for flight in pairs(flights) do
-        if rate==0 then
-            flight.group:Pause()
-        else
-            flight.group:SetAnimationSpeedMultiplier(rate)
-            if flightRate==0 then flight.group:Play() end
+    for flight in pairs(flights) do applyRate(flight.group,rate) end
+    for row in pairs(repeats) do
+        if row.firstCell then
+            row.firstCell=nil
+            row.texture:SetTexCoord(0,1,0,1)
         end
+        applyRate(row.repeatGroup,rate)
     end
     flightRate=rate
 end
@@ -231,15 +310,14 @@ local function prepareFlight(frame, row, layer, sx, sy, fall)
         row[slot] = flight
     end
     row.flight = flight
+    applyTint(flight,layer.tint)
     flight.texture:ClearAllPoints()
     if book then
         -- Each cell already contains the translated and rotated fragment.
         flight.texture:SetPoint(layer.point, frame, layer.relativePoint,
             (layer.x + book.offsetX) * sx, (layer.y + book.offsetY) * sy)
         flight.texture:SetSize(book.width * sx, book.height * sy)
-        flight.move:SetFlipBookRows(book.rows)
-        flight.move:SetFlipBookColumns(book.columns)
-        flight.move:SetFlipBookFrames(book.frames)
+        setGrid(flight.move,book)
     else
         flight.texture:SetPoint(layer.point, frame, layer.relativePoint, layer.x*sx, layer.y*sy)
         flight.texture:SetSize(layer.width*sx, layer.height*sy)
@@ -277,13 +355,23 @@ local function bindFrame(self, parent, anchor, width, height, side)
         if A.ownedFrames then A.ownedFrames[frame] = true end
         frame:SetScript("OnHide", function()
             self.hidden=true
-            for _, row in ipairs(self.pool) do stopFlight(row.flight) end
+            for _, row in ipairs(self.pool) do
+                stopFlight(row.flight)
+                if row.loop then stopRepeat(row) end
+            end
         end)
-        frame:SetScript("OnShow", function() self.hidden=false end)
+        frame:SetScript("OnShow", function()
+            self.hidden=false
+            for _, row in ipairs(self.pool) do
+                if row.loop and row.shown then startRepeat(row) end
+            end
+        end)
         self.frame = frame
     elseif self.frameParent ~= parent then
         frame:SetParent(parent)
     end
+    local visible=frame:IsVisible()
+    self.hidden=not readable(visible) or not visible
     if self.frameAnchor ~= anchor or self.side ~= side then
         frame:ClearAllPoints()
         if side then frame:SetPoint(side, anchor, side, 0, 0)
@@ -321,8 +409,8 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     self.tier,self.variant,self.blocked=tier,variant,blocked
     local sx, sy = width / profile.width, height / profile.height
     local snowCovers,staticSnow={},{}
-    self.cyclingSnow,self.activeCover=nil,nil
-    self.coverGeneration,self.coverSeed=nil,nil
+    self.snowCovers,self.activeCover=nil,nil
+    self.coverSeed=nil
     local used = 0
     local function prepare(layers)
         for _, layer in ipairs(layers) do
@@ -337,6 +425,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     self.pool[used] = row
                 end
                 local texture = row.texture
+                applyTint(row,layer.tint)
                 texture:ClearAllPoints()
                 texture:SetPoint(layer.point, self.frame, layer.relativePoint, layer.x * sx, layer.y * sy)
                 texture:SetSize(layer.width * sx, layer.height * sy)
@@ -357,11 +446,17 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 local flight=split or layer.fall
                 row.canFall=flight~=nil
                 if flight then prepareFlight(self.frame,row,layer,sx,sy,flight) end
-                if layer.snowCycle then
+                -- Older palette packages mark these alternatives with snowCycle.
+                if layer.snowCover or layer.snowCycle then
                     snowCovers[#snowCovers+1]=row
                     row.single={row}
                 elseif layer.class=="snow" then
                     staticSnow[#staticSnow+1]=row
+                end
+                row.loop=layer.loop
+                if row.loop then
+                    row.owner=self
+                    prepareRepeat(row,row.loop)
                 end
                 row.frameSeconds = layer.frameSeconds
                 if not row.ready then row.path = nil end
@@ -374,8 +469,14 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     if profile.layers then prepare(profile.layers) end
     if variant>0 then prepare(profile.variants[variant]) end
     if used == 0 then return false end
+    -- Keep native contextual icons and text above the weather on unit frames.
+    if profile.atContainerLevel or self.atContainerLevel then
+        local level=parent:GetFrameLevel()
+        if A.finite(level) then self.frame:SetFrameLevel(level+(profile.atContainerLevel and 0 or 1)) end
+        self.atContainerLevel=profile.atContainerLevel
+    end
     if #snowCovers>0 then
-        self.cyclingSnow,self.staticSnow=snowCovers,staticSnow
+        self.snowCovers,self.staticSnow=snowCovers,staticSnow
     end
     self.used, self.profile, self.width, self.height = used, profile, width, height
     return true
@@ -401,7 +502,7 @@ local function loopFrame(row, paths, clock, tickSeconds)
 end
 
 -- A clock deadline is useful only while an active strip has another frame to show.
-local function paintRows(self, layers, amount, motionClock, isThaw, fracture, fade, tickSeconds, broken, breakAmount)
+local function paintRows(self, layers, amount, motionClock, isThaw, fracture, fade, tickSeconds, broken, breakAmount, repair)
     if fracture and not self.hidden and flightRate>0 then
         for _,row in ipairs(layers) do
             local split = row.split
@@ -458,13 +559,15 @@ local function paintRows(self, layers, amount, motionClock, isThaw, fracture, fa
                 end
                 row.restoreSplit = false
             end
-            if not broken then row.selectedSplit = nil end
+            if not broken then row.selectedSplit,row.restoreSplit = nil,true end
         end
         local selected = row.stageSplits and row.selectedSplit
         if broken and selected then paths = selected.after
         elseif broken and row.split and not row.stageSplits then paths = row.split.after
         elseif isThaw then paths = row.thaw end
-        if not paths then
+        if broken and repair and (selected or not row.stageSplits) and row.split and row.split.rebuild and row.split.rebuild[repair] then
+            basePose(row,row.split.rebuild[repair])
+        elseif not paths then
             basePose(row,nil)
         elseif row.frameSeconds and #paths > 1 then
             local clock = A.finite(motionClock) and motionClock or 0
@@ -477,6 +580,8 @@ local function paintRows(self, layers, amount, motionClock, isThaw, fracture, fa
                 if paths == row.thaw then row.thaw = nil end
             end
         else
+            -- A density bank uses the same fixed grid and duration for
+            -- every path. Swap the sheet at a threshold, never the clock.
             local count = #paths
             local index = math.ceil(amount * count)
             lower = math.max(lower, (index - 1) / count)
@@ -487,59 +592,51 @@ local function paintRows(self, layers, amount, motionClock, isThaw, fracture, fa
     return moving, lower, upper
 end
 
--- Select one full cover for the entire growth, hold and thaw cycle.
--- Retire its texture and any moving fragment before showing its replacement.
-local function activeSnowCover(self, seed, time)
+-- The deposit owns its motif until the weather clears the last snow.
+local function activeSnowCover(self, seed)
     if self.coverSeed~=seed then
-        self.coverSeed=seed
-        self.coverInterval=12+8*A.unit(seed,701)
-        self.coverGeneration=nil
-    end
-    local beat=time/self.coverInterval
-    local generation=math.floor(beat/3)
-    if self.coverGeneration~=generation then
         local previous=self.activeCover
         if previous then
             stopFlight(previous.flight)
             hide(previous)
         end
-        local roll=A.hash(seed,generation+1)
-        local covers=self.cyclingSnow
-        local row=covers[1+math.floor(#covers*A.unit(roll,703))]
-        self.activeCover,self.coverGeneration=row,generation
-        self.coverGrowTime=.78+.48*A.unit(roll,704)
-        self.coverThawTime=.70+.30*A.unit(roll,705)
-        self.coverCanRelease=A.unit(roll,706)<.5
+        local covers=self.snowCovers
+        -- Related surfaces may share a separate stream. Merely adding to
+        -- salt 703 correlates the motif with the live release roll (706).
+        local salt=self.profile.snowCoverSalt
+        local draw=readable(salt) and integer(salt) and A.hash(seed,salt) or seed
+        local row=covers[1+math.floor(#covers*A.unit(draw,703))]
+        self.activeCover,self.coverSeed=row,seed
+        self.coverCanRelease=A.unit(seed,706)<.5
         row.selectedSplit,row.restoreSplit=nil,row.stageSplits~=nil
     end
-    return self.activeCover,beat-3*generation
+    return self.activeCover
 end
 
-function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, broken, breakAmount, state)
+function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, broken, breakAmount, state, repair)
     local layers=self.classes[class]
     if not layers then return false,-math.huge,1 end
-    if not self.cyclingSnow or class~="snow" then
-        return paintRows(self,layers,amount,clock,thaw,fracture,fade,tick,broken,breakAmount)
+    if not self.snowCovers or class~="snow" then
+        return paintRows(self,layers,amount,clock,thaw,fracture,fade,tick,broken,breakAmount,repair)
     end
     local moving,lower,upper=paintRows(self,self.staticSnow,amount,clock,thaw,fracture,fade,tick,broken,breakAmount)
-    local seed=state and (state.coverSeed or state.seed) or 1
-    local row,age=activeSnowCover(self,seed,state and state.coverTime or 0)
-    local localThaw=age>=2
-    local scale=localThaw and math.max(0,1-(age-2)/self.coverThawTime) or math.min(1,age/self.coverGrowTime)
-    local eligible,releaseMass=false,nil
-    if broken and scale>0 and row.stageSplits and state and state.coverBreakTime and breakAmount
-        and (self.coverCanRelease or A.runtime and A.runtime.mode=="test") then
-        local releaseAge=state.coverBreakTime/self.coverInterval-3*self.coverGeneration
-        if releaseAge>=0 and releaseAge<2 then
-            releaseMass=breakAmount*math.min(1,releaseAge/self.coverGrowTime)
-            eligible=row.stageSplits[row.phases[math.ceil(releaseMass*#row.phases)]]~=nil
+    if not positive(amount) then
+        if self.activeCover then
+            stopFlight(self.activeCover.flight)
+            hide(self.activeCover)
+            self.activeCover,self.coverSeed=nil,nil
         end
+        return moving,lower,upper
     end
-    if scale*amount<=0 then stopFlight(row.flight) end
-    local rowMoving,lo,hi=paintRows(self,row.single,amount*scale,clock,thaw or localThaw,
-        fracture and eligible,fade,tick,eligible,releaseMass)
-    if scale>0 then
-        lower,upper=math.max(lower,lo/scale),math.min(upper,hi/scale)
-    end
-    return moving or rowMoving,lower,upper
+    local seed=state and (state.coverSeed or state.seed) or 1
+    local row=activeSnowCover(self,seed)
+    local eligible=broken and row.stageSplits and breakAmount
+        and (self.coverCanRelease or A.runtime and A.runtime.mode=="test")
+    -- On a warm turn, keep the exact visible landing pose until mass crosses
+    -- the first threshold. Partial covers must not jump to a different mask.
+    if thaw and row.shown and row.thaw and #row.thaw==#row.phases
+        and row.path==row.phases[math.ceil(amount*#row.phases)] then thaw=false end
+    local rowMoving,lo,hi=paintRows(self,row.single,amount,clock,thaw,
+        fracture and eligible,fade,tick,eligible,breakAmount,repair)
+    return moving or rowMoving,math.max(lower,lo),math.min(upper,hi)
 end

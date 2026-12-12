@@ -5,7 +5,7 @@ A.moduleSalts={minimap=593,tracker=943,player=1493,target=2251,actionbar=3491,ne
 A.optionalModules={next=true,nextbar=true}
 -- The eight numbered bars share one settings switch.
 A.edgeKeys={unpack(A.moduleKeys)}
-A.edgeSettings={}
+A.edgeSettings={minimapHeader="minimap"}
 A.actionBarNames={actionbar="MainActionBar"}
 A.lazyRunoff={next=true,nextbar=true,xp=true}
 function A.moduleSettingKey(key) return A.edgeSettings[key] or key end

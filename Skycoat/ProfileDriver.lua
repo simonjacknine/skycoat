@@ -27,10 +27,10 @@ A.profileRenderer = renderer
 local slots, groups, active, scheduled = {}, {}, {}, {}
 
 local eventGroups = {}
-local function advanceEvents(state, elapsed)
+local function advanceEvents(state, elapsed, freeze, warmth)
     local melted=0
     for _, group in pairs(eventGroups) do
-        local liquid=group.definition.advance(state, elapsed)
+        local liquid=group.definition.advance(state, elapsed, freeze, warmth)
         if A.finite(liquid) and liquid>0 then melted=melted+liquid end
     end
     return melted
@@ -43,7 +43,9 @@ end
 local function activate(id, group)
     for _, def in ipairs(A.profileClasses) do
         if def.id == id and rates[def.category] and A.profileClassEnabled(id) then
-            group.definition, group.sampleNow = def, true
+            group.definition = def
+            if def.particle and def.material and not A.profileClassEnabled(def.material) then return end
+            group.sampleNow = true
             active[id], scheduled[id], group.deadline = group, group, 0
             if def.advance then
                 eventGroups[id] = group
@@ -61,12 +63,6 @@ function renderer:unbind(key)
     for id in pairs(slot.player.classes) do
         local group = groups[id]
         group.views[slot] = nil
-        if group.cycling and slot.player.cyclingSnow then
-            group.cycling=nil
-            for other in pairs(group.views) do
-                if other.player.cyclingSnow then group.cycling=true; break end
-            end
-        end
         if not next(group.views) then deactivate(id); groups[id] = nil end
     end
     slot.blocked=nil
@@ -79,7 +75,7 @@ end
 local function sameBlockedLayers(a,b)
     if a==b then return true end
     if not a or not b then return false end
-    for layer in pairs(a) do if not b[layer] then return false end end
+    for layer,mode in pairs(a) do if b[layer]~=mode then return false end end
     for layer in pairs(b) do if not a[layer] then return false end end
     return true
 end
@@ -109,11 +105,33 @@ function renderer:bind(key, enabled)
     for id in pairs(slot.player.classes) do
         local group = groups[id]
         if not group then group = {views={}, at=0}; groups[id] = group end
-        group.views[slot] = {fresh=true}
-        if id=="snow" and slot.player.cyclingSnow then group.cycling=true end
+        group.views[slot] = {fresh=true, hidden=blocked and blocked[id]=="hide", lower=-huge, upper=1}
         activate(id, group)
     end
     return true
+end
+
+-- Mask entire classes on one surface without moving its frame or restarting
+-- unrelated animations. The shared material clock continues behind the mask.
+function renderer:setClassMask(key, profile, mask)
+    local slot=slots[key]
+    if not slot or slot.profile~=profile or slot.blocked==mask then return end
+    slot.blocked=mask
+    local wake=false
+    for id in pairs(slot.player.classes) do
+        local group=groups[id]
+        local view=group.views[slot]
+        local hide=mask and mask[id]=="hide" or false
+        if hide then
+            slot.player:clearClass(id)
+            view.moving,view.lower,view.upper=false,-huge,1
+        elseif view.hidden and active[id] then
+            view.fresh,group.sampleNow,group.deadline=true,true,0
+            scheduled[id],self.nextDue,wake=group,0,true
+        end
+        view.hidden=hide
+    end
+    if wake and A.wakeProfileDriver then A.wakeProfileDriver() end
 end
 
 function renderer:clear()
@@ -159,9 +177,7 @@ function renderer:hasSubscribers()
     return next(active) ~= nil
 end
 
-function renderer:classChanged(id, enabled)
-    local group = groups[id]
-    if not group then return end
+local function toggleGroup(id, group, enabled)
     if enabled then
         group.at = 0
         for _, view in pairs(group.views) do view.fresh = true end
@@ -172,9 +188,25 @@ function renderer:classChanged(id, enabled)
             slot.player:clearClass(id)
             view.moving = false
         end
-        if not next(active) then self.nextDue = huge end
     end
-    return true
+end
+
+function renderer:classChanged(id, enabled)
+    local changed=false
+    -- Resolve dependencies at the switch, including during a paused simulation.
+    -- The regular draw path never scans the set of other classes.
+    for key,group in pairs(groups) do
+        if key==id or group.definition and group.definition.particle and group.definition.material==id then
+            toggleGroup(key,group,enabled and A.profileClassEnabled(key))
+            changed=true
+        elseif group.definition and group.definition.splitControl==id and active[key] then
+            toggleGroup(key,group,false)
+            toggleGroup(key,group,true)
+            changed=true
+        end
+    end
+    if not next(active) then self.nextDue=huge end
+    return changed
 end
 
 function A.setProfileCadenceHz(id, value)
@@ -208,7 +240,8 @@ end
 local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     if sample then
         if A.countBenchmark then A.countBenchmark("Profile model samples", 1) end
-        local amount, thaw, serial, broken, breakAmount = group.definition.sample(state)
+        local amount, thaw, serial, broken, breakAmount, repair = group.definition.sample(state)
+        group.repair=repair
         group.amount = A.finite(amount) and math.max(0, min(1, amount)) or 0
         -- Consume any pending event from the previous episode. A new serial
         -- first observed with the new weather still belongs to this draw.
@@ -218,6 +251,7 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     local due=huge
     local motion=rate>0
     local amount, thaw, phaseClock = group.amount, group.isThaw, clock
+    if renderer.fracturesOff and group.definition.particle and group.definition.fragments then amount=0 end
     if group.definition.pulse and amount>0 then
         local seconds
         if not changedWeather and group.darkUntil and clock>=group.darkFrom and clock<group.darkUntil then
@@ -237,9 +271,9 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     local fracture = group.serial~=nil and group.paintedSerial~=nil and group.serial>group.paintedSerial
     local broken=group.broken and not renderer.fracturesOff
     local pose = broken and (thaw and "brokenThaw" or "broken") or thaw
-    local cycleTime=id=="snow" and state.coverTime
-    local cycleChanged=group.cycling and (group.coverTime~=cycleTime or group.coverSeed~=state.coverSeed)
-    local changed = fracture or cycleChanged or stageChanged(group, amount, pose)
+    if broken and group.repair then pose=thaw and -group.repair or group.repair end
+    local coverChanged=id=="snow" and group.coverSeed~=state.coverSeed
+    local changed = fracture or coverChanged or stageChanged(group, amount, pose)
     -- Pulse edges have their own deadlines. The cadence limits intermediate frames.
     local lit=amount>0
     local ready = now + .000001 >= group.at or group.definition.pulse and lit~=group.lit
@@ -247,10 +281,11 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
         local moving, lower, upper = false, -huge, 1
         local interval = 1 / A.profileCadenceHz(group.definition.category)
         for slot, view in pairs(group.views) do
-            if view.fresh or ready and (fracture or stageChanged(view, amount, pose) or cycleChanged and slot.player.cyclingSnow or motion and view.moving) then
+            if not view.hidden and (view.fresh or ready and (fracture or stageChanged(view, amount, pose)
+                or coverChanged and slot.player.snowCovers or motion and view.moving)) then
                 if A.countBenchmark then A.countBenchmark("Profile playback updates", 1) end
                 view.moving, view.lower, view.upper = slot.player:setClass(id, amount, phaseClock, thaw,
-                    fracture and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval, broken, group.breakAmount,state)
+                    fracture and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval, broken, group.breakAmount,state,group.repair)
                 view.thaw, view.serial, view.fresh = pose, group.serial, false
             end
             moving = moving or view.moving
@@ -259,7 +294,7 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
         group.moving, group.lower, group.upper, group.sampleNow = moving, lower, upper, false
         if ready then
             group.thaw, group.lit, group.paintedSerial = pose, lit, group.serial
-            group.coverTime,group.coverSeed=cycleTime,state.coverSeed
+            if id=="snow" then group.coverSeed=state.coverSeed end
             group.lastDraw, group.at = now, now + interval
             changed = false
         elseif group.thaw ~= pose then
@@ -291,16 +326,22 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
             end
         end
     end
-    local reschedule=self.rate~=rate or self.reduced~=reduced or self.fracturesOff~=fracturesOff
+    local fractureSwitch=self.fracturesOff~=fracturesOff
+    local reschedule=self.rate~=rate or self.reduced~=reduced or fractureSwitch
     self.fracturesOff=fracturesOff
     self.state,self.episode,self.rate,self.reduced=state,state.episode,rate,reduced
     A.setProfileFlightRate(rate)
     local due=huge
     local sampleAll=sample or changedWeather or loopRestart
     local visit=(sampleAll or reschedule) and active or scheduled
+    local reuse=sampleAll and not changedWeather and not reschedule and not loopRestart
     for id,group in pairs(visit) do
-        if loopRestart then group.at=0 end
-        if sampleAll or group.sampleNow or reschedule or now+.000001>=group.deadline then
+        if loopRestart or fractureSwitch and (group.definition.fragments or group.serial~=nil) then group.at=0 end
+        -- Only a settled, unscheduled pose can be reused. Binding and option
+        -- changes invalidate it even with a paused clock.
+        local steady=reuse and group.deadline==huge and group.definition.steady
+        local unchanged=steady and steady(state,group.amount,group.isThaw,group.serial,group.broken)
+        if not unchanged and (sampleAll or group.sampleNow or reschedule or now+.000001>=group.deadline) then
             group.deadline=updateGroup(id,group,state,now,clock,rate,sampleAll or group.sampleNow,changedWeather)
             scheduled[id]=group.deadline<huge and group or nil
         end

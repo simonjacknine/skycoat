@@ -1,0 +1,65 @@
+{
+  "profile":"UI-HUD-UnitFrame-Player-PortraitOn",
+  "variant":"V01",
+  "master":"master.json",
+  "anchors":"TOPLEFT, UI x right, y down, seconds. Each path is a point or a cubic with two control points.",
+  "stateMatrix":{
+    "columns":["dry","snowfall","cold calm","gust","thaw","empty"],
+    "S04Arc":["off","slide","off","slide","slide","off"],
+    "S04Rail":["off","slide","off","slide","slide","off"],
+    "I04Chips":["off","scatter","off","scatter","scatter","off"],
+    "I04Fall":"one burst in the existing moving fragment atlas when the mature I03Tip breaks"
+  },
+  "sheets":{
+    "S01":[
+      {"brush":"flake","path":[89,-21],"duration":2.1,"life":2.1,"count":56,"scatter":[106,0],"radius":[0.48,1.28],"velocity":[10,51],"spread":[8,5],"gravity":2,"spin":5},
+      {"brush":"flake","path":[112,-21],"duration":2.1,"life":2.1,"count":17,"scatter":[102,0],"radius":[0.74,1.64],"velocity":[-6,44],"spread":[6,4],"gravity":7,"spin":8}
+    ],
+    "R04":[
+      {"brush":"water","path":[49,65],"at":0.1,"slide":0.4,"life":1.3,"count":1,"radius":[1,1.1],"gravity":88},
+      {"brush":"water","path":[72,60],"at":1.2,"slide":0.4,"life":1.3,"count":1,"radius":[0.8,1.05],"gravity":94},
+      {"brush":"water","path":[91,60],"at":0.42,"slide":0.36,"life":1.3,"count":1,"radius":[0.86,1.1],"gravity":87},
+      {"brush":"water","path":[172,60],"at":1.9,"slide":0.4,"life":1.28,"count":1,"radius":[0.85,1.06],"gravity":94},
+      {"brush":"water","path":[192,60],"at":0.78,"slide":0.4,"life":1.3,"count":1,"radius":[0.8,1.05],"gravity":94},
+      {"brush":"water","path":[41,66],"at":1.53,"slide":0.41,"life":1.26,"count":1,"radius":[0.8,1.02],"gravity":90},
+      {"brush":"water","path":[79,60],"at":2.05,"slide":0.4,"life":1.28,"count":1,"radius":[0.82,1.1],"gravity":94},
+      {"brush":"water","path":[183,60],"at":0.03,"slide":0.42,"life":1.29,"count":1,"radius":[0.76,1],"gravity":92}
+    ]
+  },
+  "layers":{
+    "S04Arc":{
+      "class":"snowslide","tier":2,"box":[-18,-9,59,96],"size":[64,128],"loop":[8,8,64,4.0],"seed":82859,
+      "emitters":[
+        {"brush":"clump","path":[24,3.8,12,6,3,18,2,34],"slide":1.12,"at":0.12,"duration":0.28,"life":1.92,"count":13,"scatter":[2,1.5],"radius":[0.85,2.95],"velocity":[-8,20],"spread":[6,7],"gravity":104,"spin":5},
+        {"brush":"powder","path":[21,5,11,8,5,16,2,28],"slide":1.02,"at":0.24,"duration":0.75,"life":1.92,"count":36,"scatter":[2.4,2.7],"radius":[0.39,1.25],"velocity":[-9,15],"spread":[9,10],"gravity":86,"spin":6},
+        {"brush":"clump","path":[8,14,5,17,1,25,1,33],"slide":0.68,"at":2.58,"duration":0.29,"life":1.45,"count":8,"scatter":[1.7,1.1],"radius":[0.8,2.2],"velocity":[-9,23],"spread":[6,7],"gravity":98,"spin":6},
+        {"brush":"powder","path":[4,23],"at":2.84,"duration":0.52,"life":1.04,"count":22,"scatter":[1.7,3],"radius":[0.4,1.2],"velocity":[-11,7],"spread":[8,11],"gravity":104,"spin":4}
+      ]
+    },
+    "S04Rail":{
+      "class":"snowslide","tier":2,"box":[161,-3,56,112],"size":[64,128],"loop":[8,8,64,3.65],"seed":2078,
+      "emitters":[
+        {"brush":"clump","path":[177,9,192,9,196,10,196,28],"slide":1.05,"at":0.63,"duration":0.26,"life":2.18,"count":15,"scatter":[1.8,1.25],"radius":[0.7,3.05],"velocity":[3,24],"spread":[3,11],"gravity":93,"spin":5},
+        {"brush":"powder","path":[185,10,193,10,196,13,196,25],"slide":0.82,"at":0.97,"duration":0.63,"life":2.06,"count":33,"scatter":[2.2,1.6],"radius":[0.42,1.35],"velocity":[7,14],"spread":[8,9],"gravity":78,"spin":7},
+        {"brush":"clump","path":[184,29,193,29,195,30,196,44],"slide":0.70,"at":2.65,"duration":0.23,"life":1.62,"count":9,"scatter":[1.5,0.9],"radius":[0.65,2.05],"velocity":[6,13],"spread":[6,6],"gravity":97,"spin":7},
+        {"brush":"powder","path":[176,58,183,58,190,57,195,60],"slide":0.54,"at":2.74,"duration":0.33,"life":1.32,"count":24,"scatter":[1.7,0.65],"radius":[0.44,1.28],"velocity":[7,4],"spread":[11,7],"gravity":106,"spin":9}
+      ]
+    },
+    "I04Chips":{
+      "class":"icechips","tier":2,"box":[28,54,180,51],"size":[256,64],"loop":[8,8,64,4.3],"seed":3019,
+      "emitters":[
+        {"brush":"ice","path":[79,69],"at":0.35,"duration":0.32,"life":0.89,"count":6,"radius":[0.65,1.86],"velocity":[-1,0],"spread":[12,8],"gravity":89,"spin":13},
+        {"brush":"ice","path":[183,68],"at":1.29,"duration":0.24,"life":0.87,"count":7,"radius":[0.6,1.7],"velocity":[1,2],"spread":[12,7],"gravity":92,"spin":11},
+        {"brush":"ice","path":[49,74],"at":2.36,"duration":0.26,"life":0.82,"count":6,"radius":[0.64,1.65],"velocity":[-2,2],"spread":[10,7],"gravity":98,"spin":15},
+        {"brush":"ice","path":[172,66],"at":3.49,"duration":0.22,"life":0.96,"count":5,"radius":[0.65,1.63],"velocity":[2,3],"spread":[9,7],"gravity":98,"spin":12}
+      ]
+    }
+  },
+  "burst":{
+    "seed":41509,"box":[0,0,16,64],
+    "emitters":[
+      {"brush":"ice","path":[8,4.5],"at":0.087,"duration":0.09,"life":0.44,"count":12,"radius":[0.53,1.48],"velocity":[0,0],"spread":[14,9],"gravity":150,"spin":18},
+      {"brush":"ice","path":[8,16],"at":0.15,"duration":0.064,"life":0.43,"count":7,"radius":[0.44,1.15],"velocity":[0,12],"spread":[13,8],"gravity":170,"spin":15}
+    ]
+  }
+}

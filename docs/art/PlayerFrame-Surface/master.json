@@ -1,0 +1,56 @@
+{
+  "profile":"UI-HUD-UnitFrame-Player-PortraitOn",
+  "target":"player",
+  "reference":"../PlayerFrame-S02/WoWScrnShot_121026_150811.jpg",
+  "measurement":"../PlayerFrame-S02/master.json",
+  "anchor":"PlayerFrame.PlayerFrameContainer.FrameTexture",
+  "profileBoxUI":[198,71],
+  "topLeftPx":[1718.4,855.35],
+  "pixelsPerUI":1.8,
+  "coordinates":"TOPLEFT, x right and y down. UI boxes in atlas units. Motion in local master pixels.",
+  "protected":{"portrait":[36,35,27.5],"level":[15,59,12.5],"name":[82,16,183,26],"health":[73,33,191,44],"resource":[73,49,191,55.5]},
+  "drawOrder":["S02/R05","R03","I02","I05.rest","I05.fragment","I01","I03","S03","S01","W01","R04","S04Arc","S04Rail","I04Chips","I03Tip/I04"],
+  "stateGrid":{
+    "offsetPx":[0,0],
+    "visibility":"null is hidden, named planes are visible at the shared offset. Only Fragment moves.",
+    "columns":["dry","rain","freezing","intact","crack","slide","rest","repair","thaw","residual"],
+    "rows":{
+      "R03":[null,"Water@Contact","Water@Contact",null,null,null,null,"Water@Contact","Water@Contact","Water@Contact"],
+      "I02":[null,null,"Ice@Contact","Ice","Ice","Ice","Ice","Ice@Contact","Ice@Contact",null],
+      "I05.base":[null,null,"Intact@exposed","Intact","Rest","Rest","Rest","Rest+Intact@Cut","Rest@exposed",null],
+      "I05.fragment":[null,null,null,null,"Fragment","Fragment@pathPx",null,null,null,null]
+    },
+    "join":"Rest + Fragment = Crack, frames 0 through 3",
+    "pathUI":"path-ui.json",
+    "snowColumns":["empty","landing","wet","islands","film","dry"],
+    "snowRows":{
+      "R05":[null,"S02.Grow[n] or S04.Rest","Thaw[n]@R05Vxx","Thaw[n]@R05Vxx",null,null],
+      "R03":[null,null,"Water@Contact","Water@Contact","Water@Contact",null]
+    }
+  },
+  "film":{"id":"R03V01","class":"rainfilm","box":[-3,-5,204,84],"size":[512,256],"contacts":[12,30,46.4,58.4],"rim":[36,35,31.7],"level":[15,59,14.6],"fracture":false},
+  "glaze":{"id":"I02V01","class":"glaze","base":"film","stages":5,"fracture":"I05V01"},
+  "plate":{"id":"I05V01","control":"iceplate","box":[189,10,32,128],"size":[64,256],"contact":"right outer rail x=195, y=18..49. Fall outside right edge.",
+    "pathPx":[[0,0,0,0],[3,0,0,0],[7,2,7,-2],[11,7,23,-6],[15,14,48,-11],[19,23,82,-17],[23,31,123,-21]],
+    "pathFields":["frame","dx","dy","degrees"],"pivotPx":[17,45],"book":[8,4,24],"seconds":1.0,"fadeSeconds":0.21,
+    "outlinePx":[[9,15],[15,12],[23,17],[24,27],[21,34],[25,42],[23,52],[25,60],[20,73],[16,80],[11,74],[10,56],[8,43],[10,29]],
+    "seamPx":[[14,10],[13,21],[16,25],[12,37],[16,42],[15,49],[11,52],[15,57],[13,64],[16,70],[14,81]],
+    "chips":{"seed":7721,"emitters":[{"brush":"ice","path":[198,23],"at":0.18,"duration":0.18,"life":0.62,"count":21,"radius":[0.24,0.93],"velocity":[12,11],"spread":[15,19],"scatter":[1,4],"gravity":174,"spin":10}]}},
+  "snow":{"id":"R05","variants":["V01","V02","V03","V04","V05"],"class":"snow","box":[0,-12,198,99],"size":[256,128],"source":"../PlayerFrame-S02","phases":12,"contact":"S02 and surviving S04 silhouette only","fracture":"inherited S04"},
+  "transitions":[
+    ["dry","film","rain or runoff","wet or thawFilm"],
+    ["film","glaze","freezing film or compact snow","frozenLoad"],
+    ["glaze","intact","cold, mature lip","load >= 0.75"],
+    ["intact","crack","first positive warmth, I05 enabled","iceplateBreaks"],
+    ["crack","slide","fragment at zero offset","flight seconds"],
+    ["slide","rest","native completion","flight seconds"],
+    ["rest","thaw","warmth","remaining load"],
+    ["rest or thaw","repair","renewed accumulation","gain above the lowest remaining load"],
+    ["repair","intact","complete coverage","no further release before depletion"],
+    ["glaze or thaw","film","melt","thawFilm"],
+    ["S02 or S04","wet edge","warming","same cover and contact"],
+    ["wet edge","islands","continued thaw","remaining snow"],
+    ["islands","film","last snow melts","thawFilm"],
+    ["film","dry","precipitation and melt stop","remaining liquid"]
+  ]
+}

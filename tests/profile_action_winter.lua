@@ -1,0 +1,188 @@
+local C,A,groups,fixture=dofile("tests/action_winter_fixture.lua")(6257)
+local top="Blizzard-ActionBar-Horizontal"
+local main="UI-HUD-ActionBar-Frame-Horizontal"
+local xp="UI-HUD-ExperienceBar-Frame"
+local caps=MainActionBar.EndCaps
+local function bind(key,layout,scale)
+    local host,anchor,p,w,h,id,side=A.resolveWeatherProfile(key)
+    assert(host and id==layout,key.." needs matching winter artwork")
+    local view=A.newProfilePlayback()
+    assert(view:bind(host,anchor,p,w*scale,h*scale,side,3))
+    assert(#view.snowCovers==4 and not view.frame.mouse and not view.frame.wheel)
+    return view
+end
+local function snow(view,amount,thaw,s)
+    view:setClass("snow",amount,0,thaw,false,false,.1,false,nil,s)
+    local active=0
+    for _,row in ipairs(view.snowCovers) do
+        if row.shown then active=active+1; assert(view.activeCover==row) end
+    end
+    assert(active==(amount>0 and 1 or 0),"one cover per surface")
+    return view.activeCover
+end
+for _,scale in ipairs({.75,1}) do
+    local views={bind("actionbar",main,scale),bind("actionbar2",top,scale),bind("actionbar3",top,scale),
+        bind("actioncapleft","UI-HUD-ActionBar-Gryphon-Left-C60",scale),
+        bind("actioncapright","UI-HUD-ActionBar-Gryphon-Right-C60",scale),bind("xp",xp,scale)}
+    for i,v in ipairs(views) do
+        local selected={}
+        for seed=1,80 do
+            local s={coverSeed=seed}
+            local row=snow(v,1,false,s)
+            selected[row]=true
+            assert(row.path==row.thaw[9] and #row.phases==9 and #row.thaw==9)
+            assert(snow(v,1,true,s)==row and row.shown)
+            assert(snow(v,.51,true,s)==row and row.path==row.thaw[5] and row.path:find("R05"))
+            assert(snow(v,.7,false,s)==row and row.path==row.phases[7])
+            assert(not snow(v,0,true,s))
+        end
+        for _,c in ipairs(v.snowCovers) do
+            assert(selected[c],"all four motifs must be reachable")
+            local t=c.texture
+            if i==1 then
+                assert(t.w==572*scale and -t.y<=5.5*scale and -t.y-t.h>=1*scale)
+            elseif i==2 or i==3 then
+                assert(t.w==562*scale and t.y==-1.5*scale and t.x==0)
+                assert(v.frame:GetFrameLevel()==v.frame:GetParent():GetFrameLevel())
+            elseif i==6 then
+                assert(t.w==1020*scale and t.y>=scale)
+            end
+        end
+    end
+end
+-- Every numbered bar uses the actual grid orientation and its own anchor.
+for key,name in pairs(A.actionBarNames) do
+    if key~="actionbar" then
+        local bar=_G[name]
+        local was=bar.visible
+        bar.visible=true
+        local v=bind(key,top,1)
+        assert(v.frame.anchor==bar)
+        bar.isHorizontal,bar.w,bar.h=false,45,562
+        if key=="actionbar4" or key=="actionbar5" then
+            assert(select(6,A.resolveWeatherProfile(key))=="Blizzard-ActionBar-Vertical")
+        else
+            assert(not A.resolveWeatherProfile(key),"never rotate the horizontal bank")
+        end
+        bar.isHorizontal,bar.w,bar.h=true,562,45
+        bar.visible=was
+    end
+end
+fixture.layout({rows=2})
+assert(not A.resolveWeatherProfile("actionbar"))
+fixture.layout({rows=1})
+caps.LeftEndCap.visible=false
+assert(not A.resolveWeatherProfile("actioncapleft") and A.resolveWeatherProfile("actioncapright"))
+caps.LeftEndCap.visible=true
+local api=SkycoatWeatherProfiles
+local paths={"Interface\\AddOns\\Skycoat_Palettes\\Media\\Test.tga"}
+local function rejected(id,strip)
+    assert(not api.RegisterActionBarPalette(id,{{class="snow",top=strip}}))
+end
+rejected(top,{depth=3,phases=paths,inset=1.51})
+rejected(main,{depth=3,phases=paths,inset=6})
+rejected(top,{depth=3,phases=paths,loop={columns=2,rows=2,frames=5,seconds=1}})
+bind("actionbar",main,1)
+bind("actionbar2",top,1)
+
+-- A fresh client drives the shipped profiles without any test registrations.
+C,A,groups=dofile("tests/action_winter_fixture.lua")(6257)
+C.command("test night snow heavy")
+C.command("temperature cold")
+C.run(110,30)
+local driver=A.profileRenderer
+local panels=C.actionPanels()
+local function displayed(key,asset)
+    for _,t in ipairs(panels[key].textures) do
+        if t.shown and t.path:find(asset,1,true) then return t end
+    end
+end
+local function loop(key,asset)
+    local t=assert(displayed(key,asset),asset)
+    for _,g in ipairs(groups) do if g.texture==t then
+        assert(g.FlipBook.frames==32 and g.looping=="REPEAT")
+        return g
+    end end
+    error("missing native FlipBook for "..asset)
+end
+local flakes=loop("actionbar2","GridS01")
+local gust=loop("actionbar3","GridW02")
+local spray=loop("actioncapright","RightS04Slide")
+assert(displayed("actionbar","MainS02FullV03") and displayed("xp","XPS02FullV03"))
+assert(displayed("actioncapleft","LeftS02FullV03") and displayed("actioncapright","RightS02FullV03"))
+assert(displayed("actionbar2","GridS02Full").path=="ActionBar/GridS02Full")
+assert(displayed("actionbar3","GridS02FullV04"))
+assert(flakes.playing and gust.playing and spray.playing)
+C.command("speed 0")
+assert(not flakes.playing and not gust.playing and not spray.playing)
+C.command("speed 100")
+assert(flakes.playing and gust.playing and spray.playing)
+local function toggle(n,state,span)
+    C.toggleXP(n,state)
+    C.run(.22,60)
+    if not span then
+        assert(not driver:isBound("xp") and not displayed("xp","S02"))
+        return
+    end
+    local id=xp..(span~="" and "-"..span or "")
+    assert(driver:boundLayout("xp")==id and displayed("xp","XP"..span.."S02FullV03"))
+    assert(panels.xp.w==(span=="" and 1020 or 510))
+end
+toggle(3,true,"Left")
+toggle(4,true,nil)
+toggle(3,false,"Right")
+toggle(4,false,"")
+A.setProfileClassEnabled("snow",false)
+C.run(.3,30)
+assert(not displayed("actionbar","MainS02") and not displayed("xp","XPS02"))
+assert(not gust.playing and not spray.playing and flakes.playing)
+A.setProfileClassEnabled("snow",true)
+C.run(.3,30)
+assert(gust.playing and spray.playing)
+C.command("weather clear")
+C.run(65,30)
+assert(displayed("actionbar","MainS02FullV03") and not gust.playing)
+C.command("simulation 0")
+C.command("temperature mild")
+C.run(10,30)
+assert(displayed("xp","XPS02FullV03"))
+C.command("simulation 100")
+local wet=false
+for i=1,240 do
+    C.run(.5,30)
+    if displayed("actionbar2","GridR05Thaw") then wet=true end
+    if A.runtime.sim.snow==0 then break end
+end
+C.run(.3,30)
+assert(wet and A.runtime.sim.snow==0 and not displayed("actionbar2","GridR05Thaw"))
+C.command("module actionbar off")
+C.run(.3,30)
+assert(not driver:isBound("actionbar2") and not driver:isBound("actioncapleft") and driver:isBound("xp"))
+
+-- Stable poses never touch geometry or ask Lua to cycle atlas frames.
+local host,anchor,p,w,h=A.resolveWeatherProfile("xp")
+assert(host and anchor and p and w==1020 and h==13)
+C.command("module actionbar on")
+C.run(.3,30)
+local grid=bind("actionbar2",top,1)
+for _,t in ipairs(grid.frame.textures) do
+    for _,fn in ipairs({"GetRect","GetPoint","SetPoint","SetSize","ClearAllPoints"}) do
+        t[fn]=function() error("geometry in action bar playback") end
+    end
+end
+local state={coverSeed=28}
+snow(grid,1,false,state)
+local moving=grid:setClass("snowdrift",1,0,false,false,true)
+assert(not moving,"the native wind loop must not schedule Lua draws")
+local writes=0
+A.countBenchmark=function(label) if label=="Profile texture assignments" then writes=writes+1 end end
+for i=1,1200 do
+    snow(grid,1,false,state)
+    grid:setClass("snowdrift",1,i/60,false,false,true)
+end
+assert(writes==0)
+local subtle=A.newProfilePlayback()
+local bar,art,profile,width,height=A.resolveWeatherProfile("actionbar2")
+assert(subtle:bind(bar,art,profile,width,height,nil,1))
+assert(subtle.classes.snow and subtle.classes.snowfall and not subtle.classes.snowdrift)
+print("Action bars: 4 covers, native XP splits, independent clocks and no texture reassignments over 1200 stable poses.")

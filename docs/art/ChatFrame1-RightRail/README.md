@@ -12,7 +12,7 @@ Refs #5
 | Originalaufnahmen unter `_forever_/Screenshots` | `WoWScrnShot_121026_202244.jpg` und `WoWScrnShot_121026_202313.jpg`, bytegleich |
 | Studio-Messbox „Gesamtes Element“ | 882 × 338 px einschließlich der linken Bedienelemente |
 | Nativer Nachrichtenrahmen | 430 × 170 UI-Einheiten |
-| Anker für die spätere Palette | `ChatFrame1RightTexture`, 16 × 171 UI-Einheiten in der Aufnahme, Studio-Messbox 30 × 308 px |
+| Anker für [Winter V01](Winter/README.md) | `ChatFrame1RightTexture`, 16 × 171 UI-Einheiten in der Aufnahme, Studio-Messbox 30 × 308 px |
 
 Der [Chat-Adapter](../../../Skycoat/ProfileChat.lua) bindet Effekte an die rechte Außenkante. Ihre Höhe folgt der Fenstergröße. Nachrichten, Links, Tabs, Eingabezeile, Caret und Bedienelemente sind Schutzflächen. Die Aufnahmen zeigen das Chatfenster ohne sichtbare Eingabezeile. Andockzustand und Eingabefokus lassen sich aus den erfassten Daten nicht bestätigen. Die Zuordnung zu `Blizzard-Chat-Docked` oder `Blizzard-Chat-Undocked` und die Referenz für die jeweilige Eingabevariante bleiben offen.
 

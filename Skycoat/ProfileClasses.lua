@@ -9,6 +9,7 @@ function A.registerProfileClass(def)
     assert(type(def.label)=="string" and def.label~="" and type(def.category)=="string"
         and def.category~="" and type(def.sample)=="function"
         and (def.advance==nil or type(def.advance)=="function")
+        and (def.steady==nil or type(def.steady)=="function")
         and (def.pulse==nil or type(def.pulse)=="function")
         and (def.fade==nil or type(def.fade)=="boolean"),"invalid profile class definition")
     byID[def.id]=def
@@ -34,6 +35,40 @@ function A.setProfileClassEnabled(id,enabled)
     if A.refreshOptions then A.refreshOptions() end
 end
 
+-- A particle class drives any number of precomputed emitter strips. The
+-- weather signal is looked up once per class, independent of particle count.
+function A.registerParticleClass(spec)
+    assert(type(spec)=="table" and type(spec.signals)=="table","missing particle signals")
+    local signals={}
+    for kind,key in pairs(spec.signals) do
+        assert(type(kind)=="string" and type(key)=="string" and key~="","invalid particle signal")
+        signals[kind]=key
+    end
+    local source=byID[spec.material]
+    assert(not spec.material or source and source.category=="material" and not source.particle,
+        "particle material must be a registered deposit")
+    local low,high=spec.start or 0,spec.full or 1
+    assert(A.finite(low) and A.finite(high) and low>=0 and high<=1 and low<high,"invalid particle range")
+    local inverse=1/(high-low)
+    local runoff=spec.thaw==true
+    assert(not runoff or source,"thaw requires a deposit")
+    A.registerProfileClass({
+        id=spec.id,label=spec.label,category="fast",fade=true,particle=true,
+        material=spec.material,fragments=spec.fragments==true,
+        sample=function(s)
+            local key=signals[s.kind]
+            local signal=key and s[key]
+            if not A.finite(signal) then signal=0 end
+            if not source then return min(1,max(0,signal)),false end
+            if signal<=0 and not (runoff and (s.melt or 0)>0) then return 0,false end
+            local mass,thaw=source.sample(s)
+            if not A.finite(mass) or mass<=low then return 0,false end
+            if thaw then signal=runoff and A.finite(s.melt) and s.melt or 0 end
+            return min(1,(mass-low)*inverse)*min(1,max(0,signal)),false
+        end,
+    })
+end
+
 local function channel(key)
     return function(s) return min(1,max(0,s[key] or 0)),false end
 end
@@ -53,77 +88,158 @@ end
 -- The world model keeps precipitation, its remaining wet film and actual
 -- meltwater separate. Only a frozen deposit can supply the latter.
 add("rain","Rain","fast",channel("rain"),true)
-add("rainfilm","Rainwater film","material",channel("wet"))
-local function advanceBreakable(s, mass, release, stageKey, serialKey, massKey)
-    local stage=s[stageKey]
-    if mass<.15 then
-        s[stageKey],s[massKey]=nil,nil
-        if stageKey=="snowlipStage" then s.coverBreakTime=nil end
-    elseif stage=="armed" and release(s) then
-        s[stageKey],s[massKey]="broken",mass
-        if stageKey=="snowlipStage" then s.coverBreakTime=s.coverTime end
-        s[serialKey]=(s[serialKey] or 0)+1
-    elseif not stage and mass>=.75 and not release(s) then
-        s[stageKey]="armed"
+A.registerProfileClass({
+    id="rainfilm",label="Water film",category="material",
+    steady=function(s,amount)
+        return amount==0 and (s.wet or 0)==0 and (s.thawFilm or 0)==0
+    end,
+    sample=function(s)
+        local amount=max(s.wet or 0,s.thawFilm or 0)
+        return min(1,amount),amount>0 and (s.rain or 0)<.01 and (s.melt or 0)<.04
+    end,
+})
+-- One gust per deposit. A static cold bank cannot regenerate a missing
+-- lip just because the weather changed or a native animation completed.
+local function advanceSnowLip(s)
+    local mass,stage=s.snow or 0,s.snowlipStage
+    if mass==0 then
+        s.snowlipStage,s.snowlipBreakAmount,s.snowlipLow=nil,nil,nil
+    elseif stage=="broken" then
+        local low=min(s.snowlipLow or mass,mass)
+        if mass>=1 and low<1 then
+            s.snowlipStage,s.snowlipBreakAmount,s.snowlipLow="healed",nil,nil
+        else
+            s.snowlipLow=low
+        end
+    elseif mass<.75 then
+        if stage=="armed" then s.snowlipStage=nil end
+    elseif stage~="healed" then
+        local gust=(s.kind=="wind" or s.kind=="storm") and (s.wind or 0)>=.4
+        if stage=="armed" and gust then
+            local settings=A.profileSettings or SkycoatDB
+            if settings and settings.fractures==false then
+                -- Consume this gust without leaving a latent gap on re-enable.
+                s.snowlipStage=nil
+                return
+            end
+            s.snowlipStage,s.snowlipBreakAmount,s.snowlipLow="broken",mass,mass
+            s.snowlipBreaks=(s.snowlipBreaks or 0)+1
+        elseif not stage and not gust then
+            s.snowlipStage="armed"
+        end
     end
 end
 
-local function snowRelease(s)
-    return (s.kind=="wind" or s.kind=="storm") and (s.wind or 0)>=.4
+local function snowPose(s)
+    local amount,thaw=frozen(s,s.snow or 0)
+    if not A.profileClassEnabled("snowlip") then return amount,thaw end
+    local broken=s.snowlipStage=="broken"
+    local repair
+    if broken and s.snowlipLow then
+        -- Only the final growth pose has the complete backing for the
+        -- three intermediate repair masks of a nine-stage snow bank.
+        local start=max(8/9,s.snowlipLow)
+        if amount>start then
+            local step=math.floor(4*(amount-start)/(1-start))
+            if step>0 then repair=min(3,step) end
+        end
+    end
+    return amount,thaw,s.snowlipBreaks or 0,broken,s.snowlipBreakAmount,repair
 end
-
 A.registerProfileClass({
-    id="snow", label="Settled snow", category="material",
+    id="snow", label="Settled snow", category="material",splitControl="snowlip",
     advance=function(s)
-        if A.profileClassEnabled("snowlip") then
-            advanceBreakable(s,s.snow or 0,snowRelease,"snowlipStage","snowlipBreaks","snowlipBreakAmount")
-        end
+        if A.profileClassEnabled("snowlip") then advanceSnowLip(s) end
     end,
-    sample=function(s)
-        local amount,thaw=frozen(s,s.snow or 0)
-        if A.profileClassEnabled("snowlip") then
-            return amount,thaw,s.snowlipBreaks or 0,s.snowlipStage=="broken",s.snowlipBreakAmount
-        end
-        return amount,thaw
-    end,
+    sample=snowPose,
 })
 
 add("snowfall","Falling snow","fast",channel("fall"),true)
 add("ice","Ice and frost","material",function(s) return frozen(s,max(s.frost or 0,s.ice or 0)) end)
+-- A dry frost can whiten the rim. Glaze and pendants need frozen water or snow.
+local function frozenLoad(s)
+    return max(s.ice or 0,min(s.frost or 0,s.snow or 0))
+end
+add("icefringe","Frozen fringe","material",function(s)
+    return frozen(s,frozenLoad(s))
+end)
+local function snowdrift(s)
+    local wind=s.wind or 0
+    -- Live snowfall drives wind up to .60. Keep the powder plume subdued
+    -- there and reserve full strength for explicit gust and storm scenes.
+    if s.kind=="snow" then wind=max(0,wind-.40)*1.8
+    elseif s.kind~="wind" and s.kind~="storm" then return 0,false end
+    if wind==0 or thawing(s) then return 0,false end
+    return min(1,s.snow or 0,wind),false
+end
+A.registerProfileClass({id="snowdrift",label="Blowing snow",category="fast",fade=true,
+    particle=true,material="snow",sample=snowdrift})
 add("meltwater","Meltwater","material",channel("melt"),true)
 add("storm","Storm","fast",channel("charge"),true)
 add("wind","Wind","fast",channel("wind"),true)
 add("sand","Settled sand","material",function(s) return min(1,max(0,s.dust or 0,s.drift or 0)),false end)
 add("sandstorm","Sandstorm","fast",channel("blow"),true)
 add("fog","Fog","gentle",channel("mist"),true)
--- These optional classes use the existing material banks. Only a built-up
--- deposit can release; the remaining edge must clear before it can build again.
-local function breakableDeposit(id,label,massOf,release)
-    local stageKey,serialKey,massKey=id.."Stage",id.."Breaks",id.."BreakAmount"
-    A.registerProfileClass({
-        id=id,label=label,category="material",
-        advance=function(s)
-            advanceBreakable(s,massOf(s),release,stageKey,serialKey,massKey)
-        end,
-        sample=function(s)
-            local mass,thaw=frozen(s,massOf(s))
-            return mass,thaw,s[serialKey] or 0,s[stageKey]=="broken"
-        end,
-    })
+A.registerProfileClass({id="snowlip",label="Breakable snow ledges",category="material",
+    advance=advanceSnowLip,sample=snowPose})
+
+-- A split can only heal from newly deposited material. The low-water mark
+-- survives weather changes, rebinding and reload. No timer regenerates ice.
+local function advancePlate(s,_,_freeze,warmth)
+    if s.iceplateStage=="armed" and warmth==0 then return end
+    local mass=frozenLoad(s)
+    if mass==0 or mass<.15 and s.iceplateStage=="armed" then
+        s.iceplateStage,s.iceplateLow=nil,nil
+    elseif s.iceplateStage=="broken" then
+        s.iceplateLow=min(s.iceplateLow or mass,mass)
+        if mass>=1 and s.iceplateLow<1 then s.iceplateStage,s.iceplateLow="healed",nil end
+    elseif s.iceplateStage=="armed" and thawing(s) then
+        local settings=A.profileSettings or SkycoatDB
+        if A.profileClassEnabled("iceplate") and not (settings and settings.fractures==false) then
+            s.iceplateStage,s.iceplateLow="broken",mass
+            s.iceplateBreaks=(s.iceplateBreaks or 0)+1
+        else
+            s.iceplateStage="healed"
+        end
+    elseif not s.iceplateStage and mass>=.75 and not thawing(s) then
+        s.iceplateStage="armed"
+    end
 end
 
-breakableDeposit("iceplate","Breakable ice plates",
-    function(s) return max(s.ice or 0,s.frost or 0) end, thawing)
-breakableDeposit("snowlip","Breakable snow ledges",function(s) return s.snow or 0 end,snowRelease)
+local function platePose(s)
+    local mass,thaw=frozen(s,frozenLoad(s))
+    if not A.profileClassEnabled("iceplate") then return mass,thaw end
+    local broken=s.iceplateStage=="broken"
+    local repair
+    if broken and s.iceplateLow then
+        -- Restore the attached edge first, then grow three successive facets.
+        local start=max(.6,s.iceplateLow)
+        if mass>start then
+            local step=math.floor(4*(mass-start)/(1-start))
+            if step>0 then repair=min(3,step) end
+        end
+    end
+    return mass,thaw,s.iceplateBreaks or 0,broken,nil,repair
+end
+-- Standalone breakable plates and the I02 base use one material bank. The
+-- latter remains visible and follows normal thaw when only I05 is switched off.
+A.registerProfileClass({id="iceplate",label="Breakable ice plates",category="material",
+    advance=advancePlate,sample=platePose})
+A.registerProfileClass({id="glaze",label="Ice glaze",category="material",splitControl="iceplate",
+    advance=advancePlate,sample=platePose,
+    steady=function(s,amount,thaw,serial,broken)
+        return amount==1 and not thaw and not broken and s.iceplateStage=="armed"
+            and serial==(s.iceplateBreaks or 0) and s.melt==0
+            and (s.ice==1 or s.snow==1 and s.frost==1)
+    end})
 
 -- Frozen moisture at the exposed lip collects until the pendant reaches its
 -- seeded breaking load, the same material trigger as the original runoff lip.
 -- Only this normalized load and its release serial survive a save or rebind.
-local function growIcicle(s, dt)
+local function growIcicle(s, dt, freeze, warmth)
     local cold = s.cold or 0
-    local freeze,warmth
-    if s.surfaceC then freeze,warmth=A.profileWeatherPhase(s)
-    else freeze,warmth=max(0,(cold-.34)/.66),max(0,(.58-cold)/.58) end
+    if not s.surfaceC then freeze,warmth=max(0,(cold-.34)/.66),max(0,(.58-cold)/.58)
+    elseif not freeze then freeze,warmth=A.profileWeatherPhase(s) end
     local moisture = max(s.rain or 0, s.fall or 0, s.melt or 0, s.kind=="frost" and (s.frost or 0) or 0)
     local mass = s.icicle or 0
     if mass==0 and moisture*freeze==0 then return end

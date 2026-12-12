@@ -3,9 +3,9 @@ local horizontal, vertical = "Blizzard-ActionBar-Horizontal", "Blizzard-ActionBa
 local framedHorizontal, framedVertical = "UI-HUD-ActionBar-Frame-Horizontal", "UI-HUD-ActionBar-Frame-Vertical"
 local readable, available = A.readableProfileValue, A.availableWeatherRegion
 local forms = {
-    [horizontal]={width=562, height=45},
-    [vertical]={width=45, height=562, sides=true},
-    [framedHorizontal]={width=572, height=56, main=true},
+    [horizontal]={width=562, height=45, maxInset=1.5, flanks={left=5,right=5,top=-8}},
+    [vertical]={width=45, height=562, sides=true, flanks={left=4,right=4,top=-8}},
+    [framedHorizontal]={width=572, height=56, main=true, maxInset=5.5, flanks={left=5.5,right=3.5,top=1.5}},
     [framedVertical]={width=55, height=573, sides=true, main=true},
 }
 
@@ -37,21 +37,51 @@ local function layoutForm(layout)
     return form
 end
 
-local function validStrip(strip)
+local function validStrip(strip, maxInset)
     return readable(strip) and type(strip) == "table" and A.finite(strip.depth) and strip.depth > 0
-        and A.validWeatherPhases(strip.phases) and readable(strip.thaw)
-        and (strip.thaw == nil or A.validWeatherPhases(strip.thaw)) and readable(strip.frameSeconds)
-        and (strip.frameSeconds == nil or A.finite(strip.frameSeconds) and strip.frameSeconds > 0)
+        and readable(strip.inset) and (strip.inset==nil or A.finite(strip.inset)
+            and strip.inset>=0 and strip.inset<=(maxInset or 0))
+        and readable(strip.thaw) and (strip.thaw == nil or A.validWeatherPhases(strip.thaw))
 end
-local function addLayer(layers, class, strip, point, relative, x, w, h)
-    local layer = {class=class, phases=strip.phases, thaw=strip.thaw, frameSeconds=strip.frameSeconds,
-        point=point, relativePoint=relative, x=x, y=0, width=w, height=h, fracture=strip.fracture}
-    -- Each strip touches the button canvas. Only tangent or outward
+local function addLayer(layers, row, strip, point, relative, x, w, h, top)
+    local layer = {class=row.class, phases=strip.phases, thaw=strip.thaw, frameSeconds=strip.frameSeconds,
+        point=point, relativePoint=relative, x=x, y=-(top or strip.inset or 0), width=w, height=h,
+        fracture=strip.fracture, loop=strip.loop, minEffect=row.minEffect, snowCover=row.snowCover}
+    if not A.validWeatherLayer(layer) then return false end
+    -- A strip can touch the button canvas. Only tangent or outward
     -- translation keeps the complete authored strip outside the buttons.
     local split=A.profileFracture(layer)
     if split and (split.flipbook or point=="BOTTOMLEFT" and split.y<0 or point=="TOPRIGHT" and split.x>0
         or point=="TOPLEFT" and split.x<0) then layer.fracture=nil end
     layers[#layers+1]=layer
+    return true
+end
+-- Side motion is independent of the top strip. The main frame has a
+-- narrow rim inside its bounds. All bare grids use external lanes only.
+local function addFlanks(layers,form,row)
+    local edge=form.flanks
+    local l,r=row.left,row.right
+    if not edge or row.flanks~=true or not readable(row.top) or row.top~=nil or row.snowCover
+        or not validStrip(l) or not validStrip(r) or l.depth>edge.left or r.depth>edge.right
+        or not readable(l.loop) or not l.loop or not readable(r.loop) or not r.loop then return false end
+    local x1=form.main and 0 or -l.depth
+    local x2=form.main and form.width-r.depth or form.width
+    local h=form.height-edge.top
+    return addLayer(layers,row,l,"TOPLEFT","TOPLEFT",x1,l.depth,h,edge.top)
+        and addLayer(layers,row,r,"TOPLEFT","TOPLEFT",x2,r.depth,h,edge.top)
+end
+local function addSurface(layers,form,row)
+    if not validStrip(row.top,form.maxInset) or form.sides and row.snowCover then return false end
+    local left, right = 0, 0
+    if form.sides then
+        if not validStrip(row.left) or not validStrip(row.right) then return false end
+        left, right = row.left.depth, row.right.depth
+    end
+    -- The top owns both outside corners. The side images stop at its lower edge.
+    local span = form.width+left+right
+    if not A.finite(span) or not addLayer(layers,row,row.top,"BOTTOMLEFT","TOPLEFT",-left,span,row.top.depth) then return false end
+    return not form.sides or addLayer(layers,row,row.left,"TOPRIGHT","TOPLEFT",0,left,form.height)
+        and addLayer(layers,row,row.right,"TOPLEFT","TOPRIGHT",0,right,form.height)
 end
 local function makeProfile(form, strips)
     if not readable(strips) or type(strips) ~= "table" or #strips == 0 then return end
@@ -61,41 +91,47 @@ local function makeProfile(form, strips)
         count = count+1
     end
     if count ~= #strips then return end
-    local layers = {}
+    local layers, hasCovers, underlay = {}, false, false
+    -- The stock frame starts six units above the buttons. On the bare
+    -- 12-slot grid, the painted rim starts inside the transparent margin.
+    -- Keep inset art below the child button containers on both layouts.
     for _, row in ipairs(strips) do
-        if not readable(row) or type(row) ~= "table" or not readable(row.class) or type(row.class) ~= "string"
-            or row.class == "" or not validStrip(row.top) then return end
-        local left, right = 0, 0
-        if form.sides then
-            if not validStrip(row.left) or not validStrip(row.right) then return end
-            left, right = row.left.depth, row.right.depth
-        end
-        -- The top owns both outside corners. The side images stop at its
-        -- lower edge. All strips leave the entire button canvas uncovered.
-        local span = form.width+left+right
-        if not A.finite(span) then return end
-        addLayer(layers, row.class, row.top, "BOTTOMLEFT", "TOPLEFT", -left, span, row.top.depth)
-        if form.sides then
-            addLayer(layers, row.class, row.left, "TOPRIGHT", "TOPLEFT", 0, left, form.height)
-            addLayer(layers, row.class, row.right, "TOPLEFT", "TOPRIGHT", 0, right, form.height)
+        if not readable(row) or type(row)~="table" or not readable(row.snowCover) or not readable(row.flanks) then return end
+        if row.flanks~=nil then
+            if not addFlanks(layers,form,row) then return end
+            if form.main then underlay=true end
+        else
+            if not addSurface(layers,form,row) then return end
+            if (row.top.inset or 0)>0 then underlay=true end
+            if row.snowCover then hasCovers=true end
         end
     end
-    return {width=form.width, height=form.height, layers=layers}
+    return {width=form.width, height=form.height, layers=layers, atContainerLevel=underlay}, hasCovers
 end
 
 -- A palette pack can share a strip sequence across bars and orientations.
--- Construct a single profile at registration; all bars reuse its phase tables.
-function A.registerActionBarPalette(layout, strips)
-    if not readable(layout) or type(layout) ~= "string" or not readable(strips) then return false end
+-- Asymmetric strips can target one bar without replacing the other profiles.
+function A.registerActionBarPalette(layout, strips, onlyKey)
+    if not readable(layout) or type(layout) ~= "string" or not readable(strips) or not readable(onlyKey) then return false end
     local form = layoutForm(layout)
     if not form then return false end
-    local profile
+    if onlyKey~=nil and (type(onlyKey)~="string" or not A.actionBarNames[onlyKey]
+        or form.main and onlyKey~="actionbar") then return false end
+    local profile, hasCovers
     if strips ~= nil then
-        profile = makeProfile(form, strips)
+        profile, hasCovers = makeProfile(form, strips)
         if not profile then return false end
     end
     for key in pairs(A.actionBarNames) do
-        if not form.main or key == "actionbar" then A.registerWeatherProfile(key, layout, profile) end
+        if (not onlyKey or key==onlyKey) and (not form.main or key == "actionbar") then
+            -- Share the compiled rows but give adjacent bars independent draws.
+            local target = profile
+            if hasCovers then
+                target = {width=form.width, height=form.height, layers=profile.layers,
+                    atContainerLevel=profile.atContainerLevel, snowCoverSalt=A.moduleSalts[key]}
+            end
+            A.registerWeatherProfile(key, layout, target)
+        end
     end
     return true
 end

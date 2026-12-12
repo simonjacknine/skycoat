@@ -25,7 +25,7 @@ Alle fünf Varianten verwenden die gewählte Bildreferenz **A · Gemalter Winter
 | [V04](V04/master.json) | Zwei breite Kuppen mit einem flachen Sattel |
 | [V05](V05/master.json) | Flacher Mantel mit einem breiten mittleren Windkamm |
 
-Am PlayerFrame ist jeweils höchstens eine Schneedecke sichtbar. Der Seed wählt bei Beginn eines Durchlaufs eines der fünf Motive. Bei weiterem Schneefall wächst die Decke, hält und taut ab. Der nächste Durchlauf beginnt erst bei leerem Rahmen. Ein Durchlauf dauert drei Intervalle von je 12–20 Simulationssekunden. Ohne weiteren Schneeeintrag ruht die Wechseluhr. Bei Wärme taut die vorhandene Decke entsprechend der wetterbedingten Schneemasse ab. Der Spielstand speichert Uhr, Seed und Bruchzeitpunkt. Für die Bewegung verwendet WoW die vorbereiteten Atlanten.
+Beim ersten Schnee wählt der Seed eines der fünf mit `snowCover` markierten Motive aus. Die sichtbare Stufe folgt der Schneemenge. Auch bei anhaltendem Schneefall bleibt eine volle Decke liegen, solange die Oberfläche gefroren ist. Erst bei Wärme taut sie ab. Das Motiv bleibt bei Wetterwechseln und nach einem Reload erhalten, bis die Schneemenge auf null sinkt. Beim nächsten Aufbau wird wieder ein Motiv ausgewählt. Wind oder Sturm können weiterhin eine vorbereitete Schneelippe abreißen.
 
 Die Varianten V01–V05 enthalten jeweils ein eigenes Materialbild, editierbare Masken, zwölf Aufbau- und zwölf Taustufen, vier stufenbezogene Bruchzustände sowie Wiederaufbau-Referenzbilder. Alle fünf Varianten haben eine mögliche Bruchstelle an der links abfallenden Außenkante des Porträts. Die Namensleiste trägt die Auflage über ihre gesamte Länge.
 

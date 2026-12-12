@@ -1,0 +1,33 @@
+{
+  "variant":"V01",
+  "status":"technical draft, native Studio captures and measurements pending for 4 and 4+5",
+  "reference":"README.md#geometrie-und-motiv",
+  "source":"../PlayerFrame-Winter/material.png",
+  "layout":"Blizzard-ActionBar-Vertical",
+  "ui":[45,562],
+  "grid":{"slot":45,"count":12,"padding":2,"pairGap":5,"screenMargin":5},
+  "coordinates":"UI from TOPLEFT, positive Y down. Protect [0,0,45,562] and all y >= 562. Left and right end at the head. No phase offsets.",
+  "planes":["Full RGBA","Mask RGBA (growth delay, thaw delay, wetness, coverage)"],
+  "states":{"clear":"hidden","grow":"S02 Grow1..8, Full","hold":"retain mass in cold","thaw":"same Full, R05 Thaw8..1, hidden","frost":"I01 Grow1..3, Full, Thaw3..1","motion":"cyclic, gated by snowfall and drifting powder respectively","fracture":false},
+  "layers":[
+    {"id":"I01","class":"ice","stages":4,"height":14},
+    {"id":"S02","class":"snow","stages":9,"height":14,"thaw":"R05"},
+    {"id":"S01","class":"snowfall","height":40,"seconds":2.4,
+      "head":{"book":[8,4,32],"cell":[128,64],"emitter":{"brush":"flake","count":24,"path":[20,-39],"scatter":[26,4],"velocity":[5,24],"spread":[6,3],"life":1.55,"radius":[0.48,1.42],"spin":3,"opacity":0.9}},
+      "side":{"book":[16,2,32],"cell":[8,512],"emitter":{"brush":"flake","count":38,"path":[0,259],"scatter":[0.53,254],"velocity":[0,29],"spread":[0.35,6],"life":1.4,"radius":[0.5,1.06],"spin":2,"opacity":0.8}}},
+    {"id":"W02","class":"snowdrift","minEffect":2,"height":28,"seconds":1.8,
+      "head":{"book":[8,4,32],"cell":[128,64],"emitter":{"brush":"powder","count":76,"path":[11,-8],"scatter":[21,4],"velocity":[29,-18],"spread":[11,8],"gravity":24,"life":0.96,"radius":[0.35,1.12],"opacity":0.86}},
+      "side":{"book":[16,2,32],"cell":[8,512],"emitter":{"brush":"powder","count":44,"path":[0,0],"scatter":[0.33,4],"velocity":[0,10],"spread":[0.2,5],"gravity":77,"life":0.96,"radius":[0.54,1.14],"opacity":0.86}}}
+  ],
+  "bankFields":["center along edge in UI","radius in UI","peak fraction"],
+  "bars":[
+    {"id":"Bar4","key":"actionbar4","anchor":"MultiBarRight","seed":17917,
+      "Head":{"size":[128,32],"banks":[[5,12,0.65],[25,15,0.36],[39,13,0.96]]},
+      "Left":{"size":[8,1024],"depth":2,"banks":[[0,30,1],[58,24,0.67],[167,36,0.75],[241,22,0.95],[325,39,0.65],[458,29,0.92],[523,12,0.67]]},
+      "Right":{"size":[16,1024],"depth":4,"banks":[[0,39,1],[94,31,0.59],[146,19,0.68],[216,43,0.87],[340,42,0.75],[422,19,0.64],[498,38,0.81]]}},
+    {"id":"Bar5","key":"actionbar5","anchor":"MultiBarLeft","seed":32023,
+      "Head":{"size":[128,32],"banks":[[6,14,0.97],[21,13,0.53],[39,11,0.68]]},
+      "Left":{"size":[16,1024],"depth":4,"banks":[[0,44,1],[96,39,0.66],[191,32,0.91],[269,28,0.66],[380,42,0.88],[467,28,0.6],[523,22,0.85]]},
+      "Right":{"size":[8,1024],"depth":2,"banks":[[0,25,1],[98,22,0.95],[172,31,0.71],[298,43,0.8],[395,31,0.94],[481,21,0.68],[537,18,0.79]]}}
+  ]
+}

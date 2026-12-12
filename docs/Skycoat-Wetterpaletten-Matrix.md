@@ -29,7 +29,7 @@ Für den Renderer aus [Issue #7](https://github.com/simonjacknine/skycoat/issues
 | 3 | Next! Objective Bar, optional | P/S | P/S | – | P/S | P | Tatsächliche Button-Anordnung, Enden und Zwischenräume; horizontal und vertikal prüfen. Schutzbereiche in der Vorlage definieren; keine dynamischen Sperrflächen vermessen. |
 | 3 | DaylightUI und FlareUI, vorhandene Adapter | Nach Profil | Nach Profil | Nach Profil | Nach Profil | Nach Profil | Je Adapter tatsächlich ersetzte/angebundene Module einzeln erfassen. Native Assets nur bei nachweislich identischer Kontur wiederverwenden. Fehlende Profile bleiben ohne Auflage. |
 
-Die Profilbindung für die rechte Außenkante der zehn nativen Chatfenster ist implementiert. Die Freigabe der Chatgrafiken steht aus. Unbekannte UI-Skins werden nicht approximiert. Weitere native Frames wie Taschen, Gruppen-/Raidframes, Menü, Karte und Tooltips sind **nicht** Teil dieses Produktionslaufs; sie können später eigene Karten erhalten.
+Für die rechte Außenkante der zehn nativen Chatfenster ist [Winter V01](art/ChatFrame1-RightRail/Winter/README.md) als Testfassung eingebunden. Die Ingame-Freigabe steht aus. Unbekannte UI-Skins werden nicht approximiert. Weitere native Frames wie Taschen, Gruppen-/Raidframes, Menü, Karte und Tooltips sind **nicht** Teil dieses Produktionslaufs; sie können später eigene Karten erhalten.
 
 ---
 
@@ -80,7 +80,7 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 | D03 | Übergang · Sandspülung, Schlamm, Rinnen | P/S | 3 → 6 | 5–7: Benetzen, Abdunkeln, Abfluss, Rückstand | Regen entschärft Staub; trocknender Schlamm bleibt zunächst sichtbar |
 | L03 | Lichtimpuls · Blitzreflex und Sturmlicht | S mit P-Maske | 3 → 5 | 3–5: Anstieg, Spitze, Abklang | Keine schnellen Dauerschleifen; Option „aus“ und reduzierte Bewegung |
 
-**Produktionsregel I05:** Die volle I02-Auflage, Rissmaske, ablösbare Platte und Restkante erhalten denselben Ursprung und dieselbe transparente Leinwand. Am Ablösepunkt ergänzen sich Platte und Restkante pixelgenau zur vorher sichtbaren Eisauflage. Bahn und Skalierung sind pro Layout vorgegeben. Die Bahn muss beim Erstellen frei von geschützten Bereichen sein; passt sie nicht, wird I05 dort ausgelassen. Kein Nachmessen, keine Live-Kollisionen. I05 ist ein eigener, separat schaltbarer Effekt; Grafik, Auslöser und Wiedergabe sind noch zu liefern.
+**Produktionsregel I05:** Die volle I02-Auflage, Rissmaske, ablösbare Platte und Restkante erhalten denselben Ursprung und dieselbe transparente Leinwand. Am Ablösepunkt ergänzen sich Platte und Restkante pixelgenau zur vorher sichtbaren Eisauflage. Bahn und Skalierung sind pro Layout vorgegeben. Die Bahn muss beim Erstellen frei von geschützten Bereichen sein; passt sie nicht, wird I05 dort ausgelassen. Kein Nachmessen, keine Live-Kollisionen. I05 ist separat schaltbar. Am nativen PlayerFrame und am festen Minimap-Ring liegt jeweils eine eigene Variante an der rechten Außenkante vor. Die Sichtprüfung im Client steht aus.
 
 **Verbindliche Kennung:** `<build>/<ui-profil>/<effekt-id>/<variante>/<phase>`. Zu jedem Paket: Original-Screenshot, Quellen-/Buildreferenz, normierte Anker, Schutzmaske, gemeinsame transparente Leinwand, Phasenfolge mit Dauer, Kontaktbild der Folge, Test-Loop, RGBA-Master und WoW-Textur-Export. Produktionsdatei zeigt nur den Effekt, nie den Rahmen oder einen Hintergrund. Passgenaue Teilbilder werden nicht bei jeder Skalierung neu generiert.
 
@@ -129,15 +129,33 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [ ] In der Wiedergabe keine Laufzeitgeometrie oder UI-Abfragen; bei fehlendem Profil Effekt auslassen. Minimap-Buttons bei der Asset-Erstellung und zur Laufzeit ignorieren, Klickbarkeit prüfen.
 
 ### Welle 1 · Erste Produktionswelle für den kompletten Zyklus
-- [ ] PlayerFrame und Minimap: S01/S02/S03, I02/I03/I04, R03/R04/R05 produzieren. Für noch nicht abgedeckte Familien keine Freigabe behaupten.
-- [ ] Mindestens vier sichtbar verschiedene Schnee-Silhouetten pro Profil; jede mit konsistenten Aufbau- und Tauphasen. Eine Variante auf derselben Stelle stabil halten.
-- [ ] I05 an einer freigegebenen PlayerFrame-Außenkante produzieren; Minimap nur mit geeigneter eigener Ringvariante und freier Bahn. Kontaktbogen mit intakter Auflage, Riss, abgelöster Platte und Restkante liefern.
+- [x] PlayerFrame · [Winterpalette](art/PlayerFrame-Winter/README.md) und [Eisglasur und Tauwasser](art/PlayerFrame-Surface/README.md) für S01/S02/S03, I02/I03/I04 und R03/R04/R05 produziert und offline geprüft. Fünf S02-Motive mit passenden Taufolgen liegen vor.
+- [x] PlayerFrame · I05 V01 an der rechten Außenkante mit Einmalclip, Kontaktbogen, Abtauen und Wiederaufbau aus der Restkante offline geprüft.
+- [ ] PlayerFrame · Ingame-Abnahme aller Welle-1-Schichten und native CPU-/FPS-Messung mit demselben Seed auf beiden UI-Skalierungen durchführen.
+- [x] Minimap · [Standardring V01](art/Minimap-Standardring/Winter/README.md) mit S01/S02/S03, I01/I02/I03/I04 und R03/R04/R05 produziert und offline geprüft.
+- [x] Minimap · [Konzept](art/concepts/skycoat_minimap_concept.jpg) in V01 umgesetzt. Die obere Gebietsleiste trägt S02, I01, I03, R03, R04 und R05. Der Ring erhält stärkere untere Schneetaschen und W02. Die fünf Wettersituationen nutzen dieselbe Ablagerung. Die Icons bleiben unverändert.
+- [x] Minimap · [S02 und S04 an den Ringschultern](art/Minimap-Standardring/Winter/README.md#vier-schneedecken-und-abriss-s04) für den Testbuild vorbereitet. Je Motiv drei Bruchstufen, eine freie Bahn, anhaftender Rest, Wiederaufbau und Abtauen. Beide Skalen offline geprüft.
+- [x] Welle 1 · Mindestens vier Schneesilhouetten pro Profil offline umgesetzt. Der PlayerFrame hat fünf. Ring und obere Gebietsleiste haben vier abgestimmte Paare. Das Motiv bleibt bis zum vollständigen Abtauen erhalten.
+- [ ] Minimap · Referenz V01 in WoW Forever bei 0,75 und 1,00 abnehmen, danach V02–V04 prüfen. Kartengelände, Nordmarke, Gebietsname, Abgang an beiden Seiten, Klicks und Mouseover im Kampf, Reload, Rückkehr zur Kälte und Umschaltung auf drehende Karte prüfen. Die Icons bleiben ausgenommen.
+- [x] Minimap · I05 V01 am rechten Außenbogen mit freier Bahn, Kontaktbogen, Abtauen und Wiederaufbau aus derselben Restkante offline geprüft.
 - [ ] I05 im Client auf zwei UI-Skalierungen prüfen: kein Sprung beim Ablösen, Restkante bleibt liegen und taut; kein zweiter Abriss derselben Platte beim Wetterwechsel, Schutzflächen bleiben frei. Mit I05 aus muss I02 ohne Abriss normal abtauen.
-- [ ] Tests: Klar → Schnee → kalt halten → Sonne → Tauen → trocken; alternativ Schnee → Regen. Dazu Wachstum und Bruch desselben Zapfens.
+- [x] Minimap · [Offline-Tests](../tests/profile_minimap_variants.lua) für Schneefall, Wind, kalten Ruhezustand, Tauen, Wiederaufbau und Regen. [Zapfenbruch, Eisabriss und Trocknen](../tests/profile_minimap_winter.lua) mit aktivem PlayerFrame geprüft.
+- [ ] Beide Profile in WoW Forever vom klaren Wetter über Schnee und kalten Ruhezustand bis zum Abtauen in der Sonne und Trocknen prüfen. Zusätzlich Schnee → Regen sowie Wachstum und Bruch desselben Zapfens testen.
 - [ ] Mit identischer Szene Alt/Neu messen: CPU-Zeit im Mittel und P95, Layout-/Koordinatenabfragen, Texture-/UV-Schreibvorgänge, Textur- und Speicherbudget, FPS separat. Sichtbarer Schnee, sichtbare eingefrorene Effekte und versteckte Effekte getrennt messen. Kein Zielwert aus Tests ohne WoW-Client ableiten.
 
 ### Welle 2 · Abdeckung aller nativen Ziele und Wetterfamilien
-- [ ] Zielrahmen, Quest Tracker, Aktionsleisten 1–8, Endstücke, XP-Leiste und **Chat** je Abschnitt 1 abarbeiten; PlayerFrame und Minimap auf die volle Familienabdeckung bringen.
+- [x] TargetFrame · [Winter V01 für den normalen C60-Rahmen](art/TargetFrame-PortraitOn-C60/Winter/README.md) produziert und offline geprüft. S01–S04, I01–I05, W02 und R03–R05 mit Abriss am rechten Porträtbogen und am linken Leistenende. Zielwechsel und belegte Unterkante im Lua-Test geprüft.
+- [x] TargetFrame · [V02–V04 und Vergleich mit V01](art/TargetFrame-PortraitOn-C60/Winter/README.md#vier-schneedecken) für den Testbuild produziert. Vier S02-Konturen mit jeweils neun Stufen, eigener R05-Taufolge, S04-Abriss und drei Reparaturbildern. Alle zwölf Bruchzustände auf beiden Skalen offline geprüft.
+- [ ] TargetFrame · V01, anschließend V02–V04 in WoW Forever bei 0,75 und 1,00 mit gefülltem Porträt, Auren, Zauberleiste und Ziel des Ziels prüfen. Zielwechsel im Kampf, Klicks, Reload, Wiederaufbau, Abtauen und CPU/FPS messen. Elite und seltene Ziele brauchen eigene Studioaufnahmen.
+- [x] ActionBar · [Winter V01–V04](art/ActionBar-Winter/README.md) für die waagerechte Hauptleiste, die Zwölferreihe, beide C60-Greifen und den nativen EXP-Atlas produziert und offline geprüft. Vier Studio-Kompositionen, neun S02-Stufen mit R05, I01, S01, W02 und loses Pulver am Gefieder. Die EXP-Hälften sind Ausschnitte desselben Motivs.
+- [ ] ActionBar · V01 in WoW Forever bei 0,75 und 1,00 abnehmen, anschließend V02–V04 prüfen. Rahmenkontakt, Symbole, Tastenbelegung, Procs, Klicks, Reload, Greifen und Wechsel der Leisten 3/4 mit echter EXP-Anzeige prüfen. Der gestreckte Studio-Rahmen belegt die native Größe nicht.
+- [x] ActionBar · [Senkrecht 4 und 4 + 5](art/ActionBar-Vertikal/README.md) als technischen Entwurf V01 am nativen Zwölferraster angebunden und offline geprüft. Je Leiste eine Kappe und zwei Seiten für I01, S02 mit R05, S01 und W02. Die eingeklappte Leiste hinterlässt keine Animationen.
+- [x] ActionBar · [Lose Schneeklumpen V01](art/ActionBar-Schneerutschen/README.md) an beiden Greifen und den Flanken der Hauptleiste, der waagerechten Zusatzleisten und der senkrechten Leisten 4/5. Drei wettersensitive Häufigkeitsstufen, Pulverzerfall und Schutzbereiche offline geprüft. Ingame-Abnahme bei beiden Skalen offen.
+- [ ] ActionBar · Originalaufnahmen und Mess-JSON für 4 allein sowie 4 + 5 nachreichen. Innenkanten, Tasten, Hotkeys, Procs, Klicks und Wechsel der Leisten im Client bei 0,75 und 1,00 prüfen. Keine Freigabe auf Basis des Rasters.
+- [ ] ActionBar · Weitere senkrechte Leisten, kürzere und mehrreihige Raster sowie Wyvern brauchen eigene Vorlagen. Bis zur passenden Palette werden diese Geometrien ausgelassen.
+- [x] Chatfenster · [Winter V01](art/ChatFrame1-RightRail/Winter/README.md) für die native rechte Kante mit I01, S02/R05, S01, W02 und losem S04. An- und abgedockt sowie mit Eingabefokus im Lua-Test geprüft.
+- [ ] Chatfenster · Andockzustand und Eingabefokus in getrennten Studio-Aufnahmen vermessen. Alpha-Kontur, Filterleiste, Links, Tabs, Scrollen und Größenänderungen bei 0,75 und 1,00 im Client abnehmen.
+- [ ] Quest Tracker gemäß Abschnitt 1 abarbeiten. Weitere Wetterfamilien für PlayerFrame, Minimap, Zielrahmen, Aktionsleisten, Endstücke und EXP-Leiste ergänzen.
 - [ ] Reihenfolge pro Profil: Schnee/Eis → Regen/Schmelze → Wind/Sand → Nebel/Dunst → Blitz.
 - [ ] Pro Profil in der UI-Matrix **jede P-Zelle** mit eigenem, freigegebenem Formpaket belegen; **jede S-/K-Zelle** mit Set-ID plus gültigen Platzierungsankern verknüpfen; **jede –-Zelle** absichtlich leer lassen.
 - [ ] Chat separat testen: laufende Nachrichten und Links, Tabs, Eingabe, Scrollen, Resize, abgedockter Chat, transparenter Hintergrund; keine Beeinträchtigung der Lesbarkeit oder Eingabe.

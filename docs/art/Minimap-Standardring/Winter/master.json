@@ -1,0 +1,111 @@
+{
+  "profile":"UI-HUD-Minimap-Frame",
+  "target":"minimap",
+  "variant":"V01",
+  "alternatives":["V02/master.json","V03/master.json","V04/master.json"],
+  "lip":{"side":-1,"arc":[56,78],"pivotPx":[40,184],"originPx":[-44,94]},
+  "release":{
+    "id":"S04","control":"snowlip","anchor":"S02","phases":[7,8,9],
+    "coordinates":"Full S02 origin in pixels. Positive Y down. Mirror the outward X and rotation by lip.side. lip.arc is the absolute angle from north.",
+    "planes":["S02","S02Mask","S04Cut","S04Crack","S04Rest","S04Fragment"],
+    "mask":"Red selects the loose side. Green is the crack line. Blue controls recovery from the attached seam outwards.",
+    "book":[4,4,16],"cell":[128,256],"seconds":0.84,"fadeSeconds":0.18,
+    "pathFields":["frame","outwardPx","downPx","degrees"],
+    "pathPx":[[0,0,0,0],[2,0,0,0],[4,6,5,-1],[7,20,21,-3],[10,34,49,-5],[13,46,86,-7],[15,54,116,-9]],
+    "trigger":"First wind or storm at wind >= 0.4 on an armed bank with >= 75% mass, live seed permitting. No break on the supported zone label.",
+    "states":["S02Grow7..Full","S04Crack7..9","S04Rest7..9 + S04Motion","S04Rest9..1 or S04Repair1..3 then S02Full"]
+  },
+  "anchor":"MinimapCompassTexture",
+  "profileBoxUI":[253,253],
+  "reference":"../reference.json",
+  "measurement":"../studio-export.json",
+  "concept":"../../concepts/skycoat_minimap_concept.jpg",
+  "conceptStates":["I01 + S02 dusting","S02 compact banks","S02 + S03 deep snow and I03 fringe","W02 blowing snow on cold deposits","R05 thaw + I05 release + R04 runoff"],
+  "source":"../../PlayerFrame-Winter/material.png",
+  "coordinates":"TOPLEFT of compass, UI units right and down. Angles clockwise from north. Arc rows give start, end, depth, source left, source right, delay.",
+  "ring":{"center":[126.5,126.5],"contact":103.8,"observedOuterRadiusPx":[187,188],"observedInnerRadiusPx":[171,173]},
+  "protected":{"disc":[126.5,126.5,99],"north":[110,7,143,34]},
+  "arcs":{
+    "S02":[[-83,-9,16,27,1180,0.06],[9,74,14,230,1230,0.02],[-69,-26,10,695,1190,0.16],[35,80,10,28,537,0.23]],
+    "S03":[[-99,-58,7,215,825,0.12],[-174,-111,15,24,1225,0.12],[-165,-124,21,1180,590,0.24],[58,94,6,104,647,0.13],[119,175,13,32,1180,0.15],[134,163,18,730,1230,0.32],[-52,-10,5,333,810,0.03],[13,44,5,250,802,0.13]]
+  },
+  "icicleRoots":"X, half width, length and delay. Top follows the lower contact arc.",
+  "icicles":[[51,3.6,17,0.34],[58,4.6,24,0.14],[65,3.2,15,0.26],[77,4.2,22,0.24],[85,6.1,32,0.05],[93,3.6,19,0.17],[100,2.8,13,0.29],[115,2.5,12,0.24],[122,1.8,7,0.34],[144,2.8,12,0.21],[150,4.4,23,0.09],[157,3.1,16,0.26],[172,3.4,18,0.24],[179,5.4,29,0.07],[186,3.3,19,0.16],[194,3,14,0.33]],
+  "header":{
+    "target":"minimapHeader","profile":"ui-hud-minimap-header-button","variant":"V01",
+    "anchor":"MinimapCluster.ZoneTextButton.StateTexture","profileBoxUI":[152,23],
+    "coordinates":"Local TOPLEFT of the native header. Offset from compass in this capture only.",
+    "offsetUI":[50.5,-30],"labelUI":[8,6.5,118,18.5],"protectedUI":[6,5,120,20],
+    "banks":[[0,151,1.7,14,30,1225,0.025],[1,56,1.3,10,240,966,0.13],[93,151,1.7,11,410,1200,0.19],[1,47,22,5,27,1180,0.12],[104,151,22,5,308,1220,0.24]],
+    "icicles":[[7,3.6,12,0.12],[15,4,19,0.06],[24,3.1,11,0.22],[37,2.4,7,0.28],[118,2.3,9,0.31],[127,3.2,14,0.18],[140,4,18,0.09],[146,2.2,8,0.3]],
+    "drawOrder":["R03","I01","I03","S02","R04"],
+    "layers":{
+      "R03":{"class":"rainfilm","box":[0,-2,152,28],"size":[256,32],"stages":5},
+      "I01":{"class":"ice","box":[0,-2,152,28],"size":[256,32],"stages":5},
+      "I03":{"class":"icefringe","box":[0,19,152,24],"size":[256,64],"stages":7},
+      "S02":{"class":"snow","box":[0,-12,152,40],"size":[512,128],"stages":9,"thaw":"HeaderR05"},
+      "R04":{"class":"meltwater","box":[0,20,152,28],"size":[128,32],"loop":[4,8,32,2.6],"seed":47118,
+        "sources":[[7,1.36],[15,0.1],[24,2.23],[37,0.88],[118,1.86],[127,0.55],[140,1.58],[146,0.28]]}
+    },
+    "poses":"Same weather and stages as the corresponding ring rows. No fracture on the short fixed fringe."
+  },
+  "tip":{"source":"../../PlayerFrame-Winter/master.json","id":"I03Tip","socket":[108,226.5],"break":"I04","control":"icicleBreaks","tier":2},
+  "layers":{
+    "R03":{"class":"rainfilm","box":[6.5,6.5,240,240],"size":[256,256],"stages":5},
+    "I01":{"class":"ice","box":[6.5,6.5,240,240],"size":[256,256],"stages":5},
+    "I02":{"class":"glaze","box":[6.5,6.5,240,240],"size":[256,256],"stages":5},
+    "I03":{"class":"icefringe","box":[38.5,190,176,64],"size":[512,128],"stages":7},
+    "S02":{"class":"snow","box":[6.5,0,240,120],"size":[512,256],"stages":9,"thaw":"R05"},
+    "S03":{"class":"snow","box":[6.5,6.5,240,240],"size":[256,256],"stages":5},
+    "S01":{"class":"snowfall","box":[0,-5,253,126.5],"size":[256,128],"loop":[4,8,32,2.2],"seed":23079,
+      "emitters":[
+        {"brush":"flake","path":[115,-5],"duration":2.2,"life":2.2,"count":65,"scatter":[117,0],"radius":[0.53,1.33],"velocity":[10,49],"spread":[9,6],"gravity":3,"spin":5},
+        {"brush":"flake","path":[130,-5],"duration":2.2,"life":2.2,"count":20,"scatter":[122,0],"radius":[0.72,1.85],"velocity":[-6,43],"spread":[9,5],"gravity":7,"spin":7}
+      ]},
+    "W02":{"class":"snowdrift","tier":2,"box":[-46,0,345,266],"size":[128,128],"loop":[4,8,32,1.84],"seed":86175,
+      "lanes":[[16,0.11,0.62],[39,0.48,0.38],[78,0.03,0.26],[120,0.64,0.25],[175,0.35,0.33],[211,0.84,0.45],[243,0.17,0.57]]},
+    "R04":{"class":"meltwater","box":[38,190,178,89],"size":[128,64],"loop":[4,8,32,2.6],"seed":43353,
+      "sources":[[58,0.1],[85,1.8],[100,1.35],[108,0.68],[122,2.3],[150,0.3],[172,1.6],[179,2.02],[194,0.97]]}
+  },
+  "plate":{"id":"I05V01","control":"iceplate","contact":"right outer arc, clockwise from 99 to 118 degrees","box":[205,128,56,112],"size":[64,128],"start":99,"end":118,
+    "book":[8,4,24],"seconds":1.0,"fadeSeconds":0.21,"pivotPx":[29,39],
+    "pathFields":["frame","dx","dy","degrees"],
+    "pathPx":[[0,0,0,0],[3,0,0,0],[7,1,3,-2],[11,3,9,-7],[15,6,19,-11],[19,10,35,-16],[23,14,59,-21]],
+    "chips":{"seed":7319,"emitters":[{"brush":"ice","path":[231,152],"at":0.18,"duration":0.16,"life":0.64,"count":18,"radius":[0.39,1.45],"velocity":[12,12],"spread":[13,17],"scatter":[1,4],"gravity":150,"spin":10}]}},
+  "drawOrder":["R03","I01","I02","I05","I03","S02","S03","I03Tip/I04","S01","RingLeft","RingRight","W02","R04"],
+  "stateMatrix":{
+    "offsetPx":[0,0],
+    "hidden":"-",
+    "columns":["dry","snowfall","frozen","crack","flight","rest","recover","thaw","residual","dry"],
+    "poses":{
+      "S01":["-","loop","-","-","-","-","loop","-","-","-"],
+      "S02":["-","Grow1..8","Full","Full or S04","Full or S04","hold","Grow1..8 or S04","R05Thaw8..1 or S04","-","-"],
+      "S04.base":["-","-","-","Rest7..9","Rest7..9","hold","Rest1..9 then Repair1..3","Rest9..1","-","-"],
+      "S04.fragment":["-","-","-","Fragment","Motion@pathPx","-","-","-","-","-"],
+      "S03":["-","Grow1..4","Full","hold","hold","hold","Grow1..4","Thaw4..1","-","-"],
+      "RingLeft/Right":["-","loop","gust only","-","-","-","loop","loop","-","-"],
+      "W02":["-","strong wind only","gust only","-","-","-","strong wind only","-","-","-"],
+      "I01/I02":["-","Grow1..4","Full","hold","hold","hold","Grow1..4","Thaw4..1","-","-"],
+      "I03":["-","Grow1..6","Full","hold","hold","hold","Grow1..6","Thaw6..1","-","-"],
+      "I03Tip/I04":["-","Grow1..9","Full","Rest+Fragment","Rest+Fall","Rest","Grow2..9","Thaw9..1","-","-"],
+      "I05.base":["-","Grow1..3","Intact","Rest","Rest","RestFull","Repair1..3","Rest3..1 or Thaw4..1","-","-"],
+      "I05.fragment":["-","-","-","Fragment","Motion@pathPx","-","-","-","-","-"],
+      "R04":["-","-","-","-","-","-","-","loop","-","-"],
+      "R03":["-","-","-","-","-","-","Thaw4..1","Grow1..4","Thaw4..1","-"]
+    },
+    "transitions":[
+      ["dry","snowfall","precipitation, sticking and snow mass"],
+      ["snowfall","frozen","negative thermal drive, stable snow mass"],
+      ["frozen","crack","S04 exposed lip on gust, I04 at icicleBreaks or I05 first warming after 75% load"],
+      ["crack","flight","native S04 frame 3, I04 frame 3 or I05 frame 4"],
+      ["flight","rest","native completion at 0.84, 0.65 or 1.0 seconds"],
+      ["rest","recover","renewed deposition above retained load"],
+      ["recover","frozen","full load"],
+      ["frozen or rest","thaw","positive thermal drive, remaining mass"],
+      ["thaw","residual","last snow lost, retained water film"],
+      ["dry","residual","rain wetting"],
+      ["residual","frozen","water converted into ice"],
+      ["residual","dry","wet and thawFilm both zero"]
+    ]
+  }
+}
