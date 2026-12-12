@@ -1,0 +1,31 @@
+{
+  "profile":"UI-HUD-Minimap-Frame",
+  "variant":"V01",
+  "measurement":"reference.json",
+  "anchor":"MinimapCompassTexture",
+  "profileBoxUI":[253,253],
+  "protected":{"disc":[126.5,126.5,99],"north":[110,7,143,34]},
+  "stateMatrix":{
+    "columns":["dry","snowfall","cold calm","gust","thaw","empty"],
+    "RingLeft":["off","slide","off","slide","slide","off"],
+    "RingRight":["off","slide","off","slide","slide","off"]
+  },
+  "layers":{
+    "RingLeft":{
+      "class":"snowslide","tier":2,"box":[-3,24,80,164],"size":[64,128],"loop":[8,8,64,4.24],"seed":91390,
+      "emitters":[
+        {"brush":"clump","path":[65,42,39,62,24,83,23,126],"slide":1.69,"at":0.18,"duration":0.24,"life":2.56,"count":17,"scatter":[2.4,1.9],"radius":[1,3.8],"velocity":[-9,28],"spread":[9,10],"gravity":92,"spin":5},
+        {"brush":"powder","path":[68,40,41,57,24,81,21,111],"slide":1.42,"at":0.33,"duration":0.82,"life":2.53,"count":46,"scatter":[2.5,3.2],"radius":[0.69,1.82],"velocity":[-9,20],"spread":[11,13],"gravity":99,"spin":8},
+        {"brush":"powder","path":[42,64,32,79,25,90,23,110],"slide":0.8,"at":2.66,"duration":0.54,"life":1.9,"count":26,"scatter":[2.7,3],"radius":[0.62,1.82],"velocity":[-9,19],"spread":[7,9],"gravity":91,"spin":8}
+      ]
+    },
+    "RingRight":{
+      "class":"snowslide","tier":2,"box":[176,24,80,164],"size":[64,128],"loop":[8,8,64,4.64],"seed":22242,
+      "emitters":[
+        {"brush":"clump","path":[187,42,214,58,231,96,230,121],"slide":1.74,"at":1.2,"duration":0.24,"life":2.66,"count":16,"scatter":[2.5,1.8],"radius":[1.1,3.65],"velocity":[10,25],"spread":[10,10],"gravity":98,"spin":6},
+        {"brush":"powder","path":[190,44,216,62,228,86,232,115],"slide":1.47,"at":1.44,"duration":0.64,"life":2.49,"count":44,"scatter":[2.2,3.6],"radius":[0.64,1.91],"velocity":[10,21],"spread":[8,9],"gravity":105,"spin":6},
+        {"brush":"powder","path":[214,72,223,88,228,100,230,121],"slide":0.79,"at":3.92,"duration":0.42,"life":1.88,"count":28,"scatter":[2.4,2.4],"radius":[0.67,1.83],"velocity":[8,22],"spread":[8,9],"gravity":95,"spin":8}
+      ]
+    }
+  }
+}

@@ -8,49 +8,7 @@ local normal = "UI-HUD-UnitFrame-Target-PortraitOn"
 local classic = normal.."-C60"
 local rare = "UI-HUD-UnitFrame-Target-Rare-PortraitOn"
 local silver = "-Boss-Rare-Silver-Winged"
-local metadata = {
-    [normal]={width=194,height=68,file=8036204},
-    [rare]={width=192,height=67,file=4631591},
-    [normal.."-Boss-Gold"]={width=100,height=100,file=8244541},
-    [normal.."-Boss-Gold-Winged"]={width=110,height=90,file=8244541},
-    [normal..silver]={width=110,height=89,file=8244541},
-}
-local getInfo = C_Texture.GetAtlasInfo
-C_Texture.GetAtlasInfo = function(name) return metadata[name] or getInfo(name) end
-function hooksecurefunc(object, method, callback)
-    local original = object[method]
-    object[method] = function(...) original(...); callback(...) end
-end
-local reads, scans = 0, 0
-for _, region in ipairs({owner,container,art,dragon,portrait,mask,container.Flash}) do
-    region.GetChildren = function() scans=scans+1; error("target child scan") end
-    region.GetRegions = region.GetChildren
-    function region:GetNumPoints() return #(self.points or {}) end
-    function region:GetPoint(i) return unpack(self.points[i]) end
-    function region:SetPoint(...) self.points={{...}} end
-    function region:SetShown(value) self.visible=value end
-    function region:SetAlpha(value) self.alpha=value end
-end
-for _, texture in ipairs({art,dragon,mask,portrait}) do
-    function texture:GetTextureFileID() return metadata[self.atlas] and metadata[self.atlas].file end
-    function texture:GetVertexOffset() return self.stretch or 0, 0 end
-    function texture:GetRotation() return self.rotation or 0 end
-    function texture:GetTexCoord() return unpack(self.uv or {0,0,0,1,1,0,1,1}) end
-    function texture:GetNumMaskTextures() return self.mask and 1 or 0 end
-    function texture:GetMaskTexture(i) if i==1 then return self.mask end end
-    function texture:SetAtlas(value) self.atlas=value end
-    function texture:AddMaskTexture(value) self.mask=value end
-    function texture:RemoveMaskTexture() self.mask=nil end
-end
-container.points={{"TOPLEFT",owner,"TOPLEFT",0,0},{"BOTTOMRIGHT",owner,"BOTTOMRIGHT",0,0}}
-portrait:SetPoint("TOPRIGHT",container,"TOPRIGHT",-26,-19)
-portrait.mask = mask
-mask.points={{"TOPLEFT",portrait,"TOPLEFT",0,-1},{"BOTTOMRIGHT",portrait,"BOTTOMRIGHT",-1,0}}
-mask.x,mask.y,mask.w,mask.h = portrait.x-.5,portrait.y-.5,57,57
-art:SetPoint("CENTER",container,"CENTER",0,0)
-dragon:SetPoint("TOPRIGHT",container,"TOPRIGHT",0,1)
-local getRect=art.GetRect
-function art:GetRect() reads=reads+1; return getRect(self) end
+local metadata,counts=dofile("tests/target_frame_fixture.lua")(units)
 SkycoatDB={minimap=false,tracker=false,player=false,target=true,actionbar=false,xp=false,next=false,nextbar=false}
 local A = C.load()
 assert(not (A.resolveEdges or A.unitEdges or A.actionEdges),
@@ -62,7 +20,7 @@ local function register(id,width,height)
         phases={"Interface\\AddOns\\Skycoat\\Media\\OverBank1.tga"}}}})
 end
 local function layout() return select(6,A.resolveWeatherProfile("target")) end
-assert(not layout() and reads==0 and scans==0)
+assert(not layout() and counts.reads==0 and counts.scans==0)
 register(classic,194,68)
 local parent, anchor, _, width, height, id = A.resolveWeatherProfile("target")
 assert(parent==container and anchor==art and width==194 and height==68 and id==classic,
@@ -95,9 +53,9 @@ metadata[normal]={width=192,height=67,file=4631591}
 dragon:SetShown(false)
 assert(not layout())
 register(normal,192,67)
-assert(layout()==normal and scans==0)
+assert(layout()==normal and counts.scans==0)
 C.run(.3,60)
-local previousReads=reads
+local previousReads=counts.reads
 for i=1,20 do
     units.move("target",430+i,710)
     art:SetAlpha(.4+i/100)
@@ -106,7 +64,7 @@ for i=1,20 do
     C.event("UNIT_CLASSIFICATION_CHANGED","player")
     C.advance(.05)
 end
-assert(previousReads==reads and scans==0,"following the target and fading visible art must not poll geometry")
+assert(previousReads==counts.reads and counts.scans==0,"following the target and fading visible art must not poll geometry")
 art:SetAlpha(0)
 C.run(.3,60)
 assert(not A.profileRenderer:isBound("target"))
@@ -147,15 +105,15 @@ reject(metadata[normal],"file",99999)
 reject(C,"unitTargetExists",secret)
 C.combat=true
 C.event("PLAYER_REGEN_DISABLED")
-local before=reads
+local before=counts.reads
 art:SetAtlas("Unknown")
-assert(not A.profileRenderer:isBound("target") and not layout() and reads==before,
+assert(not A.profileRenderer:isBound("target") and not layout() and counts.reads==before,
     "a target art switch under lockdown must retire playback without inspecting protected geometry")
 C.combat=false
 art:SetAtlas(normal)
 C.event("PLAYER_REGEN_ENABLED")
 C.run(.3,60)
-assert(A.profileRenderer:isBound("target") and scans==0)
+assert(A.profileRenderer:isBound("target") and counts.scans==0)
 C.unitTargetExists=false
 C.event("PLAYER_TARGET_CHANGED")
 C.run(.3,60)

@@ -4,3 +4,20 @@
 ## Dependencies: Skycoat
 
 PlayerFrameSnow.lua
+PlayerFrameWinterData.lua
+ParticleData.lua
+Particles.lua
+WinterLayers.lua
+PlayerFrameSurfaceData.lua
+PlayerFrameSurface.lua
+PlayerFrameWinter.lua
+MinimapWinterData.lua
+MinimapWinter.lua
+TargetWinterData.lua
+TargetWinter.lua
+ActionBarWinterData.lua
+ActionBarWinter.lua
+ActionBarVerticalData.lua
+ActionBarVertical.lua
+ChatWinterData.lua
+ChatWinter.lua

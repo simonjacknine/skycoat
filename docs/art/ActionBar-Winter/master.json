@@ -1,0 +1,39 @@
+{
+  "variant":"V01",
+  "motif":"Broad left shoulder, twin banks and a broken powder edge",
+  "alternatives":["V02/master.json","V03/master.json","V04/master.json"],
+  "references":["ActionBar-Mit-XP","ActionBar-Mit-XP-Und-Bar2-Links","ActionBar-Mit-XP-Und-Bar3-Rechts","ActionBar-Mit-XP-Und-Bar2-Bar3"],
+  "measurement":"studio-export.json",
+  "source":"../PlayerFrame-Winter/material.png",
+  "concept":"../concepts/skycoat_actionbar_concept.jpg",
+  "build":"71346",
+  "coordinates":"UI from anchor TOPLEFT, positive Y down. Box = x,y,width,height. Pixel origin top left. All masks and phases use the full box. The two inset strips sit below the button containers.",
+  "drawOrder":["I01","S02","S01","W02","S04Slide"],
+  "stages":{"I01":4,"S02":9},
+  "planes":["Full RGBA","Mask RGBA (growth delay, thaw delay, wetness, coverage)"],
+  "states":{"clear":"hidden","grow":"S02 Grow1..8, Full","hold":"retain phase, variant and contact","thaw":"same Full, R05 Thaw8..1, hidden","frost":"I01 Grow1..3, Full, Thaw3..1","motion":"native FlipBook while active","fracture":false},
+  "surfaces":{
+    "Main":{"layout":"UI-HUD-ActionBar-Frame-Horizontal","anchor":"MainActionBar.BorderArt","ui":[572,56],"box":[0,1.75,572,3.5],"size":[1024,8],"protect":"XP track ends at y=0, buttons start at y=6, end before micro menu","span":[14,562]},
+    "Grid":{"layout":"Blizzard-ActionBar-Horizontal","anchor":"MultiBarBottomLeft or MultiBarBottomRight","ui":[562,45],"box":[0,-16.5,562,18],"size":[1024,32],"protect":"Below the buttons. Only the clear outer 1.5 UI of the slot rim may overlap. Keys start at y=5.","span":[1,561]},
+    "Left":{"target":"actioncapleft","layout":"UI-HUD-ActionBar-Gryphon-Left-C60","anchor":"MainActionBar.EndCaps.LeftEndCap.Texture","ui":[154,95],"box":[0,-14,154,80],"size":[256,128],"protect":"Leave eye, beak, main bar, page and XP rim clear",
+      "contacts":[[[10,58],[15,54],[19,52],[23,53],[28,59]],[[42,44],[45,34],[51,29],[55,20],[61,15],[67,10],[74,8],[88,7.5],[94,9],[98,10],[105,9.5],[113,5],[122,6.5],[131,8],[139,12]]]},
+    "Right":{"target":"actioncapright","layout":"UI-HUD-ActionBar-Gryphon-Right-C60","anchor":"MainActionBar.EndCaps.RightEndCap.Texture","ui":[154,95],"box":[0,-14,154,80],"size":[256,128],"protect":"Leave eye, beak, bags and XP rim clear",
+      "contacts":[[[126,59],[130,53],[135,52],[141,55],[145,59]],[[15,12],[23,8],[32,6.5],[39,4.5],[46,8],[55,9.5],[59,11],[64,7.5],[76,8],[84,9],[90,11.5],[96,17],[100,21],[103,29],[108,33],[112,43]]]},
+    "XP":{"target":"xp","layout":"UI-HUD-ExperienceBar-Frame","anchor":"BarFrameTexture","ui":[1020,13],"box":[0,-5,1020,3.75],"size":[2048,8],"protect":"Centered native atlas. Track begins one unit above its top edge. Keep all pixels above it and below the keyboard slots.","span":[3,1017],"splits":["Left","Right"]}
+  },
+  "bankFields":["crest fraction","half width fraction","height fraction"],
+  "banks":[[0.07,0.12,0.91],[0.2,0.087,0.43],[0.36,0.14,0.66],[0.61,0.12,0.72],[0.72,0.065,0.5],[0.91,0.13,0.52]],
+  "left":[[0.31,0.26,0.84],[0.75,0.19,0.64]],
+  "right":[[0.25,0.27,0.69],[0.65,0.23,0.92]],
+  "seed":9437,
+  "movies":{
+    "GridS01":{"class":"snowfall","box":[0,-44,562,44],"cell":[512,64],"book":[2,16,32],"seconds":2.4,"seed":28933,
+      "emitters":[{"brush":"flake","count":168,"path":[269,-43],"scatter":[278,5],"velocity":[12,25],"spread":[9,3],"life":1.36,"duration":2.4,"radius":[0.42,1.4],"spin":3,"opacity":0.84}]},
+    "GridW02":{"class":"snowdrift","minEffect":2,"box":[0,-28,562,28],"cell":[512,32],"book":[2,16,32],"seconds":1.8,"seed":31387,
+      "emitters":[{"brush":"powder","count":380,"path":[234,-7],"scatter":[271,4],"velocity":[109,-25],"spread":[42,18],"gravity":34,"life":0.94,"duration":1.8,"radius":[0.48,1.55],"opacity":0.84}]},
+    "LeftS04Slide":{"class":"snowslide","minEffect":2,"box":[14,0,68,84],"cell":[128,128],"book":[4,8,32],"seconds":2.6,"seed":21553,
+      "emitters":[{"brush":"clump","count":34,"path":[72,7,49,12,44,28,40,41],"slide":0.54,"scatter":[2,2],"velocity":[-13,24],"spread":[9,6],"gravity":118,"life":1.13,"duration":2.6,"radius":[0.48,1.8],"spin":4,"opacity":0.9}]},
+    "RightS04Slide":{"class":"snowslide","minEffect":2,"box":[72,0,68,84],"cell":[128,128],"book":[4,8,32],"seconds":2.8,"seed":8221,
+      "emitters":[{"brush":"clump","count":32,"path":[86,8,105,14,109,32,113,42],"slide":0.57,"scatter":[2,2],"velocity":[14,29],"spread":[8,6],"gravity":132,"life":1.12,"duration":2.8,"radius":[0.48,1.9],"spin":3,"opacity":0.91}]}
+  }
+}

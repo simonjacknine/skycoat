@@ -74,7 +74,44 @@ local function ornamentLayout(dragon,container,base,x,y,scale)
     return base..form.suffix
 end
 
-local function resolve()
+-- Auras use a 1 x 1 placeholder when empty. Only inspect the named native
+-- regions on layout events. No unit aura enumeration or live collision tests.
+local function present(region)
+    if not A.availableWeatherRegion(region) then return end
+    local shown=region:IsVisible()
+    if readable(shown) then return shown end
+end
+
+local function occupied(owner,auras)
+    if present(owner.spellbar)~=false or present(owner.totFrame)~=false then return true end
+    local active=present(auras)
+    if active~=true then return active==nil end
+    local w,h=auras:GetSize()
+    return not A.finite(w) or not A.finite(h) or w>1 or h>1
+end
+
+local function footMask(owner,auras,profile)
+    local ok,busy=pcall(occupied,owner,auras)
+    if not ok or busy then return profile.targetFoot end
+end
+
+local function watchFoot(owner,profile)
+    local content=owner.TargetFrameContent
+    local context=content and content.TargetFrameContentContextual
+    local auras=context and context.Auras
+    local function changed()
+        local driver=A.profileRenderer
+        if driver:boundLayout("target")==c60 and A.builtinWeatherTargetActive("target",c60) then
+            driver:setClassMask("target",profile,footMask(owner,auras,profile))
+        end
+    end
+    A.watchWeatherRegion("target",owner.spellbar,changed)
+    A.watchWeatherRegion("target",owner.totFrame,changed)
+    A.watchWeatherRegion("target",auras,changed)
+    return footMask(owner,auras,profile)
+end
+
+local function resolve(_,layouts)
     if not begin() then return end
     local owner = TargetFrame
     if not watch(owner,"Button") or not visible(owner) or not readable(owner.unit) or owner.unit ~= "target" then return end
@@ -98,7 +135,11 @@ local function resolve()
         or not art.anchored(base,"CENTER",container,"CENTER",0,0)
         or not originalPortrait(container,x,y,scale) then return end
     id = ornamentLayout(dragon,container,id,x,y,scale)
-    if id and A.hasWeatherProfile("target",id) then return id,container,base,w,h end
+    if id and A.hasWeatherProfile("target",id) then
+        local profile=layouts[id]
+        local blocked=profile.targetFoot and watchFoot(owner,profile)
+        return id,container,base,w,h,blocked
+    end
 end
 
 A.registerBuiltinWeatherTarget("target",resolve)

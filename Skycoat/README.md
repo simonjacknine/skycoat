@@ -6,6 +6,26 @@ The **Frames** page controls the player, target, minimap, quest tracker, chat, e
 
 **Weather effects** lets you toggle individual classes and adjust playback cadence. **Balanced** is the default. **Subtle** and **Immersive** select which authored layers the profile includes. A fixed seed keeps coordinated variants repeatable.
 
+Install the matching `Skycoat_Palettes` folder alongside `Skycoat` for the winter artwork. The [fixed round minimap](../docs/art/Minimap-Standardring/Winter/README.md) supports snow banks, frost, a detachable ice plate, icicles and melting water. The same Minimap switch covers the native zone strip above the map. Moving the strip below the map disables its weather and leaves the ring active. Minimap icons have no weather artwork. **Balanced** and **Immersive** include loose snow and diagonal gusts on cold deposits. **Loose snow on edges**, **Blowing snow** and **Ice chips** have separate controls. Disabling settled snow or the frozen fringe also disables its dependent particles.
+
+The fixed ring and upper strip share four snow patterns. The pattern stays in place until the last snow melts. **Breakable snow ledges** lets a strong gust shed the exposed left or right edge once per deposit. New snow can rebuild it after a partial thaw. The remaining snow stays put in dry cold weather.
+
+The [normal C60 target frame](../docs/art/TargetFrame-PortraitOn-C60/Winter/README.md) has four snow patterns. Each deposit keeps its pattern across target switches until it melts. Strong gusts can dislodge snow from the left end of the name bar or the right portrait rim. The ice plate on the left can break during thaw. Target auras, a cast bar or a visible target of target hide the hanging icicles, chips and drips. Changing targets during combat suspends the overlay until the layout can be checked again. Elite and rare ornaments require separate artwork.
+
+The [horizontal action bars](../docs/art/ActionBar-Winter/README.md) use one continuous cover per standard twelve-slot row. The main frame, both native gryphons and the experience rim share a snow pattern. Extra rows pick their own pattern. Bar 3 leaves the left half of the experience effect visible and bar 4 leaves the right half. Enabling both pauses that effect while preserving the XP setting.
+
+The [vertical winter draft](../docs/art/ActionBar-Vertikal/README.md) covers the top and both edges of standard twelve-slot bar 4, alone or with bar 5 on its left. Both columns use the current snow level when shown. The inner edges leave a gap at the default spacing. Studio measurements and in-game verification are pending. Custom grids need separate artwork.
+
+From **Balanced** upwards, loose snow slides down both gryphons and the sides of supported action bars. The amount of settled snow and the current snowfall, wind or meltwater determine how often clumps fall and scatter. In still, dry cold the snow stays put. Turn off **Loose snow on edges** to hide just these particles.
+
+The [chat winter draft](../docs/art/ChatFrame1-RightRail/Winter/README.md) follows the right border of the selected Blizzard chat tab and visible floating windows. Frost and settled snow stay visible while you type. Falling flakes, drifting powder and loose clumps pause in that window. Hidden, modified or obstructed borders stay clear. Use `/skycoat module chat on` or `/skycoat module chat off` for all ten windows.
+
+## Patch notes in Addon Gazette
+
+If you use [Addon Gazette](https://github.com/simonjacknine/addongazette), open `/gazette` and find **Skycoat** under **Interface**. Subscribe there to include unread updates in Daily News. Skycoat works independently of Gazette and leaves your subscription settings alone.
+
+German clients receive German notes. Other clients receive English notes. Gazette 1.0.0 refreshes translations after a language change and keeps your read status. Use `/gazette check Skycoat` to check registration in game.
+
 ## Commands
 
 | Command | Behavior |

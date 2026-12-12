@@ -1,0 +1,23 @@
+{
+  "variant":"V01",
+  "references":["../ActionBar-Winter/master.json","../ActionBar-Vertikal/master.json"],
+  "coordinates":"Strip relative to bar TOPLEFT. Path X = fraction of depth from contact towards free edge. Path Y = UI units down from strip top. No cell offsets.",
+  "order":["attached snow","falling flakes","drift","loose clump","powder"],
+  "states":["contact at birth","cubic slide","ballistic detachment","powder at split.after of free flight","fade to clear"],
+  "levels":["Light","Medium",""],
+  "fracture":false,
+  "period":3.9,
+  "horizontal":{"cell":[16,128],"book":[8,8,64]},
+  "vertical":{"cell":[8,512],"book":[32,2,64],"pockets":[5,2,4],"source":"existing S02 side bank centers"},
+  "tracks":{
+    "Main":{"width":572,"height":56,"top":1.5,"left":5.5,"right":3.5,"seed":13241,"phase":[0.03,0.2],"path":[0.21,2.4,0.67,4.6,0.37,14,0.5,23]},
+    "Grid":{"width":562,"height":45,"top":-8,"left":5,"right":5,"fadeY":[31,36.5],"seed":17291,"phase":[0.25,0.08],"path":[0.16,6.6,0.63,9.5,0.29,18,0.44,25]},
+    "Bar4":{"width":45,"height":562,"top":-8,"left":2,"right":4,"seed":23479,"phase":[0.16,0.02],"path":[0.24,6.5,0.52,10,0.28,24,0.42,33]},
+    "Bar5":{"width":45,"height":562,"top":-8,"left":4,"right":2,"seed":34951,"phase":[0.07,0.27],"path":[0.21,6.2,0.67,11,0.34,26,0.47,34]}
+  },
+  "clump":{"brush":"clump","count":1,"slide":0.48,"life":0.86,"velocity":[0,28],"gravity":94,"spread":[0.13,3],"radius":[1.42,1.91],"spin":3,
+    "split":{"brush":"powder","after":0.24,"life":0.35,"count":10,"spread":[6.5,18],"radius":[0.42,0.96]}},
+  "loose":{"brush":"clump","count":1,"at":0.29,"slide":0.27,"life":0.62,"velocity":[0,22],"gravity":96,"spread":[0.2,4],"radius":[0.76,1.18],"spin":4,
+    "split":{"brush":"powder","after":0.21,"life":0.32,"count":6,"spread":[5,12],"radius":[0.39,0.73]}},
+  "gryphonSplit":{"brush":"powder","after":0.34,"life":0.32,"count":5,"spread":[19,23],"radius":[0.36,0.92]}
+}

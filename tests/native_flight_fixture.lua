@@ -13,6 +13,7 @@ return function()
     local function newGroup(texture)
         local group = {texture=texture, plays=0, scripts={}}
         function group:CreateAnimation(kind) self[kind]=animation(); return self[kind] end
+        function group:SetLooping(mode) self.looping=mode end
         function group:SetScript(k, f) self.scripts[k]=f end
         function group:SetAnimationSpeedMultiplier(v) self.rate=v end
         function group:Play() self.plays=self.plays+1; self.playing=true end

@@ -10,6 +10,9 @@ local focusScripts = {"OnEditFocusGained","OnEditFocusLost"}
 local backgroundFile = "Interface\\ChatFrame\\ChatFrameBackground"
 local cornerFile = "Interface\\ChatFrame\\UI-ChatFrame-BorderCorner"
 local railFile = "Interface\\ChatFrame\\UI-ChatFrame-BorderLeft"
+-- Forever UI Studio, ChatFrame1 native, build 71346. File paths are
+-- nullable even when the stock border has a readable FileDataID.
+local measuredFiles = {[backgroundFile]=130937, [cornerFile]=374189, [railFile]=374190}
 
 local function stockFile(texture, path)
     if texture:GetObjectType() ~= "Texture" or texture:GetAtlas() then return false end
@@ -18,10 +21,12 @@ local function stockFile(texture, path)
     if type(actual) == "string" then
         return actual:lower():gsub("%.blp$", "") == path:lower()
     end
-    if GetFileIDFromPath and texture.GetTextureFileID then
-        local id = GetFileIDFromPath(path..".blp")
+    if texture.GetTextureFileID then
         local file = texture:GetTextureFileID()
-        return A.finite(id) and id > 0 and A.finite(file) and file == id
+        if not A.finite(file) or file <= 0 then return false end
+        if file == measuredFiles[path] then return true end
+        local id = GetFileIDFromPath and GetFileIDFromPath(path..".blp")
+        return A.finite(id) and file == id
     end
     return false
 end

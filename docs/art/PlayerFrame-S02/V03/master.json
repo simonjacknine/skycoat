@@ -288,7 +288,7 @@
       }
     ]
   },
-  "cycle": true,
+  "snowCover": true,
   "sourceFit": {
     "source": "imagegen-source.png",
     "generator": "OpenAI ImageGen",
