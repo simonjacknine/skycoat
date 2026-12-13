@@ -19,7 +19,7 @@ Der EXP-Streifen bezieht sich auf den zentrierten Atlas (1020 × 13) des nativen
 
 S02 wächst in neun Stufen aus der Kontaktkante. R05 beginnt mit demselben Vollbild und lässt die nassen Inseln bis zum Ausblenden zurückgehen. Eine kalte Auflage hält. I01 legt Reif in flachen Gruppen auf die Leisten, den Erfahrungsbalken und die Greifen. Die Zusatzleisten 2, 4, 6 und 8 verwenden waagerecht das Grundmotiv, 3, 5 und 7 das zweite Motiv aus `V02/GridI01`. Beide nutzen je eine Region für alle Wachstums- und Taustufen. S01 und W02 spielen nur bei entsprechendem Wetter. Bruch ist hier nicht anwendbar. Die horizontalen Kanten haben keine freie Fallbahn über den Bedienelementen. An den Greifen und an den Flanken lösen sich [kleine Schneeklumpen](../ActionBar-Schneerutschen/README.md) und zerfallen im Fall zu Pulver.
 
-Für [Leiste 4 und 4 + 5 senkrecht](../ActionBar-Vertikal/README.md) gibt es einen eigenen Rasterentwurf. Die Studio-Messung steht aus. Mehrreihige und verkürzte Leisten sowie Wyvern brauchen eigene Vorlagen mit Mess-JSON.
+Für [Leiste 4 und 4 + 5 senkrecht](../ActionBar-Vertikal/README.md) gibt es einen eigenen Rasterentwurf. Die Studio-Messung steht aus. Mehrreihige und verkürzte Leisten brauchen eigene Messreferenzen. Für [Horde-Wyvern links und rechts](../ActionBar-Horde-Wyvern/README.md) liegen zwei Vorlagen samt Studio-Export vor. Die vier Wintermotive dieses Ordners verwenden weiterhin die Greifenkonturen.
 
 ## Varianten und Übergänge
 
