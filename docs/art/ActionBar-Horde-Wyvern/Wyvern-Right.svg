@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+     width="616" height="380" viewBox="0 0 154 95" overflow="hidden">
+  <title>UI-HUD-ActionBar-Wyvern-Right-C60</title>
+  <desc>MainActionBar.EndCaps.RightEndCap.Texture · 154 × 95 UI. Linked reference only. Hide guides and reference before exporting original weather art.</desc>
+  <g id="reference" inkscape:groupmode="layer" inkscape:label="01 · Studio reference">
+    <svg x="0" y="0" width="154" height="95" viewBox="3192.950978 901.599946 277.200076 170.999969" preserveAspectRatio="none" overflow="hidden">
+      <image width="3840" height="2160" xlink:href="WoWScrnShot_121326_202153.jpg"/>
+    </svg>
+  </g>
+  <g id="measurement" inkscape:groupmode="layer" inkscape:label="02 · Studio measurement" style="display:none">
+    <svg x="0" y="0" width="154" height="95" viewBox="3192.950978 901.599946 277.200076 170.999969" preserveAspectRatio="none" overflow="hidden">
+      <image width="3840" height="2160" xlink:href="ActionBar-Wyvern-Messaufnahme.png"/>
+    </svg>
+  </g>
+  <g id="weather" inkscape:groupmode="layer" inkscape:label="03 · Weather artwork"/>
+  <g id="protected" inkscape:groupmode="layer" inkscape:label="04 · Keep clear"
+     stroke="#ff6852" stroke-width=".45" stroke-dasharray="1.5 1" fill="#ff6852" fill-opacity=".12">
+    <rect id="face" x="14" y="9" width="24" height="32"/>
+  </g>
+  <g id="contact" inkscape:groupmode="layer" inkscape:label="05 · Approximate contacts"
+     stroke="#5fefff" stroke-width=".65" stroke-linecap="round" stroke-linejoin="round" fill="none">
+    <polyline id="crown" points="32,7 36,5 40,5 42,6 46,5 52,5 56,7 60,7 64,9 68,9 70,9"/>
+    <polyline id="outerWing" points="122,21 126,21 128,25"/>
+    <polyline id="innerWing" points="104,29 108,31 110,34"/>
+    <polyline id="tail" points="132,46 134,44 138,45 142,48"/>
+  </g>
+</svg>

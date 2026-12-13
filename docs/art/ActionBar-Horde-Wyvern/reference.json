@@ -1,0 +1,112 @@
+{
+  "studioExport": "studio-export.json",
+  "studioExportSHA256": "b3fe86b445d068657b0ce128109873151c7f1bbcf3438412eb3fb4512af37670",
+  "studioProfileID": "actions.native",
+  "studioVariant": "Nativer Gesamtzustand",
+  "nativeFrame": "MainActionBar",
+  "client": {"build": 71346, "interface": 16001, "version": "1.60.1", "locale": "enUS"},
+  "capture": {
+    "screenResolutionPx": {"width": 3840, "height": 2160},
+    "previewScale": 1,
+    "effectiveUIScale": 0.639999985694885,
+    "pixelsPerUI": 1.8,
+    "backgroundRGB": "00FF00",
+    "previewOriginPx": {"x": 510.999982474744, "y": -0.0000823974590957732},
+    "original": {
+      "relativeToGameDirectory": "Screenshots/WoWScrnShot_121326_202153.jpg",
+      "filename": "WoWScrnShot_121326_202153.jpg",
+      "resolutionPx": {"width": 3840, "height": 2160},
+      "sha256": "681532584cf5c71f1eca15d10eb071a98fd159d7416d0315fdc59f38a021f4dc"
+    },
+    "measurement": {
+      "studioRegion": "MainActionBar.EndCaps.LeftEndCap.Texture",
+      "filename": "ActionBar-Wyvern-Messaufnahme.png",
+      "resolutionPx": {"width": 3840, "height": 2160},
+      "sha256": "188e327cf4929a2ef95d27730187d863ac123164864c5c18d8af15d585f7654e"
+    }
+  },
+  "composition": {
+    "anchor": "TOPLEFT",
+    "widthUI": 1438.50074768066,
+    "heightUI": 95.9999237060547,
+    "studioPixelRange": {"left": 369, "top": 901, "right": 2960, "bottom": 1075, "width": 2591, "height": 174},
+    "screenPixelRange": {"left": 880, "top": 901, "right": 3471, "bottom": 1075, "width": 2591, "height": 174},
+    "visible": ["Wyvern-Left", "ActionBarPageNumber", "MainActionBar", "Wyvern-Right"],
+    "notCaptured": ["XP", "microMenu", "bags", "additionalBars"]
+  },
+  "mainActionBar": {
+    "target": "actionbar",
+    "layoutID": "UI-HUD-ActionBar-Frame-Horizontal",
+    "adapter": "Skycoat/ProfileActionBars.lua",
+    "rendererAnchor": "MainActionBar.BorderArt",
+    "slots": {"columns": 12, "rows": 1, "buttonSizeUI": 45, "paddingUI": 2},
+    "frame": {
+      "studioRegion": "MainActionBar.BorderArt",
+      "resource": "UI-HUD-ActionBar-Frame",
+      "widthUI": 572, "heightUI": 56,
+      "studioPixelRange": {"left": 582, "top": 973, "right": 1612, "bottom": 1075, "width": 1030, "height": 102},
+      "screenPixelRange": {"left": 1093, "top": 973, "right": 2123, "bottom": 1075, "width": 1030, "height": 102}
+    }
+  },
+  "endCaps": {
+    "adapter": "Skycoat/ProfileEndCaps.lua",
+    "left": {
+      "template": "Wyvern-Left.svg",
+      "target": "actioncapleft",
+      "layoutID": "UI-HUD-ActionBar-Wyvern-Left-C60",
+      "studioRegion": "MainActionBar.EndCaps.LeftEndCap.Texture",
+      "rendererAnchor": "MainActionBar.EndCaps.LeftEndCap.Texture",
+      "resource": "UI-HUD-ActionBar-Wyvern-Left",
+      "atlasFileID": 7948326,
+      "widthUI": 154, "heightUI": 95,
+      "studioPixelRange": {"left": 369, "top": 901, "right": 648, "bottom": 1073, "width": 279, "height": 172},
+      "screenPixelRange": {"left": 880, "top": 901, "right": 1159, "bottom": 1073, "width": 279, "height": 172},
+      "screenBoxPx": [880.849767, 901.599946, 277.200021, 170.999969],
+      "protectedUI": {
+        "face": [116, 9, 140, 41],
+        "pageControls": [101.5, 48, 119.5, 82],
+        "barAndFirstSlot": [118, 40, 154, 95],
+        "firstIconMask": [114.5, 36.5, 154, 95]
+      },
+      "contactGuidesUI": {
+        "crown": [[84,9],[88,8],[92,7],[96,7],[102,5],[108,5],[112,6],[116,5],[120,6],[122,7]],
+        "outerWing": [[26,25],[28,21],[32,21]],
+        "innerWing": [[44,34],[46,31],[50,29]],
+        "tail": [[12,48],[16,45],[20,44],[22,46]]
+      }
+    },
+    "right": {
+      "template": "Wyvern-Right.svg",
+      "target": "actioncapright",
+      "layoutID": "UI-HUD-ActionBar-Wyvern-Right-C60",
+      "studioRegion": "MainActionBar.EndCaps.RightEndCap.Texture",
+      "rendererAnchor": "MainActionBar.EndCaps.RightEndCap.Texture",
+      "resource": "UI-HUD-ActionBar-Wyvern-Right",
+      "atlasFileID": 7948326,
+      "widthUI": 154, "heightUI": 95,
+      "studioPixelRange": {"left": 2681, "top": 901, "right": 2960, "bottom": 1073, "width": 279, "height": 172},
+      "screenPixelRange": {"left": 3192, "top": 901, "right": 3471, "bottom": 1073, "width": 279, "height": 172},
+      "screenBoxPx": [3192.950978, 901.599946, 277.200076, 170.999969],
+      "protectedUI": {"face": [14, 9, 38, 41]},
+      "contactGuidesUI": {
+        "crown": [[32,7],[36,5],[40,5],[42,6],[46,5],[52,5],[56,7],[60,7],[64,9],[68,9],[70,9]],
+        "outerWing": [[122,21],[126,21],[128,25]],
+        "innerWing": [[104,29],[108,31],[110,34]],
+        "tail": [[132,46],[134,44],[138,45],[142,48]]
+      }
+    }
+  },
+  "paletteConstraints": {
+    "coordinates": "Each texture has its own TOPLEFT origin. UI points run right and down. Boxes in protectedUI and pixel ranges are half-open left, top, right, bottom. screenBoxPx holds unrounded x, y, width, height to six decimals.",
+    "contactGuides": "Approximate upper edges sampled separately on the clean JPEG. Face boxes are conservative design guides. The other boxes are local intersections with measured UI controls. No opacity mask can be derived exactly from this capture.",
+    "protect": ["Eyes, mouth and wing openings", "Page number and arrows", "Buttons, hotkeys and procs", "Adjacent bags or other controls if present"],
+    "keepControlsClickable": true,
+    "allowMirroredFallback": false
+  },
+  "verification": {
+    "status": "Studio reference only. Anchors checked against the adapter.",
+    "studioAlphaContour": {"method": "Nativer Screenshot erforderlich", "status": "Nicht verifiziert"},
+    "nativeClientVerified": false,
+    "weatherPaletteRegistered": false
+  }
+}

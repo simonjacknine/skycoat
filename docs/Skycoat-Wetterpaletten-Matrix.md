@@ -122,6 +122,7 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 ## 5. Abarbeitungsliste mit Lieferungen je Welle
 
 ### Welle 0 · Aufnahme und Geometrie
+- [x] [Bestand und fehlende UI-Vorlagen](art/README.md) mit den Layouts und Ankern der Adapter abgeglichen. Stand 13. Dezember 2026.
 - [ ] Forever-Build, UI-Skalierung und DPI/Pixelkalibrierung dokumentieren.
 - [ ] Für sämtliche Elemente in Abschnitt 1 Originalaufnahme, Mess-JSON, zulässige Innen-/Außenform und Schutzmaske anlegen; Adapter und Chat eindeutig kennzeichnen.
 - [ ] Profile und Ordnerkonvention festlegen; billige Fallbacks definieren: kein Asset bei nicht verifizierter Form, kein Wetter auf geschützten Regionen.
@@ -152,10 +153,13 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [x] ActionBar · [Senkrecht 4 und 4 + 5](art/ActionBar-Vertikal/README.md) als technischen Entwurf V01 am nativen Zwölferraster angebunden und offline geprüft. Je Leiste eine Kappe und zwei Seiten für I01, S02 mit R05, S01 und W02. Die eingeklappte Leiste hinterlässt keine Animationen.
 - [x] ActionBar · [Lose Schneeklumpen V01](art/ActionBar-Schneerutschen/README.md) an beiden Greifen und den Flanken der Hauptleiste, der waagerechten Zusatzleisten und der senkrechten Leisten 4/5. Drei wettersensitive Häufigkeitsstufen, Pulverzerfall und Schutzbereiche offline geprüft. Ingame-Abnahme bei beiden Skalen offen.
 - [ ] ActionBar · Originalaufnahmen und Mess-JSON für 4 allein sowie 4 + 5 nachreichen. Innenkanten, Tasten, Hotkeys, Procs, Klicks und Wechsel der Leisten im Client bei 0,75 und 1,00 prüfen. Keine Freigabe auf Basis des Rasters.
-- [ ] ActionBar · Weitere senkrechte Leisten, kürzere und mehrreihige Raster sowie Wyvern brauchen eigene Vorlagen. Bis zur passenden Palette werden diese Geometrien ausgelassen.
+- [x] ActionBar · [Horde-Wyvern links und rechts](art/ActionBar-Horde-Wyvern/README.md) aufgenommen. Originalbild, Messaufnahme, Studio-JSON und zwei getrennte SVG-Vorlagen für die C60-Anker sind vorhanden.
+- [ ] ActionBar · Eigene Wetterpaletten für beide Wyvern erstellen und mit sichtbaren Nachbarelementen im Client prüfen. Greifen und Wyvern verwenden verschiedene Konturen.
+- [ ] ActionBar · Für weitere senkrechte Leisten, kürzere, mehrreihige und unvollständige Raster fehlen native Bild- und Messreferenzen. Die dynamische Anpassung der Streifen ist im Lua-Test abgedeckt.
 - [x] Chatfenster · [Winter V01](art/ChatFrame1-RightRail/Winter/README.md) für die native rechte Kante mit I01, S02/R05, S01, W02 und losem S04. An- und abgedockt sowie mit Eingabefokus im Lua-Test geprüft.
 - [ ] Chatfenster · Andockzustand und Eingabefokus in getrennten Studio-Aufnahmen vermessen. Alpha-Kontur, Filterleiste, Links, Tabs, Scrollen und Größenänderungen bei 0,75 und 1,00 im Client abnehmen.
-- [ ] Quest Tracker gemäß Abschnitt 1 abarbeiten. Weitere Wetterfamilien für PlayerFrame, Minimap, Zielrahmen, Aktionsleisten, Endstücke und EXP-Leiste ergänzen.
+- [x] Quest Tracker · [C60-Kopf „All Objectives“](art/QuestTracker-PrimaryHeader-C60/README.md) allein und mit einer Zielzeile aufgenommen.
+- [ ] Quest Tracker · Weitere Ansichten laut [Vorlagenübersicht](art/README.md) prüfen und Wetterfamilien gemäß Abschnitt 1 ergänzen. Weitere Wetterfamilien für PlayerFrame, Minimap, Zielrahmen, Aktionsleisten, Endstücke und EXP-Leiste ergänzen.
 - [ ] Reihenfolge pro Profil: Schnee/Eis → Regen/Schmelze → Wind/Sand → Nebel/Dunst → Blitz.
 - [ ] Pro Profil in der UI-Matrix **jede P-Zelle** mit eigenem, freigegebenem Formpaket belegen; **jede S-/K-Zelle** mit Set-ID plus gültigen Platzierungsankern verknüpfen; **jede –-Zelle** absichtlich leer lassen.
 - [ ] Chat separat testen: laufende Nachrichten und Links, Tabs, Eingabe, Scrollen, Resize, abgedockter Chat, transparenter Hintergrund; keine Beeinträchtigung der Lesbarkeit oder Eingabe.
