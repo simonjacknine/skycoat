@@ -14,7 +14,7 @@ end
 
 -- Only the normal native frame has a measured contour. The other sheets
 -- and boss ornaments resolve to independent IDs in ProfileTarget.lua.
-palette.addIceWind(layers,"Target")
+palette.addWinds(layers,"Target")
 SkycoatWeatherProfiles.RegisterProfile("target",data.profile,{
     width=194,height=68,layers=layers,variants=variants,targetFoot=foot,atContainerLevel=true,
     snowCoverSalt=data.snowCoverSalt,

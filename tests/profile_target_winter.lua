@@ -58,7 +58,7 @@ local function animation(key)
 end
 local function settle() C.run(.4,30) end
 assert(visible("S02Full") and visible("I03Full") and visible("S03Full") and visible("I05V01Intact"))
-assert(animation("S01").playing and animation("W02").playing)
+assert(animation("S01").playing and animation("TargetW02").playing)
 local cover=A.runtime.sim.coverSeed
 local initial=counts.reads
 for _=1,50 do

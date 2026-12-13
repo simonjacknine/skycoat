@@ -43,7 +43,6 @@ assert(not A.profileRenderer:isBound("minimap") and not driver:GetScript("OnUpda
 local liveSteps={}
 for percent=0,200,10 do
     SkycoatDB={simulationSpeed=percent}
-    SkycoatSurface=nil
     local client=dofile("tests/client.lua")
     local addon=client.load()
     dofile("tests/material_profile_fixture.lua")(addon)

@@ -14,7 +14,7 @@ for _,id in ipairs({"S04Arc","S04Rail","I04Chips"}) do
 end
 
 -- The attached remnant and falling fragment always inherit the same socket.
-palette.addIceWind(layers,"Player")
+palette.addWinds(layers,"Player")
 local variants = {}
 for i,socket in ipairs(winter.sockets) do
     variants[i] = {palette.winterTip(socket),palette.portraitFrost.player[i]}

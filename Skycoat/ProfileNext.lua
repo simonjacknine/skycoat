@@ -271,7 +271,7 @@ local function bareProfile(id,strip,count,vertical,d,gap,w,h)
         rows[#rows+1]=row
     end
     for _,row in ipairs(strip.layers) do
-        if row.class=="icewind" then append(row,w/strip.width,h/strip.height,0,0) end
+        if row.class=="icewind" or row.class=="snowdrift" then append(row,w/strip.width,h/strip.height,0,0) end
     end
     for i=1,count do
         local offset=(i-1)*(d+gap)
@@ -279,7 +279,8 @@ local function bareProfile(id,strip,count,vertical,d,gap,w,h)
             local class=row.class
             local top=class=="snow" or class=="snowfall"
             local bottom=class=="icefringe" or class=="meltwater"
-            if class~="icewind" and (not vertical or (not top or i==1) and (not bottom or i==count)) then
+            if class~="icewind" and class~="snowdrift"
+                and (not vertical or (not top or i==1) and (not bottom or i==count)) then
                 append(row,d/face.width,d/face.height,vertical and 0 or offset,vertical and offset or 0)
             end
         end

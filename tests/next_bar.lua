@@ -216,7 +216,7 @@ for _,v in ipairs({true,false}) do
                 assert(layer.width<60 and layer.height<60,"frost spans an empty gap")
             end
         end
-        assert(classes.icewind==1 and classes.ice and classes.icefringe and classes.snow and classes.snowfall and classes.rainfilm)
+        assert(classes.icewind==1 and classes.snowdrift==1 and classes.ice and classes.icefringe and classes.snow and classes.snowfall and classes.rainfilm)
         if not band then
             assert(classes.ice==3 and select(3,A.resolveWeatherProfile("nextbar"))==wind)
             assert(classes.icefringe==(v and 1 or 3) and classes.snow==(v and 1 or 3))

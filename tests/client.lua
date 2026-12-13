@@ -220,6 +220,7 @@ end
 function C.load()
     local A=C.loadAddon("Skycoat")
     C.event("PLAYER_LOGIN")
+    C.event("PLAYER_ENTERING_WORLD",true,false)
     C.runtime=A.runtime
     return A
 end

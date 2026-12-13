@@ -95,7 +95,6 @@ local wake
 C=dofile("tests/client.lua")
 C_AddOns=nil
 SkycoatDB={effectSetupComplete=true}
-SkycoatSurface={}
 A=C.load()
 local B=C.loadAddon("Skycoat_Benchmark")
 C_Timer={NewTimer=function(_,callback)

@@ -1,0 +1,36 @@
+{
+  "id":"W02",
+  "source":"../PlayerFrame-Winter/material.png",
+  "geometry":"../IceWind/master.json",
+  "coordinates":"Top left of native artwork, right and down in UI units. Inherit each measured W01 path, box, cell and exclusions unless overridden. The sill uses the bottom chat lip. Do not stretch a full-frame field over the panel.",
+  "book":[4,8,32],
+  "seed":71837,
+  "layers":["powder","filaments","grains"],
+  "transition":"Snow on the ledge and active wind. Enter and leave at transparent cells 0 and 31. Draw the next native loop without immediate repeats. Weather drives opacity, Effect Speed drives playback.",
+  "variants":{
+    "A":{"direction":1,"fronts":[[0,0.70,0,0.91],[0.12,0.80,0.08,1],[0.41,1,0.2,0.96]]},
+    "B":{"direction":-1,"fronts":[[0.01,0.57,0.12,0.84],[0.05,0.75,0,1],[0.28,0.95,0.03,0.79],[0.42,1,0.34,1]]},
+    "C":{"direction":1,"fronts":[[0,0.64,0.05,0.69],[0.06,0.97,0.03,1],[0.37,0.86,0.13,0.88],[0.49,1,0.51,0.98]]}
+  },
+  "tracks":{
+    "Player":{"box":[-6,-20,209,45],"lift":5.5,"spread":3.5,"seconds":1.93},
+    "Target":{"box":[-6,-21,206,47],"lift":5.5,"spread":3.6,"seconds":2.04},
+    "Ring":{"box":[6,-10,241,147],"lift":2,"crest":[0.5,0.12,12],"spread":4.4,"seconds":2.18},
+    "Header":{"spread":1.36,"seconds":1.83},
+    "Button":{"seconds":1.61},
+    "Main":{"seconds":2.36},
+    "Grid":{"box":[0,-28,562,28],"lift":4,"spread":3.15,"seconds":2.26},
+    "Head":{"box":[0,-28,53,28],"cell":[64,32],"lift":3.8,"spread":2.3,"seconds":1.74},
+    "Flank":{"seconds":2.29},
+    "Left":{"spread":2.95,"seconds":1.88},
+    "Right":{"spread":2.9,"seconds":1.97},
+    "XP":{"seconds":2.38},
+    "Tracker":{"spread":2.55,"seconds":1.98},
+    "Chat":{"spread":1.4,"seconds":1.91},
+    "Sill":{"box":[4,6.6,419,8.5],"cell":[512,16],"path":[[4,11.5],[112,10.5],[262,11.5],[355,10.6],[423,11.5]],"spread":1.35,"seconds":2.21},
+    "NextWindow":{"spread":2.2,"seconds":2.09},
+    "NextH":{"spread":2.1,"seconds":2.17},
+    "NextV":{"spread":2.1,"seconds":2.12},
+    "Compass":{"spread":2.3,"seconds":1.78}
+  }
+}

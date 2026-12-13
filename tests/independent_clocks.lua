@@ -5,7 +5,6 @@ end
 
 for _, simulation in ipairs({0,50,100,200}) do
     for _, effect in ipairs({0,100,300}) do
-        SkycoatSurface=nil
         SkycoatDB={simulationSpeed=simulation,effectSpeed=effect,effectSetupComplete=true}
         local C=dofile("tests/client.lua")
         C.weather={type=1}
@@ -24,7 +23,6 @@ for _, simulation in ipairs({0,50,100,200}) do
 end
 
 SkycoatDB={effectSetupComplete=true}
-SkycoatSurface=nil
 local C=dofile("tests/client.lua")
 C.weather={type=2}
 local A=C.load()
@@ -43,10 +41,8 @@ close(R.modelPlay,model,"preview material on wake")
 C.run(1,20)
 C.event("WEATHER_CHANGED")
 assert(R.sim==preview and R.real~=R.sim)
-C.event("PLAYER_LOGOUT")
-assert(SkycoatSurface.world.seed==R.real.seed)
-assert(SkycoatSurface.world.age>preview.age,"live weather must include the disabled interval")
-print("Live and preview material, playback rates, suspension and character storage verified.")
+assert(R.real.age>preview.age,"live weather must include the disabled interval")
+print("Live and preview material, playback rates and suspension verified.")
 
 -- The 129 s journey's wall clock can cross chapters while materials are paused.
 -- Its next material tick must use the current chapter, including after a long hold.

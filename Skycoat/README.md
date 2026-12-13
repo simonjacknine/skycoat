@@ -2,13 +2,17 @@
 
 Skycoat adds prepared weather effects to the WoW Forever UI. Install the `Skycoat` folder under `Interface/AddOns`. Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
 
+Every login and `/reload` starts with bare frames. Weather builds up from zero when you enter the world. Skycoat keeps your settings, including effect and simulation speeds. Moving between zones or entering an instance preserves the current deposits so they can react to the new climate.
+
 The **Frames** page controls the player, target, minimap, quest tracker, chat, experience bar, action bars and Next! surfaces. Each surface needs artwork registered for its actual layout. Skycoat supports versioned layouts for FlareUI, DaylightUI and Next!. HUD artwork is being produced in issue #5. The optional benchmark includes a separate visible snow sample. [Layout catalog](../docs/effect-architecture.md) · [Artwork matrix](../docs/Skycoat-Wetterpaletten-Matrix.md)
 
 **Weather effects** lets you toggle individual classes and adjust playback cadence. **Balanced** is the default. **Subtle** and **Immersive** select which authored layers the profile includes. A fixed seed keeps coordinated variants repeatable.
 
 [Portrait frost](../docs/art/PortraitFrost/README.md) grows inward from the rim of the standard round player and C60 target portraits, even in dry cold. The center and level badge stay clear. **Ice and frost** controls the glass and outer frost together.
 
-Install the matching `Skycoat_Palettes` folder alongside `Skycoat` for the winter artwork. The [fixed round minimap](../docs/art/Minimap-Standardring/Winter/README.md) supports snow banks, frost, a detachable ice plate, icicles and melting water. The same Minimap switch covers the native zone strip above the map. Moving the strip below the map disables its weather and leaves the ring active. Minimap icons have no weather artwork. **Balanced** and **Immersive** include loose snow and diagonal gusts on cold deposits. **Loose snow on edges**, **Blowing snow** and **Ice chips** have separate controls. Disabling settled snow or the frozen fringe also disables its dependent particles.
+Install the matching `Skycoat_Palettes` folder alongside `Skycoat` for the winter artwork. The [fixed round minimap](../docs/art/Minimap-Standardring/Winter/README.md) supports snow banks, frost, a detachable ice plate, icicles and melting water. The same Minimap switch covers the native zone strip above the map. Moving the strip below the map disables its weather and leaves the ring active. Tracking, calendar and addon indicator buttons have their own edge effects.
+
+On **Balanced** and **Immersive**, strong wind lifts snow from cold deposits. [Blowing snow](../docs/art/StormGusts/README.md) follows each visible ledge or curve. Several overlapping plumes travel together and change direction between passes. Each surface draws a seeded sequence of three variations with no immediate repeats. **Effect speed** controls the motion. Normal snowfall and occasional light ice wind keep their own timing. **Loose snow on edges**, **Blowing snow** and **Ice chips** have separate controls. Disabling settled snow or the frozen fringe also disables its dependent particles.
 
 The fixed ring and upper strip share four snow patterns. The pattern stays in place until the last snow melts. **Breakable snow ledges** lets a strong gust shed the exposed left or right edge once per deposit. New snow can rebuild it after a partial thaw. The remaining snow stays put in dry cold weather.
 
