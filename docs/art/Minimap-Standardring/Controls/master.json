@@ -1,0 +1,11 @@
+{
+  "measurement":"../studio-export.json",
+  "source":"../../PlayerFrame-Winter/material.png",
+  "coordinates":"StateTexture top left in UI units, positive y down. Protect the central pictogram and the count beneath the calendar.",
+  "box":[-2,-7,27,42],"size":[64,128],"stages":4,
+  "buttons":{
+    "Tracking":{"atlas":"ui-hud-minimap-tracking-button","height":23,"banks":[[5,7,0.96],[12,7,0.74],[20,4,0.47]],"tips":[[4,1.3,6,0.19],[8,2.1,12,0.05],[13,1.4,8,0.16]]},
+    "Calendar":{"atlas":"ui-hud-minimap-calendar-button","height":23,"banks":[[3,5,0.75],[19,6,1]],"tips":[[1.2,1.1,5,0.13],[21.5,1.3,8,0.08]]},
+    "Addons":{"atlas":"ui-hud-minimap-addon-indicator","height":22,"banks":[[4,5,0.52],[13,8,0.95],[20,4,0.63]],"tips":[[5,1.4,6,0.16],[13,2.05,11,0.06],[17,1.2,7,0.18]]}
+  }
+}

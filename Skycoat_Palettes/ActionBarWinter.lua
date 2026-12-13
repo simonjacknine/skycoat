@@ -5,7 +5,7 @@ local media = "Interface\\AddOns\\" .. addonName .. "\\Media\\ActionBar\\"
 
 -- One row per whole surface, never one per slot. The main frame, caps
 -- and all XP spans use the same draw. Extra bars draw independently.
-local function register(spec)
+local function register(spec,alternate)
     local layers = {}
     local function add(id, class, stages, suffix, movie)
         local box = movie and movie.box or spec.box
@@ -28,18 +28,40 @@ local function register(spec)
         end
         layers[#layers+1]=row
     end
-    add(spec.id.."I01","ice",data.frostStages)
+    add(spec.id.."I01","ice",data.frostStages,alternate and "V02" or nil)
     for i=1,data.motifs do
         add(spec.id.."S02","snow",data.snowStages,i>1 and ("V%02d"):format(i) or "")
     end
     for _,movie in ipairs(spec.movies or {}) do add(movie.id,movie.class,nil,nil,movie) end
+    if spec.id=="Main" then
+        local row=palette.flurry("Main")
+        layers[#layers+1]={class=row.class,top={depth=row.height,inset=row.height-row.y,
+            phases=row.phases,loop=row.loop}}
+    elseif spec.target then
+        local row=palette.flurry(spec.id)
+        if spec.target=="xp" then row.point,row.y="BOTTOMLEFT",row.y-row.height end
+        layers[#layers+1]=row
+    end
     if spec.target then
+        local wind=palette.addIceWind(layers,spec.target=="xp" and "XP" or spec.id)
+        if spec.target=="xp" then
+            wind.width=spec.width
+            wind.point,wind.y="BOTTOMLEFT",wind.y-wind.height
+        end
         api.RegisterProfile(spec.target,spec.layout,{
             width=spec.width, height=spec.height, layers=layers, snowCoverSalt=3491,
         })
     else
         palette.addActionFlanks(layers,media,spec)
-        api.RegisterActionBarPalette(spec.layout,layers)
+        palette.addBarWind(layers,spec.id)
+        if alternate then
+            for i=3,7,2 do api.RegisterActionBarPalette(spec.layout,layers,"actionbar"..i,true) end
+        else
+            api.RegisterActionBarPalette(spec.layout,layers,nil,true)
+        end
     end
 end
-for _,spec in ipairs(data) do register(spec) end
+for _,spec in ipairs(data) do
+    register(spec)
+    if spec.id=="Grid" then register(spec,true) end
+end

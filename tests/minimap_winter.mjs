@@ -16,6 +16,32 @@ const motifs=[master,...master.alternatives.map(name=>json(dir+name))]
 const suffix=id=>id==='V01'?'':id
 const flight=id=>json(dir+(suffix(id)?id+'/':'')+'S04-path-ui.json')
 const texture=(name,folder=out)=>readTexture(name,folder)
+test('lower fringe follows the metal and leaves the coordinate readout clear',()=>{
+    const [cx,cy]=master.ring.center
+    const [left,top,w,h]=layers.I03.box
+    const image=texture('I03Full')
+    let west=0,east=0
+    for(let i=0;i<image.width;i++) {
+        const x=left+(i+.5)*w/image.width
+        let first=Infinity,last=-Infinity
+        for(let j=0;j<image.height;j++) {
+            if(image.bytes[4*(j*image.width+i)+3]<55) continue
+            const y=top+(j+.5)*h/image.height
+            first=Math.min(first,y)
+            last=Math.max(last,y)
+        }
+        if(last<=0) continue
+        const edge=cy+Math.sqrt(master.ring.contact**2-(x-cx)**2)
+        if(x>101&&x<152) assert(last<=edge+1,'coordinate area')
+        if(last>edge+8) {
+            assert(first<edge+.7&&first>edge-4,'unattached shoulder at '+x)
+            if(x<cx) west++
+            else east++
+        }
+    }
+    assert(west>12&&east>12)
+    assert(Math.abs(master.tip.socket[0]-cx)>28)
+})
 function checkCells(image,box,size,grid=[1,1,1]) {
     const [columns,rows,frames]=grid
     const [cw,ch]=size

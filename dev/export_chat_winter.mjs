@@ -4,6 +4,7 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {raster,randomStream,over,pixels,pasteCell} from './atlas.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {particles} from './particles.mjs'
+import {fringe} from './ice_contact.mjs'
 
 const dir='docs/art/ChatFrame1-RightRail/Winter/',out='Skycoat_Palettes/Media/Chat'
 const master=JSON.parse(readFileSync(dir+'master.json'))
@@ -27,8 +28,23 @@ function points(image,spec,visit) {
 function fitPlanes(id,spec) {
     const full=raster(size),mask=raster(size),random=randomStream(spec.seed)
     const ice=spec.class==='ice'
+    const shelves=spec.shelves?.map(([level,tips])=>fringe(
+        x=>level+.14*(x-contact)**2,[[contact,4.6,1]],tips))
     points(full,spec,(x,y,k,_,blocked,border)=>{
         if(blocked || border) return
+        if(shelves) {
+            const grain=random()
+            let delay=1
+            for(const shelf of shelves) shelf(x,y,(u,v,alpha,start)=>{
+                const j=4*(round(u)+round(v)*source.width)
+                const a=clamp(alpha)*source.bytes[j+3]/255*clamp(min(x-left,left+width-x)*1.6)
+                if(a<.03) return
+                over(full.bytes,k,source.bytes[j],source.bytes[j+1],source.bytes[j+2],a)
+                delay=min(delay,start)
+            })
+            if(full.bytes[k+3]) mask.bytes.set([235*delay,235*clamp(delay+.09*grain),255*grain,full.bytes[k+3]],k)
+            return
+        }
         // A short cap at each shoulder, then a thinning downhill tail.
         // Keep the material attached to the background edge, even at low mass.
         const dx=x-contact+.31+.25*sin(y*.38)
@@ -44,7 +60,11 @@ function fitPlanes(id,spec) {
         const end=clamp(min(y-top,top+height-y)/3)
         const extent=max(.01,(depth+.21+.39*wave+.48*(grain-.5))*end)
         const ridge=clamp(abs(dx)/extent)
-        if(ice) {
+        if(spec.class==='rainfilm') {
+            const shine=clamp(1.3-abs(dx+.8+wave*.35)*2)
+            const wet=end*clamp(extent+.72-abs(dx))*(.44+.25*wave+.15*grain)
+            over(full.bytes,k,42+184*shine,99+144*shine,145+110*shine,wet)
+        } else if(ice) {
             const reach=1.09+.45*depth+wave+.37*cos(1.7*y+dx*3)
             const strength=end*clamp(reach-abs(dx)+grain-.4)
             over(full.bytes,k,125+114*grain,176+75*grain,255,strength*(grain>.87?.96:.44))

@@ -24,6 +24,16 @@ for _,scale in ipairs({1,.75}) do
         assert(row.flight.texture.y==row.texture.y+b.offsetY*scale)
         assert(row.flight.texture.w==b.width*scale and row.flight.texture.h==b.height*scale)
     end
+    assert(p:bind(parent,anchor,profile,w*scale,h*scale,nil,1,nil,profile.targetFoot))
+    local edge=p.classes.icefringe[1]
+    assert(not p.classes.icicle,"tier 1 gained the detachable tip")
+    p:setClass("icefringe",.5,0,false,false,false,.1)
+    assert(edge.path:find("I03CompactGrow4",1,true))
+    p:setClass("icefringe",.5,0,true,false,false,.1)
+    assert(edge.path:find("I03CompactThaw4",1,true))
+    p:setClassMode("icefringe",nil)
+    p:setClass("icefringe",.5,0,true,false,false,.1)
+    assert(edge.path:find("I03Thaw4",1,true),"shape switch reset the thaw stage")
 end
 p:bind(nil)
 C.command("module target on")
@@ -63,13 +73,23 @@ local starts=snowfall.plays
 auras:SetSize(87,18)
 settle()
 assert(visible("S02Full") and not visible("I03Full") and not visible("I03Tip"))
+assert(visible("I03CompactFull"),"occupied target lost the entire ice fringe")
 for i=1,20 do
     auras:SetSize(87+i,18)
     C.advance(.15)
 end
 assert(counts.reads==initial and snowfall.plays==starts,"auras rebound the target or restarted snowfall")
+TargetFrame.buffsOnTop=true
+auras:SetSize(87,18)
+settle()
+assert(visible("I03Full") and not visible("I03CompactFull"),"top auras claimed the lower edge")
+TargetFrame.buffsOnTop=false
+auras:SetSize(87,18)
+settle()
+assert(visible("I03CompactFull") and not visible("I03Full"))
 A.setProfileCadenceHz("material",1)
 A.setProfileClassEnabled("icefringe",false)
+assert(not visible("I03CompactFull"))
 auras:SetSize(1,1)
 settle()
 assert(not visible("I03Full") and not visible("I04Chips"))
@@ -82,14 +102,22 @@ function auras:GetSize() error("protected size") end
 auras:SetSize(1,1)
 settle()
 assert(visible("S02Full") and not visible("I03Full"))
+assert(visible("I03CompactFull"),"unreadable aura size lost all icicles")
 auras.GetSize=size
 auras:SetSize(1,1)
 settle()
-assert(visible("I03Full"))
+assert(visible("I03Full") and not visible("I03CompactFull"))
+local tot=TargetFrame.totFrame
+TargetFrame.totFrame=nil
+auras:SetSize(1,1)
+settle()
+assert(visible("I03Full"),"absent optional frame must not occupy the lower edge")
+TargetFrame.totFrame=tot
 for _,frame in ipairs({TargetFrame.spellbar,TargetFrame.totFrame}) do
     frame:SetShown(true)
     settle()
     assert(visible("S02Full") and not visible("I03Full"))
+    assert(visible("I03CompactFull") and not visible("I03Tip"))
     frame:SetShown(false)
     settle()
     assert(visible("I03Full"))
@@ -131,12 +159,26 @@ local before=counts.reads
 TargetFrame.spellbar:SetShown(true)
 settle()
 assert(visible("S04V01Rest9") and not visible("I03Full") and counts.reads==before)
+assert(visible("I03CompactFull") and not visible("I03Tip"))
 TargetFrame.spellbar:SetShown(false)
 settle()
 assert(visible("I03Full"))
 C.event("PLAYER_TARGET_CHANGED")
 settle()
-assert(not driver:isBound("target") and counts.reads==before)
+assert(visible("S04V01Rest9") and counts.reads==before,"same layout must keep its snow in combat")
+C.unitTargetExists=false
+C.event("PLAYER_TARGET_CHANGED")
+settle()
+assert(not driver:isBound("target") and driver:visibleRegionCount("target")==0)
+C.unitTargetExists=true
+C.event("PLAYER_TARGET_CHANGED")
+settle()
+assert(visible("S04V01Rest9") and counts.reads==before,"resume the known target with no protected layout reads")
+host.BossPortraitFrameTexture:SetShown(true)
+assert(not driver:isBound("target"),"normal snow cannot cover a new boss ornament")
+host.BossPortraitFrameTexture:SetShown(false)
+settle()
+assert(visible("S04V01Rest9") and counts.reads==before)
 C.combat=false
 C.event("PLAYER_REGEN_ENABLED")
 settle()

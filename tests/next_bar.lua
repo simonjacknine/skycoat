@@ -199,4 +199,31 @@ for tick=1,150 do
     A.profileRenderer:update(state,tick/10,tick/10,true,true)
 end
 assert(checks==before,"playback must never read bar geometry")
+C_AddOns.GetAddOnMetadata=function() return "1.9.7-preview.20261212-153205-488Z" end
+C.loadAddon("Skycoat_Palettes")
+for _,v in ipairs({true,false}) do
+    for _,band in ipairs({0,false}) do
+        layout({1,2,3},60,10,v,band or nil)
+        local owner,anchor,wind,w,h,id=A.resolveWeatherProfile("nextbar")
+        assert(owner==(band and plate or master) and owner==anchor)
+        assert(w==(v and 60 or 200) and h==(v and 200 or 60) and id:find(v and "V3" or "H3"))
+        local row=wind.layers[1]
+        assert(row.class=="icewind" and row.loop.once and row.phases[1]:find(v and "NextV" or "NextH"))
+        local classes={}
+        for _,layer in ipairs(wind.layers) do
+            classes[layer.class]=(classes[layer.class] or 0)+1
+            if not band and layer.class=="ice" then
+                assert(layer.width<60 and layer.height<60,"frost spans an empty gap")
+            end
+        end
+        assert(classes.icewind==1 and classes.ice and classes.icefringe and classes.snow and classes.snowfall and classes.rainfilm)
+        if not band then
+            assert(classes.ice==3 and select(3,A.resolveWeatherProfile("nextbar"))==wind)
+            assert(classes.icefringe==(v and 1 or 3) and classes.snow==(v and 1 or 3))
+        end
+    end
+end
+layout({1,2,3,4},60,10,false,0,"DividerWindrose")
+local _,_,specific=A.resolveWeatherProfile("nextbar")
+assert(specific.layers[1].class=="snow","the weather strip cannot replace a layout-specific palette")
 print("Next! plate bands, real compass arrangements, dividers, input and geometry-free playback checked")

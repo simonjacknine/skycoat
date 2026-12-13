@@ -46,15 +46,21 @@ map=probes.minimap
 C.event("CVAR_UPDATE","rotateMinimap")
 C.run(.2,60)
 assert(probes.minimap==map+1 and probes.player==unit,"changing map rotation invalidates only the minimap")
+A.weatherProfileChanged("player")
 C.combat=true
 C.event("PLAYER_REGEN_DISABLED")
+A.deferLayoutRefresh()
+C.event("UPDATE_SHAPESHIFT_FORM")
+C.run(.3,60)
+assert(A.profileRenderer:isBound("player") and A.profileRenderer:isBound("minimap"))
+assert(probes.player==unit and probes.minimap==map+1,"rechecks stay queued during combat")
 C.event("CVAR_UPDATE","rotateMinimap")
 assert(not A.profileRenderer:isBound("minimap") and A.profileRenderer:isBound("player"),
     "a layout switch during lockdown must retire just its affected artwork")
 C.combat=false
 C.event("PLAYER_REGEN_ENABLED")
 C.run(1,60)
-assert(A.profileRenderer:isBound("minimap"))
+assert(A.profileRenderer:isBound("minimap") and probes.player==unit+1 and probes.minimap==map+2)
 print("Player content leaves bindings asleep and map rotation retires stale art during lockdown.")
 
 -- Combat can end during a loading screen, when layout events are suspended.

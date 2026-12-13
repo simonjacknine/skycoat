@@ -145,7 +145,15 @@ public static class SnowMasterExport {
             file.Write((byte)32); file.Write((byte)40);
             for(int y=0;y<bmp.Height;y++) for(int x=0;x<bmp.Width;x++) {
                 var c=bmp.GetPixel(x,y);
-                file.Write(c.B); file.Write(c.G); file.Write(c.R); file.Write(c.A);
+                // Map the warm painted highlights to the diffuse light on
+                // the other S02 banks. Shade cracks, debris and rests with
+                // the identical transfer curve. Alpha stays bit-exact.
+                double l=.32*c.R+.55*c.G+.13*c.B;
+                double cold=Clamp((l-60)/130);
+                byte r=(byte)Math.Round(c.R+(l*.965-c.R)*cold);
+                byte g=(byte)Math.Round(c.G+(Math.Min(255,l+6)-c.G)*cold);
+                byte b=(byte)Math.Round(c.B+(Math.Min(255,Math.Max(c.B,l+22))-c.B)*cold);
+                file.Write(b); file.Write(g); file.Write(r); file.Write(c.A);
             }
         }
     }

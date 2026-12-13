@@ -66,7 +66,13 @@ for(const [id,spec] of Object.entries(master.surfaces)) {
             }
             return outline
         }
-        sequence('I01',4)
+        const frost=sequence('I01',4)
+        if(id==='Grid') {
+            const alternate=sequence('I01',4,'V02')
+            let shared=0
+            for(const k of alternate) if(frost.has(k)) shared++
+            assert(shared/(alternate.size+frost.size-shared)<.8,'repeated frost on adjacent bars')
+        }
         for(const {variant} of motifs) {
             const outline=sequence('S02',9,variant==='V01'?'':variant)
             for(const other of outlines) {

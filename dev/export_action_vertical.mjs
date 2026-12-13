@@ -6,6 +6,7 @@ import {raster,randomStream,over,pixels,pasteCell} from './atlas.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {particles} from './particles.mjs'
 import {exportFlanks} from './action_slides.mjs'
+import {barRime} from './ice_contact.mjs'
 
 const dir='docs/art/ActionBar-Vertikal/',out='Skycoat_Palettes/Media/ActionBarVertical'
 const master=JSON.parse(readFileSync(dir+'master.json'))
@@ -51,15 +52,17 @@ function fitPlanes(id,spec) {
             bank=max(bank,peak*max(0,1-r*r)**(head ? 1.9 : r<0 ? .93 : 2.5))
         }
         const end=head?clamp(min(x-spec.box[0],spec.box[0]+spec.box[2]-x)/3.3):clamp((height-y)/9)
-        const relief=head ? .28+.62*bank+.072*wave : .029+.84*bank+.068*wave+.038*sin(u*.12)
-        const extent=depth*end*clamp(relief)
-        const ridge=clamp(d/max(.01,extent))
-        const shape=clamp(.5+(extent-d)*(head?1.75:3))*clamp(5*end)
+        let ridge
         if(ice) {
-            const strength=clamp(1-d/(head?2.45:depth*.78)+.17*wave)
-            over(full.bytes,k,137+105*grain,189+61*grain,255,
-                end*strength*(grain>.8 ? .94 : .43+.19*wave))
-        } else if(shape) {
+            // The broad centre of a snow cap stays bare longer in dry cold.
+            const exposure=head?clamp((abs(x-width*.5)-3.5)/7):1
+            ridge=barRime(full.bytes,k,u,d,head?5.8:depth*.95,end*exposure,bank,wave,grain)
+        } else {
+            const relief=head ? .28+.62*bank+.072*wave : .029+.84*bank+.068*wave+.038*sin(u*.12)
+            const extent=depth*end*clamp(relief)
+            const shape=clamp(.5+(extent-d)*(head?1.75:3))*clamp(5*end)
+            if(!shape) return
+            ridge=clamp(d/max(.01,extent))
             const sx=round(612+468*sin(.026*u+.054*wave))
             const sy=round(216-91*ridge+6*wave)
             const at=4*(sx+sy*source.width),texture=source.bytes[at+3]/255

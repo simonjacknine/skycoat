@@ -56,7 +56,7 @@ test('Target C60 art and every FlipBook cell clear the portrait, level, name and
     }
     const files=readdirSync(media).filter(f=>f.endsWith('.tga'))
     assert.deepEqual(motifs.map(m=>m.variant),['V01','V02','V03','V04'])
-    assert.equal(files.length,103+3*33)
+    assert.equal(files.length,103+3*33+13)
     for(const file of files) {
         const name=file.slice(0,-4),id=name.slice(0,3)
         if(id==='S04' && name.endsWith('Motion')) {
@@ -75,6 +75,17 @@ test('Target C60 art and every FlipBook cell clear the portrait, level, name and
         const motion=name===plate.id+'Motion'
         const bounds=checkCells(texture(name),spec.box,spec.size,motion?plate.book:spec.loop)
         if(motion) assert(bounds.at(-1).maxX<0 && bounds.at(-1).minY>bounds[0].minY+25)
+    }
+})
+
+test('compact fringe leaves the aura row, cast bar and target of target clear in all poses',()=>{
+    const names=readdirSync(media).filter(f=>/^I03Compact.*\.tga$/.test(f))
+    assert.equal(names.length,13)
+    for (const file of names) {
+        const [bounds]=checkCells(texture(file.slice(0,-4)),layers.I03.box,layers.I03.size,undefined,(x,y)=>{
+            assert(y<72 && (x>=130 || y<58),file+' crosses a protected lower row')
+        })
+        if (file==='I03CompactFull.tga') assert(bounds.maxY>68,'missing short portrait icicles')
     }
 })
 

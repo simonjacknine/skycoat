@@ -20,7 +20,10 @@ for seed=1,100 do
 end
 for i,family in ipairs(profile.variants) do
     local tip=family[1]
-    assert(seen[i] and #family==1 and tip.class=="icicle" and #tip.phases==10)
+    assert(seen[i] and #family==2 and tip.class=="icicle" and #tip.phases==10)
+    assert(family[2].class=="ice" and family[2].glass)
+    for _,path in ipairs(family[2].phases) do verify(path) end
+    for _,path in ipairs(family[2].thaw) do verify(path) end
     local split=assert(A.profileFracture(tip))
     assert(split.flipbook.frames==16 and split.intact==tip.phases[10])
     verify(split.texture)
@@ -38,7 +41,7 @@ for _,layer in ipairs(profile.layers) do
 end
 local count=0
 for _ in pairs(checked) do count=count+1 end
-assert(count==88,count)
+assert(count==89+3*23,count) -- Twelve glass poses with eleven matching thaw poses per bank.
 local driver=A.profileRenderer
 assert(driver:isBound("player") or driver:bind("player",true))
 local canvas=groups[1].texture.owner
@@ -64,9 +67,12 @@ local function forbid() error("geometry was changed during playback") end
 for _,t in ipairs(canvas.textures) do
     t.SetPoint,t.SetSize,t.ClearAllPoints=forbid,forbid,forbid
 end
-state.kind,state.surfaceC,state.frost="clear",-12,1
+state.kind,state.surfaceC,state.frost="clear",-12,.08
 draw()
-assert(visible("I01Full") and not visible("I03") and not visible("W01"))
+assert(visible("I01Grow1") and not visible("I03") and not visible("W01"))
+state.frost=1
+draw()
+assert(visible("I01Full") and visible("I03Full") and not visible("S02") and not visible("I02"))
 state.kind,state.snow,state.fall,state.icicle="snow",1,1,.99
 draw(0)
 local snow=animation("S01")
@@ -123,7 +129,7 @@ assert(gust.playing and not snow.playing and not visible("S01"))
 state.kind,state.surfaceC,state.melt,state.snow,state.frost="indoors",12,.8,.42,.6
 draw()
 local drops=animation("R04")
-assert(drops.playing and not gust.playing and visible("S03Thaw3") and visible("I03Thaw3"))
+assert(drops.playing and not gust.playing and visible("S03Thaw3") and visible("I03Thaw6"))
 state=A.restoreWeatherState(A.saveWeatherState(state),state.seed)
 draw()
 assert(not visible("I04Fall") and visible("S03Thaw3"))

@@ -75,10 +75,21 @@ function Region:SetAtlas(atlas) self.atlas=atlas; self.path=nil end
 function Region:SetTexCoord(...) self.uv={...} end
 function Region:RemoveMaskTexture(mask) for i,m in ipairs(self.masks) do if m==mask then table.remove(self.masks,i); return end end end
 function Region:SetAllPoints(target) self.all=target or self.owner end
-function Region:SetPoint(a,target,b,x,y) self.x,self.y=x,y end
+function Region:SetPoint(a,target,b,x,y) self.x,self.y,self.point,self.relative=x,y,a,b end
 function Region:SetSize(w,h) self.w,self.h=w,h end
 function Region:SetText(text) self.text=text end
 function Region:SetAlpha(a) assert(a>=0 and a<=1); self.alpha=a end
+function Region:SetDrawLayer(layer,sublevel) self.drawLayer,self.sublevel=layer,sublevel end
+-- Ordered view for offline renders. Keep allocation order for equal levels.
+function C.drawOrder(panel)
+    local result={}
+    for level=-8,7 do
+        for _,tex in ipairs(panel.textures) do
+            if (tex.sublevel or 0)==level then result[#result+1]=tex end
+        end
+    end
+    return result
+end
 function Region:SetVertexColor(r,g,b) self.r,self.g,self.b=r,g,b end
 function Region:SetBlendMode(b) self.blend=b end
 function Region:SetVertexOffset(i,x,y) self.vertices=self.vertices or {}; self.vertices[i]={x,y} end

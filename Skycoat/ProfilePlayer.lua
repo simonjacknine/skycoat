@@ -6,6 +6,15 @@ local active = setmetatable({}, {__mode="k"})
 local fadeRegions = {}
 local visibleAlpha
 
+function A.profileVisibilityChecks.player(parent,anchor,id)
+    if id~=layout then return true end
+    local vehicle=parent.VehicleFrameTexture:IsShown()
+    local alternate=parent.AlternatePowerFrameTexture:IsShown()
+    return PlayerFrame.PlayerFrameContainer==parent and parent.FrameTexture==anchor
+        and readable(PlayerFrame.unit) and PlayerFrame.unit=="player"
+        and readable(vehicle) and not vehicle and readable(alternate) and not alternate
+end
+
 local function changed(region)
     if active[region] and A.builtinWeatherTargetActive("player", layout) then
         A.weatherProfileChanged("player")
@@ -94,8 +103,7 @@ local function player()
     end
     if not readable(owner.unit) or owner.unit ~= "player"
         or not hiddenVariant(container.VehicleFrameTexture, container)
-        or not hiddenVariant(container.AlternatePowerFrameTexture, container)
-        or not hiddenVariant(container.FrameFlash, container) then return end
+        or not hiddenVariant(container.AlternatePowerFrameTexture, container) then return end
 
     local scale = owner:GetEffectiveScale()
     local containerScale, artScale = container:GetEffectiveScale(), art:GetEffectiveScale()

@@ -19,14 +19,14 @@ assert(not register("UI-HUD-ActionBar-Frame-Vertical",nil,"actionbar5"))
 assert(not register(vertical,{{class="snow",top={depth=5}}},"actionbar4"))
 assert(profile(4)==four and profile(5)==five)
 for key in pairs(A.actionBarNames) do
-    assert(A.hasWeatherProfile(key,vertical)==(key=="actionbar4" or key=="actionbar5"))
+    assert(A.hasWeatherProfile(key,vertical))
 end
 for _,scale in ipairs({.75,1,1.5}) do
     local function bind(n,tier)
         local bar=n==4 and MultiBarRight or MultiBarLeft
         local view=A.newProfilePlayback()
         assert(view:bind(bar,bar,profile(n),45*scale,562*scale,nil,tier))
-        assert(not view.frame.mouse and not view.frame.wheel and view.frame.ignoreInLayout)
+        assert(not view.frame.mouse and not view.frame.wheel and view.frame:GetParent()==UIParent)
         local left,right=(n==4 and 2 or 4)*scale,(n==4 and 4 or 2)*scale
         for _,class in ipairs({"ice","snow","snowfall","snowdrift"}) do
             local rows=view.classes[class]
@@ -105,7 +105,9 @@ end
 local function loops(panel,expected)
     local found=0
     for _,g in ipairs(groups) do
-        if g.texture.owner==panel and g.playing then
+        if g.texture.owner==panel and g.playing and g.looping=="NONE" then
+            assert(g.texture.path=="IceWind/Flank" or g.texture.path=="IceWind/Head")
+        elseif g.texture.owner==panel and g.playing then
             local frames=g.texture.path:find("S04Slide",1,true) and 64 or 32
             assert(g.FlipBook.frames==frames and g.looping=="REPEAT")
             found=found+1
@@ -171,7 +173,7 @@ assert(driver:boundLayout("actionbar4")==vertical)
 MultiBarRight.numButtonsShowable,MultiBarRight.h=10,468
 C.layout("UI_SCALE_CHANGED")
 C.run(.3,30)
-assert(not driver:isBound("actionbar4"),"a short column needs its own master")
+assert(driver:boundLayout("actionbar4")==vertical.."-1x10-P2")
 C.command("module actionbar off")
 C.run(.3,30)
 assert(not driver:isBound("actionbar5") and driver:isBound("xp"))

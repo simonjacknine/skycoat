@@ -4,6 +4,7 @@ local media="Interface\\AddOns\\" .. addonName .. "\\Media\\Minimap\\StandardRin
 -- Both anchors use the same draw for the lifetime of a deposit.
 local coverSalt=271
 local layers=palette.winterLayers(media,data)
+palette.addIceWind(layers,"Ring")
 
 -- The rotating pointer and C60 need their own measured artwork.
 SkycoatWeatherProfiles.RegisterProfile("minimap","UI-HUD-Minimap-Frame",{
@@ -11,6 +12,21 @@ SkycoatWeatherProfiles.RegisterProfile("minimap","UI-HUD-Minimap-Frame",{
 })
 
 local header=palette.winterLayers(media,data,data.headerOrder)
+header[#header+1]=palette.flurry("Header")
+palette.addIceWind(header,"Header")
 SkycoatWeatherProfiles.RegisterProfile("minimapHeader","ui-hud-minimap-header-button",{
     width=152,height=23,layers=header,snowCoverSalt=coverSalt,
 })
+
+local controls="Interface\\AddOns\\" .. addonName .. "\\Media\\Minimap\\Controls\\"
+local function button(name,suffix,h)
+    local function layer(id,class)
+        return palette.winterLayer(controls,name..id,{class=class,x=-2,y=7,width=27,height=42,stages=4})
+    end
+    local rows={layer("I01","ice"),layer("I03","icefringe"),layer("S02","snow"),palette.flurry(name)}
+    palette.addIceWind(rows,"Button")
+    SkycoatWeatherProfiles.RegisterProfile("minimap"..name,"ui-hud-minimap-"..suffix,{width=23,height=h,layers=rows})
+end
+button("Tracking","tracking-button",23)
+button("Calendar","calendar-button",23)
+button("Addons","addon-indicator",22)

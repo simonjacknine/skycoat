@@ -69,7 +69,7 @@ local function advance(mass,temp)
 end
 s.kind,s.frost,s.surfaceC="clear",1,-12
 draw()
-assert(visible("I01Full") and not visible("I02") and not visible("S02") and not visible("I03"))
+assert(visible("I01Full") and not visible("I02") and not visible("S02") and visible("I03Full"))
 s.kind,s.fall,s.icicle="snow",1,.99
 advance(.44,-12)
 assert(visible("S02Grow4") and visible("S03Grow3"))
@@ -153,7 +153,7 @@ for _,scale in ipairs({1,.75}) do
     local lip=p.classes.glaze[2]
     local spike=p.classes.icicle[1]
     assert(lip.texture.x==205*scale and lip.texture.y==-128*scale)
-    assert(spike.texture.x==100*scale and spike.texture.y==-226.5*scale)
+    assert(spike.texture.x==84*scale and spike.texture.y==-221.9*scale)
     for _,r in ipairs({lip,spike}) do
         assert(r.flight.texture.x==r.texture.x and r.flight.texture.y==r.texture.y)
     end

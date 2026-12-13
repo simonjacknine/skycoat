@@ -21,7 +21,7 @@ palette.targetWinter = {
         I02={class="glaze", x=-8, y=10, width=216, height=86, stages=5},
         R03={class="rainfilm", x=-8, y=10, width=216, height=86, stages=5},
         I03={class="icefringe", x=-1, y=-50, width=160, height=40, stages=7},
-        S01={class="snowfall", x=-16, y=20, width=228, height=68, loop={columns=4,rows=8,frames=32,seconds=2.2}},
+        S01={class="snowfall", x=-16, y=20, width=228, height=68, loop={columns=4,rows=8,frames=32,seconds=2.4}},
         W02={class="snowdrift", x=-18, y=20, width=236, height=64, minEffect=2, loop={columns=4,rows=8,frames=32,seconds=1.68}},
         S04Slide={class="snowslide", x=-23, y=10, width=243, height=76, minEffect=2, loop={columns=4,rows=8,frames=32,seconds=2.4}},
         I04Chips={class="icechips", x=0, y=-52, width=160, height=52, minEffect=2, loop={columns=4,rows=8,frames=32,seconds=2.36}},

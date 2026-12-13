@@ -1,0 +1,26 @@
+{
+  "reference":"../studio-export-one-line.json",
+  "source":"../../PlayerFrame-Winter/material.png",
+  "variant":"V01",
+  "anchor":"primaryArt",
+  "ui":[300,40],
+  "rails":[12,281,7,34.25],
+  "clearBand":[9.6,31.8],
+  "stop":47,
+  "banks":[[19,12,0.43],[38,27,1],[69,18,0.67],[126,21,0.28],[198,16,0.43],[228,29,1],[263,19,0.77]],
+  "tips":[[18,1.9,6.8,0.24],[31,2,7.3,0.12],[38,2.9,12.7,0.01],[44.2,1.5,6.2,0.23],[65,1.4,6,0.17],[72,2.1,8.5,0.12],[198,1.9,6.4,0.14],[216,1.4,5.9,0.29],[226,2.7,11.9,0.02],[232,2.1,8.3,0.12],[259,2.4,9.7,0.1],[269,1.6,6.3,0.21]],
+  "layers":[
+    {"id":"R03","class":"rainfilm","box":[12,-2.5,269,5],"size":[512,16],"stages":4},
+    {"id":"I01","class":"ice","box":[12,-2.5,269,5],"size":[512,16],"stages":4},
+    {"id":"I03","class":"icefringe","box":[12,-2.4,269,15],"size":[512,32],"stages":7,"bottom":true},
+    {"id":"S02","class":"snow","box":[12,-12,269,14.4],"size":[512,32],"stages":9,"thaw":"R05"},
+    {"id":"S01","class":"snowfall","box":[12,-25,269,26],"cell":[512,64],"seconds":2.4,"seed":8130,
+      "emitters":[{"brush":"flake","count":72,"path":[141,-21],"scatter":[117,2],"duration":2.4,"life":0.95,"velocity":[5,0],"spread":[4,0],"radius":[0.52,1.34],"spin":3}]},
+    {"id":"W02","class":"snowdrift","box":[12,-14,269,15],"cell":[512,32],"seconds":1.94,"minEffect":2,"seed":911,
+      "emitters":[{"brush":"powder","count":28,"path":[121,-3.3],"scatter":[91,1],"duration":1.94,"life":0.84,"velocity":[55,-9],"spread":[6,2],"radius":[0.45,1.3]}]},
+    {"id":"R01","class":"rain","box":[12,-16,269,18],"cell":[512,32],"seconds":1.32,"seed":712,
+      "emitters":[{"brush":"water","count":46,"path":[149,-13],"scatter":[125,0.7],"duration":1.32,"life":0.32,"velocity":[-8,43],"spread":[4,2],"radius":[0.5,1.13]}]},
+    {"id":"R04","class":"meltwater","box":[12,0,269,12],"cell":[512,32],"seconds":2.34,"seed":720,"bottom":true,
+      "emitters":[{"brush":"water","count":14,"path":[143,2],"scatter":[112,0.4],"duration":2.34,"life":0.64,"velocity":[0,3],"gravity":30,"spread":[0.6,0.5],"radius":[0.69,1.21]}]}
+  ]
+}

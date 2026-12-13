@@ -1,7 +1,7 @@
 local _, A = ...
 local readable, available = A.readableProfileValue, A.availableWeatherRegion
 local dockedID, undockedID = "Blizzard-Chat-Docked", "Blizzard-Chat-Undocked"
-local ownerChanges = {"SetParent","SetScale"}
+local ownerChanges = {"SetParent","SetScale","SetClipsChildren","SetFrameLevel","SetFrameStrata"}
 local placement = {"SetPoint","SetAllPoints","ClearAllPoints","SetParent","SetScale"}
 local artChanges = {"SetTexture","SetAtlas","SetColorTexture","SetRotation","SetTexCoord",
     "SetVertTile","AddMaskTexture","RemoveMaskTexture"}
@@ -10,16 +10,17 @@ local focusScripts = {"OnEditFocusGained","OnEditFocusLost"}
 local backgroundFile = "Interface\\ChatFrame\\ChatFrameBackground"
 local cornerFile = "Interface\\ChatFrame\\UI-ChatFrame-BorderCorner"
 local railFile = "Interface\\ChatFrame\\UI-ChatFrame-BorderLeft"
+local sillFile = "Interface\\ChatFrame\\UI-ChatFrame-BorderTop"
 -- Forever UI Studio, ChatFrame1 native, build 71346. File paths are
 -- nullable even when the stock border has a readable FileDataID.
-local measuredFiles = {[backgroundFile]=130937, [cornerFile]=374189, [railFile]=374190}
+local measuredFiles = {[backgroundFile]=130937, [cornerFile]=374189, [railFile]=374190, [sillFile]=374191}
 
 local function stockFile(texture, path)
     if texture:GetObjectType() ~= "Texture" or texture:GetAtlas() then return false end
     local actual = texture.GetTextureFilePath and texture:GetTextureFilePath()
     if not readable(actual) then return false end
-    if type(actual) == "string" then
-        return actual:lower():gsub("%.blp$", "") == path:lower()
+    if type(actual) == "string" and actual ~= "" and not tonumber(actual) then
+        return actual:lower():gsub("/", "\\"):gsub("%.blp$", "") == path:lower()
     end
     if texture.GetTextureFileID then
         local file = texture:GetTextureFileID()
@@ -31,14 +32,33 @@ local function stockFile(texture, path)
     return false
 end
 
-local function painted(region)
-    local alpha = region:GetAlpha()
-    if not A.finite(alpha) or alpha <= .002 then return false end
+local function tinted(region)
     if region.GetVertexColor then
         local _,_,_,vertex = region:GetVertexColor()
         return A.finite(vertex) and vertex > .002
     end
     return true
+end
+
+local function painted(region)
+    local alpha = region:GetAlpha()
+    return A.finite(alpha) and alpha > .002 and tinted(region)
+end
+
+local function fadedBorder(region)
+    if not available(region) then return false end
+    local shown,alpha=region:IsVisible(),region:GetAlpha()
+    return readable(shown) and shown and A.finite(alpha) and alpha<=.002 and tinted(region)
+end
+
+local function railVisible(owner,rail,profile)
+    if profile.chatSill then
+        return available(rail) and rawequal(rail:GetParent(),owner) and rail:IsVisible()
+    end
+    if A.edgeVisible(rail) then return painted(rail) end
+    -- Never revive a removed border, a hidden tab or a recolored skin.
+    return profile.chatExterior and rawequal(rail:GetParent(),owner) and
+        fadedBorder(rail) and fadedBorder(owner.Background)
 end
 
 local function near(a,b)
@@ -64,7 +84,6 @@ local function railSize(owner, background, rail, top, bottom, filterHeight)
         or not attached(background,4,owner) or not attached(top,1,background) or not attached(bottom,1,background)
         or not attached(rail,2,top,bottom) or not stockFile(top,cornerFile) or not stockFile(bottom,cornerFile)
         or not stockFile(background, backgroundFile) or not stockFile(rail, railFile)
-        or not A.edgeVisible(rail) or not painted(rail)
         or rail:GetNumMaskTextures() ~= 0 or not near(rail:GetRotation(), 0)
         or rail:GetVertTile() ~= true then return end
     local a,b,c,d,e,f,g,h = rail:GetTexCoord()
@@ -135,7 +154,9 @@ local function fits(key,profile,w,h,guards)
     return true,blocked
 end
 
+A.chatLayoutStatus={}
 local function register(id,key)
+    A.profileAnchorChecks[key]=railVisible
     local name = "ChatFrame"..id
     local current = {}
     local focusHooks = setmetatable({}, {__mode="k"})
@@ -144,6 +165,7 @@ local function register(id,key)
     end
     local function faded(region)
         if current[region] == nil or not A.builtinWeatherTargetActive(key) then return end
+        if rawequal(region,_G[name]) then A.profileRenderer:syncBarAlpha(key,region) end
         local ok, visible = pcall(painted,region)
         visible = ok and visible
         if current[region] ~= visible then
@@ -164,32 +186,12 @@ local function register(id,key)
             focusHooks[edit] = true
         end
     end
-    local function resolve(_,layouts)
-        for region in pairs(current) do current[region] = nil end
-        if not (layouts[dockedID] or layouts[undockedID] or layouts[dockedID.."-Typing"] or layouts[undockedID.."-Typing"]) then return end
-        local owner = _G[name]
-        if not watch(owner,ownerChanges) then return end
-        current[owner] = painted(owner)
-        A.watchWeatherMethods(key,owner,opacity,faded)
-        if not A.edgeVisible(owner) or owner:GetObjectType() ~= "ScrollingMessageFrame"
-            or owner:GetID() ~= id or not rawequal(owner:GetParent(),UIParent)
-            or not readable(owner.minimized) or owner.minimized or not readable(owner.isDocked) then return end
-        local dock = owner.dock
-        if not readable(dock) then return end
-        local layout = undockedID
-        if owner.isDocked then
-            if not available(dock) or not rawequal(dock,GENERAL_CHAT_DOCK)
-                or not rawequal(FCFDock_GetSelectedWindow(dock),owner) then return end
-            layout = dockedID
-        elseif dock then return end
-
-        local edit = owner.editBox
-        if not watch(edit) or not rawequal(edit,_G[name.."EditBox"]) or edit:GetObjectType() ~= "EditBox"
-            or not rawequal(edit.chatFrame,owner) then return end
-        watchFocus(edit)
-        local shown, focus = edit:IsVisible(), edit:HasFocus()
-        if not readable(shown) or not readable(focus) then return end
-        if shown and focus then layout = layout.."-Typing" end
+    local function side(owner,edit,dock,layout,layouts)
+        if owner.DoesClipChildren then
+            local clipped=owner:DoesClipChildren()
+            if not readable(clipped) then return end
+            if clipped and layouts[layout.."-Exterior"] then layout=layout.."-Exterior" end
+        end
         local profile = layouts[layout]
         if not profile then return end
 
@@ -203,6 +205,8 @@ local function register(id,key)
         A.watchWeatherMethods(key,background,artChanges,changed)
         current[rail] = painted(rail)
         A.watchWeatherMethods(key,rail,opacity,faded)
+        current[background] = painted(background)
+        A.watchWeatherMethods(key,background,opacity,faded)
         local filters = owner.CombatLogQuickButtonFrame
         if not readable(filters) or filters and (id ~= 2 or not watch(filters)) then return end
         local filterHeight = filters and filters:GetHeight() or 0
@@ -224,7 +228,8 @@ local function register(id,key)
         end
         if dock then
             local overflow = dock.overflowButton
-            if not guard(dock,2) or not guard(overflow,1) or not guard(overflow.list,1) then return end
+            if not guard(dock,2) or not guard(overflow,1) or not readable(overflow.list)
+                or overflow.list and not guard(overflow.list,1) then return end
         end
         if not guard(_G[name.."Tab"],2) or filters and not guard(filters,1)
             or not guard(owner.ScrollBar,1) or not guard(owner.ResizeButton,1)
@@ -232,6 +237,119 @@ local function register(id,key)
             or not guard(edit,1) then return end
         local fitsRail,blocked=fits(key,profile,w,h,guards)
         if fitsRail then return layout,owner,rail,w,h,blocked end
+    end
+    -- The horizontal trim is independently measured. Neither a tiled
+    -- side's UVs nor a faded scrollbar decides whether the sill can draw.
+    local fitted
+    local function bottom(owner,profile)
+        if not profile or not profile.chatSill then return end
+        local sill=_G[name.."BottomTexture"]
+        if not watch(sill) or not rawequal(sill:GetParent(),owner) then return end
+        A.watchWeatherMethods(key,sill,artChanges,changed)
+        if not sill:IsVisible() or not stockFile(sill,sillFile) then return end
+        local x,y,w,h=owner:GetRect()
+        local sx,sy,sw,sh=sill:GetRect()
+        if not (A.finite(x) and A.finite(y) and A.finite(w) and w>0 and A.finite(h) and h>0
+            and near(owner:GetEffectiveScale(),sill:GetEffectiveScale()) and near(sx,x+2)
+            and near(sy,y-10) and near(sw,w+9) and near(sh,16)) then return end
+        local guards={}
+        local left,right=4,16
+        for _,field in ipairs({"ResizeButton","ScrollToBottomButton","ScrollBar","buttonFrame"}) do
+            local control=owner[field]
+            -- A missing optional control occupies no space. An existing
+            -- control with restricted bounds must still block the edge.
+            if not readable(control) or control~=nil and not watch(control) then return end
+            local visible=control~=nil and control:IsVisible()
+            if not readable(visible) then return end
+            if visible then
+                local box=A.edgeBox(control,sill,1)
+                if not box then return end
+                guards[#guards+1]=box
+                -- Keep clearances in UI units even on narrow chat windows.
+                -- A control across the middle is still a hard obstruction.
+                if box.bottom<2 and box.top>-8 then
+                    if box.left>sw/2-36 then right=math.max(right,sw/2-box.left+1)
+                    elseif box.right<36-sw/2 then left=math.max(left,sw/2+box.right+1) end
+                end
+            end
+        end
+        if sw-left-right<32 then return end
+        if not fitted or fitted.base~=profile or fitted.width~=sw or fitted.height~=sh
+            or fitted.left~=left or fitted.right~=right then
+            local rows={}
+            for i,source in ipairs(profile.layers) do
+                local row={}
+                for k,v in pairs(source) do row[k]=v end
+                row.x,row.width=left,sw-left-right
+                rows[i]=row
+            end
+            fitted={base=profile,width=sw,height=sh,left=left,right=right,
+                layers=rows,chatSill=true,chatExterior=true,detached=true}
+        end
+        if fits(key,fitted,sw,sh,guards) then return sill,sw,sh,fitted end
+    end
+    local combined
+    local function resolve(_,layouts)
+        for region in pairs(current) do current[region] = nil end
+        A.chatLayoutStatus[key]="window hidden or unavailable"
+        local owner = _G[name]
+        if not watch(owner,ownerChanges) then return end
+        current[owner] = painted(owner)
+        A.watchWeatherMethods(key,owner,opacity,faded)
+        if not A.edgeVisible(owner) or owner:GetObjectType() ~= "ScrollingMessageFrame"
+            or owner:GetID() ~= id or not rawequal(owner:GetParent(),UIParent)
+            or not readable(owner.minimized) or owner.minimized or not readable(owner.isDocked) then return end
+        A.chatLayoutStatus[key]="inactive dock tab"
+        local dock = owner.dock
+        if not readable(dock) then return end
+        local layout = undockedID
+        if owner.isDocked then
+            if not available(dock) or not rawequal(dock,GENERAL_CHAT_DOCK)
+                or not readable(dock.selected) or not rawequal(dock.selected,owner) then return end
+            layout = dockedID
+        elseif dock then return end
+        A.chatLayoutStatus[key]="input unavailable"
+        local edit=owner.editBox
+        if not watch(edit) or not rawequal(edit,_G[name.."EditBox"]) or edit:GetObjectType()~="EditBox"
+            or not rawequal(edit.chatFrame,owner) then return end
+        watchFocus(edit)
+        local shown,focus=edit:IsVisible(),edit:HasFocus()
+        if not readable(shown) or not readable(focus) then return end
+        if shown and focus then layout=layout.."-Typing" end
+        A.chatLayoutStatus[key]=shown and "input visible" or "no free stock edge"
+        local ok,idSide,_,rail,rw,rh,blocked=pcall(side,owner,edit,dock,layout,layouts)
+        local sillID=layout.."-Sill"
+        if not shown then
+            local safe,anchor,w,h,base=pcall(bottom,owner,layouts[sillID])
+            if safe and anchor then
+                local trim=ok and idSide and layouts[idSide]
+                local visible,painted=false,false
+                if trim and trim.chatExterior and not blocked then
+                    visible,painted=pcall(railVisible,owner,rail,trim)
+                end
+                if not visible or not painted then
+                    return sillID.."-Fit",owner,anchor,w,h,nil,base
+                end
+                -- A single detached panel, positioned once. Side origin is
+                -- eight units left of the sill's right and rh - 8 above it.
+                if not combined or combined.base~=base or combined.trim~=trim
+                    or combined.width~=w or combined.rh~=rh then
+                    local rows={unpack(base.layers)}
+                    for _,source in ipairs(trim.layers) do
+                        local row={}
+                        for k,v in pairs(source) do row[k]=v end
+                        row.relativePoint="TOPRIGHT"
+                        row.x,row.y=source.x-8,rh-8+source.y*rh/trim.height
+                        row.height=source.height*rh/trim.height
+                        rows[#rows+1]=row
+                    end
+                    combined={base=base,trim=trim,width=w,height=h,rh=rh,layers=rows,
+                        chatSill=true,chatExterior=true,detached=true}
+                end
+                return sillID.."-Right",owner,anchor,w,h,nil,combined
+            end
+        end
+        if ok and idSide then return idSide,owner,rail,rw,rh,blocked end
     end
     A.registerBuiltinWeatherTarget(key, resolve)
 end

@@ -14,7 +14,7 @@ Die [Partikelbahnen](../particles.md) ergänzen den Porträtbogen, die rechtecki
 | --- | --- | --- |
 | S02 / S04 | `snow`, `snowlip` | [Fünf bestehende Konturen](../PlayerFrame-S02/README.md) mit je zwölf Stufen und gemeinsamer kühler Tönung. Ein Motiv bleibt bis zum Abtauen. Wind kann die vorbereitete linke Lippe lösen. |
 | I01 | `ice` | Fünf Stufen Raureif, auch auf trockenen Kanten |
-| I03 | `icefringe` | Sieben Stufen, 16 feste Ansätze an Porträt und Unterkante. Die Gruppen brauchen gefrorene Nässe oder Reif mit Schnee. |
+| I03 | `icefringe` | Sieben Stufen, 17 Spitzen wachsen in Gruppen am Porträtbogen und an der Unterkante. Die Kontaktlinie verbindet den äußeren Ring mit der Leiste und lässt die Mitte frei. Bei trockener Kälte bildet dichter Reif die vollständige Eiskante. Gefrorene Nässe und Schnee können den Aufbau beschleunigen. |
 | S03 | `snow` | Sieben Stufen für Ecken, Seitensäume, leichte Überhänge, kleine gefrorene Spitzen und haftende Körner |
 | S01 | `snowfall` | 32 native Bilder in 2,10 s für fallende Flocken |
 | W01 | `snowdrift` | 32 native Bilder in 1,52 s ab Effektstufe 2. Die Verwehung setzt kalten Schnee voraus. Bei starkem Schneefall bleibt sie schwach, bei Wind oder Sturm kann sie volle Stärke erreichen. |
@@ -25,9 +25,9 @@ Jeder Belag hat eine eigene Taureihe. Die höchste Stufe teilen sich Wachstum un
 
 ### Bruch und Anschluss
 
-Der lange Zapfen hängt am Bogen (44 / 64), links unter dem Balken (85 / 57) oder rechts (187 / 57). Die Position bezieht sich auf die obere Mitte seiner Leinwand. Die drei Ansätze teilen genau eine Bruchform. Bei neuer `icicleBreaks`-Seriennummer und zuvor voll sichtbarer Spitze bleiben `I04Rest` und das Fragment der ersten Zelle am gleichen Ursprung. Körper und Fragment ergeben das [Rissbild](I04Crack.png). Die ersten drei Zellen halten die Naht, danach fällt die Spitze mit Eissplittern um 64 Rasterpixel nach unten und einen nach rechts. Das sind 32 und 0,5 UI-Einheiten. Der Einmalclip umfasst 16 Zellen in 0,65 s, die letzten 0,19 s mit Ausblendung.
+Der lange Zapfen hängt am Bogen (44 / 63,5), links unter dem Balken (85 / 56) oder rechts (187 / 56). Die Position bezieht sich auf die obere Mitte seiner Leinwand. Die drei Ansätze teilen genau eine Bruchform. Bei neuer `icicleBreaks`-Seriennummer und zuvor voll sichtbarer Spitze bleiben `I04Rest` und das Fragment der ersten Zelle am gleichen Ursprung. Körper und Fragment ergeben das [Rissbild](I04Crack.png). Die ersten drei Zellen halten die Naht, danach fällt die Spitze mit Eissplittern um 64 Rasterpixel nach unten und einen nach rechts. Das sind 32 und 0,5 UI-Einheiten. Der Einmalclip umfasst 16 Zellen in 0,65 s, die letzten 0,19 s mit Ausblendung.
 
-Die Restkante entspricht pixelgenau `I03TipGrow1`. Bei neuer Feuchtigkeit und Kälte wächst die Spitze aus dem Ansatz weiter. Bei Wärme bleibt ein frisch abgebrochener kurzer Rest bis zum Verbrauch der Restlast verankert. Ein längerer Zapfen schrumpft über seine Taubilder. Ein gespeicherter Bruch startet beim Laden keinen neuen Flug. Die ältere S04-Schneelippe behält ihren eigenen Restpfad.
+Die Restkante entspricht pixelgenau `I03TipGrow1`. Bei anhaltendem Frost wächst die Spitze auch ohne Niederschlag aus dem Ansatz nach. Bei Wärme bleibt ein frisch abgebrochener kurzer Rest bis zum Verbrauch der Restlast verankert. Ein längerer Zapfen schrumpft über seine Taubilder. Ein gespeicherter Bruch startet beim Laden keinen neuen Flug. Die ältere S04-Schneelippe behält ihren eigenen Restpfad.
 
 ## Quellen, Export und Prüfung
 

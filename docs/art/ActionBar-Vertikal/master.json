@@ -13,8 +13,8 @@
     {"id":"I01","class":"ice","stages":4,"height":14},
     {"id":"S02","class":"snow","stages":9,"height":14,"thaw":"R05"},
     {"id":"S01","class":"snowfall","height":40,"seconds":2.4,
-      "head":{"book":[8,4,32],"cell":[128,64],"emitter":{"brush":"flake","count":24,"path":[20,-39],"scatter":[26,4],"velocity":[5,24],"spread":[6,3],"life":1.55,"radius":[0.48,1.42],"spin":3,"opacity":0.9}},
-      "side":{"book":[16,2,32],"cell":[8,512],"emitter":{"brush":"flake","count":38,"path":[0,259],"scatter":[0.53,254],"velocity":[0,29],"spread":[0.35,6],"life":1.4,"radius":[0.5,1.06],"spin":2,"opacity":0.8}}},
+      "head":{"book":[8,4,32],"cell":[128,64],"emitter":{"brush":"flake","count":24,"path":[20,-39],"scatter":[26,4],"velocity":[5,0],"spread":[6,0],"life":1.55,"radius":[0.48,1.42],"spin":3,"opacity":0.9}},
+      "side":{"book":[16,2,32],"cell":[8,512],"emitter":{"brush":"flake","count":38,"path":[0,259],"scatter":[0.53,254],"velocity":[0,0],"spread":[0.35,0],"life":1.4,"radius":[0.5,1.06],"spin":2,"opacity":0.8}}},
     {"id":"W02","class":"snowdrift","minEffect":2,"height":28,"seconds":1.8,
       "head":{"book":[8,4,32],"cell":[128,64],"emitter":{"brush":"powder","count":76,"path":[11,-8],"scatter":[21,4],"velocity":[29,-18],"spread":[11,8],"gravity":24,"life":0.96,"radius":[0.35,1.12],"opacity":0.86}},
       "side":{"book":[16,2,32],"cell":[8,512],"emitter":{"brush":"powder","count":44,"path":[0,0],"scatter":[0.33,4],"velocity":[0,10],"spread":[0.2,5],"gravity":77,"life":0.96,"radius":[0.54,1.14],"opacity":0.86}}}

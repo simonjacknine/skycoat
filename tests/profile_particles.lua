@@ -40,8 +40,12 @@ draw()
 idle()
 s.kind,s.snow,s.fall="snow",.08,1
 draw()
+assert(active("I04Chips") and not active("S04Arc") and not active("S04Rail"),
+    "new flakes should only dislodge chips from the mature fringe")
+s.frost=.08
+draw()
 idle()
-s.snow=1
+s.snow,s.frost=1,1
 draw()
 local arc,rail,ice=assert(active("S04Arc")),assert(active("S04Rail")),assert(active("I04Chips"))
 assert(arc.playing and rail.playing and ice.playing and arc.FlipBook.duration~=rail.FlipBook.duration)

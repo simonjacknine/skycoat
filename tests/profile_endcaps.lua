@@ -104,7 +104,7 @@ rightArt:SetAtlas(atlas("Gryphon", "Right"))
 stock("Left"); stock("Right")
 initial, before = signals.actioncapleft, signals.actioncapright
 bar:UpdateEndCaps()
-assert(signals.actioncapleft == initial+1 and signals.actioncapright == before+1)
+assert(signals.actioncapleft == initial and signals.actioncapright == before,"do not hook the Edit Mode bar art setter")
 fixture.layout({scale=.75, iconScale=.8, bagsRight=940})
 stock("Left"); stock("Right") -- different anchors and inherited sizes in edit mode
 

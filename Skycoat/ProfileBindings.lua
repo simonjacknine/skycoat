@@ -1,13 +1,24 @@
 local _, A = ...
 local profiles, targets, builtins = {}, {}, {}
 A.weatherTargets = targets
+A.profileVisibilityChecks = {}
+-- Most anchors are the actual painted surface. The stock chat border is
+-- also a layout guide when Blizzard fades the whole background to zero.
+A.profileAnchorChecks = {}
+function A.profileAnchorVisible(key,parent,anchor,profile)
+    if not A.edgeVisible(parent) then return false end
+    local check=A.profileAnchorChecks[key]
+    if check and targets[key]==builtins[key] then return check(parent,anchor,profile) end
+    return A.edgeVisible(anchor)
+end
 
 local readable, available = A.readableProfileValue, A.availableWeatherRegion
 local function name(value)
     return readable(value) and type(value) == "string" and value ~= ""
 end
 local function changed(key, membershipChanged)
-    if A.weatherProfileChanged then A.weatherProfileChanged(key, membershipChanged) end
+    -- Registry replacements and XP ownership changes invalidate the old art.
+    if A.weatherProfileChanged then A.weatherProfileChanged(key, membershipChanged, true) end
 end
 
 function A.hasWeatherProfile(key, layout)
@@ -307,8 +318,8 @@ function A.registerWeatherTarget(key, resolver)
     changed(key, membershipChanged)
 end
 
-local function resolve(key, resolver, layouts)
-    local layout, parent, anchor, w, h, span, blocked
+local function resolve(key, resolver, layouts, prepare)
+    local layout, parent, anchor, w, h, span, blocked, fitted, dormant
     if key == "xp" then
         observeXPBars()
         span = xpSpan()
@@ -324,21 +335,24 @@ local function resolve(key, resolver, layouts)
     end
     if not claimed then
         if resolver == nativeXP and not A.hasWeatherProfile(key, xpLayout .. xpSuffix[span]) then return end
-        if resolver == builtins[key] then layout, parent, anchor, w, h, blocked = resolver(key, layouts)
+        if resolver == builtins[key] then
+            layout, parent, anchor, w, h, blocked, fitted, dormant = resolver(key, layouts, prepare)
         else layout, parent, anchor, w, h = resolver(key) end
     end
     if not name(layout) then return end
     if span then layout = layout .. xpSuffix[span] end
-    local profile = layouts[layout]
-    if not readable(profile) or not profile or not readable(parent) or not A.edgeVisible(parent) or not parent.GetFrameLevel
-        or not readable(anchor) or not A.edgeVisible(anchor) or not anchor.GetRect
+    local profile = layouts[layout] or fitted
+    if not readable(profile) or not profile or not available(parent) or not parent.GetFrameLevel
+        or not available(anchor) or not anchor.GetRect
         or not A.finite(w) or w <= 0 or not A.finite(h) or h <= 0 then return end
+    if not (prepare and dormant) and not A.profileAnchorVisible(key,parent,anchor,profile) then return end
     if span and span ~= "FULL" then return parent, anchor, profile, w / 2, h, layout, span end
-    return parent, anchor, profile, w, h, layout, nil, blocked
+    return parent, anchor, profile, w, h, layout, nil, blocked, dormant
 end
 
-function A.resolveWeatherProfile(key)
+function A.resolveWeatherProfile(key,prepare)
     if not name(key) or not profiles[key] or not targets[key] then return end
-    local ok, parent, anchor, profile, w, h, layout, span, blocked = pcall(resolve, key, targets[key], profiles[key])
-    if ok and parent then return parent, anchor, profile, w, h, layout, span, blocked end
+    local ok, parent, anchor, profile, w, h, layout, span, blocked, dormant =
+        pcall(resolve, key, targets[key], profiles[key], prepare)
+    if ok and parent then return parent, anchor, profile, w, h, layout, span, blocked, dormant end
 end

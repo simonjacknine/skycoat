@@ -24,6 +24,10 @@ for _,scale in ipairs({.75,1}) do
     local views={bind("actionbar",main,scale),bind("actionbar2",top,scale),bind("actionbar3",top,scale),
         bind("actioncapleft","UI-HUD-ActionBar-Gryphon-Left-C60",scale),
         bind("actioncapright","UI-HUD-ActionBar-Gryphon-Right-C60",scale),bind("xp",xp,scale)}
+    local left,right=views[2].classes.ice[1],views[3].classes.ice[1]
+    for i=1,4 do
+        assert(left.phases[i]~=right.phases[i] and left.thaw[i]~=right.thaw[i],"adjacent bars duplicate the frost")
+    end
     for i,v in ipairs(views) do
         local selected={}
         for seed=1,80 do
@@ -43,7 +47,7 @@ for _,scale in ipairs({.75,1}) do
                 assert(t.w==572*scale and -t.y<=5.5*scale and -t.y-t.h>=1*scale)
             elseif i==2 or i==3 then
                 assert(t.w==562*scale and t.y==-1.5*scale and t.x==0)
-                assert(v.frame:GetFrameLevel()==v.frame:GetParent():GetFrameLevel())
+                assert(v.frame:GetFrameLevel()==v.frame.anchor:GetFrameLevel())
             elseif i==6 then
                 assert(t.w==1020*scale and t.y>=scale)
             end
@@ -59,17 +63,13 @@ for key,name in pairs(A.actionBarNames) do
         local v=bind(key,top,1)
         assert(v.frame.anchor==bar)
         bar.isHorizontal,bar.w,bar.h=false,45,562
-        if key=="actionbar4" or key=="actionbar5" then
-            assert(select(6,A.resolveWeatherProfile(key))=="Blizzard-ActionBar-Vertical")
-        else
-            assert(not A.resolveWeatherProfile(key),"never rotate the horizontal bank")
-        end
+        assert(select(6,A.resolveWeatherProfile(key))=="Blizzard-ActionBar-Vertical")
         bar.isHorizontal,bar.w,bar.h=true,562,45
         bar.visible=was
     end
 end
 fixture.layout({rows=2})
-assert(not A.resolveWeatherProfile("actionbar"))
+assert(select(6,A.resolveWeatherProfile("actionbar"))==main.."-6x2-P2")
 fixture.layout({rows=1})
 caps.LeftEndCap.visible=false
 assert(not A.resolveWeatherProfile("actioncapleft") and A.resolveWeatherProfile("actioncapright"))

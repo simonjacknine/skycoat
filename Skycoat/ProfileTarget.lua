@@ -41,10 +41,16 @@ local function fillsOwner(container,owner)
         and art.point(container,3-top,"BOTTOMRIGHT",owner,"BOTTOMRIGHT",0,0)
 end
 
-local function originalPortrait(container,x,y,scale)
+local function partVisible(region,dormant)
+    if not dormant then return visible(region) end
+    local shown=region:IsShown()
+    return readable(shown) and shown and A.weatherRegionPainted(region)
+end
+
+local function originalPortrait(container,x,y,scale,dormant)
     local portrait,mask = container.Portrait, container.PortraitMask
-    if not watch(portrait,"Texture",container,"local",masks) or not visible(portrait)
-        or not watch(mask,"MaskTexture",container,"local",art.textureChanges) or not visible(mask) then return false end
+    if not watch(portrait,"Texture",container,"local",masks) or not partVisible(portrait,dormant)
+        or not watch(mask,"MaskTexture",container,"local",art.textureChanges) or not partVisible(mask,dormant) then return false end
     local count = portrait:GetNumMaskTextures()
     if not A.finite(count) or count ~= 1 then return false end
     local applied = portrait:GetMaskTexture(1)
@@ -77,13 +83,17 @@ end
 -- Auras use a 1 x 1 placeholder when empty. Only inspect the named native
 -- regions on layout events. No unit aura enumeration or live collision tests.
 local function present(region)
+    -- Some layouts never create the optional cast bar or target of target.
+    -- An existing but inaccessible region still needs the short contour.
+    if readable(region) and region==nil then return false end
     if not A.availableWeatherRegion(region) then return end
     local shown=region:IsVisible()
-    if readable(shown) then return shown end
+    if readable(shown) then return not not shown end
 end
 
 local function occupied(owner,auras)
     if present(owner.spellbar)~=false or present(owner.totFrame)~=false then return true end
+    if readable(owner.buffsOnTop) and owner.buffsOnTop==true then return false end
     local active=present(auras)
     if active~=true then return active==nil end
     local w,h=auras:GetSize()
@@ -101,7 +111,7 @@ local function watchFoot(owner,profile)
     local auras=context and context.Auras
     local function changed()
         local driver=A.profileRenderer
-        if driver:boundLayout("target")==c60 and A.builtinWeatherTargetActive("target",c60) then
+        if A.builtinWeatherTargetActive("target",c60) then
             driver:setClassMask("target",profile,footMask(owner,auras,profile))
         end
     end
@@ -111,19 +121,34 @@ local function watchFoot(owner,profile)
     return footMask(owner,auras,profile)
 end
 
-local function resolve(_,layouts)
+function A.profileVisibilityChecks.target(parent,anchor,layout)
+    local exists=UnitExists("target")
+    if not readable(exists) or not exists then return false end
+    if not layout:find("UI-HUD-UnitFrame-Target-",1,true) then return true end
+    if TargetFrame.TargetFrameContainer~=parent or parent.FrameTexture~=anchor then return false end
+    local dragon=parent.BossPortraitFrameTexture
+    local shown=dragon:IsShown()
+    if not readable(shown) then return false end
+    local suffix=layout:match("(%-Boss%-.+)$")
+    if not shown then return not suffix end
+    local form=ornaments[A.edgeAtlas(dragon)]
+    return form and form.suffix==suffix
+end
+
+local function resolve(_,layouts,prepare)
     if not begin() then return end
     local owner = TargetFrame
-    if not watch(owner,"Button") or not visible(owner) or not readable(owner.unit) or owner.unit ~= "target" then return end
+    if not watch(owner,"Button") or not readable(owner.unit) or owner.unit ~= "target" then return end
     local exists = UnitExists("target")
-    if not readable(exists) or not exists then return end
+    if not readable(exists) then return end
+    local dormant=prepare and not exists
+    if not dormant and (not exists or not visible(owner)) then return end
     local container = owner.TargetFrameContainer
-    if not watch(container,"Frame",owner,"local") or not visible(container) then return end
-    local base,flash,dragon = container.FrameTexture,container.Flash,container.BossPortraitFrameTexture
-    if not watch(base,"Texture",container,"local",art.textureChanges) or not visible(base)
-        or not watch(flash,"Texture",container) or not watch(dragon,"Texture",container,"local",art.textureChanges) then return end
-    local flashShown = flash:IsShown()
-    if not readable(flashShown) or flashShown then return end
+    if not watch(container,"Frame",owner,"local") or not partVisible(container,dormant) then return end
+    -- Combat flashes are transient overlays, not a change to the frame art.
+    local base,dragon = container.FrameTexture,container.BossPortraitFrameTexture
+    if not watch(base,"Texture",container,"local",art.textureChanges) or not partVisible(base,dormant)
+        or not watch(dragon,"Texture",container,"local",art.textureChanges) then return end
     local file,info = art.sheet(base)
     local id,w,h = baseLayout(A.edgeAtlas(base),file)
     if not id or not near(info.width,w) or not near(info.height,h)
@@ -133,12 +158,12 @@ local function resolve(_,layouts)
     if not A.finite(scale) or scale <= 0 or not A.finite(x) or not A.finite(y) or not near(ow,232) or not near(oh,100)
         or not fillsOwner(container,owner) or not rect(container,x,y,232,100,scale) or not rect(base,x+(232-w)/2,y+(100-h)/2,w,h,scale)
         or not art.anchored(base,"CENTER",container,"CENTER",0,0)
-        or not originalPortrait(container,x,y,scale) then return end
+        or not originalPortrait(container,x,y,scale,dormant) then return end
     id = ornamentLayout(dragon,container,id,x,y,scale)
     if id and A.hasWeatherProfile("target",id) then
         local profile=layouts[id]
         local blocked=profile.targetFoot and watchFoot(owner,profile)
-        return id,container,base,w,h,blocked
+        return id,container,base,w,h,blocked,nil,dormant
     end
 end
 

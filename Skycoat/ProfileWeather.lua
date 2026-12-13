@@ -3,6 +3,7 @@
 local _, A = ...
 local min, max, exp = math.min, math.max, math.exp
 local approach = A.approach
+A.icicleMaxHold=18
 local fractions = {"snow","fall","frost","ice","wet","rain","dust","blow","wind","charge","mist","melt","thawFilm","cold","icicle"}
 local function normalized(n)
     return A.finite(n) and min(1,max(0,n)) or 0
@@ -73,10 +74,10 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
         s.coverSeed=newCoverSeed(s)
     end
     thaw=thaw+max(0,previous-(s.frost+s.ice))
+    s.frost=approach(s.frost,1,.032*freeze,dt)
     if A.advanceProfileEvents then thaw=thaw+(A.advanceProfileEvents(s,dt,freeze,warmth) or 0) end
     local liquid=thaw/dt+.065*input.snow*(1-sticking)
     s.melt=approach(s.melt,min(1,6*liquid),.55,dt)
-    s.frost=approach(s.frost,1,.032*freeze,dt)
     -- R04 follows the flow. R03 retains some of that water after runoff ends.
     -- Keep it separate from rain and never feed a fading R04 signal back into ice.
     s.wet=approach(s.wet,input.rain,input.rain>0 and .3 or freeze>0 and .012 or .14,dt)
@@ -183,6 +184,9 @@ function A.restoreWeatherState(data,seed)
     s.surfaceC=A.finite(data.surfaceC) and data.surfaceC or nil
     s.climateMemory=A.finite(data.climateMemory) and normalized(data.climateMemory) or nil
     s.icicleBreaks=restoreCounter(data.icicleBreaks,0)
+    if s.icicle==1 and A.finite(data.icicleHold) and data.icicleHold>0 and data.icicleHold<=A.icicleMaxHold then
+        s.icicleHold=data.icicleHold
+    end
     for _,id in ipairs({"iceplate","snowlip"}) do
         local stage,serial=id.."Stage",id.."Breaks"
         if data[stage]=="armed" or data[stage]=="broken" then s[stage]=data[stage] end

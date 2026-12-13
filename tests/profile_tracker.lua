@@ -1,4 +1,5 @@
 local C = dofile("tests/client.lua")
+local groups=dofile("tests/native_flight_fixture.lua")()
 local owner = ObjectiveTrackerFrame
 local header, art = owner.Header, owner.Header.Background
 local layout = "UI-QuestTracker-Primary-Objective-Header"
@@ -119,6 +120,53 @@ metadata.file=5320671
 art:SetAtlas(layout)
 C.run(.3,60)
 assert(A.profileRenderer:boundLayout("tracker")==layout)
+-- Exercise the shipped palettes, including a login with dry frost and no gust.
+C.loadAddon("Skycoat_Palettes")
+local driver=A.profileRenderer
+local function painted(fragment)
+    for _,panel in ipairs(C.frames) do
+        if panel.parent==header and panel.anchor==art then
+            assert(not panel.mouse and not panel.wheel)
+            for _,t in ipairs(panel.textures) do
+                if t.shown and t.path:find(fragment,1,true) then return t end
+            end
+        end
+    end
+end
+for _,file in ipairs({8268353,5320671}) do
+    metadata.file=file
+    art:SetAtlas(layout)
+    C.run(.3,60)
+    assert(driver:boundLayout("tracker")==layout..(file==8268353 and "-C60" or ""))
+    local s=A.newWeatherState(38)
+    s.surfaceC,s.kind,s.frost=-12,"clear",1
+    driver:update(s,200,200,true,1)
+    assert(painted("I01Full") and painted("I03Full"),"missing dry frost or icicles on All Objectives")
+    assert(not painted("S02") and not painted("IceWind"))
+    s.kind,s.snow,s.fall,s.wind="snow",1,1,.6
+    driver:update(s,201,201,true,1)
+    assert(painted("S02Full") and painted("S01"),"missing tracker snow")
+    local n,writes,was=reads,0,A.countBenchmark
+    A.countBenchmark=function(name)
+        if name=="Profile playback updates" or name=="Profile texture assignments" then writes=writes+1 end
+    end
+    for i=1,1200 do driver:update(s,201+i/60,201+i/60,true,1) end
+    A.countBenchmark=was
+    assert(reads==n and scans==0 and writes==0,"steady tracker weather performed work")
+    s.kind,s.surfaceC,s.snow,s.fall,s.wind,s.melt="clear",12,.38,0,0,.7
+    driver:update(s,222,222,true,1)
+    assert(painted("R05Thaw") and painted("R04") and not painted("S01"))
+    header:SetShown(false)
+    C.run(.3,60)
+    assert(not driver:isBound("tracker"))
+    for _,g in ipairs(groups) do assert(g.texture.owner.parent~=header or not g.playing) end
+    header:SetShown(true)
+    C.run(.3,60)
+    local wet=A.newWeatherState(38)
+    wet.surfaceC,wet.kind,wet.wet,wet.rain=12,"rain",1,1
+    driver:update(wet,223,223,true,1)
+    assert(painted("R03") and painted("R01") and not painted("I03") and not painted("S02"),"tracker did not resume current weather")
+end
 C.combat=true
 C.event("PLAYER_REGEN_DISABLED")
 local beforeCombat=reads

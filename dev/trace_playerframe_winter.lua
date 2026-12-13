@@ -3,7 +3,16 @@
 local fps,seed,earlyThaw,withRing,scene=...
 local sampleSurface,duration
 local target=scene=="target"
-if scene=="minimap" or target then
+if scene=="icewind" then
+    duration=17
+    sampleSurface=function(s,t,rise)
+        local snow=t>=8
+        s.kind,s.episode=snow and "snow" or "clear",snow and 2 or 1
+        s.surfaceC,s.frost=-12,1
+        s.snow,s.fall=rise(t,8,13),rise(t,8,9)
+        if t==0 then s.icicle=.995 end
+    end
+elseif scene=="minimap" or target then
     sampleSurface,duration=dofile("dev/winter_release_scene.lua"),28
 elseif scene=="surface" then
     sampleSurface,duration=dofile("dev/playerframe_surface_scene.lua"),24
@@ -11,6 +20,14 @@ else
     duration=20
 end
 local C,A,groups=dofile("tests/player_winter_fixture.lua")(seed,withRing,target)
+local buttons={}
+if withRing then
+    local owners=dofile("tests/minimap_controls_fixture.lua")(C)
+    for i,key in ipairs(A.minimapControls) do
+        buttons[owners[key]]=i+3
+        A.weatherProfileChanged(key)
+    end
+end
 C.command("test night snow heavy")
 C.run(.5,60)
 local driver=A.profileRenderer
@@ -28,15 +45,17 @@ for _,g in ipairs(groups) do
     if target then
         if panel.parent==TargetFrame.TargetFrameContainer then panels[1]=panel end
     else
-        panels[header and 3 or panel.parent==MinimapBackdrop and 2 or 1]=panel
+        panels[buttons[panel.parent] or header and 3 or panel.parent==MinimapBackdrop and 2 or 1]=panel
     end
 end
 assert(panels[1] and (not withRing or panels[2] and panels[3]))
-local dx,dy=0,0
+local offsets={}
 if withRing then
     local x,y,_,h=MinimapCompassTexture:GetRect()
-    local hx,hy,_,hh=MinimapCluster.ZoneTextButton.StateTexture:GetRect()
-    dx,dy=hx-x,(y+h)-(hy+hh)
+    for i=3,6 do
+        local hx,hy,_,hh=panels[i].parent.StateTexture:GetRect()
+        offsets[panels[i]]={hx-x,(y+h)-(hy+hh)}
+    end
 end
 local function rise(t,start,finish)
     return math.min(1,math.max(0,(t-start)/(finish-start)))
@@ -54,7 +73,8 @@ local function pose(tex,t)
         columns,rows=book.columns,book.rows
     end
     local x,y=tex.x,-tex.y
-    if tex.owner==panels[3] then x,y=x+dx,y+dy end
+    local offset=offsets[tex.owner]
+    if offset then x,y=x+offset[1],y+offset[2] end
     return table.concat({tex.path,x,y,tex.w,tex.h,alpha,index,columns,rows,tex.r or 1,tex.g or 1,tex.b or 1},",")
 end
 local function sampleWinter(t)
@@ -78,17 +98,19 @@ end
 for n=0,fps*duration-1 do
     local t=n/fps
     for _,g in ipairs(groups) do
-        if g.started and g.Alpha and g.texture.shown and t-g.started>=g.FlipBook.duration then
+        if g.started and (g.Alpha or g.looping=="NONE") and g.texture.shown and t-g.started>=g.FlipBook.duration then
             g.scripts.OnFinished()
+            g.started=nil
         end
     end
     if sampleSurface then sampleSurface(state,t,rise,earlyThaw) else sampleWinter(t) end
-    A.advanceProfileEvents(state,0)
+    if scene=="icewind" then state.pattern=A.hash(seed,state.episode) end
+    A.advanceProfileEvents(state,scene=="icewind" and 1/fps or 0)
     driver:update(state,t+10,t,true,1)
     local poses={{},{}}
     for i,panel in ipairs(panels) do
-        local surface=poses[i==3 and 2 or i]
-        for _,tex in ipairs(panel.textures) do surface[#surface+1]=pose(tex,t) end
+        local surface=poses[i>=2 and 2 or i]
+        for _,tex in ipairs(C.drawOrder(panel)) do surface[#surface+1]=pose(tex,t) end
     end
     frames[n+1]=table.concat(poses[1],";")..(withRing and "|"..table.concat(poses[2],";") or "")
 end
