@@ -57,19 +57,70 @@ local function activate(id, group)
     end
 end
 
-function renderer:unbind(key)
-    local slot = slots[key]
-    if not slot or not slot.profile then return false end
+local function subscribe(slot)
+    slot.suspended=nil
+    for id in pairs(slot.player.classes) do
+        local group = groups[id]
+        if not group then group = {views={}, at=0}; groups[id] = group end
+        group.views[slot] = {fresh=true, hidden=slot.blocked and slot.blocked[id]=="hide", lower=-huge, upper=1}
+        activate(id, group)
+    end
+end
+
+local function unsubscribe(slot)
     for id in pairs(slot.player.classes) do
         local group = groups[id]
         group.views[slot] = nil
         if not next(group.views) then deactivate(id); groups[id] = nil end
     end
-    slot.blocked=nil
+    if not next(active) then renderer.nextDue = huge end
+end
+
+function renderer:unbind(key)
+    local slot = slots[key]
+    if not slot or not slot.profile then return false end
+    if not slot.suspended then unsubscribe(slot) end
+    slot.blocked,slot.suspended,slot.atlas=nil,nil,nil
     slot.player:bind(nil)
     slot.profile, slot.layout, slot.anchor, slot.parent, slot.side = nil, nil, nil, nil, nil
-    if not next(active) then self.nextDue = huge end
     return true
+end
+
+-- Lockdown permits reusing a prepared panel. Check visibility and artwork
+-- identity only on notifications, without resolving or moving the layout.
+local function stillVisible(key,slot)
+    if not A.profileAnchorVisible(key,slot.parent,slot.anchor,slot.profile)
+        or A.edgeAtlas(slot.anchor)~=slot.atlas then return false end
+    local check=A.profileVisibilityChecks[key]
+    if check and A.builtinWeatherTargetActive(key) then
+        return check(slot.parent,slot.anchor,slot.layout)
+    end
+    return true
+end
+
+local function setVisible(slot,visible)
+    if visible then
+        if not slot.suspended then return false end
+        subscribe(slot)
+    else
+        if slot.suspended then return false end
+        unsubscribe(slot)
+        slot.suspended=true
+        slot.player:hide()
+    end
+    return true
+end
+
+function renderer:checkVisibility(key)
+    local slot=slots[key]
+    if not slot or not slot.profile then return false end
+    local ok,visible=pcall(stillVisible,key,slot)
+    return setVisible(slot,ok and visible)
+end
+
+function renderer:syncBarAlpha(key,bar)
+    local slot=slots[key]
+    if slot and slot.parent==bar and slot.player.detached then slot.player:syncBarAlpha() end
 end
 
 local function sameBlockedLayers(a,b)
@@ -81,33 +132,32 @@ local function sameBlockedLayers(a,b)
 end
 
 function renderer:bind(key, enabled)
-    local parent, anchor, profile, width, height, layout, side, blocked
+    local parent, anchor, profile, width, height, layout, side, blocked, dormant
     if enabled then
         if A.countBenchmark then A.countBenchmark("Profile resolutions", 1) end
-        parent, anchor, profile, width, height, layout, side, blocked = A.resolveWeatherProfile(key)
+        parent, anchor, profile, width, height, layout, side, blocked, dormant = A.resolveWeatherProfile(key,true)
     end
     local slot = slots[key]
     if not profile then return self:unbind(key) end
     local tier=A.profileEffectTier()
     local variant=A.profileVariant(profile, key)
     if variant==nil then return self:unbind(key) end
-    if slot and slot.profile == profile and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
+    local scale=slot and slot.profile==profile and slot.player.snowScale and A.profileSnowScale(parent) or nil
+    if slot and slot.profile == profile and slot.player.snowScale==scale and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
         and slot.width == width and slot.height == height and slot.side == side and sameBlockedLayers(slot.blocked,blocked) then
         slot.layout = layout
-        return false
+        if slot.player.detached then slot.player:syncBarFrame() end
+        return setVisible(slot,not dormant)
     end
     local replaced = self:unbind(key)
     if not slot then slot = {player=A.newProfilePlayback()}; slots[key] = slot end
-    if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant, blocked) then return replaced end
+    if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant, blocked,scale) then return replaced end
     slot.blocked=blocked
     slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height
     slot.layout, slot.side, slot.tier, slot.variant = layout, side, tier, variant
-    for id in pairs(slot.player.classes) do
-        local group = groups[id]
-        if not group then group = {views={}, at=0}; groups[id] = group end
-        group.views[slot] = {fresh=true, hidden=blocked and blocked[id]=="hide", lower=-huge, upper=1}
-        activate(id, group)
-    end
+    local ok,atlas=pcall(A.edgeAtlas,anchor)
+    slot.atlas=ok and atlas or nil
+    if dormant then slot.suspended=true else subscribe(slot) end
     return true
 end
 
@@ -116,20 +166,26 @@ end
 function renderer:setClassMask(key, profile, mask)
     local slot=slots[key]
     if not slot or slot.profile~=profile or slot.blocked==mask then return end
-    slot.blocked=mask
+    local prior=slot.blocked
+    slot.blocked,slot.player.blocked=mask,mask
     local wake=false
     for id in pairs(slot.player.classes) do
-        local group=groups[id]
-        local view=group.views[slot]
-        local hide=mask and mask[id]=="hide" or false
-        if hide then
-            slot.player:clearClass(id)
-            view.moving,view.lower,view.upper=false,-huge,1
-        elseif view.hidden and active[id] then
-            view.fresh,group.sampleNow,group.deadline=true,true,0
-            scheduled[id],self.nextDue,wake=group,0,true
+        local before,after=prior and prior[id],mask and mask[id]
+        if before~=after then
+            if before=="compact" or after=="compact" then slot.player:setClassMode(id,after) end
+            if not slot.suspended then
+                local group=groups[id]
+                local view=group.views[slot]
+                view.hidden=after=="hide"
+                if view.hidden or after=="compact" then slot.player:clearClass(id) end
+                if view.hidden then
+                    view.moving,view.lower,view.upper=false,-huge,1
+                elseif active[id] then
+                    view.fresh,group.sampleNow,group.deadline=true,true,0
+                    scheduled[id],self.nextDue,wake=group,0,true
+                end
+            end
         end
-        view.hidden=hide
     end
     if wake and A.wakeProfileDriver then A.wakeProfileDriver() end
 end
@@ -145,16 +201,17 @@ function renderer:invalidateVariants()
 end
 
 function renderer:isBound(key)
-    return slots[key] and slots[key].profile ~= nil
+    local slot=slots[key]
+    return slot and slot.profile~=nil and not slot.suspended
 end
 
 function renderer:boundLayout(key)
-    return slots[key] and slots[key].layout
+    if self:isBound(key) then return slots[key].layout end
 end
 
 -- The companion reads the cached texture state without resolving layout.
 local function visibleRegions(slot)
-    if not slot or not slot.profile then return 0 end
+    if not slot or not slot.profile or slot.suspended then return 0 end
     local player=slot.player
     if not A.edgeVisible(player.frame) then return 0 end
     local count = 0
@@ -267,13 +324,16 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     else
         group.darkUntil=nil
     end
-    if not motion or renderer.fracturesOff then group.paintedSerial=group.serial end
-    local fracture = group.serial~=nil and group.paintedSerial~=nil and group.serial>group.paintedSerial
+    -- One-shot weather animations share event delivery with fractures but
+    -- are independent of the breakage preference.
+    if group.definition.burst and renderer.reduced then amount=0 end
+    if not motion or renderer.fracturesOff and not group.definition.burst then group.paintedSerial=group.serial end
+    local triggered = group.serial~=nil and group.paintedSerial~=nil and group.serial>group.paintedSerial
     local broken=group.broken and not renderer.fracturesOff
     local pose = broken and (thaw and "brokenThaw" or "broken") or thaw
     if broken and group.repair then pose=thaw and -group.repair or group.repair end
     local coverChanged=id=="snow" and group.coverSeed~=state.coverSeed
-    local changed = fracture or coverChanged or stageChanged(group, amount, pose)
+    local changed = triggered or coverChanged or stageChanged(group, amount, pose)
     -- Pulse edges have their own deadlines. The cadence limits intermediate frames.
     local lit=amount>0
     local ready = now + .000001 >= group.at or group.definition.pulse and lit~=group.lit
@@ -281,11 +341,11 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
         local moving, lower, upper = false, -huge, 1
         local interval = 1 / A.profileCadenceHz(group.definition.category)
         for slot, view in pairs(group.views) do
-            if not view.hidden and (view.fresh or ready and (fracture or stageChanged(view, amount, pose)
+            if not view.hidden and (view.fresh or ready and (triggered or stageChanged(view, amount, pose)
                 or coverChanged and slot.player.snowCovers or motion and view.moving)) then
                 if A.countBenchmark then A.countBenchmark("Profile playback updates", 1) end
                 view.moving, view.lower, view.upper = slot.player:setClass(id, amount, phaseClock, thaw,
-                    fracture and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval, broken, group.breakAmount,state,group.repair)
+                    triggered and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval, broken, group.breakAmount,state,group.repair)
                 view.thaw, view.serial, view.fresh = pose, group.serial, false
             end
             moving = moving or view.moving

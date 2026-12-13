@@ -6,6 +6,8 @@ The **Frames** page controls the player, target, minimap, quest tracker, chat, e
 
 **Weather effects** lets you toggle individual classes and adjust playback cadence. **Balanced** is the default. **Subtle** and **Immersive** select which authored layers the profile includes. A fixed seed keeps coordinated variants repeatable.
 
+[Portrait frost](../docs/art/PortraitFrost/README.md) grows inward from the rim of the standard round player and C60 target portraits, even in dry cold. The center and level badge stay clear. **Ice and frost** controls the glass and outer frost together.
+
 Install the matching `Skycoat_Palettes` folder alongside `Skycoat` for the winter artwork. The [fixed round minimap](../docs/art/Minimap-Standardring/Winter/README.md) supports snow banks, frost, a detachable ice plate, icicles and melting water. The same Minimap switch covers the native zone strip above the map. Moving the strip below the map disables its weather and leaves the ring active. Minimap icons have no weather artwork. **Balanced** and **Immersive** include loose snow and diagonal gusts on cold deposits. **Loose snow on edges**, **Blowing snow** and **Ice chips** have separate controls. Disabling settled snow or the frozen fringe also disables its dependent particles.
 
 The fixed ring and upper strip share four snow patterns. The pattern stays in place until the last snow melts. **Breakable snow ledges** lets a strong gust shed the exposed left or right edge once per deposit. New snow can rebuild it after a partial thaw. The remaining snow stays put in dry cold weather.
@@ -18,7 +20,11 @@ The [vertical winter draft](../docs/art/ActionBar-Vertikal/README.md) covers the
 
 From **Balanced** upwards, loose snow slides down both gryphons and the sides of supported action bars. The amount of settled snow and the current snowfall, wind or meltwater determine how often clumps fall and scatter. In still, dry cold the snow stays put. Turn off **Loose snow on edges** to hide just these particles.
 
-The [chat winter draft](../docs/art/ChatFrame1-RightRail/Winter/README.md) follows the right border of the selected Blizzard chat tab and visible floating windows. Frost and settled snow stay visible while you type. Falling flakes, drifting powder and loose clumps pause in that window. Hidden, modified or obstructed borders stay clear. Use `/skycoat module chat on` or `/skycoat module chat off` for all ten windows.
+The [quest tracker](../docs/art/QuestTracker-PrimaryHeader-C60/Weather/README.md) follows the two rails of **All Objectives** whether the quest list is open or closed. Frost and short icicles can form in dry cold. Snow, rain, meltwater and gusts follow the current weather. The optional Next! window and objective bar use their own settings.
+
+The [chat weather palette](../docs/art/ChatFrame1-RightRail/Winter/README.md) follows the lower and right edges of the selected Blizzard chat tab and visible floating windows. Each edge can work independently. While you type, the lower edge clears the input box and the right edge keeps its stationary deposits. Use `/skycoat module chat on` or `/skycoat module chat off` for all ten windows. Check the active chat layout with `/skycoat status`.
+
+The [winter palettes](../docs/art/WinterHarmony/README.md) use the same falling speed on all surfaces. Effect speed controls the motion. Simulation speed controls accumulation and thaw. Snow settles above ice and tones down exposed frost as the bank grows. Each portrait uses one of three seeded patterns with clear space around the eyes.
 
 ## Patch notes in Addon Gazette
 

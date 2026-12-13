@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto'
 import {over,pasteCell,pixels,randomStream,raster} from './atlas.mjs'
 import {particles} from './particles.mjs'
 import {bakePlate} from './ice_plate.mjs'
+import {fringe,lowerRim,rimFrost} from './ice_contact.mjs'
 import {balanceSnow,winterCompiler,winterBindings} from './winter_layers.mjs'
 
 const dir='docs/art/TargetFrame-PortraitOn-C60/Winter/'
@@ -24,7 +25,7 @@ assert.deepEqual(anchor.pixelRange,ref.rendererAnchor.studioPixelRange)
 assert.deepEqual(master.profileBoxUI,[ref.rendererAnchor.widthUI,ref.rendererAnchor.heightUI])
 const original=ref.capture.original
 assert.equal(createHash('sha256').update(readFileSync(dir+'../'+original.filename)).digest('hex'),original.sha256)
-const {abs,min,max,hypot,sin,cos,floor,round,sqrt}=Math
+const {abs,min,max,hypot,sin,cos,floor,round}=Math
 const [cx,cy]=ring.center
 const [lx,ly,lr]=zones.level
 const clamp=n=>max(0,min(1,n))
@@ -52,7 +53,9 @@ function points(image,spec,visit) {
 const brushes=read('dev/particle_brushes.json')
 const fit=process.argv.includes('--fit')
 const {plane,safe,source,files,save,exportMaterial}=winterCompiler({dir,out,fit,master,points,fitPlanes,brushes})
-const bottom=x=>x<=134?rail.bottom:cy+sqrt(max(0,ring.contact**2-(x-cx)**2))
+const bottom=lowerRim(cx,cy,ring.contact,rail.bottom)
+const longIce=fringe(bottom,master.iceBanks,master.icicles)
+const shortIce=fringe(bottom,master.iceBanks,master.compactIcicles)
 
 function fitPlanes(id,spec,motif) {
     const full=raster(spec.size),mask=raster(spec.size)
@@ -64,7 +67,9 @@ function fitPlanes(id,spec,motif) {
         const rim=r-ring.contact
         const horizontal=x>=rail.left && x<rail.right
         const vertical=y>=rail.top && y<=rail.bottom
-        const distance=min(abs(rim),horizontal?min(abs(y-rail.top),abs(y-rail.bottom)):Infinity,
+        // On the upper arc frost clings to the metal inside the snow contact.
+        const rimInset=id==='I01'?1.65*clamp((cy-y)/16):0
+        const distance=min(abs(rim+rimInset),horizontal?min(abs(y-rail.top),abs(y-rail.bottom)):Infinity,
             vertical?abs(x-rail.left):Infinity)
         let threshold=1
         function paint(u,v,alpha,delay) {
@@ -113,20 +118,15 @@ function fitPlanes(id,spec,motif) {
                 threshold=min(threshold,.13+.2*distance)
             }
         } else if(id==='I03') {
-            const d=y-bottom(x)
-            if(x>3 && x<155 && abs(d)<1.62+.63*wave) {
-                paint(55+7.5*x,523+18*d,clamp(.71+.22*wave+.19*sin(.35*x)),.03+.16*abs(d))
-            }
-            for(const [root,width,length,start] of master.icicles) {
-                const u=(x-root)/width,v=(y-bottom(root)+1.2)/length
-                if(abs(u)>1.65 || v<0 || v>=1) continue
-                paint(622+65*u,694+228*v,clamp((1.65-abs(u))*2),start+v*(.94-start))
-            }
+            longIce(x,y,paint)
+        } else if(id==='I03Compact') {
+            const {auraRight,auraTop,secondaryTop}=master.compactLimits
+            if(y<(x<auraRight?auraTop:secondaryTop)) shortIce(x,y,paint)
         } else {
             const glint=clamp(.44+.37*wave+.34*cos(.52*x-.56*y))
-            const feather=clamp(1.25-distance/(2.2+.63*wave+.68*grain))
             if(id==='I01') {
-                over(full.bytes,k,119+128*glint,175+74*glint,220+35*glint,feather*(.15+.56*grain))
+                const corner=max(1-abs(x-6)/21,1-abs(x-131)/22,.73-abs(x-174)/27,0)
+                over(full.bytes,k,...rimFrost(x,y,distance,corner,grain))
             } else {
                 const frozen=id==='I02'
                 const a=clamp(1.3-distance/(1.94+.5*wave))
@@ -188,6 +188,7 @@ for(const [id,spec] of Object.entries(layers)) {
         for(const motif of motifs) motif.offset=exportMaterial(id,spec,motif)
     }
     else exportMaterial(id,spec)
+    if(id==='I03') exportMaterial('I03Compact',spec)
 }
 
 // Exposed vertical end of the rail, well to the left of the portrait.

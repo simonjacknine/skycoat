@@ -1,4 +1,5 @@
--- Forever's default right-hand columns. The head owns both corners.
+-- Reuse the outer column on rotated bars. The neighbouring stock column
+-- keeps its mirrored inner clearance. The head owns both corners.
 -- All three strips share the same material amount and transition thresholds.
 local addonName, palette = ...
 local data = palette.actionVertical
@@ -14,6 +15,10 @@ end
 for _,bar in ipairs(data.bars) do
     local rows = {}
     for _,layer in ipairs(data.layers) do
+        if layer.class=="snowfall" then
+            layer.headBook.fallHeight=layer.height
+            layer.sideBook.fallHeight=562
+        end
         rows[#rows+1] = {
             class=layer.class, minEffect=layer.minEffect,
             top=strip(bar.id.."Head",layer,layer.height,layer.headBook),
@@ -22,5 +27,12 @@ for _,bar in ipairs(data.bars) do
         }
     end
     palette.addActionFlanks(rows,media,bar)
-    SkycoatWeatherProfiles.RegisterActionBarPalette(data.layout,rows,bar.key)
+    palette.addBarWind(rows,"Head",bar)
+    local register=SkycoatWeatherProfiles.RegisterActionBarPalette
+    if bar.key=="actionbar4" then
+        register(data.layout,rows,nil,true)
+        register("UI-HUD-ActionBar-Frame-Vertical",rows,"actionbar",true)
+    else
+        register(data.layout,rows,bar.key,true)
+    end
 end

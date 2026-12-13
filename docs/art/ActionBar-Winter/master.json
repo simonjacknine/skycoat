@@ -28,7 +28,7 @@
   "seed":9437,
   "movies":{
     "GridS01":{"class":"snowfall","box":[0,-44,562,44],"cell":[512,64],"book":[2,16,32],"seconds":2.4,"seed":28933,
-      "emitters":[{"brush":"flake","count":168,"path":[269,-43],"scatter":[278,5],"velocity":[12,25],"spread":[9,3],"life":1.36,"duration":2.4,"radius":[0.42,1.4],"spin":3,"opacity":0.84}]},
+      "emitters":[{"brush":"flake","count":168,"path":[269,-43],"scatter":[278,5],"velocity":[12,0],"spread":[9,0],"life":1.36,"duration":2.4,"radius":[0.42,1.4],"spin":3,"opacity":0.84}]},
     "GridW02":{"class":"snowdrift","minEffect":2,"box":[0,-28,562,28],"cell":[512,32],"book":[2,16,32],"seconds":1.8,"seed":31387,
       "emitters":[{"brush":"powder","count":380,"path":[234,-7],"scatter":[271,4],"velocity":[109,-25],"spread":[42,18],"gravity":34,"life":0.94,"duration":1.8,"radius":[0.48,1.55],"opacity":0.84}]},
     "LeftS04Slide":{"class":"snowslide","minEffect":2,"box":[14,0,68,84],"cell":[128,128],"book":[4,8,32],"seconds":2.6,"seed":21553,

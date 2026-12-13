@@ -12,8 +12,8 @@
   },
   "sheets":{
     "S01":[
-      {"brush":"flake","path":[89,-21],"duration":2.1,"life":2.1,"count":56,"scatter":[106,0],"radius":[0.48,1.28],"velocity":[10,51],"spread":[8,5],"gravity":2,"spin":5},
-      {"brush":"flake","path":[112,-21],"duration":2.1,"life":2.1,"count":17,"scatter":[102,0],"radius":[0.74,1.64],"velocity":[-6,44],"spread":[6,4],"gravity":7,"spin":8}
+      {"brush":"flake","path":[89,-21],"duration":2.4,"life":2.4,"count":56,"scatter":[106,0],"radius":[0.48,1.28],"velocity":[10,0],"spread":[8,0],"spin":5},
+      {"brush":"flake","path":[112,-21],"duration":2.4,"life":2.4,"count":17,"scatter":[102,0],"radius":[0.74,1.64],"velocity":[-6,0],"spread":[6,0],"spin":8}
     ],
     "R04":[
       {"brush":"water","path":[49,65],"at":0.1,"slide":0.4,"life":1.3,"count":1,"radius":[1,1.1],"gravity":88},

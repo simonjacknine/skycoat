@@ -68,10 +68,6 @@ function art.observer(key,ids)
     end
     local function faded(region)
         if observed[region] == nil or not interested() then return end
-        if InCombatLockdown and InCombatLockdown() then
-            A.weatherProfileChanged(key)
-            return
-        end
         local ok, visible = pcall(painted,region)
         visible = ok and visible
         if visible ~= observed[region] then
@@ -80,8 +76,9 @@ function art.observer(key,ids)
         end
     end
     local function begin()
+        if InCombatLockdown and InCombatLockdown() then return false end
         for region in pairs(observed) do observed[region] = nil end
-        return interested() and not (InCombatLockdown and InCombatLockdown())
+        return interested()
     end
     local function watch(region,kind,parent,placement,methods)
         if not A.availableWeatherRegion(region) then return false end

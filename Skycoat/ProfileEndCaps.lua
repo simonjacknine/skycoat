@@ -1,6 +1,5 @@
 local _, A = ...
 local available, readable = A.availableWeatherRegion, A.readableProfileValue
-local changes = {"UpdateEndCaps"}
 local parent = {"SetParent"}
 local placement = {"SetParent", "SetScale", "SetPoint", "SetAllPoints", "ClearAllPoints"}
 local artwork = {"SetAtlas", "SetTexture", "SetColorTexture", "SetTexCoord", "SetRotation", "SetVertexOffset",
@@ -103,7 +102,6 @@ local function register(side)
         local bar = MainActionBar
         if not available(bar) then return end
         watch(bar,parent)
-        A.watchWeatherMethods(key,bar,changes,changed)
         if not child(bar,UIParent) or A.specialActionMode() then return end
         local caps = bar.EndCaps
         watch(caps,parent)

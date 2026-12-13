@@ -6,6 +6,10 @@ palette.chatWinter = {
     layers={
         {id="RailI01",class="ice",x=7,y=-9,width=8.5,height=117,stages=4},
         {id="RailS02",class="snow",x=7,y=-9,width=8.5,height=117,stages=9,thaw="RailR05"},
+        {id="RailI03",class="icefringe",x=7,y=-9,width=8.5,height=117,stages=7},
+        {id="RailR03",class="rainfilm",x=7,y=-9,width=8.5,height=117,stages=4},
+        {id="RailR01",class="rain",x=7,y=-9,width=8.5,height=117,loop={columns=8,rows=4,frames=32,seconds=1.6}},
+        {id="RailR04",class="meltwater",x=7,y=-9,width=8.5,height=117,loop={columns=8,rows=4,frames=32,seconds=2.4}},
         {id="RailS01",class="snowfall",x=7,y=-9,width=8.5,height=117,loop={columns=8,rows=4,frames=32,seconds=2.4}},
         {id="RailW02",class="snowdrift",x=7,y=-9,width=8.5,height=117,minEffect=2,loop={columns=8,rows=4,frames=32,seconds=2.2}},
         {id="RailS04Slide",class="snowslide",x=7,y=-9,width=8.5,height=117,minEffect=2,loop={columns=16,rows=4,frames=64,seconds=3.9,byAmount=true}},

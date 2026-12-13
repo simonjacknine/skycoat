@@ -161,6 +161,9 @@ local function validLayer(layer)
         and readable(layer.fall) and (layer.fall==nil or validFall(layer.fall) and layer.frameSeconds==nil) and validSequence(layer.phases)
         and readable(layer.loop) and (layer.loop==nil or validGrid(layer.loop)
             and positive(layer.loop.seconds) and readable(layer.loop.byAmount)
+            and readable(layer.loop.fallHeight) and (layer.loop.fallHeight==nil
+                or layer.class=="snowfall" and positive(layer.loop.fallHeight))
+            and readable(layer.loop.once) and (layer.loop.once==nil or layer.loop.once==true and layer.loop.byAmount==nil)
             and (layer.loop.byAmount==true or layer.loop.byAmount==nil and #layer.phases==1)
             and layer.frameSeconds==nil
             and layer.fall==nil and readable(layer.fracture) and layer.fracture==nil
@@ -179,16 +182,31 @@ local function setGrid(animation, book)
     animation:SetFlipBookFrames(book.frames)
 end
 
-local function prepareRepeat(row, loop)
+local function prepareRepeat(row, loop, height, scale)
     if not row.repeatGroup then
         local group=row.texture:CreateAnimationGroup()
-        group:SetLooping("REPEAT")
         row.repeatGroup=group
         row.book=group:CreateAnimation("FlipBook")
         row.book:SetOrder(1)
     end
+    local mode=loop.once and "NONE" or "REPEAT"
+    if row.repeatMode~=mode then
+        row.repeatGroup:SetLooping(mode)
+        if loop.once then
+            row.repeatGroup:SetScript("OnFinished",function()
+                repeats[row]=nil
+                row.texture:Hide()
+                row.shown=false
+            end)
+        elseif row.repeatMode then
+            row.repeatGroup:SetScript("OnFinished",nil)
+        end
+        row.repeatMode=mode
+    end
     setGrid(row.book,loop)
-    row.book:SetDuration(loop.seconds)
+    local duration=loop.seconds
+    if loop.fallHeight then duration=duration*height*scale/loop.fallHeight end
+    row.book:SetDuration(duration)
 end
 
 local function startRepeat(row)
@@ -290,6 +308,17 @@ function A.setProfileFlightRate(rate)
     flightRate=rate
 end
 
+-- Class order is independent of pack registration and pool reuse. A
+-- released fragment keeps its parent sublevel for an exact first cell.
+local depth={rainfilm=-4,ice=-3,glaze=-2,icefringe=-1,icicle=-1,snow=1,
+    snowdrift=2,snowfall=2,snowslide=2,icechips=2,icewind=2,rain=2,meltwater=2}
+local function setDepth(row, class)
+    local level=depth[class] or 0
+    if row.level~=level and row.texture.SetDrawLayer then
+        row.texture:SetDrawLayer("ARTWORK",level)
+        row.level=level
+    end
+end
 local function prepareFlight(frame, row, layer, sx, sy, fall)
     local book = fall.flipbook
     local slot = book and "flipbookFlight" or "translationFlight"
@@ -310,6 +339,7 @@ local function prepareFlight(frame, row, layer, sx, sy, fall)
         row[slot] = flight
     end
     row.flight = flight
+    setDepth(flight,layer.class)
     applyTint(flight,layer.tint)
     flight.texture:ClearAllPoints()
     if book then
@@ -334,22 +364,74 @@ function A.newProfilePlayback()
     return setmetatable({pool={}, classes={}}, Playback)
 end
 
+-- Only continuous surface frost competes with the banks. Leave glass,
+-- icicles and split poses intact. Pigment changes only at a snow stage.
+local function blanket(self,mass)
+    if not self.underSnow or mass==self.blanket then return end
+    self.blanket=mass
+    for _,row in ipairs(self.underSnow) do
+        local opacity=1-row.attenuation*mass
+        row.underlay=opacity
+        if row.shown and (row.opacity or 1)~=opacity then
+            row.texture:SetAlpha(opacity)
+            row.opacity=opacity
+        end
+    end
+end
+
 function Playback:hide()
+    blanket(self,0)
     for _, row in ipairs(self.pool) do stopFlight(row.flight); hide(row) end
 end
 
 function Playback:clearClass(class)
+    if class=="snow" then blanket(self,0) end
     local layers = self.classes[class]
     if layers then
         for _, row in ipairs(layers) do stopFlight(row.flight); hide(row) end
     end
 end
 
-local function bindFrame(self, parent, anchor, width, height, side)
+-- A short contact uses the same box, clock and texture as the long one.
+-- Swap the prevalidated phase lists only on a native layout change.
+function Playback:setClassMode(class,mode)
+    for _,row in ipairs(self.classes[class]) do
+        if row.compact then
+            local bank=mode=="compact" and row.compact or row.regular
+            row.phases,row.thaw=bank.phases,bank.thaw
+        end
+    end
+end
+
+function Playback:syncBarAlpha()
+    local ok,alpha=pcall(self.frameParent.GetAlpha,self.frameParent)
+    if ok and A.finite(alpha) and self.frame:GetAlpha()~=alpha then self.frame:SetAlpha(alpha) end
+end
+
+-- A Blizzard action bar is a ResizeLayoutFrame. Its layout enumerates all
+-- children, even ones marked ignoreInLayout. Keep our panel out of that
+-- hierarchy and copy the host's rendering context only on layout changes.
+function Playback:syncBarFrame()
+    local frame,parent=self.frame,self.frameParent
+    local scale,base=parent:GetEffectiveScale(),UIParent:GetEffectiveScale()
+    if positive(scale) and positive(base) and scale~=frame:GetEffectiveScale() then frame:SetScale(scale/base) end
+    local strata=parent:GetFrameStrata()
+    if readable(strata) and type(strata)=="string" and strata~=frame:GetFrameStrata() then frame:SetFrameStrata(strata) end
+    local level=parent:GetFrameLevel()
+    if A.finite(level) then
+        level=level+(self.atContainerLevel and 0 or 1)
+        if level~=frame:GetFrameLevel() then frame:SetFrameLevel(level) end
+    end
+    self:syncBarAlpha()
+end
+
+local function bindFrame(self, parent, anchor, width, height, side, profile)
     local frame = self.frame
+    local detached=(A.nativeActionBars and A.nativeActionBars[parent]) or (profile.chatExterior and profile.detached)
+    local owner=detached and UIParent or parent
     if not frame then
-        frame = CreateFrame("Frame", nil, parent)
-        frame.ignoreInLayout = true
+        frame = CreateFrame("Frame", nil, owner)
+        if not detached then frame.ignoreInLayout = true end
         frame:EnableMouse(false)
         frame:EnableMouseWheel(false)
         if A.ownedFrames then A.ownedFrames[frame] = true end
@@ -357,7 +439,8 @@ local function bindFrame(self, parent, anchor, width, height, side)
             self.hidden=true
             for _, row in ipairs(self.pool) do
                 stopFlight(row.flight)
-                if row.loop then stopRepeat(row) end
+                if row.loop and row.loop.once then hide(row)
+                elseif row.loop then stopRepeat(row) end
             end
         end)
         frame:SetScript("OnShow", function()
@@ -367,8 +450,20 @@ local function bindFrame(self, parent, anchor, width, height, side)
             end
         end)
         self.frame = frame
-    elseif self.frameParent ~= parent then
-        frame:SetParent(parent)
+    elseif self.owner ~= owner then
+        frame:SetParent(owner)
+        if self.detached and not detached then
+            frame:SetScale(1)
+            frame:SetAlpha(1)
+            frame:SetFrameStrata("PARENT")
+            frame.ignoreInLayout=true
+        end
+    end
+    self.owner,self.detached=owner,detached
+    self.frameParent=parent
+    if detached then
+        self.atContainerLevel=profile.atContainerLevel
+        self:syncBarFrame()
     end
     local visible=frame:IsVisible()
     self.hidden=not readable(visible) or not visible
@@ -381,23 +476,34 @@ local function bindFrame(self, parent, anchor, width, height, side)
         frame:SetSize(width, height)
     end
     self.side = side
-    self.frameParent, self.frameAnchor = parent, anchor
+    self.frameAnchor = anchor
+end
+
+-- One scale read per layout, never during playback. Global UI scaling is
+-- common to every anchor and cancels out.
+function A.profileSnowScale(parent)
+    if parent and parent.GetEffectiveScale and UIParent and UIParent.GetEffectiveScale then
+        local scale,base=parent:GetEffectiveScale(),UIParent:GetEffectiveScale()
+        if positive(scale) and positive(base) then return scale/base end
+    end
+    return 1
 end
 
 -- Atlas measurements are already resolved into the parent's layout units by the adapter.
-function Playback:bind(parent, anchor, profile, width, height, side, tier, variant, blocked)
+function Playback:bind(parent, anchor, profile, width, height, side, tier, variant, blocked, scale)
     if not readable(profile) then profile = nil end
     tier = tier or 3
-    if self.profile and self.tier==tier and self.variant==(variant or 0) and self.profile == profile and self.frameParent == parent and self.frameAnchor == anchor
+    if self.profile and (not scale or self.snowScale==scale) and self.tier==tier and self.variant==(variant or 0) and self.profile == profile and self.frameParent == parent and self.frameAnchor == anchor
         and self.width == width and self.height == height and self.side == side and self.blocked==blocked then return true end
     if self.profile then
         for i = 1, self.used do
             local row = self.pool[i]
             stopFlight(row.flight)
             hide(row)
-            row.phases, row.thaw = nil, nil
+            row.phases, row.thaw, row.compact, row.regular = nil, nil, nil, nil
         end
         self.classes, self.profile, self.blocked = {}, nil, nil
+        self.underSnow,self.blanket=nil,nil
     end
     if not parent or not anchor or type(profile) ~= "table"
         or not positive(profile.width) or not positive(profile.height) or not positive(width) or not positive(height)
@@ -407,6 +513,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     if variant==nil then variant=A.profileVariant(profile, "", 1) end
     if variant==nil then return false end
     self.tier,self.variant,self.blocked=tier,variant,blocked
+    self.snowScale=nil
     local sx, sy = width / profile.width, height / profile.height
     local snowCovers,staticSnow={},{}
     self.snowCovers,self.activeCover=nil,nil
@@ -415,7 +522,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     local function prepare(layers)
         for _, layer in ipairs(layers) do
             if validLayer(layer) and tier >= (layer.minEffect or 1) and insideFreeHalf(layer, profile.width, side, layer.fall) then
-                if used == 0 then bindFrame(self, parent, anchor, width, height, side) end
+                if used == 0 then bindFrame(self, parent, anchor, width, height, side, profile) end
                 used = used + 1
                 local row = self.pool[used]
                 if not row then
@@ -425,7 +532,15 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     self.pool[used] = row
                 end
                 local texture = row.texture
+                setDepth(row,layer.class)
                 applyTint(row,layer.tint)
+                local crop=self.detached and layer.crop
+                if crop then
+                    texture:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
+                elseif row.cropped then
+                    texture:SetTexCoord(0,1,0,1)
+                end
+                row.cropped=not not crop
                 texture:ClearAllPoints()
                 texture:SetPoint(layer.point, self.frame, layer.relativePoint, layer.x * sx, layer.y * sy)
                 texture:SetSize(layer.width * sx, layer.height * sy)
@@ -433,6 +548,15 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 row.phases, row.thaw = layer.phases, layer.phases
                 if not readable(layer.thaw) then row.thaw = nil
                 elseif layer.thaw ~= nil then row.thaw = validSequence(layer.thaw) and layer.thaw end
+                local compact=layer.compact
+                if readable(compact) and type(compact)=="table" and layer.class=="icefringe"
+                    and validSequence(compact.phases) and validSequence(compact.thaw)
+                    and #compact.phases==#row.phases and #compact.thaw==#row.phases then
+                    row.compact,row.regular=compact,layer
+                    if blocked and blocked[layer.class]=="compact" then
+                        row.phases,row.thaw=compact.phases,compact.thaw
+                    end
+                end
                 local split
                 if not (blocked and blocked[layer]) then split=A.profileFracture(layer) end
                 if split and not insideFreeHalf(layer,profile.width,side,split) then split=nil end
@@ -444,19 +568,39 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     end
                 end
                 local flight=split or layer.fall
+                row.underlay,row.attenuation=nil,nil
+                if not flight and not layer.glass and (layer.class=="ice" or layer.class=="glaze") then
+                    row.attenuation=layer.class=="ice" and .68 or .56
+                    self.underSnow=self.underSnow or {}
+                    self.underSnow[#self.underSnow+1]=row
+                end
                 row.canFall=flight~=nil
                 if flight then prepareFlight(self.frame,row,layer,sx,sy,flight) end
                 -- Older palette packages mark these alternatives with snowCycle.
                 if layer.snowCover or layer.snowCycle then
-                    snowCovers[#snowCovers+1]=row
-                    row.single={row}
+                    local primary=snowCovers[#snowCovers]
+                    if layer.extendCover and primary then
+                        -- Both ledges of a stepped grid share one motif draw.
+                        primary.single[#primary.single+1]=row
+                        row.single=nil
+                    else
+                        snowCovers[#snowCovers+1]=row
+                        row.single={row}
+                    end
                 elseif layer.class=="snow" then
                     staticSnow[#staticSnow+1]=row
                 end
                 row.loop=layer.loop
                 if row.loop then
                     row.owner=self
-                    prepareRepeat(row,row.loop)
+                    if row.loop.once and row.opacity and row.opacity~=1 then
+                        row.texture:SetAlpha(1)
+                        row.opacity=1
+                    end
+                    if row.loop.fallHeight and not self.snowScale then
+                        self.snowScale=scale or A.profileSnowScale(parent)
+                    end
+                    prepareRepeat(row,row.loop,layer.height*sy,self.snowScale)
                 end
                 row.frameSeconds = layer.frameSeconds
                 if not row.ready then row.path = nil end
@@ -470,7 +614,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     if variant>0 then prepare(profile.variants[variant]) end
     if used == 0 then return false end
     -- Keep native contextual icons and text above the weather on unit frames.
-    if profile.atContainerLevel or self.atContainerLevel then
+    if not self.detached and (profile.atContainerLevel or self.atContainerLevel) then
         local level=parent:GetFrameLevel()
         if A.finite(level) then self.frame:SetFrameLevel(level+(profile.atContainerLevel and 0 or 1)) end
         self.atContainerLevel=profile.atContainerLevel
@@ -502,8 +646,18 @@ local function loopFrame(row, paths, clock, tickSeconds)
 end
 
 -- A clock deadline is useful only while an active strip has another frame to show.
-local function paintRows(self, layers, amount, motionClock, isThaw, fracture, fade, tickSeconds, broken, breakAmount, repair)
-    if fracture and not self.hidden and flightRate>0 then
+local function paintRows(self, layers, amount, motionClock, isThaw, triggered, fade, tickSeconds, broken, breakAmount, repair)
+    if layers[1] and layers[1].loop and layers[1].loop.once then
+        for _,row in ipairs(layers) do
+            if amount<=0 then hide(row)
+            elseif triggered and not self.hidden and flightRate>0 and not row.shown then
+                paintPhase(row,row.phases[1])
+            end
+        end
+        if amount<=0 then return false,-math.huge,0 end
+        return false,0,1
+    end
+    if triggered and not self.hidden and flightRate>0 then
         for _,row in ipairs(layers) do
             local split = row.split
             local selected
@@ -546,9 +700,10 @@ local function paintRows(self, layers, amount, motionClock, isThaw, fracture, fa
         lower,upper=(index-1)/32,opacity
     end
     for _, row in ipairs(layers) do
-        if opacity~=(row.opacity or 1) then
-            row.texture:SetAlpha(opacity)
-            row.opacity=opacity
+        local alpha=row.underlay or opacity
+        if alpha~=(row.opacity or 1) then
+            row.texture:SetAlpha(alpha)
+            row.opacity=alpha
         end
         local paths = row.phases
         if row.stageSplits then
@@ -592,14 +747,18 @@ local function paintRows(self, layers, amount, motionClock, isThaw, fracture, fa
     return moving, lower, upper
 end
 
+local function hideCover(cover)
+    for _,row in ipairs(cover.single) do
+        stopFlight(row.flight)
+        hide(row)
+    end
+end
+
 -- The deposit owns its motif until the weather clears the last snow.
 local function activeSnowCover(self, seed)
     if self.coverSeed~=seed then
         local previous=self.activeCover
-        if previous then
-            stopFlight(previous.flight)
-            hide(previous)
-        end
+        if previous then hideCover(previous) end
         local covers=self.snowCovers
         -- Related surfaces may share a separate stream. Merely adding to
         -- salt 703 correlates the motif with the live release roll (706).
@@ -616,14 +775,19 @@ end
 function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, broken, breakAmount, state, repair)
     local layers=self.classes[class]
     if not layers then return false,-math.huge,1 end
+    if class=="snow" and self.underSnow then
+        local paths=layers[1].phases
+        if thaw then paths=layers[1].thaw end
+        local phases=paths and #paths or 0
+        blanket(self,phases>0 and positive(amount) and math.ceil(math.min(1,amount)*phases)/phases or 0)
+    end
     if not self.snowCovers or class~="snow" then
         return paintRows(self,layers,amount,clock,thaw,fracture,fade,tick,broken,breakAmount,repair)
     end
     local moving,lower,upper=paintRows(self,self.staticSnow,amount,clock,thaw,fracture,fade,tick,broken,breakAmount)
     if not positive(amount) then
         if self.activeCover then
-            stopFlight(self.activeCover.flight)
-            hide(self.activeCover)
+            hideCover(self.activeCover)
             self.activeCover,self.coverSeed=nil,nil
         end
         return moving,lower,upper

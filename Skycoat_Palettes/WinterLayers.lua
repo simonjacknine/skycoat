@@ -20,11 +20,14 @@ end
 
 function palette.winterLayer(media,id,spec,suffix)
     suffix=(suffix or "")..".tga"
-    local row = {class=spec.class, point="TOPLEFT", relativePoint="TOPLEFT",
+    local row = {class=spec.class, glass=spec.glass, point="TOPLEFT", relativePoint="TOPLEFT",
         x=spec.x, y=spec.y, width=spec.width, height=spec.height, minEffect=spec.minEffect}
     local root = media .. id
     if spec.loop then
         row.phases, row.loop = loopPaths(root,spec.loop), spec.loop
+        -- Preserve the baked travel distance when a contact is reused at
+        -- a different height (compasses, chat and fitted action grids).
+        if spec.class=="snowfall" then row.loop.fallHeight=spec.height end
     else
         local n = spec.stages
         row.phases, row.thaw = {}, {}
@@ -36,6 +39,11 @@ function palette.winterLayer(media,id,spec,suffix)
         row.thaw[n] = row.phases[n]
     end
     return row
+end
+
+local flurries="Interface\\AddOns\\"..addonName.."\\Media\\Harmony\\"
+function palette.flurry(name)
+    return palette.winterLayer(flurries,name.."S01",palette.flurries[name])
 end
 
 local needle = palette.winterLayer(media,"I03Tip",winter.I03Tip)

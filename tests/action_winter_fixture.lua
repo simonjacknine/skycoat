@@ -88,7 +88,8 @@ return function(seed)
         for _,key in ipairs({"actionbar","actionbar2","actionbar3","actionbar4","actionbar5","xp","actioncapleft","actioncapright"}) do
             local host,anchor=A.resolveWeatherProfile(key)
             for _,frame in ipairs(C.frames) do
-                if host and frame.anchor==anchor and frame.parent==host then panels[key]=frame end
+                local parent=A.actionBarNames[key] and UIParent or host
+                if host and frame.anchor==anchor and frame.parent==parent then panels[key]=frame end
             end
         end
         return panels

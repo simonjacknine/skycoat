@@ -16,7 +16,7 @@ Die gesamte Knopffläche und der Fuß bleiben frei. Oben sitzt eine zusammenhän
 
 ## Zustände
 
-V01 pro Leiste. I01 legt Reif unter die Auflage. S02 wächst bei Schneefall über neun Mengenstufen, bleibt bei Kälte liegen und geht bei Tauwetter über R05 zum leeren Zustand zurück. S01 zeigt Flocken, W02 bei Wind loses Pulver. Auch [lose Schneeklumpen](../ActionBar-Schneerutschen/README.md) gleiten ab Balanced von den oberen Ecken und den seitlichen Taschen ab. Alle drei Bewegungen nutzen native FlipBooks. Bruch ist für diesen Entwurf ohne vermessene Abgangsbahn nicht anwendbar.
+V01 pro Leiste. I01 verteilt Reif entlang der beiden Außenkanten und der oberen Ecken. Die mittlere Oberkante bleibt teilweise frei. Die [gemeinsame Materialberechnung](../../../dev/ice_contact.mjs) läuft beim Export. S02 wächst bei Schneefall über neun Mengenstufen, bleibt bei Kälte liegen und geht bei Tauwetter über R05 zum leeren Zustand zurück. S01 zeigt Flocken, W02 bei Wind loses Pulver. Auch [lose Schneeklumpen](../ActionBar-Schneerutschen/README.md) gleiten ab Balanced von den oberen Ecken und den seitlichen Taschen ab. Alle drei Bewegungen nutzen native FlipBooks. Bruch ist für diesen Entwurf ohne vermessene Abgangsbahn nicht anwendbar.
 
 Alle Maße der [Ebenen und Masken](master.json) sind in lokalen UI-Einheiten relativ zu TOPLEFT angegeben, Y zeigt im Master nach unten. Die Texturauflösung ist davon unabhängig. Die drei Streifen jeder Schicht bleiben über alle Zustände an ihrem festen Anker.
 

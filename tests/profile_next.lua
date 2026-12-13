@@ -71,6 +71,10 @@ assert(not A.resolveWeatherProfile("next"),"moved bottom rail is not the measure
 slice.BottomEdge.x=slice.BottomEdge.x-5
 ver="2.0"
 assert(not A.resolveWeatherProfile("next"))
+ver="1.9.7-preview.20261212-153205-488Z"
+bound("next",strip,slice,slice.BottomEdge,102,100)
+ver="1.9.7-preview.unknown"
+assert(not A.resolveWeatherProfile("next"))
 ver="1.9.3-hotfix"
 bound("next",strip,slice,slice.BottomEdge,102,100)
 ver="1.9.1"
@@ -84,6 +88,11 @@ for _,r in ipairs({slice.BottomEdge,slice.BottomLeftCorner,slice.BottomRightCorn
 for _,r in ipairs({slice.LeftEdge,slice.TopLeftCorner,slice.BottomLeftCorner}) do r.x=r.x-59 end
 for _,r in ipairs({slice.RightEdge,slice.TopRightCorner,slice.BottomRightCorner}) do r.x=r.x+59 end
 bound("next",strip,slice,slice.BottomEdge,220,100)
+C.loadAddon("Skycoat_Palettes")
+local _,_,shipped=A.resolveWeatherProfile("next")
+local classes={}
+for _,row in ipairs(shipped.layers) do classes[row.class]=true end
+assert(classes.icewind and classes.ice and classes.icefringe and classes.snow and classes.snowfall and classes.rainfilm)
 local resized="QuestTargets-Window-Metal-400x400"
 add("next",resized,400,400)
 bound("next",resized,slice,slice,400,400)

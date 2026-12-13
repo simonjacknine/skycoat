@@ -39,7 +39,7 @@ local function pose(key,tex,t)
         cell=math.floor((t-g.started)*book.frames/book.duration)%book.frames
         cols,rows=book.columns,book.rows
     end
-    return table.concat({key,tex.path,x,y,tex.w,tex.h,tex.alpha,cell,cols,rows,1,1,1},",")
+    return table.concat({key,tex.path,x,y,tex.w,tex.h,tex.alpha or 1,cell,cols,rows,1,1,1},",")
 end
 local frames={}
 for n=0,fps*20-1 do
@@ -65,7 +65,7 @@ for n=0,fps*20-1 do
     for _,key in ipairs(keys) do
         local panel=panels[key]
         if panel then
-            for _,tex in ipairs(panel.textures) do
+            for _,tex in ipairs(C.drawOrder(panel)) do
                 if tex.shown then poses[#poses+1]=pose(key,tex,t) end
             end
         end

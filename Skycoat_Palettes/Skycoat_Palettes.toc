@@ -8,6 +8,10 @@ PlayerFrameWinterData.lua
 ParticleData.lua
 Particles.lua
 WinterLayers.lua
+WinterHarmony.lua
+PortraitFrost.lua
+IceWindData.lua
+IceWind.lua
 PlayerFrameSurfaceData.lua
 PlayerFrameSurface.lua
 PlayerFrameWinter.lua
@@ -21,3 +25,5 @@ ActionBarVerticalData.lua
 ActionBarVertical.lua
 ChatWinterData.lua
 ChatWinter.lua
+TrackerWeatherData.lua
+TrackerWeather.lua

@@ -6,6 +6,7 @@ import {createHash} from 'node:crypto'
 import {over,pasteCell,pixels,randomStream,raster} from './atlas.mjs'
 import {particles} from './particles.mjs'
 import {bakePlate} from './ice_plate.mjs'
+import {fringe,rimFrost} from './ice_contact.mjs'
 import {balanceSnow,winterCompiler,winterBindings} from './winter_layers.mjs'
 
 const read=file=>JSON.parse(readFileSync(file))
@@ -42,6 +43,8 @@ const [cx,cy]=ring.center
 const clamp=n=>max(0,min(1,n))
 const mix=(a,b,t)=>a+(b-a)*t
 const baseY=x=>cy+sqrt(ring.contact**2-(x-cx)**2)
+const ringIce=fringe(x=>baseY(x)-.85,master.iceBanks,master.icicles)
+const headerIce=fringe(()=>21.35,header.iceBanks,header.icicles)
 const fit=process.argv.includes('--fit')
 const brushes=read('dev/particle_brushes.json')
 const {plane,safe,source,files,save,exportMaterial}=winterCompiler({dir,out,fit,master,points,fitPlanes,brushes})
@@ -85,15 +88,7 @@ function fitPlanes(id,spec,motif) {
             over(full.bytes,k,source.bytes[j],source.bytes[j+1],source.bytes[j+2],a)
             threshold=min(threshold,delay)
         }
-        function needles(roots,contact) {
-            for(const [root,width,length,start] of roots) {
-                const u=(x-root)/width,v=(y-contact(root)+1.8)/length
-                if(abs(u)>1.65||v<0||v>=1) continue
-                pigment(622+65*u,694+228*v,clamp((1.65-abs(u))*2),.04+start+v*(.85-start))
-            }
-        }
         if(onBar) {
-            const edge=clamp(min(x,152-x)/4)
             if(id==='HeaderS02') {
                 for(const [a,b,base,depth,u0,u1,start] of motif.banks) {
                     if(x<=a || x>=b) continue
@@ -103,10 +98,7 @@ function fitPlanes(id,spec,motif) {
                     pigment(mix(u0,u1,(x-a)/(b-a)),mix(87,264,v),taper,start+1.23*abs(v-.72))
                 }
             } else if(id==='HeaderI03') {
-                const d=y-22
-                const cluster=clamp((abs(x-76)-27)/17)
-                if(abs(d)<2 && cluster>0) pigment(75+7.25*x,529+14*d,cluster*edge,.1+.14*abs(d))
-                needles(header.icicles,()=>22)
+                headerIce(x,y,pigment)
             } else {
                 const d=min(abs(y-1),abs(y-22),x,152-x)
                 const wet=id==='HeaderR03'
@@ -116,7 +108,7 @@ function fitPlanes(id,spec,motif) {
                 if(wet) {
                     over(full.bytes,k,36,117,166,alpha)
                     over(full.bytes,k,222,247,255,clamp(1-abs(lip-.36)*5)*light*.88)
-                } else over(full.bytes,k,94+150*light,157+93*light,215+40*light,alpha)
+                } else over(full.bytes,k,...rimFrost(x,y,d,clamp((abs(x-76)-20)/35),grain))
                 threshold=.025+.64*lip+.12*(1-light)
             }
         } else if(arcs[id]) {
@@ -128,10 +120,13 @@ function fitPlanes(id,spec,motif) {
                 // Highlights face up on the underside as well. The lower
                 // banks meet the metal first, then build out over the tips.
                 const lower=abs(angle)>105
-                const height=depth*(.41+.59*taper)
-                const v=lower?.31+d/height:.79-d/height
+                // Tuck the hanging bank into the rim above the roots. Keep
+                // a gap at six o'clock and leave the smaller points exposed.
+                const height=depth*(.41+.59*taper)*(lower ? .76+.07*wave : 1)
+                const v=lower ? .45+d/height : .79-d/height
                 if(v<0||v>1) continue
-                pigment(mix(u0,u1,t),mix(87,264,v),taper,start+1.18*abs(v-(lower?.32:.76))+.09*(1-taper))
+                const gap=lower?clamp((abs(x-cx)-23)/14):1
+                pigment(mix(u0,u1,t),mix(87,264,v),gap*taper,start+1.18*abs(v-(lower ? .45 : .76))+.09*(1-taper))
             }
             if(id==='S03') {
                 const depth=abs(distance+.5)
@@ -141,17 +136,12 @@ function fitPlanes(id,spec,motif) {
                 }
             }
         } else if(id==='I03') {
-            const d=y-baseY(x)
-            const cluster=clamp(.65+.32*wave+.15*cos(x*.61))
-            if(abs(d)<2.6 && x>53 && x<201) {
-                pigment(66+(x-53)*7.4,526+12*d,cluster*clamp(min(x-53,201-x)/7),.09+.13*abs(d))
-            }
-            needles(master.icicles,baseY)
+            ringIce(x,y,pigment)
         } else if(id==='I01') {
-            const feather=clamp(1-abs(distance+1.25)/(2.45+.84*wave+1.35*grain))
-            const frost=clamp(.64+.17*wave+.38*(grain-.5))
-            over(full.bytes,k,92+147*frost,153+96*frost,217+38*frost,feather*(.23+.46*grain))
-            threshold=.07+.65*(1-feather)+.15*(1-grain)
+            const d=abs(distance+1.45)
+            const bank=shoulder*clamp(1-abs(abs(x-cx)-(y<cy?60:50))/44+.16*wave)
+            over(full.bytes,k,...rimFrost(x,y,d,bank,grain))
+            threshold=.055+.16*d+.22*(1-bank)+.14*(1-grain)
         } else {
             // Frozen and liquid films use exactly the same sockets and edges.
             const d=(distance+1.22)/max(.6,1.94+.42*wave)

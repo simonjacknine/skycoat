@@ -172,8 +172,8 @@ local function play(i, count)
     player:setClass("snow", 1, 0, false)
     assert(player.used == count)
     for n, texture in ipairs(player.frame.textures) do assert(texture.shown == (n <= count)) end
-    assert(player.frame:GetParent() == bar[i] and player.frame.anchor == anchor)
-    assert(player.frame.mouse == false and player.frame.wheel == false and player.frame.ignoreInLayout)
+    assert(player.frame:GetParent() == UIParent and player.frame.anchor == anchor)
+    assert(player.frame.mouse == false and player.frame.wheel == false)
     return player.frame.textures
 end
 local function placed(tex, point, relative, x, y, w, h, path)
@@ -231,7 +231,7 @@ binds(7,square,squareProfile,bar[7],139,139)
 bar[7].isHorizontal = false
 before = changes.actionbar7
 bar[7]:UpdateSystemSettingOrientation()
-assert(changes.actionbar7 == before+1)
+assert(changes.actionbar7 == before, "leave Edit Mode setters alone, use the layout event")
 absent(7, "the horizontal square's artwork must release on a vertical square")
 CreateFrame = create
 assert(A.registerActionBarPalette(framed, {row}) and not A.hasWeatherProfile("actionbar2",framed))

@@ -88,7 +88,9 @@ reject(owner,"unit",secret)
 reject(owner,"visible",false)
 reject(container,"parent",UIParent)
 reject(container,"points",{{"TOPLEFT",UIParent,"TOPLEFT",0,0},{"BOTTOMRIGHT",owner,"BOTTOMRIGHT",0,0}})
-reject(container.Flash,"visible",true)
+container.Flash.visible=true
+assert(layout()==normal,"the combat flash does not replace the target artwork")
+container.Flash.visible=false
 reject(mask,"atlas","OtherMask")
 reject(mask,"x",mask.x+3)
 reject(portrait,"mask",art)
@@ -118,10 +120,20 @@ C.unitTargetExists=false
 C.event("PLAYER_TARGET_CHANGED")
 C.run(.3,60)
 assert(not A.profileRenderer:isBound("target"),"clearing the target must retire its palette")
+owner:SetShown(false)
+C.run(.25,60)
+local parked=counts.reads
+assert(not A.profileRenderer:hasSubscribers())
+C.combat=true
+C.event("PLAYER_REGEN_DISABLED")
 C.unitTargetExists=true
+owner:SetShown(true)
 C.event("PLAYER_TARGET_CHANGED")
 C.run(.3,60)
-assert(A.profileRenderer:isBound("target"))
+assert(A.profileRenderer:isBound("target") and counts.reads==parked,"pick up the first combat target without a layout pass")
+C.combat=false
+C.event("PLAYER_REGEN_ENABLED")
+C.run(.3,60)
 dragon.visible=true
 C.event("UNIT_CLASSIFICATION_CHANGED","target")
 C.run(.3,60)

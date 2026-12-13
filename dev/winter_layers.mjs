@@ -1,4 +1,5 @@
 // Common offline pipeline. Geometry, masks and motion remain layout-specific.
+import {rime} from './winter_rime.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {writeFileSync,mkdirSync} from 'node:fs'
@@ -71,6 +72,7 @@ export function winterCompiler({dir,out,fit,master,points,fitPlanes,brushes,deri
         const full=sheet(id,spec.size,()=>fitted.full)
         const cut=id==='S02' && sheet('S04Cut',spec.size,()=>fitLip(full,fitted.mask,spec,ring,motif.lip,points))
         const mask=sheet(id+'Mask',spec.size,()=>fitted.mask)
+        if(id.endsWith('I01')) rime(full,mask,spec.box??master.box)
         const mass=safe(full,spec)
         const growth=[],melting=[]
         growth[spec.stages]=melting[spec.stages]=full

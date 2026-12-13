@@ -4,7 +4,8 @@ local versions = {["1.9.1"]=true, ["1.9.2"]=true, ["1.9.3"]=true, ["1.9.3-hotfix
 local function supported()
     local metadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
     local version = metadata and metadata("QuestTargets", "Version")
-    return readable(version) and versions[version]
+    return readable(version) and type(version)=="string" and (versions[version] or version=="1.9.7"
+        or version:match("^1%.9%.7%-preview%.%d%d%d%d%d%d%d%d%-%d%d%d%d%d%d%-%d%d%dZ$"))
 end
 
 local buttons = {"QuestTargetsMaster","QuestTargetsItemTree","QuestTargetsRareScannerMark","QuestTargetsMyTargets"}
@@ -63,10 +64,6 @@ local function observer(key)
     end
     local function faded(region)
         if current[region] == nil or not A.builtinWeatherTargetActive(key) then return end
-        if InCombatLockdown and InCombatLockdown() then
-            A.weatherProfileChanged(key)
-            return
-        end
         local ok, visible = pcall(painted,region)
         visible = ok and visible
         if current[region] ~= visible then
@@ -160,7 +157,7 @@ local function window(_,layouts)
 end
 A.registerBuiltinWeatherTarget("next",window)
 
--- QuestTargets 1.9.1–1.9.4 Master.lua: a row or column of equal compass
+-- QuestTargets 1.9.1–1.9.4 and 1.9.7 Master.lua: a row or column of equal compass
 -- buttons. The plate is a separate BACKGROUND-strata frame. The master picker
 -- arrow sits two levels above its compass, the lock at HIGH and picker/editor
 -- at DIALOG. Those controls and TOOLTIP keep their native draw/input priority.
@@ -259,7 +256,39 @@ local function dividerStyle(border,count,d,gap,v)
     return n==1 and "" or "-"..style.texture
 end
 
-local function bar()
+-- On bare bars the gaps between buttons cannot carry a deposit. Fit the
+-- shared pose lists at layout time, keeping just one gust for the full run.
+local lastStrip,lastLayout,lastFit
+local function bareProfile(id,strip,count,vertical,d,gap,w,h)
+    if lastStrip==strip and lastLayout==id then return lastFit end
+    local face=strip.compass
+    local rows={}
+    local function append(source,sx,sy,x,y)
+        local row={}
+        for k,value in pairs(source) do row[k]=value end
+        row.x,row.y=source.x*sx+x,source.y*sy-y
+        row.width,row.height=source.width*sx,source.height*sy
+        rows[#rows+1]=row
+    end
+    for _,row in ipairs(strip.layers) do
+        if row.class=="icewind" then append(row,w/strip.width,h/strip.height,0,0) end
+    end
+    for i=1,count do
+        local offset=(i-1)*(d+gap)
+        for _,row in ipairs(face.layers) do
+            local class=row.class
+            local top=class=="snow" or class=="snowfall"
+            local bottom=class=="icefringe" or class=="meltwater"
+            if class~="icewind" and (not vertical or (not top or i==1) and (not bottom or i==count)) then
+                append(row,d/face.width,d/face.height,vertical and 0 or offset,vertical and offset or 0)
+            end
+        end
+    end
+    lastStrip,lastLayout,lastFit=strip,id,{width=w,height=h,layers=rows}
+    return lastFit
+end
+
+local function bar(_,layouts)
     observedMaster,observedBorder=nil,nil
     if not beginBar() then return end
     local master=QuestTargetsMaster
@@ -323,6 +352,21 @@ local function bar()
     if not band and count==1 then return "QuestTargets-Compass",first,first,d,d end
     local id="QuestTargets-"..(bands[band] or "Bare").."-"..(v and "V" or "H")..count
     if count>1 then id=id.."-"..d.."x"..gap..suffix end
+    -- Only after validating all faces, gaps and plate parts. A dedicated
+    -- layout always wins. The weather strip uses the verified outer span,
+    -- measured from the first button's top left even on a bare row.
+    if not layouts[id] then
+        local strip=layouts[v and "QuestTargets-Wind-V" or "QuestTargets-Wind-H"]
+        if strip then
+            local anchor=band and border or first
+            if strip.compass and not band then
+                strip=bareProfile(id,strip,count,v,d,gap,w,h)
+            elseif strip.compass and count==1 then
+                strip=strip.compass
+            end
+            return id,anchor,anchor,w,h,nil,strip
+        end
+    end
     if band then return id,border,border,w,h end
     -- Without a plate the remaining compasses are still linked to the first.
     -- The profile's square reference canvas is that first compass. Authored

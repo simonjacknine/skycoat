@@ -121,7 +121,9 @@ reject(container,"VehicleFrameTexture",nil)
 reject(container.VehicleFrameTexture,"visible",true)
 reject(container.VehicleFrameTexture,"IsShown",function() return secret end)
 reject(container.AlternatePowerFrameTexture,"visible",true)
-reject(container.FrameFlash,"visible",true)
+container.FrameFlash.visible=true
+stock()
+container.FrameFlash.visible=false
 reject(art,"atlas","plunderstorm-ui-hud-unitframe-player-portraiton")
 reject(art,"atlas","UnitFrameReplacement")
 reject(art,"parent",owner)

@@ -42,17 +42,20 @@ local function step()
 end
 s.kind,s.surfaceC,s.frost="clear",-12,1
 step()
-assert(visible("I01Full") and not visible("I03") and not visible("S02"))
+assert(visible("I01Full") and visible("I03Full") and not visible("S02"))
 s.kind,s.fall,s.snow="snow",1,.32
 step()
+assert(visible("S02Grow3") and visible("I03Full"),"fresh snow reset the existing dry fringe")
+s.frost=.32
+step()
 assert(visible("S02Grow3") and visible("I03Grow"))
-s.snow=1
+s.snow,s.frost=1,1
 step()
 assert(visible("S02Full") and visible("I03Full"))
 s.kind,s.fall="clear",0
 step()
 assert(visible("S02Full") and not visible("R04"))
-s.kind,s.surfaceC,s.melt,s.snow,s.thawFilm="indoors",12,.7,.5,.4
+s.kind,s.surfaceC,s.melt,s.snow,s.frost,s.thawFilm="indoors",12,.7,.5,.5,.4
 step()
 assert(visible("R05Thaw5") and visible("I03Thaw") and visible("R04") and visible("R03"))
 s.snow,s.melt,s.frost,s.thawFilm=0,0,0,0

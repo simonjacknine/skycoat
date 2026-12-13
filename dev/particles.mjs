@@ -46,6 +46,11 @@ export function particles({seed,box,emitters},brushes,period) {
     for (const e of emitters) {
         const {path,slide=0,count,brush,at=0,duration=0,scatter=[0,0],velocity=[0,0],
             spread=[0,0],gravity=0,life,radius,spin=0,opacity=1,split}=e
+        // S01 shares one vertical speed in UI units/second. Gusts affect X
+        // only. Other brushes, including released clumps, remain ballistic.
+        const fallSpeed=brushes[brush]?.fallSpeed
+        if(fallSpeed && (gravity || slide || velocity[1] || spread[1]))
+            throw Error('A fixed-speed brush cannot override vertical motion')
         if (!brushes[brush] || ![2,8].includes(path.length) || !Number.isInteger(count) || count<=0 ||
             !(life>slide && slide>=0 && (!period || life<=period)) || !(radius[0]>0 && radius[1]>=radius[0]))
             throw Error('Invalid emitter: '+JSON.stringify(e))
@@ -56,7 +61,7 @@ export function particles({seed,box,emitters},brushes,period) {
         for (let i=0;i<count;i++) {
             const p={brush:brushes[brush],path,slide,life,gravity,opacity,
                 birth:at+random()*duration,dx:scatter[0]*signed(),dy:scatter[1]*signed(),
-                vx:velocity[0]+signed()*spread[0],vy:velocity[1]+signed()*spread[1],
+                vx:velocity[0]+signed()*spread[0],vy:fallSpeed || velocity[1]+signed()*spread[1],
                 radius:radius[0]+(radius[1]-radius[0])*random()**2,
                 angle:spin ? random()*Math.PI : 0,spin:spin*signed()}
             list.push(p)

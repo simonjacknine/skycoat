@@ -130,6 +130,9 @@ api.RegisterProfile("nativeFall","one",{width=100,height=20,layers={pendant(0)}}
 C.command("test night snow heavy")
 C.run(2,30)
 local normal=groups[#groups]
+assert(A.profileWeatherPhase(A.runtime.sim)==0 and A.runtime.sim.icicle==0,
+    "snow grew a pendant before the surface froze")
+C.run(1,30)
 assert(A.runtime.sim.icicle>0 and normal.plays==0,"a cold surface should hold a growing, stationary pendant")
 for _=1,1000 do
     C.advance(1/30)

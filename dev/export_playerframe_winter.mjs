@@ -5,12 +5,15 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import {randomStream, raster, writeTGA as save, over, pasteCell} from './atlas.mjs'
 import {particles} from './particles.mjs'
+import {rime} from './winter_rime.mjs'
+import {fringe,lowerRim,rimFrost} from './ice_contact.mjs'
 
 const art = 'docs/art/PlayerFrame-Winter'
 const out = 'Skycoat_Palettes/Media/PlayerFrame/Winter'
 const writeTGA = (name, image) => save(out,name,image)
 const master = JSON.parse(readFileSync(art + '/master.json'))
 const { layers, protected: zones } = master
+const edgeIce=fringe(lowerRim(...master.contacts.lowerRim),master.contacts.iceBanks,master.contacts.ice)
 const brushes = JSON.parse(readFileSync('dev/particle_brushes.json'))
 const emitters = JSON.parse(readFileSync(art + '/particles.json'))
 const clamp = x => Math.max(0, Math.min(1, x))
@@ -120,22 +123,11 @@ function fit(id, source) {
             const side = y > 11 && y < 59 ? Math.abs(x - 194) : 100
             const edge = Math.min(side, rim, level, x > 60 && x < 195 ? rail : 100)
             const feather = clamp(1 - edge / (1.7 + 4 * corner + 2 * wave))
-            const light = clamp(.28 + wave * .42 + (grain - .4) * .65)
-            over(full.bytes, i, 105 + light * 140, 157 + light * 95, 191 + light * 64,
-                feather * (.15 + .43 * grain) * (.44 + .56 * Math.max(corner, x<62 ? .8 : 0)))
+            const shoulder = clamp(1 - Math.abs(x-37)/27)
+            over(full.bytes, i, ...rimFrost(x,y,edge,Math.max(corner,.62*shoulder),grain))
             threshold = .08 + .48 * (1 - feather) + .18 * (1 - corner)
         } else if (id === 'I03') {
-            const railY = x < 59 ? 35 + Math.sqrt(Math.max(0, 31.5**2 - (x - 36)**2)) : 58.5
-            const band = y - railY
-            if (x < 196 && Math.abs(band) < 2.8) {
-                deposit(60 + (x - 30) * 6.7, 529 + band * 12, clamp((196-x)/4) * clamp((x-30)/6) * (.28 + .72 * clamp((Math.abs(x-127)-18)/16)), .06)
-            }
-            for (const [cx, top, width, length, delay] of master.contacts.ice) {
-                const u = (x - cx) / width, v = (y - top) / length
-                if (Math.abs(u) > 1.65 || v < 0 || v > 1) continue
-                const taper = clamp((1.65 - Math.abs(u)) * 2)
-                deposit(622 + 65 * u, 694 + v * 228, taper, .04 + delay + v * (.88 - delay))
-            }
+            edgeIce(x,y,deposit)
         } else {
             // Fixed origin for the hanging, cracked and detached I03 needle.
             deposit(624 + 14 * x, 680 + 8.2 * y, clamp((7.5 - Math.abs(x)) / 3), y / 31)
@@ -265,6 +257,7 @@ for (const [id,layer] of Object.entries(layers)) {
         if (source) fit(id,source)
         const full = readPNG(id + '.png',layer.size)
         const mask = readPNG(id + 'Mask.png',layer.size)
+        if(id==='I01') rime(full,mask,layer.box)
         writeTGA(id+'Full',full)
         for (let n=1; n<layer.stages; n++) {
             for (const thaw of [false,true]) {

@@ -1,0 +1,22 @@
+{
+  "build":71346, "profile":"S01", "source":"../PlayerFrame-Winter/material.png",
+  "book":[4,8,32,2.4],
+  "coordinates":"UI from top left, Y down. Velocity and brush shared by every flake. Contacts reference existing Studio masks. Short flurries terminate on metal.",
+  "surfaces":{
+    "Header":{"box":[0,-10,152,12],"cell":[256,32],"count":68,"seed":9121},
+    "Tracking":{"box":[0,-6,23,8],"cell":[64,16],"count":16,"seed":2221},
+    "Calendar":{"box":[0,-6,23,8],"cell":[64,16],"count":16,"seed":3244},
+    "Addons":{"box":[0,-6,23,8],"cell":[64,16],"count":16,"seed":9932},
+    "Main":{"box":[0,1.75,572,3.5],"cell":[1024,8],"count":280,"seed":3457},
+    "XP":{"box":[0,-5,1020,3.75],"cell":[1024,8],"count":420,"seed":8461},
+    "XPLeft":{"box":[0,-5,510,3.75],"cell":[512,8],"count":214,"seed":3239},
+    "XPRight":{"box":[0,-5,510,3.75],"cell":[512,8],"count":214,"seed":2745},
+    "Left":{"box":[0,-15,154,60],"cell":[256,64],"count":58,"seed":7819,"contact":"Left"},
+    "Right":{"box":[0,-15,154,60],"cell":[256,64],"count":58,"seed":7739,"contact":"Right"},
+    "Sill":{"box":[4,6.6,419,8.5],"cell":[512,16],"count":148,"seed":5339},
+    "Compass":{"box":[-3,-13,66,34],"cell":[128,64],"count":22,"seed":2213,"circle":[30,30,30]},
+    "NextWindow":{"box":[0,80.25,256,14.3],"cell":[512,32],"count":65,"seed":7645},
+    "NextH":{"box":[24,-20.5,222,22.36],"cell":[256,32],"count":61,"seed":3937},
+    "NextV":{"box":[-4,26,8.5,218],"cell":[16,256],"count":33,"seed":3949,"side":true}
+  }
+}

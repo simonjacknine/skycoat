@@ -432,9 +432,6 @@ local function benchmarkContext()
 end
 function A.deferLayoutRefresh()
     invalidateProfiles()
-    if layoutLocked() then
-        for key in pairs(profileDirty) do profiles:unbind(key) end
-    end
     R.layoutPending=true
     wakeDriver()
 end
@@ -475,22 +472,30 @@ end
 function A.profileClassChanged(id,on)
     if profiles:classChanged(id,on) and ready then R.nextDraw=0; wakeDriver() end
 end
-local function markProfileDirty(key)
+local function markProfileDirty(key,retire)
     if not enabled(key) then
         profileDirty[key]=nil
         if profiles:unbind(key) then wakeDriver() end
-    elseif layoutLocked() then
+    elseif R.combat or (InCombatLockdown and InCombatLockdown()) then
         profileDirty[key]=true
-        profiles:unbind(key)
+        local changed
+        if retire then changed=profiles:unbind(key)
+        else changed=profiles:checkVisibility(key) end
+        if changed then wakeDriver() end
     elseif not profileDirty[key] then
         profileDirty[key]=true
         wakeDriver()
     end
 end
-function A.weatherProfileChanged(key)
+function A.weatherProfileChanged(key,_,retire)
     if not A.readableProfileValue(key) or type(key)~="string" or not ready then return end
-    markProfileDirty(key)
-    if key=="minimap" and A.hasWeatherProfile("minimapHeader") then markProfileDirty("minimapHeader") end
+    markProfileDirty(key,retire)
+    if key=="minimap" and A.hasWeatherProfile("minimapHeader") then markProfileDirty("minimapHeader",retire) end
+    if key=="minimap" or key=="minimapHeader" then
+        for _,id in ipairs(A.minimapControls) do
+            if A.hasWeatherProfile(id) then markProfileDirty(id,retire) end
+        end
+    end
 end
 -- Optional artwork and UI integrations can depend on Skycoat and register
 -- their fixed profiles without access to the addon's private namespace.
@@ -598,7 +603,7 @@ if EventRegistry and EventRegistry.RegisterCallback then
     EventRegistry:RegisterCallback("QuickKeybindFrame.QuickKeybindModeDisabled",keybindChanged,A)
     EventRegistry:RegisterCallback("EditMode.Enter",function()
         R.editing=true
-        if ready then clearProfiles(); refresh() end
+        if ready then clearProfiles(); wakeDriver() end
     end,A)
     EventRegistry:RegisterCallback("EditMode.Exit",function()
         R.editing=nil
@@ -640,14 +645,16 @@ driver:SetScript("OnEvent",function(_,event,arg)
     elseif R.leavingWorld and event~="PLAYER_ENTERING_WORLD" then return
     elseif event=="PLAYER_REGEN_DISABLED" then
         R.combat=true
-        for key in pairs(profileDirty) do profiles:unbind(key) end
+        for key in pairs(profileDirty) do
+            if profiles:checkVisibility(key) then wakeDriver() end
+        end
     elseif event=="PLAYER_REGEN_ENABLED" then
         R.combat=false
         A.updateMinimapButton(SkycoatDB,requestOptions)
         if next(profileDirty) or R.layoutPending then wakeDriver() end
         openRequestedOptions()
     elseif event=="CVAR_UPDATE" then
-        if type(arg)=="string" and arg:lower()=="rotateminimap" then requestLayout(single.minimap) end
+        if type(arg)=="string" and arg:lower()=="rotateminimap" then A.weatherProfileChanged("minimap",nil,true) end
     elseif event=="PLAYER_TARGET_CHANGED" or event=="UNIT_CLASSIFICATION_CHANGED" then
         if event=="PLAYER_TARGET_CHANGED" or A.readableProfileValue(arg) and arg=="target" then requestLayout(single.target) end
     elseif barEvents[event] then
@@ -819,6 +826,9 @@ local function status()
             active=#members>0
         end
         local state=not db[k] and "off" or (active and "active" or "idle")
+        if k=="chat" and db[k] and not active and A.chatLayoutStatus then
+            state=state.." ("..(A.chatLayoutStatus.chat or "no registered edge")..")"
+        end
         if k=="xp" and db.xp and A.xpWeatherSpan()=="COVERED" then state="covered (bars 3 + 4)" end
         local source=profiles:boundLayout(k)
         if source then state=state.." ("..source..")" end

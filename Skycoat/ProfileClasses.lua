@@ -69,6 +69,40 @@ function A.registerParticleClass(spec)
     })
 end
 
+-- One weather clock for all exposed edges. Only draw a new interval when
+-- entering the cold or releasing a gust. A sleeping UI has no backlog.
+local function coldAir(s)
+    if s.kind=="indoors" then return false end
+    local settings=A.profileSettings or SkycoatDB
+    if settings and settings.reduced then return false end
+    return s.kind=="snow" or (s.surfaceC and s.surfaceC<=0) or (not s.surfaceC and (s.cold or 0)>.42)
+end
+local function gustDelay(s,first)
+    local n=A.hash(s.pattern or s.seed,911+(s.iceWindSerial or 0))
+    local draw=A.unit(n,n%65536)
+    if first then return 3+3*draw end
+    return 10+11*draw
+end
+A.registerProfileClass({
+    id="icewind",label="Light ice wind",category="fast",burst=true,
+    advance=function(s,dt)
+        if not coldAir(s) then s.iceWindWait=nil; return end
+        if dt<=0 then return end
+        if not s.iceWindWait or s.iceWindEpisode~=s.episode or dt>2.5 then
+            s.iceWindEpisode,s.iceWindWait=s.episode,gustDelay(s,true)
+            if dt>2.5 then return end
+        end
+        s.iceWindWait=s.iceWindWait-dt
+        if s.iceWindWait<=0 then
+            s.iceWindSerial=(s.iceWindSerial or 0)+1
+            s.iceWindWait=gustDelay(s,false)+s.iceWindWait
+        end
+    end,
+    sample=function(s)
+        return coldAir(s) and 1 or 0,false,s.iceWindSerial or 0
+    end,
+})
+
 local function channel(key)
     return function(s) return min(1,max(0,s[key] or 0)),false end
 end
@@ -156,12 +190,16 @@ A.registerProfileClass({
 
 add("snowfall","Falling snow","fast",channel("fall"),true)
 add("ice","Ice and frost","material",function(s) return frozen(s,max(s.frost or 0,s.ice or 0)) end)
--- A dry frost can whiten the rim. Glaze and pendants need frozen water or snow.
+-- Solid glaze and breakable plates still require frozen water or snow.
 local function frozenLoad(s)
     return max(s.ice or 0,min(s.frost or 0,s.snow or 0))
 end
+-- Let the thin rim appear first, then build out its seven exposed stages.
+local function dryFringe(s)
+    return min(1,max(0,((s.frost or 0)-.12)/.65))
+end
 add("icefringe","Frozen fringe","material",function(s)
-    return frozen(s,frozenLoad(s))
+    return frozen(s,max(frozenLoad(s),dryFringe(s)))
 end)
 local function snowdrift(s)
     local wind=s.wind or 0
@@ -233,27 +271,44 @@ A.registerProfileClass({id="glaze",label="Ice glaze",category="material",splitCo
             and (s.ice==1 or s.snow==1 and s.frost==1)
     end})
 
--- Frozen moisture at the exposed lip collects until the pendant reaches its
--- seeded breaking load, the same material trigger as the original runoff lip.
--- Only this normalized load and its release serial survive a save or rebind.
+-- Draw once at maturity. A weather change or a new subscriber must not
+-- reroll the fracture or schedule any per-frame work on the hanging tip.
+local function holdingTime(s)
+    local cycle=A.hash(s.seed,506+(s.icicleBreaks or 0))
+    return 6+(A.icicleMaxHold-6)*A.unit(cycle,cycle%65536)
+end
+
 local function growIcicle(s, dt, freeze, warmth)
-    local cold = s.cold or 0
-    if not s.surfaceC then freeze,warmth=max(0,(cold-.34)/.66),max(0,(.58-cold)/.58)
-    elseif not freeze then freeze,warmth=A.profileWeatherPhase(s) end
-    local moisture = max(s.rain or 0, s.fall or 0, s.melt or 0, s.kind=="frost" and (s.frost or 0) or 0)
-    local mass = s.icicle or 0
-    if mass==0 and moisture*freeze==0 then return end
-    local grain = A.unit(s.seed, 505)
-    local threshold = .095 + .078*grain
-    local retained = mass * math.exp(-dt*.12*warmth)
-    if warmth>0 and retained<.0005 then retained=0 end
-    local melted = (mass-retained)*threshold
-    mass = retained + dt*moisture*freeze*(.009+.012*grain)/threshold
-    local releases = math.floor(mass)
-    s.icicleBreaks = (s.icicleBreaks or 0) + releases
-    mass = mass - releases
-    s.icicle = mass
-    return melted
+    if dt<=0 then return end
+    if not freeze then freeze,warmth=A.profileWeatherPhase(s) end
+    local mass=s.icicle or 0
+    if freeze<=0 then
+        if mass<=0 or warmth<=0 then return end
+        local retained=mass*math.exp(-dt*.12*warmth)
+        if retained<.0005 then retained=0 end
+        s.icicle,s.icicleHold=retained,nil
+        return (mass-retained)*(.095+.078*A.unit(s.seed,505))
+    end
+    if mass<1 then
+        -- Rime feeds an exposed tip more slowly than direct precipitation.
+        -- No rain, snow, ice plate or wet film is manufactured in clear air.
+        local supply=max(s.rain or 0,s.fall or 0,s.melt or 0,.5*dryFringe(s))
+        if supply<=0 then return end
+        local grain=A.unit(s.seed,505)
+        local rate=supply*freeze*(.009+.012*grain)/(.095+.078*grain)
+        s.icicle=min(1,mass+dt*rate)
+        if s.icicle<1 then return end
+        dt=max(0,dt-(1-mass)/rate)
+    end
+    local settings=A.profileSettings or SkycoatDB
+    if settings and settings.fractures==false then return end
+    s.icicleHold=(s.icicleHold or holdingTime(s))-dt
+    if s.icicleHold<=0 then
+        -- The authored I04 rest remains attached. Coalesce a long sleep
+        -- into one release instead of replaying missed flights on wake.
+        s.icicle,s.icicleHold=.04,nil
+        s.icicleBreaks=(s.icicleBreaks or 0)+1
+    end
 end
 A.registerProfileClass({
     id="icicle",label="Hanging and falling icicles",category="material",advance=growIcicle,

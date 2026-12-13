@@ -5,6 +5,7 @@ import {writeFileSync} from 'node:fs'
 import {raster,randomStream,over,pixels} from './atlas.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {exportActionMovie,exportFlanks} from './action_slides.mjs'
+import {barRime} from './ice_contact.mjs'
 import {dir,master,media,motifs,read,reference} from './action_studio.mjs'
 
 const fit=process.argv.includes('--fit')
@@ -80,29 +81,28 @@ function fitPlanes(id,spec,motif=master) {
             const z=abs(t-center)/radius
             relief=max(relief,peak*max(0,1-z*z)**1.85)
         }
-        const height=thin?spec.box[3]*.87:tail?5.8:cap?13:16
-        const depth=height*edge**.55*clamp(.24+.78*relief+.09*wave+.028*sin(u*.8+y))
         const foot=cap?2.45+1.15*wave:0
         const d=bottom-y
-        if(d>depth+1 || d< -foot) return
-        const ridge=clamp((d+foot)/(depth+foot))
-        const inset=cap?clamp(.95*(d+foot)):1
-        const shape=clamp(1.5*(depth-d)+.22)*inset*clamp(edge*4)
-        // Sample the same painted snow material as the unit frames. Each
-        // crest follows the measured local rail, wing, head or tail.
-        const sx=580+floor(459*sin(u*(cap?.022:.014)+.07*wave))
-        const sy=round(211-95*ridge+6*wave)
-        const j=4*(sx+sy*source.width)
-        const texture=source.bytes[j+3]/255
-        const sparkle=grain>.953?27:0
-        const light=.77+.34*ridge+.045*wave+.095*(grain-.5)+.055*cos(.31*x-.37*y)
+        if(d< -foot) return
+        let ridge
         if(frost) {
-            const radius=thin?1.32:cap?3.5:2.7
-            const strength=clamp(1-(abs(d)-wave*.55)/radius)
-            if(!strength) return
-            over(full.bytes,k,132+grain*101,192+grain*60,255,
-                edge*strength*(grain>.8?.94:.38+.28*wave))
+            const limit=thin?spec.box[3]*.9:tail?3:cap?5.5:6.4
+            ridge=barRime(full.bytes,k,u,d,limit,edge,relief,wave,grain)
         } else {
+            const height=thin?spec.box[3]*.87:tail?5.8:cap?13:16
+            const depth=height*edge**.55*clamp(.24+.78*relief+.09*wave+.028*sin(u*.8+y))
+            if(d>depth+1) return
+            ridge=clamp((d+foot)/(depth+foot))
+            const inset=cap?clamp(.95*(d+foot)):1
+            const shape=clamp(1.5*(depth-d)+.22)*inset*clamp(edge*4)
+            // Sample the same painted snow material as the unit frames. Each
+            // crest follows the measured local rail, wing, head or tail.
+            const sx=580+floor(459*sin(u*(cap?.022:.014)+.07*wave))
+            const sy=round(211-95*ridge+6*wave)
+            const j=4*(sx+sy*source.width)
+            const texture=source.bytes[j+3]/255
+            const sparkle=grain>.953?27:0
+            const light=.77+.34*ridge+.045*wave+.095*(grain-.5)+.055*cos(.31*x-.37*y)
             const shade=(c,base)=>min(255,round((base*(1-texture)+source.bytes[j+c]*texture)*light+sparkle))
             over(full.bytes,k,shade(0,218),shade(1,234),shade(2,252),shape*(.82+.18*texture))
         }
@@ -129,7 +129,9 @@ function register(name,spec,layout,width,box,movies) {
     rows.push('    {'+fields.join(',')+'},')
 }
 for(const [name,spec] of Object.entries(master.surfaces)) {
-    exportMaterial(name+'I01',{...spec,name,class:'ice',stages:master.stages.I01})
+    const frost={...spec,name,class:'ice',stages:master.stages.I01}
+    exportMaterial(name+'I01',frost)
+    if(name==='Grid') exportMaterial(name+'I01',frost,motifs[1])
     for(const motif of motifs) {
         exportMaterial(name+'S02',{...spec,name,class:'snow',stages:master.stages.S02,thaw:name+'R05'},motif)
     }

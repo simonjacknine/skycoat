@@ -6,6 +6,8 @@ A.optionalModules={next=true,nextbar=true}
 -- The eight numbered bars share one settings switch.
 A.edgeKeys={unpack(A.moduleKeys)}
 A.edgeSettings={minimapHeader="minimap"}
+A.minimapControls={"minimapTracking","minimapCalendar","minimapAddons"}
+for _,key in ipairs(A.minimapControls) do A.edgeSettings[key]="minimap" end
 A.actionBarNames={actionbar="MainActionBar"}
 A.lazyRunoff={next=true,nextbar=true,xp=true}
 function A.moduleSettingKey(key) return A.edgeSettings[key] or key end
