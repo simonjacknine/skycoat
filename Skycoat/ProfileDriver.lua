@@ -150,7 +150,7 @@ function renderer:bind(key, enabled)
         return setVisible(slot,not dormant)
     end
     local replaced = self:unbind(key)
-    if not slot then slot = {player=A.newProfilePlayback()}; slots[key] = slot end
+    if not slot then slot = {player=A.newProfilePlayback(key)}; slots[key] = slot end
     if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant, blocked,scale) then return replaced end
     slot.blocked=blocked
     slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height

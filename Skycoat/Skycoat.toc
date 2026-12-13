@@ -4,7 +4,6 @@
 ## Version: 0.19.0
 ## X-AddonGazette: 1
 ## SavedVariables: SkycoatDB
-## SavedVariablesPerCharacter: SkycoatSurface
 
 Scene.lua
 WeatherJourney.lua

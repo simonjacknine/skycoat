@@ -1,5 +1,6 @@
 // W01 is an occasional cold-air gust, independent of W02 blowing snow.
 // Fit an arc-length path offline, then write one non-looping book per contour.
+import {lane,allowed,zones} from './wind_paths.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {pixels,raster,pasteCell,over,randomStream} from './atlas.mjs'
@@ -8,46 +9,11 @@ const dir='docs/art/IceWind/',out='Skycoat_Palettes/Media/IceWind'
 const read=name=>JSON.parse(readFileSync(dir+name))
 const master=read('master.json')
 const {tracks,book:[columns,rows,frames]}=master
-const zones={
-    Player:read('../PlayerFrame-Winter/master.json').protected,
-    Target:read('../TargetFrame-PortraitOn-C60/Winter/master.json').protected,
-    Ring:read('../Minimap-Standardring/Winter/master.json').protected,
-}
-const caps=read('../ActionBar-Winter/master.json').surfaces
 const fit=process.argv.includes('--fit')
 const {plane,save}=winterCompiler({dir,out,fit,master})
-const {abs,min,max,sin,cos,hypot,PI,exp,ceil,floor}=Math
+const {min,max,sin,PI,exp,ceil,floor}=Math
 const clamp=a=>min(1,max(0,a))
 
-function lane({arc,path,contact}) {
-    if(arc) {
-        const [cx,cy,r,a,b]=arc
-        return t=>{
-            const theta=(a+t*(b-a))*PI/180
-            return [cx+r*sin(theta),cy-r*cos(theta),sin(theta),-cos(theta)]
-        }
-    }
-    if(contact) path=caps[contact].contacts[1].map(([x,y])=>[x,y-3])
-    const parts=[]
-    let length=0
-    for(let i=1;i<path.length;i++) {
-        const [x,y]=path[i-1],dx=path[i][0]-x,dy=path[i][1]-y,d=hypot(dx,dy)
-        parts.push({x,y,dx,dy,d,at:length})
-        length+=d
-    }
-    return t=>{
-        const s=t*length
-        const part=parts.find(p=>p.at+p.d>=s)||parts.at(-1)
-        const {x,y,dx,dy,d,at}=part
-        return [x+dx*(s-at)/d,y+dy*(s-at)/d,dy/d,-dx/d]
-    }
-}
-function allowed(name,x,y) {
-    for(const [a,b,c,d] of Object.values(zones[name]||{})) {
-        if(d===undefined?hypot(x-a,y-b)<c+2:x>=a-1&&x<=c+1&&y>=b-1&&y<=d+1) return false
-    }
-    return true
-}
 function draw(id,spec,seed) {
     const {box:[left,top,w,h],cell:[cw,ch],spread}=spec
     const sx=cw/w,sy=ch/h

@@ -7,7 +7,6 @@ local data=palette.trackerWeather
 -- separately: the registry replaces the whole profile for a given layout.
 local function rails(name,w,h,x,width,top,bottom,scale)
     local layers={}
-    palette.addIceWind(layers,name)
     local function strip(spec,contact)
         local row=palette.winterLayer(media.."Tracker\\",spec.id,spec)
         row.x,row.width=x,width
@@ -24,6 +23,7 @@ local function rails(name,w,h,x,width,top,bottom,scale)
             strip(spec,bottom)
         end
     end
+    palette.addWinds(layers,name,true)
     return {width=w,height=h,layers=layers}
 end
 
@@ -44,6 +44,7 @@ for _,spec in ipairs(data.layers) do
     row.y,row.height=row.y*scale-contact,row.height*scale
     sill.layers[#sill.layers+1]=spec.class=="snowfall" and palette.flurry("Sill") or row
 end
+palette.addSillGust(sill.layers)
 for id=1,10 do
     for _,layout in ipairs(palette.chatWinter.layouts) do
         register(id==1 and "chat" or "chat"..id,layout.."-Sill",sill)
@@ -56,7 +57,7 @@ register("next","QuestTargets-Window-Metal-Bottom",rails("NextWindow",256,100,0,
 -- The bare compasses have gaps. Keep their deposits on the circular faces,
 -- and reserve the continuous strips for an actual backing plate.
 local face={width=60,height=60,layers={}}
-palette.addIceWind(face.layers,"Compass")
+palette.addWinds(face.layers,"Compass")
 face.layers[#face.layers+1]=palette.flurry("Compass")
 for _,id in ipairs({"R03","I01","I03","S02","R04"}) do
     local row=palette.winterLayer(media.."Minimap\\StandardRing\\",id,palette.minimapWinter.layers[id])
@@ -68,12 +69,12 @@ end
 register("nextbar","QuestTargets-Compass",face)
 local horizontal=rails("NextH",270,60,24,222,1,59,.86)
 local vertical={width=60,height=270,layers={}}
-palette.addIceWind(vertical.layers,"NextV")
 for _,spec in ipairs(palette.chatWinter.layers) do
     local row=palette.winterLayer(media.."Chat\\",spec.id,spec)
     row.x,row.y,row.height=-4,-26,218
     vertical.layers[#vertical.layers+1]=spec.class=="snowfall" and palette.flurry("NextV") or row
 end
+palette.addWinds(vertical.layers,"NextV",true)
 horizontal.compass,vertical.compass=face,face
 register("nextbar","QuestTargets-Wind-H",horizontal)
 register("nextbar","QuestTargets-Wind-V",vertical)

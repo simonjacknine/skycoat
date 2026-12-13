@@ -41,14 +41,15 @@ for _,layer in ipairs(profile.layers) do
 end
 local count=0
 for _ in pairs(checked) do count=count+1 end
-assert(count==89+3*23,count) -- Twelve glass poses with eleven matching thaw poses per bank.
+assert(count==91+3*23,count) -- Three gusts and three glass banks with 23 poses each.
 local driver=A.profileRenderer
 assert(driver:isBound("player") or driver:bind("player",true))
 local canvas=groups[1].texture.owner
 assert(not canvas.mouse and not canvas.wheel)
 local function visible(key)
+    local path=key=="PlayerW02" and "Gusts/"..key or "Winter/"..key
     for _,t in ipairs(canvas.textures) do
-        if t.shown and t.path and t.path:find("Winter/"..key,1,true) then return t end
+        if t.shown and t.path and t.path:find(path,1,true) then return t end
     end
 end
 local function animation(key)
@@ -69,7 +70,7 @@ for _,t in ipairs(canvas.textures) do
 end
 state.kind,state.surfaceC,state.frost="clear",-12,.08
 draw()
-assert(visible("I01Grow1") and not visible("I03") and not visible("W01"))
+assert(visible("I01Grow1") and not visible("I03") and not visible("PlayerW02"))
 state.frost=1
 draw()
 assert(visible("I01Full") and visible("I03Full") and not visible("S02") and not visible("I02"))
@@ -124,7 +125,7 @@ draw()
 assert(visible("I03TipGrow3") and not visible("I04Rest"))
 state.kind,state.wind,state.fall="wind",.9,0
 draw()
-local gust=animation("W01")
+local gust=animation("PlayerW02")
 assert(gust.playing and not snow.playing and not visible("S01"))
 state.kind,state.surfaceC,state.melt,state.snow,state.frost="indoors",12,.8,.42,.6
 draw()
@@ -192,6 +193,6 @@ for _=1,2400 do
     if visible("I04Fall") then break end
 end
 assert(visible("I04Fall") and visible("I04Rest") and s.icicleBreaks==1)
-assert(animation("W01").playing and visible("W01").alpha<.5,"cold heavy snowfall should lift loose powder")
+assert(animation("PlayerW02").playing and visible("PlayerW02").alpha<.5,"cold heavy snowfall should lift loose powder")
 C.command("off")
 assert(not snow.playing and not snow.texture.shown and not visible("I04Fall"))

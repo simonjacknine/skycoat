@@ -11,6 +11,7 @@ WinterLayers.lua
 WinterHarmony.lua
 PortraitFrost.lua
 IceWindData.lua
+StormGusts.lua
 IceWind.lua
 PlayerFrameSurfaceData.lua
 PlayerFrameSurface.lua

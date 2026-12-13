@@ -45,6 +45,12 @@ function A.profileEffectTier()
     return A.finite(tier) and tier>=1 and tier<=3 and tier or 2
 end
 
+local function targetSalt(key)
+    local salt=0
+    for i=1,#key do salt=(salt*31+key:byte(i))%2147483647 end
+    return salt
+end
+
 -- Choose one entire family of matching layers for this target and seed.
 function A.profileVariant(profile, key, seed)
     if not readable(profile) or type(profile)~="table" or not readable(profile.layers)
@@ -62,9 +68,7 @@ function A.profileVariant(profile, key, seed)
         seed=state and state.seed or settings and settings.seed
     end
     if not A.finite(seed) then seed=1 end
-    local salt=0
-    for i=1,#key do salt=(salt*31+key:byte(i))%2147483647 end
-    return 1+math.floor(A.unit(seed,salt)*#profile.variants)
+    return 1+math.floor(A.unit(seed,targetSalt(key))*#profile.variants)
 end
 
 local function integer(value)
@@ -164,7 +168,10 @@ local function validLayer(layer)
             and readable(layer.loop.fallHeight) and (layer.loop.fallHeight==nil
                 or layer.class=="snowfall" and positive(layer.loop.fallHeight))
             and readable(layer.loop.once) and (layer.loop.once==nil or layer.loop.once==true and layer.loop.byAmount==nil)
-            and (layer.loop.byAmount==true or layer.loop.byAmount==nil and #layer.phases==1)
+            and readable(layer.loop.gust)
+            and (layer.loop.gust==true and layer.class=="snowdrift" and #layer.phases>=3
+                    and layer.loop.once==nil and layer.loop.byAmount==nil
+                or layer.loop.gust==nil and (layer.loop.byAmount==true or layer.loop.byAmount==nil and #layer.phases==1))
             and layer.frameSeconds==nil
             and layer.fall==nil and readable(layer.fracture) and layer.fracture==nil
             and readable(layer.thaw) and layer.thaw==nil)
@@ -175,6 +182,24 @@ A.validWeatherLayer = validLayer
 -- animations take part in rate changes. A paused first paint shows cell 1.
 local flights, repeats = {}, {}
 local flightRate = 1
+local paintPhase
+
+-- Keep a separate seeded stream for every exposed ledge. Pick only at
+-- transparent book boundaries. Weather opacity never chooses the sheet.
+local function nextGust(row)
+    local seed=row.owner.gustSeed
+    if seed~=row.gustSeed then
+        row.gustSeed=seed
+        row.gustDraw=A.hash(seed,row.gustSalt)
+        row.gustIndex=nil
+    end
+    local previous=row.gustIndex
+    row.gustDraw=A.hash(row.gustDraw,7937)
+    local index=1+row.gustDraw%(#row.phases-(previous and 1 or 0))
+    if previous and index>=previous then index=index+1 end
+    row.gustIndex=index
+    return row.phases[index]
+end
 
 local function setGrid(animation, book)
     animation:SetFlipBookRows(book.rows)
@@ -203,9 +228,17 @@ local function prepareRepeat(row, loop, height, scale)
         end
         row.repeatMode=mode
     end
+    if loop.gust then
+        row.repeatGroup:SetScript("OnLoop",function()
+            if repeats[row] and row.shown and flightRate>0 then
+                paintPhase(row,nextGust(row))
+            end
+        end)
+    end
     setGrid(row.book,loop)
     local duration=loop.seconds
     if loop.fallHeight then duration=duration*height*scale/loop.fallHeight end
+    if loop.gust then duration=duration*(.91+.18*A.unit(row.gustSalt,37)) end
     row.book:SetDuration(duration)
 end
 
@@ -238,7 +271,7 @@ local function hide(row)
     end
 end
 
-local function paintPhase(row, path)
+paintPhase=function(row, path)
     if path ~= row.path then
         if A.countBenchmark then A.countBenchmark("Profile texture assignments", 1) end
         row.ready = row.texture:SetTexture(path) ~= false
@@ -360,8 +393,8 @@ local function prepareFlight(frame, row, layer, sx, sy, fall)
     if not flight.ready then flight.path=nil end
 end
 
-function A.newProfilePlayback()
-    return setmetatable({pool={}, classes={}}, Playback)
+function A.newProfilePlayback(key)
+    return setmetatable({pool={}, classes={},gustSalt=targetSalt(key or "")}, Playback)
 end
 
 -- Only continuous surface frost competes with the banks. Leave glass,
@@ -500,6 +533,10 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
             local row = self.pool[i]
             stopFlight(row.flight)
             hide(row)
+            if row.loop and row.loop.gust then
+                row.repeatGroup:SetScript("OnLoop",nil)
+                row.gustSeed,row.gustIndex,row.gustDraw=nil,nil,nil
+            end
             row.phases, row.thaw, row.compact, row.regular = nil, nil, nil, nil
         end
         self.classes, self.profile, self.blocked = {}, nil, nil
@@ -593,6 +630,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 row.loop=layer.loop
                 if row.loop then
                     row.owner=self
+                    if row.loop.gust then row.gustSalt=A.hash(self.gustSalt,used) end
                     if row.loop.once and row.opacity and row.opacity~=1 then
                         row.texture:SetAlpha(1)
                         row.opacity=1
@@ -724,6 +762,8 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             basePose(row,row.split.rebuild[repair])
         elseif not paths then
             basePose(row,nil)
+        elseif row.loop and row.loop.gust then
+            if not row.shown then paintPhase(row,nextGust(row)) end
         elseif row.frameSeconds and #paths > 1 then
             local clock = A.finite(motionClock) and motionClock or 0
             local index = loopFrame(row, paths, clock, tickSeconds)
@@ -775,6 +815,7 @@ end
 function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, broken, breakAmount, state, repair)
     local layers=self.classes[class]
     if not layers then return false,-math.huge,1 end
+    if class=="snowdrift" then self.gustSeed=state and state.seed or 1 end
     if class=="snow" and self.underSnow then
         local paths=layers[1].phases
         if thaw then paths=layers[1].thaw end

@@ -43,10 +43,12 @@ local function register(spec,alternate)
         layers[#layers+1]=row
     end
     if spec.target then
-        local wind=palette.addIceWind(layers,spec.target=="xp" and "XP" or spec.id)
+        local light,storm=palette.addWinds(layers,spec.target=="xp" and "XP" or spec.id)
         if spec.target=="xp" then
-            wind.width=spec.width
-            wind.point,wind.y="BOTTOMLEFT",wind.y-wind.height
+            for _,wind in ipairs({light,storm}) do
+                wind.width=spec.width
+                wind.point,wind.y="BOTTOMLEFT",wind.y-wind.height
+            end
         end
         api.RegisterProfile(spec.target,spec.layout,{
             width=spec.width, height=spec.height, layers=layers, snowCoverSalt=3491,

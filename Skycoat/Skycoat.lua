@@ -1,6 +1,6 @@
 local addonName, A = ...
 local driver=CreateFrame("Frame")
-local R={mode="live", live={}, manual={minute=1170,kind="rain",level=2},
+local R={mode="live", live={}, outOfWorld=true, clockBase=0, manual={minute=1170,kind="rain",level=2},
     events=0, nextDraw=0, nextRead=0, play=0, modelPlay=0, scenePlay=0, ticks=0, nonce=0}
 A.runtime=R
 local db,ready,weatherEvent
@@ -42,10 +42,7 @@ local function integrate(input,dt)
     A.advanceWeather(R.real,input.minute,input.kind,input.level,1,dt,input.day,input.thermal or "unlocated",input.ambient)
 end
 local function drainPending(now)
-    -- Login callbacks share the restored frame. Show its saved state before
-    -- advancing the backlog on the first new frame, as on uninterrupted play.
-    if not A.liveWorkPending() or R.restoredAt==now then return end
-    R.restoredAt=nil
+    if not A.liveWorkPending() then return end
     beginBudget(now)
     while first and modelTimeLeft() do
         local entry=first
@@ -72,6 +69,7 @@ local function queueLive(input,steps,dt)
     last=entry
 end
 local function liveClock(now)
+    if not R.clockAt then return 0 end
     return R.clockBase+(now-R.clockAt)*R.effectRate
 end
 function A.effectClock(now)
@@ -183,36 +181,6 @@ local function readLive(now,canContinue)
     R.nextRead=now+4
 end
 
-local function savePending()
-    if not first then return end
-    local entries={}
-    local entry=first
-    while entry do
-        local ambient=entry.ambient
-        entries[#entries+1]={steps=entry.steps,dt=entry.dt,kind=entry.kind,level=entry.level,
-            minute=entry.minute,day=entry.day,thermal=entry.thermal,
-            ambient=ambient and {humidity=ambient.humidity,sand=ambient.sand}}
-        entry=entry.next
-    end
-    return {version=1,entries=entries}
-end
-local function restorePending(data)
-    if type(data)~="table" or data.version~=1 or type(data.entries)~="table" then return end
-    for _,entry in ipairs(data.entries) do
-        if type(entry)~="table" or not A.weatherNames[entry.kind]
-            or not A.finite(entry.steps) or entry.steps~=math.floor(entry.steps) or entry.steps<1 or entry.steps>80
-            or not A.finite(entry.dt) or entry.dt<0
-            or (entry.minute~=nil and not A.finite(entry.minute))
-            or (entry.level~=nil and not A.finite(entry.level))
-            or (entry.day~=nil and type(entry.day)~="boolean")
-            or (entry.thermal~=nil and not A.finite(entry.thermal))
-            or (entry.ambient~=nil and type(entry.ambient)~="table") then return end
-    end
-    for _,entry in ipairs(data.entries) do
-        queueLive(entry,entry.steps,entry.dt)
-    end
-end
-
 local function sceneAt(t)
     if R.mode=="demo" then return A.demoScene(t,R.sim.seed) end
     if R.mode=="schmelze" then return A.thawScene(t) end
@@ -290,7 +258,7 @@ local function stopDriver()
     if driver:GetScript("OnUpdate") then driver:SetScript("OnUpdate",nil) end
 end
 local function wakeDriver()
-    if R.leavingWorld then return end
+    if R.outOfWorld then return end
     if sleepTimer then sleepTimer:Cancel(); sleepTimer=nil end
     if driver:GetScript("OnUpdate")~=update then driver:SetScript("OnUpdate",update) end
 end
@@ -325,7 +293,7 @@ local function syncBindings(now)
     return changed
 end
 local function paint(now,force)
-    if R.leavingWorld then return end
+    if R.outOfWorld then return end
     if not db.enabled then clearProfiles() end
     local changed=syncBindings(now)
     if not profiles:hasSubscribers() then
@@ -368,7 +336,7 @@ local function driverTimer()
     if A.measureBenchmarkRoot then A.measureBenchmarkRoot("Driver timer",timerWake) else timerWake() end
 end
 local function schedule(now)
-    if R.leavingWorld then stopDriver(); return end
+    if R.outOfWorld then stopDriver(); return end
     if R.climatePending or A.liveWorkPending() or next(profileDirty) and not layoutLocked() then
         wakeDriver()
         return
@@ -436,7 +404,7 @@ function A.deferLayoutRefresh()
     wakeDriver()
 end
 refresh=function()
-    if R.leavingWorld then return end
+    if R.outOfWorld then return end
     local now=GetTime()
     paint(now,true)
     schedule(now)
@@ -461,7 +429,7 @@ requestOptions=function()
 end
 
 local function requestLayout(keys)
-    if not ready or R.leavingWorld then return end
+    if not ready or R.outOfWorld then return end
     for key in pairs(keys) do
         if enabled(key) then A.weatherProfileChanged(key) end
     end
@@ -538,7 +506,6 @@ end
 
 local function initialize()
     if type(SkycoatDB)~="table" then SkycoatDB={} end
-    if type(SkycoatSurface)~="table" then SkycoatSurface={} end
     db=SkycoatDB
     A.profileSettings=db
     if type(db.effectSetupComplete)~="boolean" then
@@ -551,8 +518,6 @@ local function initialize()
     if not A.finite(db.simulationSpeed) then db.simulationSpeed=100 end
     db.simulationSpeed=math.max(0,math.min(200,math.floor(db.simulationSpeed+.5)))
     R.simulationRate=db.simulationSpeed/100
-    R.clockAt=GetTime()
-    R.clockBase=R.clockAt
     if not A.effectProfiles[db.effekt] then db.effekt=2 end
     if type(db.enabled)~="boolean" then db.enabled=true end
     if type(db.minimapIcon)~="boolean" then db.minimapIcon=true end
@@ -561,16 +526,12 @@ local function initialize()
     if not A.finite(db.seed) or db.seed<1 or db.seed>2147483646 then db.seed=1729 end
     if type(db.calibration)~="table" then db.calibration={} end
     db.snowfallBackend=nil -- Retire the renderer preference from earlier saved settings.
-    R.real=A.restoreWeatherState(SkycoatSurface.world,newSeed())
-    if R.real.kind then restorePending(SkycoatSurface.pending) end
-    if first then R.restoredAt=R.clockAt end
+    -- Deposits, fracture timers and queued weather belong to this UI session.
+    R.real=A.newWeatherState(newSeed())
     for _,key in ipairs(A.moduleKeys) do
         if type(db[key])~="boolean" then db[key]=true end
     end
-    R.combat=InCombatLockdown and InCombatLockdown()
-    invalidateProfiles()
     ready=true
-    activate("live")
     A.registerOptions()
 end
 local function registerOptional(event)
@@ -578,7 +539,7 @@ local function registerOptional(event)
     local ok,result=pcall(driver.RegisterEvent,driver,event)
     return ok and result~=false
 end
-for _,event in ipairs({"ADDON_LOADED","PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PLAYER_LEAVING_WORLD","PLAYER_LOGOUT","ZONE_CHANGED",
+for _,event in ipairs({"ADDON_LOADED","PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PLAYER_LEAVING_WORLD","ZONE_CHANGED",
     "ZONE_CHANGED_INDOORS","ZONE_CHANGED_NEW_AREA","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED"}) do driver:RegisterEvent(event) end
 local single,barKeys,chatKeys={}, {xp=true}, {}
 for key in pairs(A.weatherTargets) do single[key]={[key]=true} end
@@ -631,18 +592,14 @@ driver:SetScript("OnEvent",function(_,event,arg)
     end
     if not ready then return end
     local now=GetTime()
-    if event=="PLAYER_LOGOUT" then
-        advanceReal(now)
-        flushLiveRemainder(now)
-        SkycoatSurface.world=A.saveWeatherState(R.real)
-        SkycoatSurface.pending=savePending()
-        SkycoatSurface.targetOwner=nil
+    if event=="PLAYER_LOGIN" then
+        if not db.effectSetupComplete then optionsRequested=true end
     elseif event=="PLAYER_LEAVING_WORLD" then
         suspendPreview(now)
-        R.leavingWorld=true
+        R.outOfWorld=true
         clearProfiles()
         stopDriver()
-    elseif R.leavingWorld and event~="PLAYER_ENTERING_WORLD" then return
+    elseif R.outOfWorld and event~="PLAYER_ENTERING_WORLD" then return
     elseif event=="PLAYER_REGEN_DISABLED" then
         R.combat=true
         for key in pairs(profileDirty) do
@@ -664,12 +621,14 @@ driver:SetScript("OnEvent",function(_,event,arg)
     elseif event=="EDIT_MODE_LAYOUTS_UPDATED" or event=="UI_SCALE_CHANGED" or event=="DISPLAY_SIZE_CHANGED" then
         A.deferLayoutRefresh()
     else
-        if event=="PLAYER_ENTERING_WORLD" or event=="PLAYER_LOGIN" then
-            R.leavingWorld=nil
+        if event=="PLAYER_ENTERING_WORLD" then
+            -- Start both clocks on first entry, after the login or reload screen.
+            -- Later instance transfers keep the same clock and surface.
+            R.clockAt=R.clockAt or now
+            R.outOfWorld=false
             R.combat=InCombatLockdown and InCombatLockdown()
             invalidateProfiles()
             A.updateMinimapButton(SkycoatDB,requestOptions)
-            if event=="PLAYER_LOGIN" and not db.effectSetupComplete then optionsRequested=true end
             openRequestedOptions()
         end
         if event=="PLAYER_ENTERING_WORLD" or event:find("^ZONE_CHANGED") then A.invalidateZoneClimate() end
@@ -872,7 +831,7 @@ local argumentAliases={
 }
 SLASH_SKYCOAT1="/skycoat"
 local function command(input)
-    if not ready then return end
+    if not ready or not R.clockAt then return end
     local words={}
     for w in nameKey(input or ""):gmatch("%S+") do words[#words+1]=w end
     local cmd=commandAliases[words[1]] or words[1]

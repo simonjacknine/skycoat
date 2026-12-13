@@ -222,7 +222,7 @@ A.registerProfileClass({id="snowlip",label="Breakable snow ledges",category="mat
     advance=advanceSnowLip,sample=snowPose})
 
 -- A split can only heal from newly deposited material. The low-water mark
--- survives weather changes, rebinding and reload. No timer regenerates ice.
+-- survives weather changes and rebinding within the same UI session.
 local function advancePlate(s,_,_freeze,warmth)
     if s.iceplateStage=="armed" and warmth==0 then return end
     local mass=frozenLoad(s)

@@ -33,6 +33,8 @@ local function dry()
     assert(s.kind=="clear" and s.surfaceC<0 and s.snow==0 and s.fall==0 and s.rain==0)
     assert(s.wet==0 and s.ice==0 and s.melt==0 and s.thawFilm==0 and not s.iceplateStage)
 end
+assert(A.profileRenderer:hasSubscribers() and A.profileRenderer:visibleRegionCount()==0,
+    "Dun Morogh should start with bare frames")
 C.run(10)
 dry()
 assert((s.iceWindSerial or 0)>0 and countVisible("IceWind/Ring")==1,"missing live dry-cold breeze")
@@ -87,7 +89,7 @@ C.command("fractures on")
 waitFor(function() return s.icicleBreaks==2 end,12)
 dry()
 
--- A reload or a change to another cold sky must preserve the pending release.
+-- An in-session model copy and a change to another cold sky preserve the pending release.
 local restored=A.restoreWeatherState(saved,1)
 assert(restored.icicleHold==hold)
 A.advanceWeather(restored,200,"fog",1,1,hold-.1,false,-12)

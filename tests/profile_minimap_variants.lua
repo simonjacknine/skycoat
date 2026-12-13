@@ -67,7 +67,7 @@ for _,scale in ipairs({.75,1}) do
     end
 end
 
--- Real event sampling, pause, independent switches, reload and regrowth.
+-- Real event sampling, pause, independent switches, rebinding and regrowth.
 A.runtime.mode="test"
 local driver=A.profileRenderer
 if not driver:isBound("minimap") then assert(driver:bind("minimap",true)) end
@@ -188,4 +188,4 @@ C.command("temperature mild")
 C.run(250,30)
 assert(visible("R03") and not visible("S02") and not world.coverSeed)
 C.command("live")
-print("Minimap covers: four matched pairs, twelve staged splits, wind, thaw, reload, rebuild and controls.")
+print("Minimap covers: four matched pairs, twelve staged splits, wind, thaw, rebind, rebuild and controls.")

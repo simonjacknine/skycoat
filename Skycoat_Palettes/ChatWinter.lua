@@ -12,7 +12,7 @@ end
 
 -- Only the measured stock rail is shared. Each window resolves its own
 -- focus, dock selection, guards and size, and owns its playback state.
-palette.addIceWind(normal.layers,"Chat")
+palette.addWinds(normal.layers,"Chat")
 local register=SkycoatWeatherProfiles.RegisterProfile
 -- Reuse every phase and movie. Only the overlay's parent changes when the
 -- scrolling frame clips its children to the message area.
