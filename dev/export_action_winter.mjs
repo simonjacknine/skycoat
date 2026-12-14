@@ -34,6 +34,7 @@ const {files,source,save,exportMaterial}=winterCompiler({
 
 function points(image,spec,visit) {
     const [left,top,w,h]=spec.box
+    const guards=Object.values(spec.protectedUI||{})
     pixels(image,(i,j,k)=>{
         const x=left+(i+.5)*w/image.width,y=top+(j+.5)*h/image.height
         let blocked=false
@@ -43,6 +44,7 @@ function points(image,spec,visit) {
         case 'XP': blocked=y>=-1; break
         case 'Left': blocked=x>139 || (x>105 && y>15); break
         case 'Right': blocked=x<15 || (x<49 && y>15); break
+        default: blocked=guards.some(([l,t,r,b])=>x>=l-1 && x<=r+1 && y>=t-1 && y<=b+1)
         }
         // The bottom of a straight strip sits flush on the contact line.
         visit(x,y,k,0,blocked,!i || i===image.width-1 || !j || spec.contacts && j===image.height-1)
@@ -62,7 +64,7 @@ function fitPlanes(id,spec,motif=master) {
     const frost=spec.class==='ice'
     const cap=spec.contacts
     const thin=spec.box[3]<5
-    const banks=cap?motif[spec.name.toLowerCase()]:motif.banks
+    const banks=cap?motif[spec.wyvern||spec.name.toLowerCase()]:motif.banks
     const offset=motif.seed%171
     points(full,spec,(x,y,k,_,blocked,border)=>{
         if(blocked || border) return
@@ -72,12 +74,16 @@ function fitPlanes(id,spec,motif=master) {
         const t=(x-a)/(b-a)
         if(t<=0 || t>=1) return
         const tail=cap && line===cap[0]
+        const spur=spec.wyvern && line!==cap[1] && line!==spec.nape
         const bottom=cap?contact(line,x):spec.box[1]+spec.box[3]
         const grain=random(),u=x+offset
         const wave=.51*sin(.23*u)+.28*cos(.57*u)+.14*sin(1.42*u)
-        const edge=clamp(min(x-a,b-x)/(tail?3:cap?7:10))
+        const edge=clamp(min(x-a,b-x)/(spur?2:tail?3:cap?7:10))
+        // A whole two-crest motif across a six-unit horn produces spikes.
+        // Give each small ledge a single rounded cap, varied by the same seed.
         let relief=0
-        for(const [center,radius,peak] of banks) {
+        if(spur) relief=(.64+.18*sin(a+offset))*Math.sqrt(4*t*(1-t))
+        else for(const [center,radius,peak] of banks) {
             const z=abs(t-center)/radius
             relief=max(relief,peak*max(0,1-z*z)**1.85)
         }
@@ -86,10 +92,11 @@ function fitPlanes(id,spec,motif=master) {
         if(d< -foot) return
         let ridge
         if(frost) {
-            const limit=thin?spec.box[3]*.9:tail?3:cap?5.5:6.4
+            const limit=thin?spec.box[3]*.9:tail||spur?3:cap?5.5:6.4
             ridge=barRime(full.bytes,k,u,d,limit,edge,relief,wave,grain)
         } else {
-            const height=thin?spec.box[3]*.87:tail?5.8:cap?13:16
+            let height=thin?spec.box[3]*.87:tail?5.8:cap?13:16
+            if(spec.wyvern) height=spur?5.8:line===spec.nape?7:11
             const depth=height*edge**.55*clamp(.24+.78*relief+.09*wave+.028*sin(u*.8+y))
             if(d>depth+1) return
             ridge=clamp((d+foot)/(depth+foot))

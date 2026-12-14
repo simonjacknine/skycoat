@@ -24,6 +24,8 @@
     "Flank":{"seconds":2.29},
     "Left":{"spread":2.95,"seconds":1.88},
     "Right":{"spread":2.9,"seconds":1.97},
+    "WyvernLeft":{"spread":2.95,"seconds":1.88},
+    "WyvernRight":{"spread":2.9,"seconds":1.97},
     "XP":{"seconds":2.38},
     "Tracker":{"spread":2.55,"seconds":1.98},
     "Chat":{"spread":1.4,"seconds":1.91},

@@ -12,6 +12,7 @@ Die vier [Studio-Aufnahmen der waagerechten Leisten](../ActionBar-Winter/README.
 | `Blizzard-ActionBar-Horizontal` | 562 × 45. Von Y −8 bis 45 an den Außenseiten, je 5 Einheiten breit. Ab Y 31 ausblenden, ab Y 36,5 transparent. Die Schnäbel beginnen in den Originalaufnahmen bei etwa Y 38,3. |
 | `Blizzard-ActionBar-Vertical` | 45 × 562. Von Y −8 bis 562. Innen 2 und außen 4 Einheiten. Zusätzliche Ansätze verwenden die Taschen der jeweiligen S02-Maske. |
 | Greifen C60 | Die [beiden bestehenden Kurven](../ActionBar-Winter/master.json) beginnen am äußeren Rücken und enden vor der freien Fallbahn. Die Flugbereiche halten Augen, Schnabel, Tasten und Taschen frei. |
+| [Wyvern C60](../ActionBar-Horde-Wyvern/README.md) | Pro Seite rutscht Schnee vom Kamm über den Nacken sowie von der äußeren Flügelspitze ab. Beide Bewegungen liegen in einem FlipBook mit 32 Bildern in 2,6 bzw. 2,8 Sekunden. Die Dichten entsprechen je Seite der Summe beider Bahnen. |
 
 ## Abfolge
 
@@ -19,7 +20,7 @@ Aufbau eines lockeren Klumpens → Gleiten an der Kante → freier Fall → Zers
 
 Die vorhandene Klasse `snowslide` verwendet bei Schneefall die Niederschlagsstärke und bei Wind oder Sturm die Windstärke. Während des Tauens zählt der Schmelzwasserfluss. Der verfügbare Anteil steigt zwischen 20 und 72 Prozent Schneebedeckung von null auf eins. Dieser Anteil mal Wettersignal ergibt die Intensität. Bei null ruht die Animation.
 
-| Intensität | Abgänge pro oberer Ecke in 3,9 s | Klümpchen je Greifenbahn links / rechts |
+| Intensität | Abgänge pro oberer Ecke in 3,9 s | Klümpchen je Endstück links / rechts |
 |---|---:|---:|
 | bis ⅓ | 1 | 12 / 11 |
 | über ⅓ bis ⅔ | 2 | 23 / 22 |

@@ -10,11 +10,15 @@ const {levels,period}=master
 
 function atlas(id,spec,brushes,save) {
     const {book:[cols,rows,n],cell,seconds}=spec
-    const draw=particles(spec,brushes,seconds)
+    // Independent streams keep the second release on its original path and
+    // timeline when the first release gains extra clumps at higher density.
+    const draws=spec.class==='snowslide'
+        ? spec.emitters.map((e,i)=>particles({...spec,seed:spec.seed+i*1009,emitters:[e]},brushes,seconds))
+        : [particles(spec,brushes,seconds)]
     const sheet=raster([cols*cell[0],rows*cell[1]])
     for(let i=0;i<n;i++) {
         const tile=raster(cell)
-        draw(tile,seconds*i/n)
+        for(const draw of draws) draw(tile,seconds*i/n)
         // Keep the entire footprint clear of the gryphon beaks, including
         // the scattered grains and their antialiased edges.
         if(spec.fadeY) {
@@ -38,10 +42,10 @@ function book([cols,rows,n],seconds,density) {
 export function exportActionMovie(id,movie,brushes,save) {
     const slide=movie.class==='snowslide'
     if(slide) {
-        // Keep the measured wing arcs, original seed and full plume count.
+        // Keep the measured arcs, original seed and full plume count.
         levels.forEach((suffix,i)=>{
             const emitters=movie.emitters.map(e=>({...e,count:Math.ceil(e.count*(i+1)/levels.length),
-                split:master.gryphonSplit}))
+                split:master.endCapSplit}))
             atlas(id+suffix,{...movie,emitters},brushes,save)
         })
     } else atlas(id,movie,brushes,save)

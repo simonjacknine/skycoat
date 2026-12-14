@@ -32,12 +32,47 @@ Für Spieltexturen ausschließlich das eigene Wetter exportieren. Die Aussparung
 - **Vorlagenkoordinaten** laufen von links oben nach rechts und unten. Für die Y-Verschiebung im WoW-Anker das Vorzeichen wechseln. Der [Adapter](../../../Skycoat/ProfileEndCaps.lua) erkennt die Datei 7948326 als C60 und ordnet die unsuffigierten Wyvern-Atlanten getrennt zu. Die Atlasangabe 240 × 140 beschreibt die Ressource. Maßgeblich für die Vorlage ist die gerenderte Textur.
 - **Schutzflächen** stammen aus dem Studio-Export und sind auf den lokalen Ausschnitt begrenzt. Die Gesichtsfelder sind bewusst großzügig gewählt. Auf der rechten Seite fehlen im Bild benachbarte Bedienelemente. Ihre Abstände im vollständigen HUD bleiben zu prüfen.
 
-## Prüfstand
+## Gestaltungsbrief für die Winterpaletten
+
+Für beide C60-Profile gelten die Anker, Schutzflächen und das Original oben. Der warme Braunton der Wyvern bleibt zwischen den Schneetaschen sichtbar. Der Kamm trägt die höchste Bank. Beide Flügelspitzen, der Nacken und die Schwanzspitze erhalten einzelne flachere Auflagen. Die Lücken zwischen den Spitzen bleiben offen. Schnee darf am Ansatz bis zu vier UI-Einheiten über die Kante hängen. Loses Pulver fällt am äußeren Flügel und entlang des Nackens. Die Bewegung verändert die Schneemenge nicht.
+
+| Familie | Wetter und Zustände pro Seite |
+|---|---|
+| I01 · Reif | Kälte, vier Stufen und eigener Rückgang |
+| S02 / R05 · Schnee und Tauwasser | V01 als erste Passprobe, V02–V04 im gemeinsamen Motiv der Hauptleiste. Acht Wachstumsbilder, Vollbild, acht nasse Rückzugsbilder. Halt bei Frost. |
+| S01 · Flocken | Schneefall über den Auflagen, gleiche Fallgeschwindigkeit wie bei den Greifen |
+| S04 · Rutschen | Schneefall, Wind oder Tauwasser auf liegendem Schnee, drei Dichten mit Klumpen und Pulver. Kein Bruch der tragenden Decke. |
+| W01 / W02 · Eiswind und Schneetreiben | Einzelne kalte Böe und drei Sturmverläufe entlang der jeweiligen Silhouette |
+
+## Master und Spieltexturen
+
+Der [Studio-Import](../../../dev/action_studio.mjs) übernimmt je Seite Ziel, Layout, Anker, Maße, Schutzrechtecke und die vier Hilfslinien aus `reference.json`. Der [Wintermaster](../ActionBar-Winter/master.json) ergänzt den Nackenverlauf aus derselben Aufnahme. Alle Koordinaten bleiben lokal in UI-Einheiten. Die Witterungsschichten verwenden feste Leinwände ohne Verschiebung zwischen den Phasen.
+
+| Quelle | Lage und Raster je Seite | Verzeichnis unter `Skycoat_Palettes/Media` |
+|---|---|---|
+| [I01, S02 und R05](../ActionBar-Winter/README.md) | X 0, Y −14, 154 × 80 UI, 256 × 128 px. RGBA-Bild und Maske je Motiv. | `ActionBar` |
+| [S04](../ActionBar-Schneerutschen/README.md) | X 12 links bzw. 54 rechts, Y 0, 88 × 84 UI. Zwei Bahnen je Seite in einer 128 × 128 px großen Zelle. | `ActionBar` |
+| [S01](../WinterHarmony/master.json) | X 0, Y −15, 154 × 66 UI. 256 × 64 px pro Zelle. | `Harmony` |
+| [W01](../IceWind/master.json) und [W02](../StormGusts/master.json) | X 0, Y −10, 154 × 60 UI. 256 × 64 px pro Zelle. | `IceWind` und `Gusts` |
+
+Die Dateien beginnen mit `WyvernLeft` oder `WyvernRight`. Pro Seite entstehen 75 Standbilder und acht native FlipBooks mit je 32 Zellen. Die [Registrierung](../../../Skycoat_Palettes/ActionBarWinter.lua) zieht das Schneemotiv gemeinsam mit der Haupt- und EXP-Leiste. Bei ruhiger Kälte hält die Auflage. Wind und lockere Klumpen können aussetzen, ohne das Motiv zu wechseln.
+
+## Export und Prüfstand
 
 Die Bilddateien und der JSON-Export liegen unverändert vor. Die Positionen beider Wyvern stimmen in Messbild und Original überein. Die [Prüfung](../../../tests/wyvern_reference.mjs) kontrolliert Prüfsummen, beide Anker, Koordinaten und Vorlagenebenen.
 
 ```sh
-node --test tests/wyvern_reference.mjs
+node dev/export_action_winter.mjs
+node dev/export_winter_harmony.mjs
+node dev/export_ice_wind.mjs
+node dev/export_storm_gusts.mjs
+node --test tests/*.mjs
+python tests/run.py
+node dev/preview_wyvern_winter.mjs /tmp/skycoat-wyvern
 ```
 
-Stand vom 13. Dezember 2026 für #5. Die beiden Vorlagen sind erfasst. Eine eigene Wetterpalette, Phasen, Abriss und Ingame-Abnahme bei UI-Skala 0,75 und 1,00 stehen noch aus. Die Greifenpalette bleibt ausschließlich den Greifen zugeordnet.
+Der normale Export liest die editierbaren PNGs. `--fit` baut die Ebenen der gesamten jeweiligen Familie neu auf. Die [Vorschau](../../../dev/preview_wyvern_winter.mjs) zeigt beide Ausschnitte nebeneinander. Der Kontaktbogen erhält den grünen Hintergrund. Die MP4 zeigt V03 mit Seed 6257 bei beschleunigten Wetterwechseln. Die Variantenübersicht zeigt V01–V04 im selben Maßstab.
+
+**Stand 14. Dezember 2026 · Refs #5.** Produziert und offline geprüft. Der [Bildtest](../../../tests/wyvern_winter.mjs) kontrolliert alle Phasen und Bewegungszellen. Der [Lua-Test](../../../tests/profile_wyvern_winter.lua) lädt beide Addons, prüft die Anker und wechselt die beiden Seiten einzeln zwischen Wyvern und Greif.
+
+**Im Client offen.** Bei 0,75 und 1,00 zuerst V01 mit `/skycoat seed 6261`, `/skycoat test night snow heavy` und `/skycoat temperature cold` prüfen. Danach V02–V04, Windstille, `/skycoat weather clear` und `/skycoat temperature mild` prüfen. Dabei XP, Mikromenü, Taschen und Zusatzleisten einblenden. Augen, Flügelöffnungen, erste Taste, Seitenwechsel, Klicks und Reload prüfen. Mit `/skycoat live` zurückkehren.

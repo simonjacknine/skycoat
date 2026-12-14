@@ -104,9 +104,9 @@
     "allowMirroredFallback": false
   },
   "verification": {
-    "status": "Studio reference only. Anchors checked against the adapter.",
+    "status": "C60 winter profiles registered. Offline playback and artwork checked against Studio. Native HUD review pending.",
     "studioAlphaContour": {"method": "Nativer Screenshot erforderlich", "status": "Nicht verifiziert"},
     "nativeClientVerified": false,
-    "weatherPaletteRegistered": false
+    "weatherPaletteRegistered": true
   }
 }

@@ -12,7 +12,8 @@ mkdirSync(out,{recursive:true})
 const fps=24,w=2688,h=344,left=576,top=888
 const at=t=>Math.round(t*fps)
 const seeds=[6261,6259,6257,6258]
-const labels=['Hauptleiste','Zusatzleiste links','Zusatzleiste rechts','Beide Zusatzleisten']
+const labels=['Nur Hauptleiste    ·    EXP volle Breite','Leiste 2 links    ·    EXP rechts',
+    'Leiste 3 rechts    ·    EXP links','Leisten 2 und 3    ·    EXP-Wetter pausiert']
 const image=(args,input)=>execFileSync('magick',args,{input,maxBuffer:32<<20})
 const rawArgs=(width,height)=>['-size',width+'x'+height,'-depth','8','rgb:-']
 function png(name,bytes,height=h,width=w) {
@@ -44,6 +45,16 @@ function capture(ref,seed) {
     const {raw,base}=actionBackground(ref,w,h,left,top)
     const render=(n,proof=false)=>compose(n,proof?raw:base,frames,{w,h,px,ox:-left,oy:-top})
     const holds=frames[at(10)]
+    const xp=holds.split(';').filter(pose=>pose.startsWith('ActionBar/XP') && pose.includes('S02Full'))
+    assert.equal(xp.length,anchors.actionbar2 && anchors.actionbar3 ? 0 : 1)
+    if(xp.length) {
+        const [path,x,,width]=xp[0].split(',')
+        const side=anchors.actionbar2?'Right':anchors.actionbar3?'Left':''
+        const full=master.surfaces.XP.ui[0]
+        assert(path.startsWith('ActionBar/XP'+side+'S02Full'))
+        assert.equal(Number(width),side?full/2:full)
+        assert.equal(Number(x),anchors.xp.left/px+(side==='Right'?full/2:0))
+    }
     render.main=holds.match(/MainS02Full(V\d\d)?,/)[1]||'V01'
     render.grids=Array.from(holds.matchAll(/GridS02Full(V\d\d)?,/g),m=>m[1]||'V01')
     return render

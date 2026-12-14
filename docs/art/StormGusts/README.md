@@ -27,6 +27,7 @@ one fixed canvas for a single contact and variant.
 | Main, Grid | [Horizontal bars](../ActionBar-Winter/master.json) | Inset main rim and outer grid edge, including partial rows. |
 | Head, Flank | [Vertical grids](../ActionBar-Vertikal/master.json) | Head owns the corners. The two sides use separate draws inside the fitted widths. |
 | Left, Right, XP | [End caps and experience](../ActionBar-Winter/master.json) | Measured gryphon contacts and whole or split experience spans. Keep the buttons clear. |
+| WyvernLeft, WyvernRight | [Horde C60 end caps](../ActionBar-Horde-Wyvern/README.md) | Follow the separate wing and crest paths. Protect the face, page control and first slot. |
 | Tracker | [All Objectives](../QuestTracker-PrimaryHeader-C60/Weather/master.json) | Primary and C60 upper rails, above the title. |
 | Chat, Sill | [Docked and floating chat](../ChatFrame1-RightRail/reference.json) | Right metal strip and lower lip on chat 1–10. Suspend motion while typing. |
 | NextWindow | [Next! quest window](../../../Skycoat_Palettes/TrackerWeather.lua) | Metal bottom below the text. |

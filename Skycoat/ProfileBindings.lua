@@ -67,7 +67,7 @@ end
 
 local xpLayout = "UI-HUD-ExperienceBar-Frame"
 local xpSuffix = {FULL="", LEFT="-Left", RIGHT="-Right"}
-local bar3Setting, bar4Setting = "PROXY_SHOW_ACTIONBAR_3", "PROXY_SHOW_ACTIONBAR_4"
+local bar2Setting, bar3Setting = "PROXY_SHOW_ACTIONBAR_2", "PROXY_SHOW_ACTIONBAR_3"
 local nativeXP
 local watched = setmetatable({}, {__mode="kv"})
 
@@ -142,18 +142,16 @@ local function observeToggle(variable)
     end)
 end
 local function observeXPBars()
-    if Settings and Settings.SetOnValueChangedCallback then
-        if observedSettings ~= Settings then
-            pendingToggles = {}
-            observeToggle(bar3Setting)
-            observeToggle(bar4Setting)
-            observedSettings = Settings
-        end
-    else
-        -- Clients without the settings callbacks can still report bar visibility changes.
-        A.watchWeatherRegion("xp", MultiBarBottomRight, xpBarsChanged)
-        A.watchWeatherRegion("xp", MultiBarRight, xpBarsChanged)
+    if Settings and Settings.SetOnValueChangedCallback and observedSettings ~= Settings then
+        pendingToggles = {}
+        observeToggle(bar2Setting)
+        observeToggle(bar3Setting)
+        observedSettings = Settings
     end
+    -- A row can hide without a settings change. XP owns its subscriptions
+    -- even when the user has turned off weather on the action bars.
+    A.watchWeatherRegion("xp", MultiBarBottomLeft, xpBarsChanged)
+    A.watchWeatherRegion("xp", MultiBarBottomRight, xpBarsChanged)
 end
 
 local function settingToggle(variable)
@@ -164,27 +162,34 @@ local function settingToggle(variable)
     return mirrored
 end
 
-local function shownBar(bar)
+local function occupiesXP(bar, enabled, hasToggles)
+    if hasToggles then
+        if not readable(enabled) or type(enabled) ~= "boolean" then return end
+        if not enabled then return false end
+    end
     if not readable(bar) then return end
-    if not bar then return false end
+    -- Before the native holder loads, only a known setting can reserve a half.
+    if not bar then return hasToggles end
     if available(bar) then return bar:IsShown() end
 end
 
--- Forever numbers the first optional bar as Bar 2. Bar 3 owns the right
--- half of the prepared rim and Bar 4 the left, even in an edited layout.
+-- Forever's first two optional rows are Bar 2 (left) and Bar 3 (right).
+-- The suffix selects the exposed half, opposite the visible row.
 local function xpSpan()
-    local bar3, bar4
+    local bar2, bar3, hasToggles = nil, nil, true
     if Settings and Settings.GetValue then
-        bar3, bar4 = settingToggle(bar3Setting), settingToggle(bar4Setting)
+        bar2, bar3 = settingToggle(bar2Setting), settingToggle(bar3Setting)
     elseif GetActionBarToggles then
-        bar3, bar4 = select(2, GetActionBarToggles())
+        bar2, bar3 = GetActionBarToggles()
     else
-        bar3, bar4 = shownBar(MultiBarBottomRight), shownBar(MultiBarRight)
+        hasToggles = false
     end
-    if not readable(bar3) or type(bar3) ~= "boolean" or not readable(bar4) or type(bar4) ~= "boolean" then return end
-    if bar3 and bar4 then return "COVERED" end
-    if bar3 then return "LEFT" end
-    if bar4 then return "RIGHT" end
+    local left = occupiesXP(MultiBarBottomLeft, bar2, hasToggles)
+    local right = occupiesXP(MultiBarBottomRight, bar3, hasToggles)
+    if not readable(left) or type(left) ~= "boolean" or not readable(right) or type(right) ~= "boolean" then return end
+    if left and right then return "COVERED" end
+    if left then return "RIGHT" end
+    if right then return "LEFT" end
     return "FULL"
 end
 

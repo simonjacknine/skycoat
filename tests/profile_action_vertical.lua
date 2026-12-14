@@ -89,7 +89,7 @@ assert(select(6,A.resolveWeatherProfile("actionbar2"))=="Blizzard-ActionBar-Hori
 -- Use the installed TOCs and real event handlers. Enabling bar 5 in
 -- mid-snow must pick up the existing material without resetting bar 4.
 local groups
-C,A,groups=dofile("tests/action_winter_fixture.lua")(6257)
+C,A,groups=dofile("tests/action_winter_fixture.lua")(6257,false,false)
 C.verticalBars(false)
 C.command("test night snow heavy")
 C.command("temperature cold")
@@ -176,4 +176,4 @@ C.run(.3,30)
 assert(driver:boundLayout("actionbar4")==vertical.."-1x10-P2")
 C.command("module actionbar off")
 C.run(.3,30)
-assert(not driver:isBound("actionbar5") and driver:isBound("xp"))
+assert(not driver:isBound("actionbar5") and driver:boundLayout("xp")=="UI-HUD-ExperienceBar-Frame")

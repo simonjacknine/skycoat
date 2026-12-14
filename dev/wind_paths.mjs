@@ -1,13 +1,16 @@
 // Both the occasional breeze and the storm follow the same measured contacts.
 import {readFileSync} from 'node:fs'
+import {master as action} from './action_studio.mjs'
 const read=name=>JSON.parse(readFileSync('docs/art/IceWind/'+name))
 const {hypot,sin,cos,PI}=Math
 export const zones={
     Player:read('../PlayerFrame-Winter/master.json').protected,
     Target:read('../TargetFrame-PortraitOn-C60/Winter/master.json').protected,
     Ring:read('../Minimap-Standardring/Winter/master.json').protected,
+    WyvernLeft:action.surfaces.WyvernLeft.protectedUI,
+    WyvernRight:action.surfaces.WyvernRight.protectedUI,
 }
-const caps=read('../ActionBar-Winter/master.json').surfaces
+const caps=action.surfaces
 
 export function lane({arc,path,contact}) {
     if(arc) {

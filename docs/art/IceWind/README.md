@@ -21,6 +21,7 @@ shares its attached and moving socket at (92, 221.9). Its flight stays vertical.
 | ui-hud-minimap-addon-indicator | AddonCompartmentFrame.StateTexture 23 × 22 | I01, I03, S02, W01 Button |
 | Player and target with portraits | Player 198 × 71, target C60 194 × 68 | W01 Player, Target |
 | Action bars, end caps, XP | Existing horizontal, vertical, stepped and split profiles | W01 Main, Grid, Head, Flank, Left, Right, XP |
+| Horde end caps | [Separate C60 wing and crest paths](../ActionBar-Horde-Wyvern/README.md) | W01 WyvernLeft and WyvernRight |
 | Chat, tracker | Stock chat rail outside typing, primary Blizzard header and C60 | W01 Chat, Tracker |
 | Next! window and button bar | Validated bottom metal, single compass, horizontal and vertical spans | W01 NextWindow, Compass, NextH, NextV |
 

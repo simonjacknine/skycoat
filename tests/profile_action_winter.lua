@@ -23,7 +23,10 @@ end
 for _,scale in ipairs({.75,1}) do
     local views={bind("actionbar",main,scale),bind("actionbar2",top,scale),bind("actionbar3",top,scale),
         bind("actioncapleft","UI-HUD-ActionBar-Gryphon-Left-C60",scale),
-        bind("actioncapright","UI-HUD-ActionBar-Gryphon-Right-C60",scale),bind("xp",xp,scale)}
+        bind("actioncapright","UI-HUD-ActionBar-Gryphon-Right-C60",scale)}
+    for _,n in ipairs({2,3}) do C.setActionBar(n,false) end
+    views[6]=bind("xp",xp,scale)
+    for _,n in ipairs({2,3}) do C.setActionBar(n,true) end
     local left,right=views[2].classes.ice[1],views[3].classes.ice[1]
     for i=1,4 do
         assert(left.phases[i]~=right.phases[i] and left.thaw[i]~=right.thaw[i],"adjacent bars duplicate the frost")
@@ -108,7 +111,7 @@ end
 local flakes=loop("actionbar2","GridS01")
 local gust=loop("actionbar3","GridW02")
 local spray=loop("actioncapright","RightS04Slide")
-assert(displayed("actionbar","MainS02FullV03") and displayed("xp","XPS02FullV03"))
+assert(displayed("actionbar","MainS02FullV03") and not panels.xp and not driver:isBound("xp"))
 assert(displayed("actioncapleft","LeftS02FullV03") and displayed("actioncapright","RightS02FullV03"))
 assert(displayed("actionbar2","GridS02Full").path=="ActionBar/GridS02Full")
 assert(displayed("actionbar3","GridS02FullV04"))
@@ -117,40 +120,57 @@ C.command("speed 0")
 assert(not flakes.playing and not gust.playing and not spray.playing)
 C.command("speed 100")
 assert(flakes.playing and gust.playing and spray.playing)
-local function toggle(n,state,span)
-    C.toggleXP(n,state)
-    C.run(.22,60)
-    if not span then
-        assert(not driver:isBound("xp") and not displayed("xp","S02"))
-        return
-    end
-    local id=xp..(span~="" and "-"..span or "")
-    assert(driver:boundLayout("xp")==id and displayed("xp","XP"..span.."S02FullV03"))
-    assert(panels.xp.w==(span=="" and 1020 or 510))
-end
-toggle(3,true,"Left")
-toggle(4,true,nil)
-toggle(3,false,"Right")
-toggle(4,false,"")
 A.setProfileClassEnabled("snow",false)
 C.run(.3,30)
-assert(not displayed("actionbar","MainS02") and not displayed("xp","XPS02"))
 assert(not gust.playing and not spray.playing and flakes.playing)
 A.setProfileClassEnabled("snow",true)
 C.run(.3,30)
 assert(gust.playing and spray.playing)
+local function toggle(n,state,span)
+    C.setActionBar(n,state)
+    C.run(.22,60)
+    if not span then
+        assert(not driver:isBound("xp") and driver:visibleRegionCount("xp")==0 and SkycoatDB.xp)
+        for _,g in ipairs(groups) do assert(g.texture.owner~=panels.xp or not g.playing) end
+        return
+    end
+    panels.xp=assert(C.actionPanels().xp)
+    local id=xp..(span~="" and "-"..span or "")
+    assert(driver:boundLayout("xp")==id and displayed("xp","XP"..span.."S02FullV03"))
+    local width=span=="" and 1020 or 510
+    assert(panels.xp.w==width and panels.xp.point==(span~="" and span:upper() or nil))
+    assert(displayed("xp","XP"..span.."I01Full").w==width)
+    assert(loop("xp","XP"..span.."S01").playing and loop("xp","XPW02").playing)
+    for _,t in ipairs(panels.xp.textures) do
+        if t.shown then assert(t.x==0 and t.w==width,"weather crosses the XP seam") end
+    end
+end
+toggle(3,false,"Right")
+toggle(2,false,"")
+toggle(3,true,"Left")
+toggle(2,true,nil)
+toggle(3,false,"Right")
+toggle(4,true,"Right")
+toggle(4,false,"Right")
+A.setProfileClassEnabled("snow",false)
+C.run(.3,30)
+assert(not displayed("actionbar","MainS02") and not displayed("xp","S02"))
+assert(not displayed("xp","XPW02") and loop("xp","XPRightS01").playing and flakes.playing)
+A.setProfileClassEnabled("snow",true)
+C.run(.3,30)
+assert(loop("xp","XPW02").playing and spray.playing)
 C.command("weather clear")
 C.run(65,30)
-assert(displayed("actionbar","MainS02FullV03") and not gust.playing)
+assert(displayed("actionbar","MainS02FullV03") and not displayed("xp","XPW02"))
 C.command("simulation 0")
 C.command("temperature mild")
 C.run(10,30)
-assert(displayed("xp","XPS02FullV03"))
+assert(displayed("xp","XPRightS02FullV03"))
 C.command("simulation 100")
 local wet=false
 for i=1,240 do
     C.run(.5,30)
-    if displayed("actionbar2","GridR05Thaw") then wet=true end
+    if displayed("actionbar2","GridR05Thaw") and displayed("xp","XPRightR05Thaw") then wet=true end
     if A.runtime.sim.snow==0 then break end
 end
 C.run(.3,30)
@@ -158,10 +178,14 @@ assert(wet and A.runtime.sim.snow==0 and not displayed("actionbar2","GridR05Thaw
 C.command("module actionbar off")
 C.run(.3,30)
 assert(not driver:isBound("actionbar2") and not driver:isBound("actioncapleft") and driver:isBound("xp"))
+C.setActionBar(2,false)
+C.run(.3,30)
+assert(driver:boundLayout("xp")==xp)
 
 -- Stable poses never touch geometry or ask Lua to cycle atlas frames.
 local host,anchor,p,w,h=A.resolveWeatherProfile("xp")
 assert(host and anchor and p and w==1020 and h==13)
+C.setActionBar(2,true)
 C.command("module actionbar on")
 C.run(.3,30)
 local grid=bind("actionbar2",top,1)

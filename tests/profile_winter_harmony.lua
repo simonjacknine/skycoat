@@ -85,5 +85,5 @@ for line in io.lines("Skycoat_Palettes/Skycoat_Palettes.toc") do
 end
 local count=0
 for _ in pairs(sheets) do count=count+1 end
-assert(count==27,count)
-print("All 27 S01 sheets registered, including XP segments, controls and Next!.")
+assert(count==29,count)
+print("All 29 S01 sheets registered, including both end cap designs, XP segments, controls and Next!.")
