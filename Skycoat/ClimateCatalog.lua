@@ -5,7 +5,8 @@ local _, A = ...
 local c = {
     maps = {}, areaByMap = {}, names = {}, zoneNames = {},
     cityMaps = {}, cityNames = {}, cityOutdoors = {},
-    instances = {}, instanceNames = {}, battlegroundMaps = {}, worldMaps = {},
+    instances = {}, instanceNames = {}, battlegroundMaps = {}, battlegroundZones = {}, worldMaps = {},
+    shelterAreas = {}, shelterNames = {},
     outdoorAreas = {}, outdoorNames = {}, subzones = {}, subzoneAreas = {},
     ambientByMap = {}, ambientByName = {}, ambientByInstance = {}, ambientByWorld = {}, ambientByArea = {},
 }
@@ -106,6 +107,7 @@ city(1458, 1497, 1420, 12, ambient(88, 0), "Undercity", "Unterstadt")
 local function battleground(uiMapID, areaID, physicalID, temp, profile, ...)
     zone(uiMapID, areaID, temp, profile, ...)
     c.battlegroundMaps[uiMapID] = physicalID
+    c.battlegroundZones[physicalID] = uiMapID
     c.instances[physicalID], c.ambientByInstance[physicalID] = temp, profile
     addNames(temp, profile, c.instanceNames, physicalID, ...)
 end
@@ -113,6 +115,31 @@ battleground(1459, 2597, 30, -14, ambient(63, 0), "Alterac Valley", "Alteractal"
 battleground(1460, 3277, 489, 17, ambient(66, 0), "Warsong Gulch", "Warsongschlucht", "Kriegshymnenschlucht")
 battleground(1461, 3358, 529, 16, ambient(65, 0), "Arathi Basin", "Arathibecken")
 battleground(2524, 16606, 2997, 29, ambient(84, 23), "Darkspear Islands", "Darkspear-Inseln", "Dunkelspeerinseln")
+
+-- These covered sites keep the surrounding zone's frost. Scope each exact
+-- AreaTable label to its UI map, since both gate passes also exist in Loch Modan.
+local function coldShelter(uiMapID, areaID, ...)
+    c.shelterAreas[areaID] = uiMapID
+    for i = 1, select("#", ...) do c.shelterNames[select(i, ...)] = uiMapID end
+end
+coldShelter(1426, 800, "Coldridge Pass", "Eisklamm", "Eisklammpass", "Gebirgspass", "Gebirgspass von Dun Morogh")
+coldShelter(1426, 805, "South Gate Pass", "Südtorpass")
+coldShelter(1426, 807, "North Gate Pass", "Nordtorpass")
+coldShelter(1426, 135, "Frostmane Hold", "Höhle der Frostmähnen")
+coldShelter(1426, 136, "The Grizzled Den", "Der Graufelsbau")
+coldShelter(1416, 277, "The Foothill Caverns", "Die Vorgebirgshöhlen")
+coldShelter(1416, 282, "Crushridge Hold", "Trümmergrathöhle")
+coldShelter(1416, 283, "Slaughter Hollow", "Schlächtergrotte")
+coldShelter(1416, 1683, "Growless Cave", "Eisfellhöhle")
+coldShelter(1452, 2245, "Mazthoril")
+coldShelter(1452, 2247, "Ice Thistle Hills", "Eisdistelberge")
+coldShelter(1452, 3139, "Moon Horror Den", "Mondschreckensbau")
+coldShelter(1459, 2960, "Icewing Pass", "Eisschwingenpass")
+coldShelter(1459, 3017, "Frost Dagger Pass", "Frostdolchpass")
+coldShelter(1459, 3058, "Icewing Cavern", "Eisschwingenhöhle")
+coldShelter(1459, 3298, "Frostwolf Pass", "Frostwolfpass")
+coldShelter(1459, 3299, "Dun Baldar Pass", "Pass von Dun Baldar")
+coldShelter(1459, 3337, "Wildpaw Cavern", "Höhle der Wildpfoten")
 
 -- Physical Map IDs (GetInstanceInfo return 8). The client has no native
 -- dungeon-floor UiMap for these places. Different names may denote a wing.

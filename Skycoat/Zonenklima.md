@@ -4,6 +4,23 @@
 
 Mit `/skycoat climate` siehst du am aktuellen Standort die Modelltemperatur und die modellierte relative Luftfeuchte. Die Werte gelten bei Tag und Nacht. Mit `/skycoat climate Stranglethorn`, `/skycoat climate Un'Goro` oder `/skycoat climate Eisenschmiede` kannst du das jeweilige Zonenprofil im Einzeltest aufrufen.
 
+## Eisige Höhlen und Pässe
+
+`IsIndoors()` schützt vor neuem Niederschlag und Wind. In den folgenden Untergebieten bleibt die Luft auch unter einem Dach so kalt wie draußen. `/skycoat climate` zeigt den Ortsnamen und `Frozen shelter` an.
+
+| Zone | Luft | Kalte Untergebiete |
+|---|---:|---|
+| Dun Morogh | −12 °C | Eisklamm, Südtorpass, Nordtorpass, Höhle der Frostmähnen, Der Graufelsbau |
+| Alteracgebirge | −4 °C | Die Vorgebirgshöhlen, Trümmergrathöhle, Schlächtergrotte, Eisfellhöhle |
+| Winterquell | −18 °C | Mazthoril, Eisdistelberge, Mondschreckensbau |
+| Alteractal | −14 °C | Eisschwingenpass, Frostdolchpass, Eisschwingenhöhle, Frostwolfpass, Pass von Dun Baldar, Höhle der Wildpfoten |
+
+Beim Betreten stoppt die Schneeschmelze sofort. Reif, Eisplatten und Eiszapfen tauen ebenfalls nicht weiter. Die Fassung kühlt allmählich ab. Sobald sie unter den Gefrierpunkt fällt, kann übriges Wasser wieder gefrieren. Ausgewachsene Zapfen können weiterhin abbrechen. Die Schneedecke behält ihr Muster.
+
+Die Zuordnung erfordert eine passende Zone und einen bekannten Ortsnamen. Skycoat liest die lokalisierten Namen mit `C_Map.GetAreaInfo` und kennt zusätzlich deutsche und englische Bezeichnungen. Für Nord- und Südtorpass gilt die Ausnahme nur auf der Seite von Dun Morogh. In anderen oder unerkannten Innenräumen gilt weiter mindestens +20 °C, etwa in der Brauerei Donnerbräu. Eisenschmiede bleibt bei +42 °C.
+
+[Ortsliste mit AreaTable-IDs](ClimateCatalog.lua) · [Gebietszuordnung in Forever](https://github.com/arithmandar/LibBabble-SubZone-3.0/blob/6306fdfc2b800339709f84ce1b9dc1c8de08b6b8/Data/LocalizedNameIndexes_ClassicForever.lua) · [Test der Ortswechsel](../tests/icy_interiors.lua)
+
 ## Luftfeuchte und Bodensand
 
 Die Spalte **Feuchte / Sand** nennt zuerst die relative Luftfeuchte in Prozent. Daneben steht das modellierte Angebot an losem Sand auf einer Skala von 0 bis 100. Bei 0 kann der Untergrund keinen Sand nachliefern. Hohe Werte stehen für reichlich lose Körner, die sich in geschützten Ecken sammeln können.
