@@ -15,14 +15,30 @@ Install the optional sibling `Skycoat_Benchmark/` for measurements. Open `/skybe
 
 Use the public registration API to add artwork or a UI layout. The architecture guide lists layout IDs, reference sizes, supported addon versions, phase definitions and event routing. The legacy contour previews and CPU replays require their original checkout. [Renderer architecture](docs/effect-architecture.md) · [Historical tests](tests/historical/README.md)
 
-### Addon Gazette
+### Release builds with Addon Gazette
 
-Skycoat supplies one optional [Gazette API v1](https://github.com/simonjacknine/addongazette/blob/main/docs/API.md) entry. For a release, append the next permanent numeric ID with English and German notes in `Skycoat/GazetteProvider.lua`. Update the provider's current ID and version together with `Skycoat/Skycoat.toc`. Keep existing IDs and version labels unchanged.
+The [GitHub workflow](.github/workflows/provider-generate.yml) runs on pushes to `main`, tags matching `vX.Y.Z` and manual runs from the Actions tab. It builds `Skycoat.zip` with `Skycoat/` and `Skycoat_Palettes/`. The benchmark remains a separate developer addon. Download the `Skycoat-<version>` artifact and extract the inner game ZIP into `Interface/AddOns`. The workflow has read-only repository access. Publishing a GitHub release is a separate step.
 
-To include the real archive, search and language refresh checks, point `SKYCOAT_GAZETTE_DIR` at an Addon Gazette 1.0.0 checkout. The default tests run without it.
+**One-time setup** for maintainers uses Python 3.12, Node.js 24 and the same [Gazette generator](https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md) as CI. Run in a Python virtual environment from this repository.
 
 ```sh
+git clone https://github.com/simonjacknine/addongazette.git ../addongazette
 export SKYCOAT_GAZETTE_DIR=../addongazette
-python tests/run.py
-python "$SKYCOAT_GAZETTE_DIR/tools/gazette" validate Skycoat/GazetteProvider.lua --toc Skycoat/Skycoat.toc --locale deDE
+git -C "$SKYCOAT_GAZETTE_DIR" checkout --detach f592def4ff6ef4ae81dc661616c2d2fd21907d62
+python -m pip install -r "$SKYCOAT_GAZETTE_DIR/tests/requirements.txt"
 ```
+
+**Prepare each release**
+
+1. Move the relevant notes from `Unreleased` into matching `## [X.Y.Z] - YYYY-MM-DD` sections in [English](CHANGELOG.md) and [German](CHANGELOG.de.md), newest first. Use `Added`, `Changed`, `Fixed` or `Important` and their German equivalents. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`.
+2. With `SKYCOAT_GAZETTE_DIR` set, regenerate the local provider and run the checks.
+
+```sh
+python dev/gazette.py update
+python tests/gazette_workflow.py
+python tests/run.py
+```
+
+3. Commit both changelogs, the TOC, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together. Use a matching `vX.Y.Z` tag for the release build. CI regenerates the provider in staging, compares both snapshots, validates both languages and load orders, then verifies the packaged TOC and Lua bytes before upload.
+
+The [sequence ledger](.gazette/Skycoat.json) preserves the original profile, translations, headlines and IDs 1–6 through 0.19.0. Those imported records take precedence over their Markdown summaries. New releases receive the next ID in publication order. Keep the ledger in Git and never reinitialize it or edit old releases. The generated provider stays in the source tree so direct installs work. Skycoat retains its guarded registration and bounded queue. No Gazette installation is required to play.

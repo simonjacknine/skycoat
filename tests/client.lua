@@ -1,6 +1,7 @@
 -- Simulate only the client API. All source selection, material updates, commands
 -- and texture calls come from the packaged TOC. Native regions have no setters.
 local C={clock=0,frames={},messages={},reads=0,weather={type=0,intensity=0}}
+GetLocale=GetLocale or function() return "enUS" end
 dofile("tests/settings_fixture.lua")(C)
 local Native={}
 Native.__index=Native

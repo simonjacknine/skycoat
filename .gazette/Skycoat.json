@@ -1,0 +1,261 @@
+{
+  "addon": "Skycoat",
+  "checksum": "2f5e3c2be3686f2419d71ac4cca16ea7b887f25fd8566ab9f78a57ae6b729132",
+  "entries": [
+    {
+      "id": 1,
+      "legacy": true,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Passe die Wettereffekte in den Einstellungen unter AddOns → Skycoat an.",
+              "type": "new"
+            }
+          ],
+          "date": "2026-12-06",
+          "headline": "Wetter auf der Benutzeroberfläche",
+          "locale": "deDE"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "Customize weather effects in Settings under AddOns → Skycoat.",
+              "type": "new"
+            }
+          ],
+          "date": "2026-12-06",
+          "headline": "Weather on your interface",
+          "locale": "enUS"
+        }
+      },
+      "sha256": {
+        "deDE": "8cd2af1297592607a98705d137d767964ce4df89ca92a36c289f3a70c5d5b33f",
+        "enUS": "433d12e1387f667929552f7b272d27ba2430860c33d12ccd480a3db0fd2f3530"
+      },
+      "version": "0.16.0"
+    },
+    {
+      "id": 2,
+      "legacy": true,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Wettereffekte bleiben im Kampf sichtbar.",
+              "type": "improved"
+            },
+            {
+              "text": "Schnee und Eis passen sich besser an Aktionsleisten, Minikarte, Einheitenfenster und Zielverfolgung an.",
+              "type": "improved"
+            }
+          ],
+          "date": "2026-12-06",
+          "headline": "Wetter im Kampf",
+          "locale": "deDE"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "Weather effects stay visible in combat.",
+              "type": "improved"
+            },
+            {
+              "text": "Snow and ice fit the action bars, minimap, unit frames and objective tracker more closely.",
+              "type": "improved"
+            }
+          ],
+          "date": "2026-12-06",
+          "headline": "Weather in combat",
+          "locale": "enUS"
+        }
+      },
+      "sha256": {
+        "deDE": "6cc28e218a6adadf08d56b2be9fdd5cc1c473e04c96cfe68bcaba48f1d11ab1f",
+        "enUS": "44fe058b8c283ef6e6f0f6fdb2bc7e53854afac8e5e5de6d72ac0b34ccfc3ebd"
+      },
+      "version": "0.17.1"
+    },
+    {
+      "id": 3,
+      "legacy": true,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Die Wetterdarstellung benötigt weniger Rechenaufwand. Mit dem optionalen Addon Skycoat_Benchmark kannst du ihn über /skybench messen.",
+              "type": "improved"
+            }
+          ],
+          "date": "2026-12-08",
+          "headline": "Darstellung und Leistung",
+          "locale": "deDE"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "Weather rendering takes less work. Check its cost with /skybench in the optional Skycoat_Benchmark addon.",
+              "type": "improved"
+            }
+          ],
+          "date": "2026-12-08",
+          "headline": "Rendering and performance",
+          "locale": "enUS"
+        }
+      },
+      "sha256": {
+        "deDE": "d021e13fe80663c0d2a6731507be74df43b67a5c448be8e732035160873b90c4",
+        "enUS": "bc89784c72846ab4f47e84e031537430db358a67144f69a9b9c5ffaeca86191f"
+      },
+      "version": "0.17.10"
+    },
+    {
+      "id": 4,
+      "legacy": true,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Mit /skycoat simulation 50 wächst und schmilzt die Schneedecke halb so schnell. Die Animationen behalten ihr Tempo.",
+              "type": "new"
+            }
+          ],
+          "date": "2026-12-08",
+          "headline": "Wetter und Bewegung getrennt steuern",
+          "locale": "deDE"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "Use /skycoat simulation 50 to let snow build up and melt at half speed while animations keep their pace.",
+              "type": "new"
+            }
+          ],
+          "date": "2026-12-08",
+          "headline": "Separate controls for weather and motion",
+          "locale": "enUS"
+        }
+      },
+      "sha256": {
+        "deDE": "14ef8373fbbfbaa33ec8cbe0be0da9e705c7a90ce36ffdc47160b1a90eb3c377",
+        "enUS": "7b3ff9c52d55a3f8570c2ff04a7d4b43e52b7d67cfce0daec057377bfa1fb050"
+      },
+      "version": "0.18.2"
+    },
+    {
+      "id": 5,
+      "legacy": true,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Die Effektstärke beeinflusst die Schneedichte. Flocken bleiben an unterschiedlichen Stellen liegen.",
+              "type": "improved"
+            },
+            {
+              "text": "Ausgewachsene Eiskristalle können zerbrechen.",
+              "type": "new"
+            }
+          ],
+          "date": "2026-12-08",
+          "headline": "Schneedecken und Eiszapfen",
+          "locale": "deDE"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "Effect intensity changes the density of snow. Flakes settle in more varied places.",
+              "type": "improved"
+            },
+            {
+              "text": "Fully grown ice crystals can break apart.",
+              "type": "new"
+            }
+          ],
+          "date": "2026-12-08",
+          "headline": "Snow and icicle growth",
+          "locale": "enUS"
+        }
+      },
+      "sha256": {
+        "deDE": "dcb7a6363d82ad468f4d2b5f8819d79597b8afd372e09e06f2f9cb78fbf1f743",
+        "enUS": "8c55c567190f1e990de1f39ed9a6dd699748f0de15abc0dc7f4519b91db32fe1"
+      },
+      "version": "0.18.4"
+    },
+    {
+      "id": 6,
+      "legacy": true,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Skycoat wählt für jedes unterstützte UI-Element die zum Layout passende Wettergrafik aus.",
+              "type": "new"
+            },
+            {
+              "text": "Jedes Layout benötigt passende Grafiken. Installiere für die Wintereffekte Skycoat_Palettes zusammen mit Skycoat.",
+              "type": "important"
+            },
+            {
+              "text": "Bei leichtem Schneefall bedeckt der Schnee eine freie Fläche nicht mehr so stark wie bei heftigem Schneefall.",
+              "type": "fixed"
+            }
+          ],
+          "date": "2026-12-10",
+          "headline": "Wetterpaletten für das HUD",
+          "locale": "deDE"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "Skycoat selects artwork to match each supported frame and its layout.",
+              "type": "new"
+            },
+            {
+              "text": "Each layout needs matching artwork. Install Skycoat_Palettes alongside Skycoat for the winter effects.",
+              "type": "important"
+            },
+            {
+              "text": "Light snowfall no longer covers as much of a clear surface as heavy snowfall.",
+              "type": "fixed"
+            }
+          ],
+          "date": "2026-12-10",
+          "headline": "Weather palettes for the HUD",
+          "locale": "enUS"
+        }
+      },
+      "sha256": {
+        "deDE": "c1325f7df518f429ea7d47f051834d83c45d1cd9b8cefe81fb69b109486ef429",
+        "enUS": "7cbbe383e25ba6448cdfc712089470674bb4c2a638019c9c75b8a15f7f00e68e"
+      },
+      "version": "0.19.0"
+    }
+  ],
+  "fallback": "enUS",
+  "languages": [
+    "deDE",
+    "enUS"
+  ],
+  "profiles": {
+    "deDE": {
+      "author": "SimonJackNine",
+      "category": "interface",
+      "description": "Schnee, Eis, Regen und Wind auf deiner Benutzeroberfläche. Mit /skycoat options passt du die Effekte an.",
+      "locale": "deDE",
+      "logo": 136014,
+      "title": "Skycoat"
+    },
+    "enUS": {
+      "author": "SimonJackNine",
+      "category": "interface",
+      "description": "Bring snow, ice, rain and wind to your interface. Configure effects with /skycoat options.",
+      "locale": "enUS",
+      "logo": 136014,
+      "title": "Skycoat"
+    }
+  },
+  "schema": 1,
+  "strategy": "sequence"
+}

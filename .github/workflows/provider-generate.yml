@@ -1,0 +1,91 @@
+name: Build Skycoat with Addon Gazette
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+
+      - name: Stage the game folders and a private copy of the release ledger
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ "$GITHUB_REF_TYPE" == tag && ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Expected a vX.Y.Z release tag" >&2
+            exit 1
+          fi
+          stage="$RUNNER_TEMP/gazette-build"
+          mkdir "$stage"
+          cp -R Skycoat Skycoat_Palettes "$stage/"
+          cp .gazette/Skycoat.json "$stage/Skycoat.json"
+          mv "$stage/Skycoat/GazetteProvider.lua" "$stage/snapshot.lua"
+
+      # For tags the Action checks GITHUB_REF_NAME against the final TOC.
+      # Main and manual branch builds use the version declared in the TOC.
+      - name: Generate the English and German release history
+        id: notes
+        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+        with:
+          mode: generate
+          source: changelog
+          toc: ${{ runner.temp }}/gazette-build/Skycoat/Skycoat.toc
+          changelog: CHANGELOG.md
+          content-locale: enUS
+          translations: deDE=CHANGELOG.de.md
+          id-strategy: sequence
+          state: ${{ runner.temp }}/gazette-build/Skycoat.json
+          previous: ${{ runner.temp }}/gazette-build/snapshot.lua
+          history-limit: all
+
+      - name: Check release IDs and restore Skycoat registration guards
+        run: python3 dev/gazette.py check "$RUNNER_TEMP/gazette-build"
+      - name: Check the final English provider against the generated archive
+        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+        with:
+          mode: validate
+          toc: ${{ runner.temp }}/gazette-build/Skycoat/Skycoat.toc
+          provider: ${{ runner.temp }}/gazette-build/Skycoat/GazetteProvider.lua
+          previous: ${{ runner.temp }}/gazette-build/original.lua
+          locale: enUS
+      - name: Check the final German provider against the generated archive
+        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+        with:
+          mode: validate
+          toc: ${{ runner.temp }}/gazette-build/Skycoat/Skycoat.toc
+          provider: ${{ runner.temp }}/gazette-build/Skycoat/GazetteProvider.lua
+          previous: ${{ runner.temp }}/gazette-build/original.lua
+          locale: deDE
+
+      - name: Package Skycoat and its weather palettes
+        working-directory: ${{ runner.temp }}/gazette-build
+        run: zip -qr Skycoat.zip Skycoat Skycoat_Palettes
+      - name: Compare the ZIP with the checked TOC and Lua provider
+        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+        with:
+          mode: verify-zip
+          toc: ${{ runner.temp }}/gazette-build/Skycoat/Skycoat.toc
+          archive: ${{ runner.temp }}/gazette-build/Skycoat.zip
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Skycoat-${{ steps.notes.outputs.version }}
+          path: ${{ runner.temp }}/gazette-build/Skycoat.zip
+          if-no-files-found: error
+          compression-level: 0
