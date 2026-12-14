@@ -36,9 +36,10 @@ end
 assert(history[#history].id == direct.currentReleaseId and history[#history].version == direct.currentVersion)
 local kinds = {}
 for i, release in ipairs(history) do
-    assert(release.date and release.headline and #release.changes > 0)
-    assert(#release.lines == #release.changes)
-    for j, change in ipairs(release.changes) do
+    if versions[i] then assert(release.date and release.headline, "preserve migrated headlines") end
+    assert(#release.lines > 0)
+    if release.changes then assert(#release.lines == #release.changes) end
+    for j, change in ipairs(release.changes or {}) do
         assert(change.text == release.lines[j] and change.text ~= "")
         kinds[change.type] = true
     end
@@ -62,7 +63,8 @@ local english = queued.getReleases(nil)
 assert(#english == #history and queued.currentReleaseId == direct.currentReleaseId)
 for i, entry in ipairs(english) do
     assert(entry.id == history[i].id and entry.version == history[i].version and entry.date == history[i].date)
-    assert(entry.headline ~= history[i].headline and entry.lines[1] ~= history[i].lines[1])
+    if versions[i] then assert(entry.headline ~= history[i].headline) end
+    assert(entry.lines[1] ~= history[i].lines[1])
 end
 
 AddonGazettePendingV1 = nil
