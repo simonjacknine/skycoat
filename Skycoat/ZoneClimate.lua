@@ -93,6 +93,12 @@ local function readAliases(a,c,api,canContinue)
                 local name=areaName(a,api,id,a.retryAt)
                 remember(a.outdoors,name,temp)
                 remember(a.outdoorAmbient,name,profiles[id])
+            else a.stage="shelters" end
+        elseif a.stage=="shelters" then
+            local id,host=next(c.shelterAreas or empty,a.cursor)
+            a.cursor=id
+            if id then
+                remember(a.shelters,areaName(a,api,id,a.retryAt),host)
             else a.stage="subzones" end
         else
             if not a.areas then
@@ -122,7 +128,7 @@ local function localNames(c,api,current,zone,real,sub,canContinue)
     if unchanged and now<a.retry then return a end
     if not same then
         a={catalog=c,getMap=api.GetMapInfo,getArea=api.GetAreaInfo,mapNames={},areaNames={},
-            maps={},equivalentMaps={},labels={},cities={},cityIDs={},outdoors={},subzones={},outdoorAmbient={},subzoneAmbient={}}
+            maps={},equivalentMaps={},labels={},cities={},cityIDs={},outdoors={},shelters={},subzones={},outdoorAmbient={},subzoneAmbient={}}
         aliases=a
     end
     a.delay=unchanged and math.min(60,(a.delay or 1)*2) or 1
@@ -300,12 +306,21 @@ local function resolveOutdoor(c,api,current,zone,real,sub,canContinue)
     if not localTemp then localTemp,localName,localHow,localProfile=landmark(c,a,anchor,zone) end
     if not localTemp then localTemp,localName,localHow,localProfile=landmark(c,a,anchor,real) end
     if localTemp then return localTemp,localName,localHow,localProfile end
-    if temp then return temp,place,source,profile end
+    if temp then return temp,place,source,profile,nil,anchor,leaf end
     temp,profile=outdoorName(c,a,zone)
     if temp then return temp,zone,"name",profile end
     temp,profile=outdoorName(c,a,real)
     if temp then return temp,real,"name",profile end
     return nil,zone or real or leaf or sub,nil,nil
+end
+
+-- The minimap may show just the parent zone inside a tunnel. Prefer an
+-- explicit subzone, especially when the minimap still shows the previous site.
+local function indoorSite(sub,zone,real)
+    if sub and (sub~=zone or sub~=real) then return sub end
+    local mini=label(read(GetMinimapZoneText))
+    if mini and mini~=zone and mini~=real then return mini end
+    return label(read(GetAreaText)) or mini or sub
 end
 
 local last={}
@@ -316,30 +331,34 @@ end
 
 -- Numeric instance/world IDs can resolve without an exterior map or zone text.
 -- Keep conflicting instance evidence and late-streaming names out of stable hits.
-function A.readZoneClimate(canContinue)
+function A.readZoneClimate(canContinue,indoors)
     local c=A.climateCatalog or empty
     local api=public(C_Map) and type(C_Map)=="table" and
         not (issecrettable and issecrettable(C_Map)) and not (canaccesstable and not canaccesstable(C_Map)) and C_Map or empty
     local inside,instance,id,conflict=instanceInfo()
     local instanceTemp=inside and degrees(c.instances,id)
     local physicalTemp=inside~=nil and (instanceTemp or degrees(c.worldMaps,id))
-    local current,zone,real,sub
+    local current,zone,real,sub,site
     if not physicalTemp then
         current=locationID(read(api.GetBestMapForUnit,"player"))
         zone=label(read(GetZoneText))
         real=label(read(GetRealZoneText))
-        if not inside then sub=label(read(GetSubZoneText)) end
+    end
+    if not physicalTemp and not inside then sub=label(read(GetSubZoneText)) end
+    if indoors and (not physicalTemp or physicalTemp<0) then
+        site=indoorSite(inside and label(read(GetSubZoneText)) or sub,zone,real)
     end
     if not instance and id and (physicalTemp or inside and not conflict) then instance=label(read(GetRealZoneText,id)) end
     local same=last.catalog==c and last.api==api and last.getMap==api.GetMapInfo and last.getArea==api.GetAreaInfo
         and last.inside==inside and last.id==id and last.instance==instance and last.conflict==conflict
         and last.map==current and last.zone==zone and last.real==real and last.sub==sub
+        and last.indoors==indoors and last.site==site
     if same and not (aliases and aliases.stage) then
         if not last.retry then return last.temp,last.place,last.source,last.profile end
         local now=read(GetTime)
         if A.finite(now) and now<last.retry then return last.temp,last.place,last.source,last.profile end
     end
-    local temp,place,source,profile,pending
+    local temp,place,source,profile,pending,anchor,leaf
     mapIncomplete=false
     if physicalTemp then
         temp,place,source=physicalTemp,instance,instanceTemp and "instance" or "world"
@@ -353,7 +372,27 @@ function A.readZoneClimate(canContinue)
     elseif inside then
         temp,place,source,profile,pending=insideProfile(c,api,instance,id,current,zone,real,canContinue)
     else
-        temp,place,source,profile,pending=resolveOutdoor(c,api,current,zone,real,sub,canContinue)
+        temp,place,source,profile,pending,anchor,leaf=resolveOutdoor(c,api,current,zone,real,sub,canContinue)
+    end
+    -- Require both an authoritative freezing zone and a matching local site.
+    -- A city, a heated landmark or a different instance always wins.
+    if indoors and temp and temp<0 then
+        if inside then
+            anchor=(c.battlegroundZones or empty)[id or (c.instanceNames or empty)[place]]
+                or (source=="map" and current)
+        end
+        local name=(site~=place and site) or (leaf~=place and leaf) or (zone~=place and zone) or (real~=place and real)
+        if anchor and name then
+            local host=(c.shelterNames or empty)[name]
+            if not host then
+                -- Outdoor resolution already built this index. Physical maps
+                -- normally skip it, so respect the same per-frame budget here.
+                local a=aliases
+                if inside then a=localNames(c,api,current,zone,real,site,canContinue) end
+                if a then host=a.shelters[name] else pending=true end
+            end
+            if host==anchor then place,source=name,"shelter" end
+        end
     end
     if pending then
         if same then return last.temp,last.place,last.source,last.profile,true end
@@ -362,8 +401,9 @@ function A.readZoneClimate(canContinue)
     last.catalog,last.api,last.getMap,last.getArea=c,api,api.GetMapInfo,api.GetAreaInfo
     last.inside,last.id,last.instance,last.conflict=inside,id,instance,conflict
     last.map,last.zone,last.real,last.sub=current,zone,real,sub
+    last.indoors,last.site=indoors,site
     last.temp,last.place,last.source,last.profile=temp,place,source,profile
-    last.retry=not physicalTemp and aliases and aliases.catalog==c and aliases.retry or nil
+    last.retry=(not physicalTemp or anchor) and aliases and aliases.catalog==c and aliases.retry or nil
     if mapIncomplete or not temp or not place then
         local now=read(GetTime)
         if A.finite(now) then last.retry=math.min(last.retry or math.huge,now+1) else last.catalog=nil end

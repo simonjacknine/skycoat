@@ -70,6 +70,9 @@ function A.weatherPhase(celsius,memory,weatherFreeze,weatherWarmth)
 end
 
 function A.profileWeatherPhase(s)
+    -- In a frozen passage, stop thaw immediately but let warm metal cool
+    -- naturally before it can grow fresh frost or refreeze the remaining film.
+    if s.coldShelter and (s.surfaceC or 0)>=0 then return 0,0,1 end
     local cold=s.cold or 0
     local freeze,warmth=max(0,(cold-.42)/.58),max(0,1-cold/.42)
     if s.surfaceC then return A.weatherPhase(s.surfaceC,s.climateMemory,freeze,warmth) end

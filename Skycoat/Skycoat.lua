@@ -141,23 +141,29 @@ local function advanceReal(now)
 end
 
 local function readClimate(now,canContinue)
-    local thermal,place,source,ambient,pending=A.readZoneClimate(canContinue)
     local l=R.live
-    if not pending then
+    local thermal,place,source,ambient,pending=A.readZoneClimate(canContinue,l.indoors)
+    if pending then
+        -- Do not heat a freezing surface while the local names are loading.
+        thermal,ambient=l.thermal,l.ambient
+    else
         l.zoneThermal,l.zoneAmbient=thermal,ambient
         l.place,l.climateSource=place,source
+        if l.indoors and source~="shelter" then thermal=math.max(20,thermal or 0) end
     end
-    thermal,ambient=l.zoneThermal,l.zoneAmbient
-    if l.indoors then
-        thermal=math.max(20,thermal or 0)
-        ambient=nil
-    end
+    if l.indoors then ambient=nil end
+    local indoorChange=l.indoors and thermal~=l.thermal
     if thermal~=l.thermal or ambient~=l.ambient then
         advanceReal(now)
         flushLiveRemainder(now)
         l.thermal,l.ambient=thermal,ambient
     end
     R.climatePending=pending
+    -- A pass and an inn share the same weather kind. Publish the thaw state
+    -- before the next paint, even if no material time elapsed at the boundary.
+    if (SkycoatDB.simulationSpeed>0 or not R.real.kind) and (indoorChange or (last or R.real).kind~=l.kind) then
+        if last then queueLive(l,1,0) else integrate(l,0) end
+    end
 end
 local function readLive(now,canContinue)
     beginBudget(now)
@@ -172,12 +178,6 @@ local function readLive(now,canContinue)
     l.minute,l.day=minute,day
     l.kind,l.level,l.id,l.raw=kind,level,id,raw
     readClimate(now,canContinue or timeLeft)
-    -- Record a weather transition even when no material time elapsed.
-    if SkycoatDB.simulationSpeed>0 or not R.real.kind then
-        if not last then
-            if R.real.kind~=l.kind then integrate(l,0) end
-        elseif last.kind~=l.kind then queueLive(l,1,0) end
-    end
     R.nextRead=now+4
 end
 
@@ -672,7 +672,8 @@ local function describeClimate()
     if l.thermal==nil then
         say("Player zone · "..(l.place or "Unknown location").." · Climate profile unavailable")
     else
-        say("Player zone · "..airText(l.thermal,l.place)..(l.indoors and " · Indoor climate (model)" or " · Zone climate (model)")..
+        local climate=l.climateSource=="shelter" and "Frozen shelter" or l.indoors and "Indoor climate" or "Zone climate"
+        say("Player zone · "..airText(l.thermal,l.place).." · "..climate.." (model)"..
             (l.climateSource=="parent" and " · inherited from parent zone" or "")..ambientText(l.ambient)
             ..metalText(R.mode=="live" and R.real.surfaceC))
     end

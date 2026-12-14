@@ -35,6 +35,7 @@ local function newCoverSeed(s)
 end
 
 function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
+    s.coldShelter=kind=="indoors" and type(air)=="number" and air<0
     if s.kind~=kind then
         s.kind,s.age,s.episode=kind,0,s.episode+1
         s.pattern=A.hash(s.seed,s.episode)
@@ -176,6 +177,7 @@ function A.restoreWeatherState(data,seed)
     end
     local s=A.newWeatherState(math.floor(data.seed))
     s.kind,s.episode=data.kind,restoreCounter(data.episode,1)
+    s.coldShelter=s.kind=="indoors" and data.coldShelter==true
     s.pattern=A.hash(s.seed,s.episode)
     s.windBearing=2*A.unit(s.pattern,603)-1
     for _,field in ipairs(fractions) do s[field]=normalized(data[field]) end
