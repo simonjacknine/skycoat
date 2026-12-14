@@ -1,4 +1,4 @@
-local C,A,groups=dofile("tests/action_winter_fixture.lua")(6257)
+local C,A,groups=dofile("tests/action_winter_fixture.lua")(6257,true,false)
 local driver=A.profileRenderer
 C.verticalBars(true)
 local combatOnly=MultiBar5

@@ -4,6 +4,7 @@
   "alternatives":["V02/master.json","V03/master.json","V04/master.json"],
   "references":["ActionBar-Mit-XP","ActionBar-Mit-XP-Und-Bar2-Links","ActionBar-Mit-XP-Und-Bar3-Rechts","ActionBar-Mit-XP-Und-Bar2-Bar3"],
   "measurement":"studio-export.json",
+  "wyvernReference":"../ActionBar-Horde-Wyvern/reference.json",
   "source":"../PlayerFrame-Winter/material.png",
   "concept":"../concepts/skycoat_actionbar_concept.jpg",
   "build":"71346",
@@ -19,6 +20,10 @@
       "contacts":[[[10,58],[15,54],[19,52],[23,53],[28,59]],[[42,44],[45,34],[51,29],[55,20],[61,15],[67,10],[74,8],[88,7.5],[94,9],[98,10],[105,9.5],[113,5],[122,6.5],[131,8],[139,12]]]},
     "Right":{"target":"actioncapright","layout":"UI-HUD-ActionBar-Gryphon-Right-C60","anchor":"MainActionBar.EndCaps.RightEndCap.Texture","ui":[154,95],"box":[0,-14,154,80],"size":[256,128],"protect":"Leave eye, beak, bags and XP rim clear",
       "contacts":[[[126,59],[130,53],[135,52],[141,55],[145,59]],[[15,12],[23,8],[32,6.5],[39,4.5],[46,8],[55,9.5],[59,11],[64,7.5],[76,8],[84,9],[90,11.5],[96,17],[100,21],[103,29],[108,33],[112,43]]]},
+    "WyvernLeft":{"wyvern":"left","box":[0,-14,154,80],"size":[256,128],
+      "nape":[[57,50],[60,49],[64,46],[69,43],[70,38],[74,35],[77,32],[80,29],[82,26]]},
+    "WyvernRight":{"wyvern":"right","box":[0,-14,154,80],"size":[256,128],
+      "nape":[[72,26],[75,30],[78,34],[81,36],[84,38],[85,43],[90,46],[94,49],[97,50]]},
     "XP":{"target":"xp","layout":"UI-HUD-ExperienceBar-Frame","anchor":"BarFrameTexture","ui":[1020,13],"box":[0,-5,1020,3.75],"size":[2048,8],"protect":"Centered native atlas. Track begins one unit above its top edge. Keep all pixels above it and below the keyboard slots.","span":[3,1017],"splits":["Left","Right"]}
   },
   "bankFields":["crest fraction","half width fraction","height fraction"],
@@ -31,6 +36,14 @@
       "emitters":[{"brush":"flake","count":168,"path":[269,-43],"scatter":[278,5],"velocity":[12,0],"spread":[9,0],"life":1.36,"duration":2.4,"radius":[0.42,1.4],"spin":3,"opacity":0.84}]},
     "GridW02":{"class":"snowdrift","minEffect":2,"box":[0,-28,562,28],"cell":[512,32],"book":[2,16,32],"seconds":1.8,"seed":31387,
       "emitters":[{"brush":"powder","count":380,"path":[234,-7],"scatter":[271,4],"velocity":[109,-25],"spread":[42,18],"gravity":34,"life":0.94,"duration":1.8,"radius":[0.48,1.55],"opacity":0.84}]},
+    "WyvernLeftS04Slide":{"class":"snowslide","minEffect":2,"box":[12,0,88,84],"cell":[128,128],"book":[4,8,32],"seconds":2.6,"seed":39161,
+      "emitters":[
+        {"brush":"clump","count":21,"path":[93,7,78,10,87,27,71,37],"slide":0.54,"scatter":[2,1.5],"velocity":[-18,24],"spread":[7,6],"gravity":118,"life":1.13,"duration":2.6,"radius":[0.48,1.8],"spin":4,"opacity":0.9},
+        {"brush":"clump","count":13,"path":[30,21,24,24,24,30,28,40],"slide":0.48,"scatter":[1,1],"velocity":[10,25],"spread":[4,6],"gravity":118,"life":1.08,"duration":2.6,"radius":[0.48,1.45],"spin":3,"opacity":0.88}]},
+    "WyvernRightS04Slide":{"class":"snowslide","minEffect":2,"box":[54,0,88,84],"cell":[128,128],"book":[4,8,32],"seconds":2.8,"seed":9179,
+      "emitters":[
+        {"brush":"clump","count":20,"path":[62,8,77,9,67,26,83,37],"slide":0.57,"scatter":[2,1.5],"velocity":[18,27],"spread":[6,6],"gravity":132,"life":1.12,"duration":2.8,"radius":[0.48,1.9],"spin":3,"opacity":0.91},
+        {"brush":"clump","count":12,"path":[124,21,130,23,131,30,126,40],"slide":0.51,"scatter":[1,1],"velocity":[-11,26],"spread":[4,6],"gravity":132,"life":1.07,"duration":2.8,"radius":[0.48,1.5],"spin":4,"opacity":0.88}]},
     "LeftS04Slide":{"class":"snowslide","minEffect":2,"box":[14,0,68,84],"cell":[128,128],"book":[4,8,32],"seconds":2.6,"seed":21553,
       "emitters":[{"brush":"clump","count":34,"path":[72,7,49,12,44,28,40,41],"slide":0.54,"scatter":[2,2],"velocity":[-13,24],"spread":[9,6],"gravity":118,"life":1.13,"duration":2.6,"radius":[0.48,1.8],"spin":4,"opacity":0.9}]},
     "RightS04Slide":{"class":"snowslide","minEffect":2,"box":[72,0,68,84],"cell":[128,128],"book":[4,8,32],"seconds":2.8,"seed":8221,

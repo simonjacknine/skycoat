@@ -1,8 +1,8 @@
 local C=dofile("tests/client.lua")
 local base="UI-HUD-ExperienceBar-Frame"
 local left,right=base.."-Left",base.."-Right"
-local bar3,bar4="PROXY_SHOW_ACTIONBAR_3","PROXY_SHOW_ACTIONBAR_4"
-local values={[bar3]=false,[bar4]=false}
+local bar2,bar3="PROXY_SHOW_ACTIONBAR_2","PROXY_SHOW_ACTIONBAR_3"
+local values={[bar2]=false,[bar3]=false}
 local callbacks={}
 local timers={}
 C_Timer={After=function(seconds,callback)
@@ -35,12 +35,12 @@ container.GetShownBar=function() return track end
 MainStatusTrackingBarContainer=container
 SkycoatDB={minimap=false,tracker=false,player=false,target=false,actionbar=false,xp=true,next=false,nextbar=false}
 local A=C.load()
-values[bar3],values[bar4]=true,true
+values[bar2],values[bar3]=true,true
 assert(A.xpWeatherSpan and A.xpWeatherSpan()=="COVERED",
     "status can identify both bar owners before any artwork is installed")
-values[bar4]=nil
+values[bar2]=nil
 assert(A.xpWeatherSpan()==nil,"unavailable settings must stay distinct from both bars owning the rim")
-values[bar3],values[bar4]=false,false
+values[bar2],values[bar3]=false,false
 assert(A.xpWeatherSpan()=="FULL" and not next(callbacks),"reading status must not install observers")
 local function palette(width)
     return {width=width,height=13,layers={{class="snow",point="TOP",relativePoint="TOP",
@@ -54,20 +54,23 @@ C.command("test night snow heavy")
 C.run(3,60)
 local renderer=A.profileRenderer
 assert(renderer:boundLayout("xp")==base)
+assert(callbacks[bar2] and callbacks[bar3] and not callbacks.PROXY_SHOW_ACTIONBAR_4)
+toggle("PROXY_SHOW_ACTIONBAR_4",true)
+assert(renderer:boundLayout("xp")==base and A.xpWeatherSpan()=="FULL","vertical bar 4 must not reserve XP")
 -- ActionBars.lua writes a toggle before its server mirror is updated. The
 -- Settings callback already carries the committed value during that interval.
 callbacks[bar3](nil,nil,true)
 C.run(.2,60)
 assert(renderer:boundLayout("xp")==left and A.xpWeatherSpan()=="LEFT",
     "bar 3 must claim its half even when GetActionBarToggles still reports the old mask")
-callbacks[bar4](nil,nil,true)
+callbacks[bar2](nil,nil,true)
 C.run(.2,60)
 assert(not renderer:isBound("xp") and A.xpWeatherSpan()=="COVERED",
     "both pending toggle values must survive a rapid change")
-values[bar3],values[bar4]=true,true
+values[bar2],values[bar3]=true,true
 assert(A.xpWeatherSpan()=="COVERED")
 toggle(bar3,false)
-toggle(bar4,false)
+toggle(bar2,false)
 callbacks[bar3](nil,nil,true)
 C.run(.2,60)
 assert(renderer:boundLayout("xp")==left)
@@ -89,17 +92,17 @@ UIParent.scale=.75
 C.layout("UI_SCALE_CHANGED")
 assert(overlay:GetEffectiveScale()==.75 and overlay.textures[1].w==28 and overlay.textures[1].x==3,
     "split weather uses the track's local units once across UI scale changes")
-toggle(bar4,true)
+toggle(bar2,true)
 assert(not renderer:isBound("xp") and not overlay.textures[1].shown and SkycoatDB.xp==true,
     "both bars temporarily own the XP rim")
 C.command("status")
-assert(table.concat(C.messages,"\n"):find("Experience Bar covered (bars 3 + 4)",1,true))
+assert(table.concat(C.messages,"\n"):find("Experience Bar covered (bars 2 + 3)",1,true))
 toggle(bar3,false)
 assert(renderer:boundLayout("xp")==right,"toggling Bar 3 must wake the suppressed XP profile")
 local _,_,_,w,h,_,alignment=A.resolveWeatherProfile("xp")
 assert(w==510 and h==13 and alignment=="RIGHT")
 assert(overlay.anchor==art and overlay.point=="RIGHT" and overlay.relativePoint=="RIGHT")
-toggle(bar4,false)
+toggle(bar2,false)
 assert(renderer:boundLayout("xp")==base,"disabling both bars must restore the full rim")
 -- Exercise the public palette pack and both native bar holders together with
 -- the XP track. The game delivers visibility scripts alongside its setting change.
@@ -111,7 +114,7 @@ local function bareBar(index)
     f.HookScript=function(self,event,fn) self[event]=fn end
     return f
 end
-MultiBarBottomRight,MultiBarRight=bareBar(3),bareBar(4)
+MultiBarBottomLeft,MultiBarBottomRight=bareBar(2),bareBar(3)
 local horizontal="Blizzard-ActionBar-Horizontal"
 assert(SkycoatWeatherProfiles.RegisterActionBarPalette(horizontal,{{class="snow",
     top={depth=3,phases=palette(562).layers[1].phases}}}))
@@ -123,19 +126,31 @@ local function setBar(frame,setting,visible)
     toggle(setting,visible)
 end
 setBar(MultiBarBottomRight,bar3,true)
-assert(renderer:boundLayout("actionbar3")==horizontal and not renderer:isBound("actionbar4"))
+assert(renderer:boundLayout("actionbar3")==horizontal and not renderer:isBound("actionbar2"))
 assert(overlay.textures[1].shown and overlay.point=="LEFT" and renderer:visibleRegionCount()==2)
-setBar(MultiBarRight,bar4,true)
-assert(renderer:isBound("actionbar3") and renderer:isBound("actionbar4"))
+setBar(MultiBarBottomLeft,bar2,true)
+assert(renderer:isBound("actionbar3") and renderer:isBound("actionbar2"))
 assert(not overlay.textures[1].shown and renderer:visibleRegionCount()==2)
 setBar(MultiBarBottomRight,bar3,false)
-assert(not renderer:isBound("actionbar3") and renderer:isBound("actionbar4"))
+assert(not renderer:isBound("actionbar3") and renderer:isBound("actionbar2"))
 assert(overlay.textures[1].shown and overlay.point=="RIGHT" and renderer:visibleRegionCount()==2)
-setBar(MultiBarRight,bar4,false)
+setBar(MultiBarBottomLeft,bar2,false)
 assert(renderer:boundLayout("xp")==base and renderer:visibleRegionCount()==1)
+-- A configured row can be hidden without changing its setting.
+setBar(MultiBarBottomLeft,bar2,true)
+assert(renderer:boundLayout("xp")==right)
+MultiBarBottomLeft.visible=false
+MultiBarBottomLeft:OnHide()
+C.run(.2,60)
+assert(renderer:boundLayout("xp")==base)
+MultiBarBottomLeft.visible=true
+MultiBarBottomLeft:OnShow()
+C.run(.2,60)
+assert(renderer:boundLayout("xp")==right)
+setBar(MultiBarBottomLeft,bar2,false)
 C.command("module actionbar off")
 C.command("module xp off")
-toggle(bar3,true)
+setBar(MultiBarBottomRight,bar3,true)
 assert(not renderer:isBound("xp") and SkycoatDB.xp==false,"a bar toggle must preserve disabled XP weather")
 C.command("module xp on")
 C.run(.2,60)
@@ -147,6 +162,7 @@ register("xp",left,nil)
 C.run(.2,60)
 assert(not renderer:isBound("xp"),"an unpainted half must stay bare")
 
+MultiBarBottomLeft,MultiBarBottomRight=nil,nil
 local calls=0
 SkycoatWeatherProfiles.RegisterTarget("xp",function()
     calls=calls+1
@@ -160,14 +176,14 @@ C.run(.2,60)
 local _,_,_,addonWidth,_,addonLayout,addonSide=A.resolveWeatherProfile("xp")
 assert(addonWidth==100 and addonLayout=="AddonXP-Left" and addonSide=="LEFT")
 local before=calls
-toggle(bar4,true)
+toggle(bar2,true)
 assert(not renderer:isBound("xp") and calls==before,"both bars suppress addon XP before its resolver runs")
-toggle(bar4,false)
+toggle(bar2,false)
 C.combat=true
 C.event("PLAYER_REGEN_DISABLED")
-toggle(bar4,true)
+toggle(bar2,true)
 assert(not renderer:isBound("xp") and not overlay.textures[1].shown,"a change in combat must retire stale weather")
-toggle(bar4,false)
+toggle(bar2,false)
 assert(not renderer:isBound("xp"),"re-anchoring waits for combat to end")
 C.combat=false
 C.event("PLAYER_REGEN_ENABLED")
@@ -176,23 +192,40 @@ assert(renderer:boundLayout("xp")=="AddonXP-Left")
 
 -- A settings proxy can be unavailable while Blizzard is loading. Keep the
 -- old full palette off until the client can identify both owners.
-toggle(bar4,nil)
+toggle(bar2,nil)
 assert(not renderer:isBound("xp"))
 local secret={}
 issecretvalue=function(value) return rawequal(value,secret) end
-toggle(bar4,secret)
+toggle(bar2,secret)
 assert(not renderer:isBound("xp"))
-toggle(bar4,false)
+toggle(bar2,false)
 assert(renderer:boundLayout("xp")=="AddonXP-Left")
 
--- Without the settings service, the game's second and third optional bar
--- toggles refer to numbered bars 3 and 4. Bar 2 is unrelated to XP.
-Settings.GetValue=nil
-GetActionBarToggles=function() return true,false,true,false end
-assert(A.xpWeatherSpan()=="RIGHT")
+-- Forever returns Bar 2 first and Bar 3 second. Neither of the vertical
+-- holders has a claim on the XP rim, even when both are shown.
+Settings.GetValue,Settings.SetOnValueChangedCallback=nil,nil
+MultiBarRight,MultiBarLeft=bareBar(4),bareBar(5)
+MultiBarRight.visible,MultiBarLeft.visible=true,true
+local a,b
+GetActionBarToggles=function() return a,b,true,true end
+for _,case in ipairs({{false,false,"FULL"},{true,false,"RIGHT"},{false,true,"LEFT"},{true,true,"COVERED"}}) do
+    a,b=case[1],case[2]
+    assert(A.xpWeatherSpan()==case[3])
+end
 GetActionBarToggles=nil
-MultiBarBottomRight=C.native(UIParent,"Frame",200,80,400,40)
-MultiBarRight=C.native(UIParent,"Frame",990,300,40,400)
-MultiBarRight.visible=false
-assert(A.xpWeatherSpan()=="LEFT")
-print("XP palettes follow both numbered bar settings, including when XP or its provider is asleep.")
+MultiBarBottomLeft,MultiBarBottomRight=bareBar(2),bareBar(3)
+C.layout("UI_SCALE_CHANGED")
+C.run(.2,60)
+assert(renderer:boundLayout("xp")=="AddonXP")
+register("xp","AddonXP-Right",palette(100))
+local function show(bar,enabled,span,layout)
+    bar.visible=enabled
+    bar[enabled and "OnShow" or "OnHide"](bar)
+    C.run(.2,60)
+    assert(A.xpWeatherSpan()==span and renderer:boundLayout("xp")==layout,span)
+end
+show(MultiBarBottomLeft,true,"RIGHT","AddonXP-Right")
+show(MultiBarBottomRight,true,"COVERED",nil)
+show(MultiBarBottomLeft,false,"LEFT","AddonXP-Left")
+show(MultiBarBottomRight,false,"FULL","AddonXP")
+print("XP weather follows Action Bars 2 and 3 through settings, toggle and visibility changes.")

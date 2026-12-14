@@ -7,6 +7,20 @@ export const media='Skycoat_Palettes/Media/ActionBar'
 export const read=file=>JSON.parse(readFileSync(file))
 export const master=read(dir+'master.json')
 export const motifs=[master,...master.alternatives.map(file=>read(dir+file))]
+export const wyvern=read(dir+master.wyvernReference)
+
+// The Horde capture has no XP strip. Both caps have independent Studio
+// anchors and disjoint ledges, so never mirror a wing or span its openings.
+for(const spec of Object.values(master.surfaces)) {
+    if(!spec.wyvern) continue
+    const cap=wyvern.endCaps[spec.wyvern]
+    const {tail,crown,outerWing,innerWing}=cap.contactGuidesUI
+    Object.assign(spec,{
+        target:cap.target,layout:cap.layoutID,anchor:cap.rendererAnchor,
+        ui:[cap.widthUI,cap.heightUI],protectedUI:cap.protectedUI,
+        contacts:[tail,crown,outerWing,innerWing,spec.nape]
+    })
+}
 
 // Keep preview pixels separate from the native anchoring contract. In
 // particular, the Studio composition stretches the whole XP frame.

@@ -113,5 +113,5 @@ for line in io.lines("Skycoat_Palettes/Skycoat_Palettes.toc") do
 end
 local count=0
 for _ in pairs(files) do count=count+1 end
-assert(count==57,count)
-print("19 storm contours, 57 sheets, seeded native loops, no per-frame texture writes.")
+assert(count==63,count)
+print("21 storm contours, 63 sheets, seeded native loops, no per-frame texture writes.")

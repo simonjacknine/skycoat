@@ -206,7 +206,7 @@ function A.registerOptions()
         if key == "actionbar" then
             tip = "Shows weather along each visible action bar and its end caps. Vertical bars have a top and two side edges."
         elseif key == "xp" then
-            tip = "Shows weather on the experience bar. Bars 3 and 4 each reserve one half when enabled."
+            tip = "Shows weather on the exposed part of the experience bar. Action Bar 2 covers the left half and Action Bar 3 covers the right half."
         elseif key == "chat" then
             tip = "Shows weather on the outer edge of the selected chat window and visible undocked windows."
         elseif key == "next" then

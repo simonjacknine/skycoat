@@ -23,8 +23,9 @@ local function slides(panel)
     end
     return result
 end
+assert(not panels.xp and not driver:isBound("xp"),"both horizontal rows cover XP")
 local expected={actionbar=2,actionbar2=2,actionbar3=2,actionbar4=2,actionbar5=2,
-    actioncapleft=1,actioncapright=1,xp=0}
+    actioncapleft=1,actioncapright=1}
 local function check(suffix,rate)
     for key,n in pairs(expected) do
         local active=slides(assert(panels[key],key))

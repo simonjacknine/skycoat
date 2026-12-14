@@ -1,6 +1,6 @@
 -- Native Forever holders and atlases. Only the game is simulated. Both
 -- addons load through their TOCs and install the real adapters and artwork.
-return function(seed)
+return function(seed,left,right)
     local C=dofile("tests/client.lua")
     local groups=dofile("tests/native_flight_fixture.lua")()
     local create=CreateFrame
@@ -29,12 +29,14 @@ return function(seed)
         function cap.Texture:GetTexCoord() return 0,0,0,1,1,0,1,1 end
     end
     local names={"MultiBarBottomLeft","MultiBarBottomRight","MultiBarRight","MultiBarLeft","MultiBar5","MultiBar6","MultiBar7"}
+    local values,callbacks={},{}
     for i,name in ipairs(names) do
         local b=C.native(UIParent,"Frame",100*i,70,562,45)
         b.isNormalBar,b.isHorizontal=true,true
         b.buttonTemplate="MultiBar"..i.."ButtonTemplate"
         b.numButtons,b.numButtonsShowable,b.numRows,b.buttonPadding=12,12,1,2
-        b.visible=i<=2
+        b.visible=(i==1 and left~=false) or (i==2 and right~=false)
+        values["PROXY_SHOW_ACTIONBAR_"..(i+1)]=b.visible
         b.hooks={}
         function b:HookScript(event,fn) self.hooks[event]=fn end
         function b:SetShown(on)
@@ -45,12 +47,12 @@ return function(seed)
         end
         _G[name]=b
     end
-    local values,callbacks={},{}
     function Settings.GetValue(variable) return values[variable]==true end
     function Settings.SetOnValueChangedCallback(variable,callback) callbacks[variable]=callback end
-    function C.toggleXP(n,enabled)
+    function C.setActionBar(n,enabled)
         local key="PROXY_SHOW_ACTIONBAR_"..n
         values[key]=enabled
+        _G[names[n-1]]:SetShown(enabled)
         if callbacks[key] then callbacks[key](nil,nil,enabled) end
     end
     local xp="UI-HUD-ExperienceBar-Frame"
@@ -72,11 +74,18 @@ return function(seed)
         next=false,nextbar=false,effekt=3,seed=seed,seedRandom=false}
     local A=C.load()
     C.loadAddon("Skycoat_Palettes")
+    function C.setActionCap(side,figure,file)
+        local art=bar.EndCaps[side.."EndCap"].Texture
+        art.atlas="UI-HUD-ActionBar-"..figure.."-"..side
+        function art:GetTextureFileID() return file end
+        C.layout("UI_SCALE_CHANGED")
+    end
     -- EditModeManager positions RightBar1 first, then RightBar2 to its left.
     function C.verticalBars(pair,scale)
         local right=UIParent.w-5
         for i,b in ipairs({MultiBarRight,MultiBarLeft}) do
-            b.isHorizontal,b.visible=false,i==1 or pair
+            b.isHorizontal=false
+            C.setActionBar(i+3,i==1 or pair)
             b.scale,b.w,b.h=scale or 1,45,562
             b.x,b.y=right-b.w/2,UIParent.h/2-77
             right=right-b.w-5

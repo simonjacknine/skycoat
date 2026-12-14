@@ -12,6 +12,8 @@ palette.iceWind={
     Flank={class="icewind",x=0,y=0,width=4,height=562,loop={columns=4,rows=8,frames=32,seconds=2.21,once=true}},
     Left={class="icewind",x=0,y=10,width=154,height=60,loop={columns=4,rows=8,frames=32,seconds=1.84,once=true}},
     Right={class="icewind",x=0,y=10,width=154,height=60,loop={columns=4,rows=8,frames=32,seconds=2.08,once=true}},
+    WyvernLeft={class="icewind",x=0,y=10,width=154,height=60,loop={columns=4,rows=8,frames=32,seconds=1.84,once=true}},
+    WyvernRight={class="icewind",x=0,y=10,width=154,height=60,loop={columns=4,rows=8,frames=32,seconds=2.08,once=true}},
     XP={class="icewind",x=0,y=5,width=1020,height=3.75,loop={columns=4,rows=8,frames=32,seconds=2.25,once=true}},
     Chat={class="icewind",x=7,y=-9,width=8.5,height=117,loop={columns=4,rows=8,frames=32,seconds=1.86,once=true}},
     Tracker={class="icewind",x=20,y=11,width=260,height=16,loop={columns=4,rows=8,frames=32,seconds=2.06,once=true}},

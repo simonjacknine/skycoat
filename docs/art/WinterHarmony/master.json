@@ -13,6 +13,8 @@
     "XPRight":{"box":[0,-5,510,3.75],"cell":[512,8],"count":214,"seed":2745},
     "Left":{"box":[0,-15,154,60],"cell":[256,64],"count":58,"seed":7819,"contact":"Left"},
     "Right":{"box":[0,-15,154,60],"cell":[256,64],"count":58,"seed":7739,"contact":"Right"},
+    "WyvernLeft":{"box":[0,-15,154,66],"cell":[256,64],"count":58,"seed":9041,"contact":"WyvernLeft"},
+    "WyvernRight":{"box":[0,-15,154,66],"cell":[256,64],"count":58,"seed":9767,"contact":"WyvernRight"},
     "Sill":{"box":[4,6.6,419,8.5],"cell":[512,16],"count":148,"seed":5339},
     "Compass":{"box":[-3,-13,66,34],"cell":[128,64],"count":22,"seed":2213,"circle":[30,30,30]},
     "NextWindow":{"box":[0,80.25,256,14.3],"cell":[512,32],"count":65,"seed":7645},

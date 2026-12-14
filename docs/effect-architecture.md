@@ -39,14 +39,16 @@ Der [Treiber](../Skycoat/ProfileDriver.lua) setzt die Maske nur für diese Ansic
 
 ### Belegung der XP-Leiste
 
-Maßgeblich sind die WoW-Spieloptionen für Leiste 3 und 4. Die gespeicherten Skycoat-Schalter für Aktionsleisten und XP bleiben unabhängig. Die Belegung gilt auch für ein per Addon registriertes XP-Profil. Der Anbieter liefert immer den vollständigen Anker und seine Maße. [XP-Bindung](../Skycoat/ProfileBindings.lua) · [Test aller vier Kombinationen](../tests/profile_xp_split.lua)
+Leiste 2 (`MultiBarBottomLeft`) belegt links, Leiste 3 (`MultiBarBottomRight`) rechts. Bei einem Wechsel prüft Skycoat die WoW-Schalter 2 und 3 sowie die Sichtbarkeit der beiden Leisten. Eine vorübergehend ausgeblendete Leiste gibt ihre Hälfte frei. Die senkrechten Leisten 4 und 5 haben keinen Einfluss. Die gespeicherten Skycoat-Schalter für Aktionsleisten und XP bleiben unabhängig. Die Belegung gilt auch für ein per Addon registriertes XP-Profil. Der Anbieter liefert immer den vollständigen Anker und seine Maße. [XP-Bindung](../Skycoat/ProfileBindings.lua) · [Test aller vier Kombinationen](../tests/profile_xp_split.lua)
 
-| Leiste 3 | Leiste 4 | XP-Fläche bei eingeschaltetem XP-Wetter | Layout-ID |
+| Leiste 2 links | Leiste 3 rechts | XP-Fläche bei eingeschaltetem XP-Wetter | Layout-ID |
 | --- | --- | --- | --- |
 | aus | aus | volle Breite | Basis-ID |
-| an | aus | linke Hälfte | Basis-ID mit `-Left` |
-| aus | an | rechte Hälfte | Basis-ID mit `-Right` |
+| an | aus | rechte Hälfte | Basis-ID mit `-Right` |
+| aus | an | linke Hälfte | Basis-ID mit `-Left` |
 | an | an | XP-Wetter pausiert | keine Bindung |
+
+Die ersten beiden Werte von `GetActionBarToggles()` entsprechen den WoW-Schaltern 2 und 3. Fehlen beide Einstellungsschnittstellen, verwendet Skycoat nur die Sichtbarkeit der beiden Rahmen. Die Prüfung erfolgt bei Layout- und Sichtbarkeitsänderungen.
 
 Beide Hälften haben eigene Paletten. Skycoat setzt ihre Zeichenfläche am jeweiligen Außenrand an und schützt die Naht zur belegten Hälfte. Beim Ausschalten einer Leiste kann die freie Hälfte sofort wieder Wetter tragen. Bei ausgeschaltetem XP-Wetter bleibt sie frei.
 

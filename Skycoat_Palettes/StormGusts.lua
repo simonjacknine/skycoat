@@ -12,6 +12,8 @@ palette.stormGusts={
     Flank={x=0,y=0,width=4,height=562,sheets={"FlankW02A","FlankW02B","FlankW02C"},loop={columns=4,rows=8,frames=32,seconds=2.29,gust=true}},
     Left={x=0,y=10,width=154,height=60,sheets={"LeftW02A","LeftW02B","LeftW02C"},loop={columns=4,rows=8,frames=32,seconds=1.88,gust=true}},
     Right={x=0,y=10,width=154,height=60,sheets={"RightW02A","RightW02B","RightW02C"},loop={columns=4,rows=8,frames=32,seconds=1.97,gust=true}},
+    WyvernLeft={x=0,y=10,width=154,height=60,sheets={"WyvernLeftW02A","WyvernLeftW02B","WyvernLeftW02C"},loop={columns=4,rows=8,frames=32,seconds=1.88,gust=true}},
+    WyvernRight={x=0,y=10,width=154,height=60,sheets={"WyvernRightW02A","WyvernRightW02B","WyvernRightW02C"},loop={columns=4,rows=8,frames=32,seconds=1.97,gust=true}},
     XP={x=0,y=5,width=1020,height=3.75,sheets={"XPW02A","XPW02B","XPW02C"},loop={columns=4,rows=8,frames=32,seconds=2.38,gust=true}},
     Tracker={x=20,y=11,width=260,height=16,sheets={"TrackerW02A","TrackerW02B","TrackerW02C"},loop={columns=4,rows=8,frames=32,seconds=1.98,gust=true}},
     Chat={x=7,y=-9,width=8.5,height=117,sheets={"ChatW02A","ChatW02B","ChatW02C"},loop={columns=4,rows=8,frames=32,seconds=1.91,gust=true}},

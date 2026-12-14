@@ -788,7 +788,7 @@ local function status()
         if k=="chat" and db[k] and not active and A.chatLayoutStatus then
             state=state.." ("..(A.chatLayoutStatus.chat or "no registered edge")..")"
         end
-        if k=="xp" and db.xp and A.xpWeatherSpan()=="COVERED" then state="covered (bars 3 + 4)" end
+        if k=="xp" and db.xp and A.xpWeatherSpan()=="COVERED" then state="covered (bars 2 + 3)" end
         local source=profiles:boundLayout(k)
         if source then state=state.." ("..source..")" end
         if members and active then state=state.." ["..table.concat(members,", ").."]" end

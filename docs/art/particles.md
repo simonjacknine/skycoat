@@ -20,6 +20,7 @@ Die kleineren Eiszapfen verlieren bei einer gefrorenen Randauflage über 48 % ei
 | Minimap | RingLeft und RingRight | je 64 Bilder in 4,24 bzw. 4,64 s | [253 × 253, fester Kompass](Minimap-Standardring/particles.json) |
 | Aktionsleisten | S04Slide an beiden Flanken | je 64 Bilder in 3,9 s, drei Häufigkeitsstufen | [Rahmen, Zusatzleisten und senkrechte Spalten](ActionBar-Schneerutschen/README.md) |
 | Greifen | LeftS04Slide und RightS04Slide | je 32 Bilder in 2,6 bzw. 2,8 s | [Außenkontur mit Pulverzerfall](ActionBar-Winter/master.json) |
+| Horde-Wyvern | WyvernLeftS04Slide und WyvernRightS04Slide | je 32 Bilder in 2,6 bzw. 2,8 s | [Nacken und äußerer Flügel mit Pulverzerfall](ActionBar-Horde-Wyvern/README.md) |
 
 Die Winterpalette verwendet den [PlayerFrame-Anker](PlayerFrame-Winter/README.md) und die [Minimap-Ringtextur](Minimap-Standardring/README.md) der Studio-Aufnahmen aus Build 71346. Alle Maße sind UI-Einheiten. Die Schutzflächen umfassen Porträt, Stufe, Name, Balken, Kartenscheibe und Kompassmarke. Die Minimap-Buttons bleiben bedienbar. Ihre Position geht weder in die Exportmasken noch in die Laufzeit ein. Andere Skins und drehende Minimap-Layouts erhalten diese Ringgrafik nicht.
 

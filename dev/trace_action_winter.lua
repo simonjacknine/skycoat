@@ -1,16 +1,26 @@
 -- Accelerated weather samples, real TOC, native bindings and driver. The
 -- movie advances the FlipBook cell which the WoW client normally displays.
-local fps,seed,left,right,columns,slides=...
-local C,A,groups=dofile("tests/action_winter_fixture.lua")(seed)
-MultiBarBottomLeft.visible,MultiBarBottomRight.visible=left,right
-C.toggleXP(3,right)
+local fps,seed,left,right,columns,slides,wyvern=...
+local C,A,groups=dofile("tests/action_winter_fixture.lua")(seed,left,right)
+if wyvern then
+    C.setActionCap("Left","Wyvern",7948326)
+    C.setActionCap("Right","Wyvern",7948326)
+end
 if columns then C.verticalBars(columns==2) end
 C.command("test night snow heavy")
 C.run(.5,60)
 local panels=C.actionPanels()
-assert(panels.actionbar and panels.actioncapleft and panels.actioncapright and panels.xp)
+assert(panels.actionbar and panels.actioncapleft and panels.actioncapright)
+assert((panels.xp==nil)==(left and right))
+local xpOffset=0
+if panels.xp then
+    assert(panels.xp.point==(left and "RIGHT" or right and "LEFT" or nil))
+    -- The Studio preview uses the full rim as the origin of both XP halves.
+    if panels.xp.point=="RIGHT" then xpOffset=panels.xp.anchor:GetWidth()-panels.xp.w end
+end
 assert((panels.actionbar2~=nil)==left and (panels.actionbar3~=nil)==right)
 local keys={"actionbar","xp","actionbar2","actionbar3","actioncapleft","actioncapright"}
+if wyvern then keys={"actionbar","actioncapleft","actioncapright"} end
 if columns then
     assert(panels.actionbar4 and (panels.actionbar5~=nil)==(columns==2))
     if not slides then keys={} end
@@ -30,13 +40,23 @@ local function pose(key,tex,t)
     if tex.point=="BOTTOMLEFT" then y=y-tex.h
     elseif tex.point=="TOPRIGHT" then x=x-tex.w
     else assert(tex.point=="TOPLEFT") end
+    if key=="xp" then x=x+xpOffset end
     local cell,cols,rows=0,1,1
     local g=anim[tex]
     if g then
         assert(g.playing)
-        if g.last~=g.plays then g.last,g.started=g.plays,t end
+        if g.last~=g.plays then g.last,g.started,g.cycle=g.plays,t,0 end
         local book=g.FlipBook
-        cell=math.floor((t-g.started)*book.frames/book.duration)%book.frames
+        local elapsed=(t-g.started)/book.duration
+        if elapsed>=1 and g.looping=="NONE" then
+            g.scripts.OnFinished(g)
+            return nil
+        end
+        if math.floor(elapsed)>g.cycle and g.scripts.OnLoop then
+            g.cycle=math.floor(elapsed)
+            g.scripts.OnLoop(g)
+        end
+        cell=math.floor(elapsed*book.frames)%book.frames
         cols,rows=book.columns,book.rows
     end
     return table.concat({key,tex.path,x,y,tex.w,tex.h,tex.alpha or 1,cell,cols,rows,1,1,1},",")
@@ -47,6 +67,7 @@ for n=0,fps*20-1 do
     local thaw=rise(t,14,19.5)
     s.kind=t<1 and "frost" or t<9 and "snow" or t<11 and "clear" or t<14 and "wind" or "clear"
     s.surfaceC=t<14 and -10 or 14
+    if wyvern then s.iceWindSerial=t<.35 and 0 or 1 end
     s.frost=rise(t,0,.98)*(1-thaw)
     s.fall=rise(t,1,3)*(1-rise(t,8,9))
     s.snow=rise(t,1.8,8.5)*(1-thaw)

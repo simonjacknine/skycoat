@@ -1,6 +1,6 @@
 # Skycoat · Vorlagen für UI-Elemente
 
-Stand 13. Dezember 2026 · Refs #5 · [Wetterpaletten-Matrix](../Skycoat-Wetterpaletten-Matrix.md) · [Layout-IDs und Anker](../effect-architecture.md)
+Stand 14. Dezember 2026 · Refs #5 · [Wetterpaletten-Matrix](../Skycoat-Wetterpaletten-Matrix.md) · [Layout-IDs und Anker](../effect-architecture.md)
 
 Die Übersicht unterscheidet **gemessene Ansichten**, **technische Entwürfe** aus Rahmendaten und **fertige Wettergrafiken**. Ein gemeinsames Motiv kann mehrere gleich geformte Leisten abdecken. Eine neue Aufnahme ist besonders wichtig, wenn die Silhouette, ein Anker oder die freie Kante wechselt.
 
@@ -8,10 +8,10 @@ Die Übersicht unterscheidet **gemessene Ansichten**, **technische Entwürfe** a
 
 | UI | Im Repo vorhanden | Noch aufnehmen oder ergänzen |
 | --- | --- | --- |
-| Endstücke der Hauptleiste | [Greifen beider Seiten](ActionBar-Mit-XP/README.md) und [beide Horde-Wyvern](ActionBar-Horde-Wyvern/README.md) | Beide Wyvern im vollständigen HUD mit Taschen, Menü und XP auf Abstand prüfen. Für exakte Alphakanten ein Schwarz-Weiß-Paar ergänzen. Die separaten Wettermotive für die Wyvern sind offen. |
+| Endstücke der Hauptleiste | [Greifen beider Seiten](ActionBar-Mit-XP/README.md) und [beide Horde-Wyvern](ActionBar-Horde-Wyvern/README.md) mit eigenen Winterpaletten V01–V04 | Beide Wyvern im vollständigen HUD mit Taschen, Menü und XP auf Abstand prüfen. Für exakte Alphakanten ein Schwarz-Weiß-Paar ergänzen. |
 | Hauptleiste | [Waagerecht mit XP](ActionBar-Mit-XP/README.md), zwölf Tasten mit Rahmen | Senkrechte Hauptleiste mit sichtbarem Rahmen, falls im aktiven Layout verfügbar. |
 | Zusatzleisten | [2 links](ActionBar-Mit-XP-Und-Bar2-Links/README.md), [3 rechts](ActionBar-Mit-XP-Und-Bar3-Rechts/README.md), [2 und 3 zusammen](ActionBar-Mit-XP-Und-Bar2-Bar3/README.md). Für [4 und 5 senkrecht](ActionBar-Vertikal/README.md) existiert ein Rasterentwurf. | Zuerst 4 allein und 4 + 5 senkrecht. Dann 2/3 senkrecht und 4/5 waagerecht. Kurze Reihe und Spalte mit sechs Tasten, 6 × 2, 4 × 3 sowie elf Tasten in drei Reihen für die freie Restkante. 6–8 bei abweichenden Konturen aufnehmen. |
-| Erfahrungsleiste | [Gestreckte Studio-Ansicht](ActionBar-Mit-XP/README.md) mit 1192 × 17 UI-Einheiten, [Wintergrafik](ActionBar-Winter/README.md) am Atlas 1020 × 13 | Tatsächliche XP-Leiste im HUD komplett, nur links und nur rechts sichtbar. Mit Leisten 3 und 4 beide Verdeckungen prüfen. Erholt und XP mit Rufleiste als Zusatzkontrolle. |
+| Erfahrungsleiste | [Gestreckte Studio-Ansicht](ActionBar-Mit-XP/README.md) mit 1192 × 17 UI-Einheiten, [Wintergrafik](ActionBar-Winter/README.md) am Atlas 1020 × 13 | Tatsächliche XP-Leiste im HUD komplett, nur links und nur rechts sichtbar. Mit Leisten 2 und 3 beide Verdeckungen prüfen. Erholt und XP mit Rufleiste als Zusatzkontrolle. |
 | Spielerrahmen | [Porträt und Master](PlayerFrame-S02/README.md) mit 198 × 71, [Winter](PlayerFrame-Winter/README.md) und [Oberflächen](PlayerFrame-Surface/README.md) | Für die Standardform genügt der Master. Den ursprünglichen Studio-Rohexport bei Gelegenheit ergänzen. Fahrzeug- und Ersatzrahmen sind eigene, derzeit nicht unterstützte Profile. |
 | Zielrahmen | [Normales Ziel mit C60-Porträt](TargetFrame-PortraitOn-C60/README.md), 194 × 68 | Gold-Elite, geflügelter Boss, seltenes Ziel mit silbernem und mit goldenem Flügelornament. Standardform ohne C60 mit 192 × 67 aufnehmen, falls vorhanden. |
 | Minimap | [Fester Standardring und Gebietsleiste](Minimap-Standardring/README.md) mit umliegenden Bedienelementen | Drehende Karte mit feststehender Kreisunterlage. Ausdrücklich als C60 ausgewiesene Ringvarianten separat erfassen, wenn der Client sie liefert. |
@@ -32,7 +32,7 @@ Für die optionalen Oberflächen jeweils die installierte Version festhalten. Nu
 ## Nächste Aufnahmen
 
 1. **Leiste 4, dann 4 + 5 senkrecht.** Mit gleicher Skalierung vergleichen, welche Kanten zwischen den Leisten sichtbar bleiben.
-2. **XP und Horde im vollständigen HUD.** Leisten 3 und 4 einzeln und gemeinsam umschalten. Den Abstand zur rechten Wyvern mit eingeblendetem Menü prüfen.
+2. **XP und Horde im vollständigen HUD.** Leisten 2 und 3 einzeln und gemeinsam umschalten. Den Abstand zur rechten Wyvern mit eingeblendetem Menü prüfen.
 3. **Zielornamente und drehende Minimap.** Die äußere Silhouette und die freie Fläche über den Bedienelementen sind hier entscheidend.
 4. **Chat, Questtracker und Next!** Die Bedienzustände je Fenster getrennt erfassen. Weitere Leistenraster und die genutzten Skins ergänzen.
 
