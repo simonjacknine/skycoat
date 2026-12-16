@@ -5,14 +5,15 @@ local normal={width=data.width,height=data.height,layers={},chatExterior=true}
 local typing={width=data.width,height=data.height,layers={},chatExterior=true}
 for _,spec in ipairs(data.layers) do
     local row=palette.winterLayer(media,spec.id,spec)
-    normal.layers[#normal.layers+1]=row
+    if spec.class~="rain" then normal.layers[#normal.layers+1]=row end
     -- Keep the same deposits on focus. No particle subscribers while typing.
-    if not spec.loop then typing.layers[#typing.layers+1]=row end
+    if not spec.loop and spec.class~="rainfilm" then typing.layers[#typing.layers+1]=row end
 end
 
 -- Only the measured stock rail is shared. Each window resolves its own
 -- focus, dock selection, guards and size, and owns its playback state.
 palette.addWinds(normal.layers,"Chat")
+palette.addRain(normal.layers,"Rail")
 local register=SkycoatWeatherProfiles.RegisterProfile
 -- Reuse every phase and movie. Only the overlay's parent changes when the
 -- scrolling frame clips its children to the message area.

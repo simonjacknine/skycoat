@@ -1,6 +1,6 @@
 # Chatfenster · Winter V01
 
-Der [neue Wintertest](../../WinterHarmony/README.md) ergänzt die rechte Kante um den separat vermessenen unteren Rand. Skycoat prüft beide Kanten unabhängig. Bei sichtbarer Eingabe bleibt der untere Rand frei. Im aktiven Blizzard-Chat meldet `/skycoat status` das verwendete Layout oder den Grund für die Pause.
+Der [Wintertest](../../WinterHarmony/README.md) ergänzt die rechte Kante um den oberen Rand hinter den Reitern. Skycoat prüft beide Kanten unabhängig. Rechts verbinden sich die Polster durch eine nach unten auslaufende Reifschicht mit abnehmender Deckkraft. Der obere Rand teilt sein Schneematerial mit dem [Questkopf](../../QuestTracker-PrimaryHeader-C60/Weather/README.md). Im aktiven Blizzard-Chat meldet `/skycoat status` das verwendete Layout oder den Grund für die Pause.
 
 Refs #5 · Arbeitsmuster für die [rechte Außenkante](../reference.json). Das [Original](../WoWScrnShot_121026_202244.jpg) und der [Studio-Export](../studio-export.json) zeigen ChatFrame1, 430 × 170 UI-Einheiten, Forever 1.60.1 Build 71346 bei Skala 0,64. Andockzustand, Eingabefokus und die genaue Alpha-Kontur sind im Bild unbelegt. Die vier Layouts verwenden dieselbe vermessene Kante unter den Prüfungen des Chat-Adapters. Für die Freigabe fehlen getrennte Aufnahmen und die Prüfung im Client.
 

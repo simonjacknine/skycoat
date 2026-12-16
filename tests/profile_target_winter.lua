@@ -17,7 +17,7 @@ local p=A.newProfilePlayback()
 for _,scale in ipairs({1,.75}) do
     assert(p:bind(parent,anchor,profile,w*scale,h*scale,nil,3))
     assert(not p.frame.mouse and not p.frame.wheel)
-    assert(p.frame.level==host:GetFrameLevel())
+    assert(p.frame.level==host:GetFrameLevel()+2)
     for _,row in ipairs({p.snowCovers[1],p.classes.icicle[1],p.classes.glaze[2]}) do
         local b=row.split.flipbook
         assert(row.flight.texture.x==row.texture.x+b.offsetX*scale)
@@ -25,6 +25,7 @@ for _,scale in ipairs({1,.75}) do
         assert(row.flight.texture.w==b.width*scale and row.flight.texture.h==b.height*scale)
     end
     assert(p:bind(parent,anchor,profile,w*scale,h*scale,nil,1,nil,profile.targetFoot))
+    assert(p.frame.level==host:GetFrameLevel())
     local edge=p.classes.icefringe[1]
     assert(not p.classes.icicle,"tier 1 gained the detachable tip")
     p:setClass("icefringe",.5,0,false,false,false,.1)
@@ -192,7 +193,7 @@ end
 assert(visible("I05V01RestFull"))
 animation("I05V01Motion").scripts.OnFinished()
 C.run(10,30)
-assert(visible("R03") and visible("R04") and visible("S04V01Rest"))
+assert(visible("TargetR03") and visible("TargetArcR03") and visible("R04") and visible("S04V01Rest"))
 C.command("temperature cold")
 C.command("test night snow heavy")
 C.run(170,30)

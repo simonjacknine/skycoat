@@ -15,7 +15,7 @@
     {"id":"I03","class":"icefringe","box":[12,-2.4,269,15],"size":[512,32],"stages":7,"bottom":true},
     {"id":"S02","class":"snow","box":[12,-12,269,14.4],"size":[512,32],"stages":9,"thaw":"R05"},
     {"id":"S01","class":"snowfall","box":[12,-25,269,26],"cell":[512,64],"seconds":2.4,"seed":8130,
-      "emitters":[{"brush":"flake","count":72,"path":[141,-21],"scatter":[117,2],"duration":2.4,"life":0.95,"velocity":[5,0],"spread":[4,0],"radius":[0.52,1.34],"spin":3}]},
+      "emitters":[{"brush":"flurry","count":45}]},
     {"id":"W02","class":"snowdrift","box":[12,-14,269,15],"cell":[512,32],"seconds":1.94,"minEffect":2,"seed":911,
       "emitters":[{"brush":"powder","count":28,"path":[121,-3.3],"scatter":[91,1],"duration":1.94,"life":0.84,"velocity":[55,-9],"spread":[6,2],"radius":[0.45,1.3]}]},
     {"id":"R01","class":"rain","box":[12,-16,269,18],"cell":[512,32],"seconds":1.32,"seed":712,

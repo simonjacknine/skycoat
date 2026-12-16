@@ -3,6 +3,10 @@ local driver=A.profileRenderer
 C.verticalBars(true)
 local combatOnly=MultiBar5
 combatOnly.visibility="InCombat"
+-- EditModeActionBarMixin:IsShownOverride returns isShownExternal, even
+-- when the actual frame is hidden by the combat visibility rule.
+combatOnly.isShownExternal=true
+function combatOnly:IsShown() return self.isShownExternal end
 combatOnly.isHorizontal,combatOnly.numRows,combatOnly.w,combatOnly.h=false,4,186,139
 local key="actionbar6"
 C.command("test night snow heavy")

@@ -93,6 +93,7 @@ local _,_,shipped=A.resolveWeatherProfile("next")
 local classes={}
 for _,row in ipairs(shipped.layers) do classes[row.class]=true end
 assert(classes.icewind and classes.ice and classes.icefringe and classes.snow and classes.snowfall and classes.rainfilm)
+assert(classes.rain and classes.storm and classes.runoff)
 local resized="QuestTargets-Window-Metal-400x400"
 add("next",resized,400,400)
 bound("next",resized,slice,slice,400,400)

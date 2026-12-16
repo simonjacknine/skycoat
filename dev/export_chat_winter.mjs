@@ -5,6 +5,7 @@ import {raster,randomStream,over,pixels,pasteCell} from './atlas.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {particles} from './particles.mjs'
 import {fringe} from './ice_contact.mjs'
+import {railSnow} from './rail_snow.mjs'
 
 const dir='docs/art/ChatFrame1-RightRail/Winter/',out='Skycoat_Palettes/Media/Chat'
 const master=JSON.parse(readFileSync(dir+'master.json'))
@@ -16,6 +17,7 @@ const clamp=x=>max(0,min(1,x))
 const {source,exportMaterial,save}=winterCompiler({
     dir,out,fit:process.argv.includes('--fit'),master,points,fitPlanes
 })
+const powder=railSnow(source)
 
 function points(image,spec,visit) {
     pixels(image,(i,j,k)=>{
@@ -32,12 +34,17 @@ function fitPlanes(id,spec) {
         x=>level+.14*(x-contact)**2,[[contact,4.6,1]],tips))
     points(full,spec,(x,y,k,_,blocked,border)=>{
         if(blocked || border) return
+        // The narrow trim is mostly transparent in game. Give it one
+        // descending shoulder, rather than a stack of equally bright caps.
+        const run=clamp((y-top)/height)
+        const weight=(.06+.94*(1-run)**1.8)*clamp((y-top)/11)
         if(shelves) {
             const grain=random()
             let delay=1
             for(const shelf of shelves) shelf(x,y,(u,v,alpha,start)=>{
                 const j=4*(round(u)+round(v)*source.width)
-                const a=clamp(alpha)*source.bytes[j+3]/255*clamp(min(x-left,left+width-x)*1.6)
+                const shoulder=clamp(1.7-.41*abs(x-contact))
+                const a=weight*clamp(alpha)*source.bytes[j+3]/255*shoulder
                 if(a<.03) return
                 over(full.bytes,k,source.bytes[j],source.bytes[j+1],source.bytes[j+2],a)
                 delay=min(delay,start)
@@ -65,17 +72,19 @@ function fitPlanes(id,spec) {
             const wet=end*clamp(extent+.72-abs(dx))*(.44+.25*wave+.15*grain)
             over(full.bytes,k,42+184*shine,99+144*shine,145+110*shine,wet)
         } else if(ice) {
-            const reach=1.09+.45*depth+wave+.37*cos(1.7*y+dx*3)
-            const strength=end*clamp(reach-abs(dx)+grain-.4)
-            over(full.bytes,k,125+114*grain,176+75*grain,255,strength*(grain>.87?.96:.44))
+            const reach=1.15+.38*depth+.41*wave+.19*cos(.72*y+dx*3)
+            const strength=weight*end*clamp(reach-abs(dx)+.2*grain)
+            const sheen=clamp(.24+.54*cos(2.2*dx+.15*sin(y))+.17*grain)
+            over(full.bytes,k,139+98*sheen,178+67*sheen,242+13*sheen,strength*(.34+.42*sheen))
         } else {
-            const alpha=end*clamp(.5+2.35*(extent-abs(dx)))
-            if(!alpha) return
-            const u=round(618+485*sin(.048*y+.022*wave)),v=round(160+54*face+32*ridge)
-            const at=4*(u+v*source.width),coverage=source.bytes[at+3]/255
-            const light=1.01-.21*face-.14*ridge+.076*wave+.17*(grain-.5)-.026*dx
-            const sample=(c,base)=>min(255,round(((1-coverage)*base+coverage*source.bytes[at+c])*light))
-            over(full.bytes,k,sample(0,223),sample(1,239),sample(2,255),alpha*(.87+.13*coverage))
+            // A continuous windward spine links the small ledges. The
+            // scrollbar often fades completely, so isolated bright pockets
+            // would look like points hanging in mid-air.
+            const crest=1.38*Math.exp(-(((y-25)/15)**2))
+            const shoulder=(.94+crest+.19*weight*depth+.12*wave)*end
+            const alpha=end*weight*clamp(.5+2.35*(shoulder-abs(dx)))
+            const light=clamp(.71-.14*face-.37*abs(dx)/max(.1,shoulder)-.068*dx)
+            powder(full.bytes,k,y+32,light,alpha,grain)
         }
         if(!full.bytes[k+3]) return
         const distance=ice?abs(dx)/3:ridge

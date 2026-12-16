@@ -89,6 +89,7 @@ local function strip(row)
     end
 end
 local function check(key,id,layers)
+    if key=="actionmenu" or key=="actionbags" then return assert(#layers==0) end
     local count=0
     for _,row in ipairs(layers) do
         if row.class=="snowdrift" then

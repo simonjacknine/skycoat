@@ -24,7 +24,7 @@ local function slides(panel)
     return result
 end
 assert(not panels.xp and not driver:isBound("xp"),"both horizontal rows cover XP")
-local expected={actionbar=2,actionbar2=2,actionbar3=2,actionbar4=2,actionbar5=2,
+local expected={actionbar=0,actionbar2=2,actionbar3=2,actionbar4=2,actionbar5=2,
     actioncapleft=1,actioncapright=1}
 local function check(suffix,rate)
     for key,n in pairs(expected) do
@@ -42,6 +42,13 @@ state.kind="clear"
 draw()
 check(nil)
 state.kind,state.wind="wind",.25
+draw()
+check("Light")
+-- Only the main bar resumes when the XP track is gone.
+MainStatusTrackingBarContainer:GetShownBar().isExpBar=false
+A.weatherProfileChanged("xp")
+C.run(.3,60)
+expected.actionbar=2
 draw()
 check("Light")
 local left=slides(panels.actionbar4)[1]

@@ -63,6 +63,18 @@ test('deposits stay attached and recede through registered masks without moving'
     assert.deepEqual(new Set(readdirSync(media)),new Set(files))
 })
 
+test('the chat trim fades down from one dominant shoulder',()=>{
+    for(const id of ['RailS02Full','RailI01Full','RailI03Full']) {
+        const {bytes}=readTexture(id,media)
+        const opacity=part=>{
+            let total=0
+            for(let i=3;i<part.length;i+=4) total+=part[i]
+            return total
+        }
+        assert(opacity(bytes.subarray(0,bytes.length/2))>2*opacity(bytes.subarray(bytes.length/2)),id)
+    }
+})
+
 test('chat motion stays within padded cells and denser slides add releases',()=>{
     for(const layer of master.layers.filter(r=>r.book)) {
         const [cols,rows,frames]=layer.book,[w,h]=layer.cell

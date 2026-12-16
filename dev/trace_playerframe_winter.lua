@@ -1,9 +1,20 @@
 -- Offline storyboard. Supply controlled model samples, record real driver poses.
 -- Only native animation progress and completion are emulated here.
-local fps,seed,earlyThaw,withRing,scene=...
+local fps,seed,earlyThaw,withRing,scene,tier=...
 local sampleSurface,duration
-local target=scene=="target"
-if scene=="icewind" then
+local target=scene=="target" or scene=="rainTarget"
+local steady=scene=="rainSteady"
+local rain=steady or scene=="rain" or scene=="rainTarget"
+local C,A,groups=dofile("tests/player_winter_fixture.lua")(seed,withRing,target)
+if rain then
+    duration=steady and 20 or 10
+    sampleSurface=function(s,t)
+        local kind=(steady or t<3) and "rain" or t<6 and "storm" or "clear"
+        -- Begin fully wet so the first runoff tick is independent of capture FPS.
+        local dt=steady and t==0 and 30 or 1/fps
+        A.advanceWeather(s,0,kind,3,1,dt,false,12)
+    end
+elseif scene=="icewind" then
     duration=17
     sampleSurface=function(s,t,rise)
         local snow=t>=8
@@ -19,7 +30,7 @@ elseif scene=="surface" then
 else
     duration=20
 end
-local C,A,groups=dofile("tests/player_winter_fixture.lua")(seed,withRing,target)
+if tier then C.command("effect "..tier) end
 local buttons={}
 if withRing then
     local owners=dofile("tests/minimap_controls_fixture.lua")(C)
@@ -60,6 +71,18 @@ end
 local function rise(t,start,finish)
     return math.min(1,math.max(0,(t-start)/(finish-start)))
 end
+-- Cross each native boundary at the old rate. The callback can change the
+-- texture or the rate for the remaining fraction of this sample.
+local function advanceRepeat(g,t)
+    if g.last~=g.plays then g.last,g.started=g.plays,t end
+    if not g.scripts.OnLoop then return end
+    while g.playing and (g.rate or 1)>0 do
+        local boundary=g.started+g.FlipBook.duration/(g.rate or 1)
+        if boundary>t then break end
+        g.started=boundary
+        g.scripts.OnLoop(g)
+    end
+end
 local function pose(tex,t)
     if not tex.shown then return end
     local g=animations[tex]
@@ -68,6 +91,7 @@ local function pose(tex,t)
         if g.last~=g.plays then g.last,g.started=g.plays,t end
         local book=g.FlipBook
         local age=t-g.started
+        if rain and g.looping=="REPEAT" then age=age*(g.rate or 1) end
         if g.Alpha then alpha=alpha*(1-rise(age,g.Alpha.delay,book.duration)) end
         index=math.floor(age/book.duration*book.frames)%book.frames
         columns,rows=book.columns,book.rows
@@ -95,7 +119,9 @@ local function sampleWinter(t)
     end
     state.icicleBreaks=t<8.5 and 0 or 1
 end
-for n=0,fps*duration-1 do
+-- Let the native clocks run for a few cycles before the comparison.
+local preroll=steady and 5*fps or 0
+for n=0,fps*duration+preroll-1 do
     local t=n/fps
     for _,g in ipairs(groups) do
         if g.started and (g.Alpha or g.looping=="NONE") and g.texture.shown and t-g.started>=g.FlipBook.duration then
@@ -107,11 +133,18 @@ for n=0,fps*duration-1 do
     if scene=="icewind" then state.pattern=A.hash(seed,state.episode) end
     A.advanceProfileEvents(state,scene=="icewind" and 1/fps or 0)
     driver:update(state,t+10,t,true,1)
-    local poses={{},{}}
-    for i,panel in ipairs(panels) do
-        local surface=poses[i>=2 and 2 or i]
-        for _,tex in ipairs(C.drawOrder(panel)) do surface[#surface+1]=pose(tex,t) end
+    if rain then
+        for _,g in ipairs(groups) do
+            if g.playing and g.looping=="REPEAT" then advanceRepeat(g,t) end
+        end
     end
-    frames[n+1]=table.concat(poses[1],";")..(withRing and "|"..table.concat(poses[2],";") or "")
+    if n>=preroll then
+        local poses={{},{}}
+        for i,panel in ipairs(panels) do
+            local surface=poses[i>=2 and 2 or i]
+            for _,tex in ipairs(C.drawOrder(panel)) do surface[#surface+1]=pose(tex,t) end
+        end
+        frames[n-preroll+1]=table.concat(poses[1],";")..(withRing and "|"..table.concat(poses[2],";") or "")
+    end
 end
 return table.concat(frames,"\n")

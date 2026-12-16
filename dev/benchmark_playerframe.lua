@@ -22,6 +22,7 @@ end
 local world=A.newWeatherState(6257)
 local now=20
 local total=12000
+local liquid=scene=="rain" or scene=="storm"
 -- The fixture has no GPU clock. Issue each native completion once, outside
 -- the timed model/driver step, to avoid measuring a permanently held remnant.
 local function completeFlights()
@@ -36,10 +37,10 @@ local function completeFlights()
 end
 local function step()
     now=now+.25
-    A.advanceWeather(world,0,scene=="snow" and "snow" or "clear",3,1,.25,false,-12)
+    A.advanceWeather(world,0,liquid and scene or scene=="snow" and "snow" or "clear",3,1,.25,false,liquid and 12 or -12)
     driver:update(world,now,now,true,1)
 end
-world.snow,world.frost,world.ice=1,1,1
+if not liquid then world.snow,world.frost,world.ice=1,1,1 end
 if scene=="hidden" then
     for _,id in ipairs(targets) do driver:unbind(id) end
 end

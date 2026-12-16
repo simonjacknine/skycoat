@@ -20,6 +20,9 @@ for i,name in ipairs({"MultiBarBottomLeft","MultiBarBottomRight","MultiBarRight"
     A.moduleSalts[key]=6203+307*i
 end
 A.actionCaps={actioncapleft="LeftEndCap",actioncapright="RightEndCap"}
+-- These strips use the action bar switch, without their own simulation.
+A.actionUtilities={actionmenu="MicroMenu",actionbags="BagsBar"}
+for key in pairs(A.actionUtilities) do A.edgeSettings[key]="actionbar" end
 for i,key in ipairs({"actioncapleft","actioncapright"}) do
     A.edgeKeys[#A.edgeKeys+1]=key
     A.edgeSettings[key]="actionbar"

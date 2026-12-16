@@ -458,6 +458,10 @@ end
 function A.weatherProfileChanged(key,_,retire)
     if not A.readableProfileValue(key) or type(key)~="string" or not ready then return end
     markProfileDirty(key,retire)
+    if key=="xp" and A.builtinWeatherTargetActive("actionbar") then
+        -- Keep the prepared main panel available for XP changes in combat.
+        markProfileDirty("actionbar")
+    end
     if key=="minimap" and A.hasWeatherProfile("minimapHeader") then markProfileDirty("minimapHeader",retire) end
     if key=="minimap" or key=="minimapHeader" then
         for _,id in ipairs(A.minimapControls) do
@@ -545,6 +549,7 @@ local single,barKeys,chatKeys={}, {xp=true}, {}
 for key in pairs(A.weatherTargets) do single[key]={[key]=true} end
 for key in pairs(A.actionBarNames) do barKeys[key]=true end
 for key in pairs(A.actionCaps) do barKeys[key]=true end
+for key in pairs(A.actionUtilities) do barKeys[key]=true end
 for _,key in ipairs(A.chatWindowKeys) do chatKeys[key]=true end
 local unitKeys={player=true,target=true}
 local nextKeys={next=true,nextbar=true}
@@ -573,11 +578,25 @@ if EventRegistry and EventRegistry.RegisterCallback then
 end
 for event in pairs(barEvents) do registerOptional(event) end
 weatherEvent=registerOptional("WEATHER_CHANGED")
+registerOptional("ADDON_ACTION_BLOCKED")
+registerOptional("ADDON_ACTION_FORBIDDEN")
+-- Session-only evidence for /skycoat status. Never call back into the
+-- affected frame or print messages from a protected action notification.
+local restrictionCount,firstRestriction,lastRestriction=0
 for _,event in ipairs({"PLAYER_TARGET_CHANGED","UNIT_CLASSIFICATION_CHANGED","DIEL_CYCLE_CHANGED","UI_SCALE_CHANGED",
     "DISPLAY_SIZE_CHANGED","CVAR_UPDATE","EDIT_MODE_LAYOUTS_UPDATED","UPDATE_CHAT_WINDOWS","UPDATE_FLOATING_CHAT_WINDOWS"}) do
     registerOptional(event)
 end
-driver:SetScript("OnEvent",function(_,event,arg)
+driver:SetScript("OnEvent",function(_,event,arg,action)
+    if event=="ADDON_ACTION_BLOCKED" or event=="ADDON_ACTION_FORBIDDEN" then
+        if A.readableProfileValue(arg) and (arg==addonName or arg=="Skycoat_Palettes" or arg=="Skycoat_Benchmark") then
+            restrictionCount=restrictionCount+1
+            if not A.readableProfileValue(action) or type(action)~="string" or action=="" then action=event end
+            lastRestriction=arg.." "..action
+            firstRestriction=firstRestriction or lastRestriction
+        end
+        return
+    end
     if event=="ADDON_LOADED" then
         if not ready and arg==addonName then initialize(); return end
         if not ready then return end
@@ -777,6 +796,9 @@ local function status()
             for _,key in ipairs({"actioncapleft","actioncapright"}) do
                 if profiles:isBound(key) then members[#members+1]=A.actionCaps[key] end
             end
+            for _,key in ipairs({"actionmenu","actionbags"}) do
+                if profiles:isBound(key) then members[#members+1]=A.actionUtilities[key] end
+            end
             active=#members>0
         elseif k=="chat" then
             members={}
@@ -786,16 +808,24 @@ local function status()
             active=#members>0
         end
         local state=not db[k] and "off" or (active and "active" or "idle")
-        if k=="chat" and db[k] and not active and A.chatLayoutStatus then
-            state=state.." ("..(A.chatLayoutStatus.chat or "no registered edge")..")"
+        if k=="xp" and db.xp and not active then
+            if A.xpWeatherSpan()=="COVERED" then state="covered (bars 2 + 3)"
+            elseif A.xpLayoutStatus then state=state.." ("..A.xpLayoutStatus..")" end
         end
-        if k=="xp" and db.xp and A.xpWeatherSpan()=="COVERED" then state="covered (bars 2 + 3)" end
         local source=profiles:boundLayout(k)
         if source then state=state.." ("..source..")" end
         if members and active then state=state.." ["..table.concat(members,", ").."]" end
         parts[#parts+1]=A.moduleNames[k].." "..state
     end
     say(table.concat(parts," · "))
+    if db.chat and A.chatLayoutStatus then
+        local layout=profiles:boundLayout("chat") or A.chatLayoutStatus.chat or "no registered edge"
+        say(("ChatFrame1 · %s · Visible layers %d"):format(layout,profiles:visibleRegionCount("chat")))
+    end
+    if restrictionCount>0 then
+        say(("Restricted actions this session · %d · First %s · Last %s"):format(
+            restrictionCount,firstRestriction,lastRestriction))
+    end
     say("Skycoat "..(db.enabled and "on" or "off").." · Motion "..(db.reduced and "reduced" or "normal")
         .." · Simulation "..db.simulationSpeed.."%")
     measurements()

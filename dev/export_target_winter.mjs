@@ -5,8 +5,8 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {over,pasteCell,pixels,randomStream,raster} from './atlas.mjs'
 import {particles} from './particles.mjs'
-import {bakePlate} from './ice_plate.mjs'
-import {fringe,lowerRim,rimFrost} from './ice_contact.mjs'
+import {bakePlate,frostedPlate} from './ice_plate.mjs'
+import {connectSnow,fringe,lowerRim,rimFrost} from './ice_contact.mjs'
 import {balanceSnow,winterCompiler,winterBindings} from './winter_layers.mjs'
 
 const dir='docs/art/TargetFrame-PortraitOn-C60/Winter/'
@@ -54,8 +54,8 @@ const brushes=read('dev/particle_brushes.json')
 const fit=process.argv.includes('--fit')
 const {plane,safe,source,files,save,exportMaterial}=winterCompiler({dir,out,fit,master,points,fitPlanes,brushes})
 const bottom=lowerRim(cx,cy,ring.contact,rail.bottom)
-const longIce=fringe(bottom,master.iceBanks,master.icicles)
-const shortIce=fringe(bottom,master.iceBanks,master.compactIcicles)
+const longIce=fringe(bottom,master.iceBanks,master.icicles,{deep:true})
+const shortIce=fringe(bottom,master.iceBanks,master.compactIcicles,{deep:true})
 
 function fitPlanes(id,spec,motif) {
     const full=raster(spec.size),mask=raster(spec.size)
@@ -113,10 +113,6 @@ function fitPlanes(id,spec,motif) {
             if(angle>132 && angle<180 && abs(rim)<3.8) {
                 paint(82+20*(angle-132),203+18*rim,clamp((angle-132)/9)*clamp((180-angle)/10),.12+.17*abs(rim))
             }
-            if(distance<2.8+wave && grain>.72+.045*distance) {
-                over(full.bytes,k,214,238,255,.55+.23*wave)
-                threshold=min(threshold,.13+.2*distance)
-            }
         } else if(id==='I03') {
             longIce(x,y,paint)
         } else if(id==='I03Compact') {
@@ -143,6 +139,7 @@ function fitPlanes(id,spec,motif) {
         mask.bytes.set([round(236*clamp(delay)),round(236*clamp(delay+(spec.thaw?.36:.16)*wet)),round(255*wet),alpha],k)
     })
     if(spec.class==='snow') balanceSnow(mask)
+    if(id==='S03') connectSnow(mask)
     return {full,mask}
 }
 
@@ -206,10 +203,7 @@ const intact=plane('Intact',plate.size,()=>{
         const outside=1.3-taper*(5.3+.68*cos(1.38*y)+.51*sin(.66*y))
         const inside=3.26+.2*cos(1.7*y)
         if(x<outside || x>inside) return
-        const facet=clamp(.51+.29*sin(.8*y+.95*x)+.21*cos(1.66*y-.63*x))
-        const edge=clamp(1.35-min(x-outside,inside-x))
-        over(image.bytes,k,39+104*facet,106+110*facet,166+79*facet,.95)
-        over(image.bytes,k,219,249,255,clamp(.82*edge+.6*clamp(6*(sin(x*.48-y*.73)-.82))))
+        frostedPlate(image.bytes,k,x-outside,inside-x,t)
     })
     return image
 })

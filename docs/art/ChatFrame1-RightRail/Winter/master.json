@@ -29,7 +29,7 @@
     {"id":"RailR04","class":"meltwater","cell":[16,256],"book":[8,4,32],"seconds":2.4,"seed":752,
       "pockets":[0,2,4,5],"emitter":{"brush":"water","count":2,"scatter":[1.1,1.5],"duration":2.4,"life":0.85,"velocity":[0,13],"gravity":52,"spread":[0.6,2],"radius":[0.59,1.26]}},
     {"id":"RailS01","class":"snowfall","cell":[16,256],"book":[8,4,32],"seconds":2.4,"seed":8009,
-      "emitters":[{"brush":"flake","count":19,"path":[11.4,60],"scatter":[2.9,57],"duration":2.4,"life":1.6,"velocity":[0,0],"spread":[1.25,0],"radius":[0.48,1.06],"spin":3}]},
+      "emitters":[{"brush":"flurry","count":9,"side":true,"opacity":0.64}]},
     {"id":"RailW02","class":"snowdrift","minEffect":2,"cell":[16,256],"book":[8,4,32],"seconds":2.2,"seed":907,
       "pockets":[0,2,4,6,7],"emitter":{"brush":"powder","count":7,"scatter":[0.8,2],"duration":2.2,"life":0.76,"velocity":[3,-8],"spread":[2.2,6],"radius":[0.39,0.87]}},
     {"id":"RailS04Slide","class":"snowslide","minEffect":2,"cell":[16,256],"book":[16,4,64],"seconds":3.9,"seed":7457,

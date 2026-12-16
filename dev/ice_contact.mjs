@@ -3,6 +3,27 @@ import {over} from './atlas.mjs'
 const {abs,cos,max,min,sin,sqrt}=Math
 const clamp=x=>max(0,min(1,x))
 
+// A local minimum in either timing channel appears as a bright lone texel
+// in the first growth or final thaw stage. Let it wait for the nearest
+// connected patch. The alpha channel holds the full painted bank.
+export function connectSnow(mask) {
+    const {width:w,bytes}=mask
+    const around=[-w-1,-w,-w+1,-1,1,w-1,w,w+1]
+    for(let k=0;k<bytes.length;k+=4) {
+        if(bytes[k+3]<120) continue
+        let growth=256,thaw=256
+        for(const offset of around) {
+            const j=k+4*offset
+            if(!(bytes[j+3]>=120)) continue
+            growth=min(growth,bytes[j])
+            thaw=min(thaw,bytes[j+1])
+        }
+        if(growth===256) continue
+        bytes[k]=max(bytes[k],growth)
+        bytes[k+1]=max(bytes[k+1],thaw)
+    }
+}
+
 // Follow the outside envelope of the portrait and rail. Round only the
 // intersection, so the two slopes meet without a vertical step.
 export function lowerRim(cx,cy,radius,rail) {
@@ -14,7 +35,7 @@ export function lowerRim(cx,cy,radius,rail) {
 
 // Use the measured rim for the shoulder of each painted needle. Let the
 // tip hang straight down even where the shoulder follows a steep curve.
-export function fringe(rim,banks,needles) {
+export function fringe(rim,banks,needles,{deep=false}={}) {
     const roots=needles.map(([x,width,length,start])=>({x,width,length,start,y:rim(x)}))
     return (x,y,paint)=>{
         const line=rim(x),d=y-line
@@ -32,13 +53,23 @@ export function fringe(rim,banks,needles) {
                 paint(55+5.88*x,522+18*d+7*wave,edge*clamp(1.25*mass)*(.8+.19*wave),
                     .028+.14*abs(d)+.13*(1-mass))
             }
+            // On the deep frame rims the top of each bank picks up a little
+            // of the painted snow. This contact forms before the tips grow.
+            if(deep && mass>.12) {
+                const shoulder=clamp(1.2*mass+.25*wave-.14)
+                const lip=clamp(1.5+shoulder-abs(d+.34-.31*wave))
+                paint(90+5.2*x,171+21*d+12*wave,.64*lip*shoulder,.025+.12*abs(d))
+            }
         }
         for(const root of roots) {
-            const u=(x-root.x)/root.width
-            if(abs(u)>=1.65) continue
             const local=d+(line-root.y)*clamp(d/4)
             const v=(local+1.12)/root.length
             if(v<0 || v>=1) continue
+            // Flare into the bank, then fall back to the painted taper
+            // before the tip. Preserve the length and the socket position.
+            const flare=deep ? 1+.26*(1-v)+.55*clamp(1-local/4)**2 : 1
+            const u=(x-root.x)/(root.width*flare)
+            if(abs(u)>=1.65) continue
             paint(622+65*u,694+228*v,clamp((1.65-abs(u))*1.7)*clamp(v*24+.25),
                 root.start+v*(.94-root.start))
         }

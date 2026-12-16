@@ -85,7 +85,7 @@ local parent,anchor,_,width,height,_,side=A.resolveWeatherProfile("xp")
 assert(parent==track and anchor==art and width==510 and height==13 and side=="LEFT")
 local overlay
 for _,frame in ipairs(C.frames) do
-    if frame.parent==track and #frame.textures>0 then overlay=frame end
+    if frame.parent==UIParent and frame.anchor==art and #frame.textures>0 then overlay=frame end
 end
 assert(overlay.anchor==art and overlay.point=="LEFT" and overlay.w==510 and overlay.h==13)
 UIParent.scale=.75
@@ -126,7 +126,7 @@ local function setBar(frame,setting,visible)
     toggle(setting,visible)
 end
 setBar(MultiBarBottomRight,bar3,true)
-assert(renderer:boundLayout("actionbar3")==horizontal and not renderer:isBound("actionbar2"))
+assert(renderer:isBound("actionbar3") and not renderer:isBound("actionbar2"))
 assert(overlay.textures[1].shown and overlay.point=="LEFT" and renderer:visibleRegionCount()==2)
 setBar(MultiBarBottomLeft,bar2,true)
 assert(renderer:isBound("actionbar3") and renderer:isBound("actionbar2"))

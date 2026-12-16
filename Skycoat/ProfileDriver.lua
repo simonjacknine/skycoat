@@ -115,7 +115,10 @@ function renderer:checkVisibility(key)
     local slot=slots[key]
     if not slot or not slot.profile then return false end
     local ok,visible=pcall(stillVisible,key,slot)
-    return setVisible(slot,ok and visible)
+    -- Lockdown can only reuse the currently prepared shape. A change in XP
+    -- ownership invalidates the outer lip until the next safe layout pass.
+    local covered=A.xpCoversBar(key,slot.parent)
+    return setVisible(slot,ok and visible and covered==(slot.profile.coveredOnly==true))
 end
 
 function renderer:syncBarAlpha(key,bar)
@@ -140,6 +143,11 @@ function renderer:bind(key, enabled)
     local slot = slots[key]
     if not profile then return self:unbind(key) end
     local tier=A.profileEffectTier()
+    local covered=A.xpCoversBar(key,parent)
+    if tier==3 and A.actionBarNames[key] and A.builtinWeatherTargetActive(key) then
+        profile=A.buttonWeatherProfile(profile,covered) or profile
+    end
+    dormant=dormant or covered and not profile.coveredOnly
     local variant=A.profileVariant(profile, key)
     if variant==nil then return self:unbind(key) end
     local scale=slot and slot.profile==profile and slot.player.snowScale and A.profileSnowScale(parent) or nil
@@ -309,6 +317,8 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     local motion=rate>0
     local amount, thaw, phaseClock = group.amount, group.isThaw, clock
     if renderer.fracturesOff and group.definition.particle and group.definition.fragments then amount=0 end
+    -- A paused book normally holds its pose. A strike must go dark instead.
+    if id=="lightning" and not motion then amount=0 end
     if group.definition.pulse and amount>0 then
         local seconds
         if not changedWeather and group.darkUntil and clock>=group.darkFrom and clock<group.darkUntil then
@@ -402,7 +412,8 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
         local steady=reuse and group.deadline==huge and group.definition.steady
         local unchanged=steady and steady(state,group.amount,group.isThaw,group.serial,group.broken)
         if not unchanged and (sampleAll or group.sampleNow or reschedule or now+.000001>=group.deadline) then
-            group.deadline=updateGroup(id,group,state,now,clock,rate,sampleAll or group.sampleNow,changedWeather)
+            local refresh=sampleAll or group.sampleNow or reschedule and id=="lightning"
+            group.deadline=updateGroup(id,group,state,now,clock,rate,refresh,changedWeather)
             scheduled[id]=group.deadline<huge and group or nil
         end
         due=min(due,group.deadline)

@@ -12,7 +12,7 @@ local function check(owner,anchor,p,w,h,scale)
     local flakes=stage("snowfall")
     assert(ice.texture.sublevel<snow.texture.sublevel and snow.texture.sublevel<flakes.texture.sublevel)
     for _,row in ipairs(v.classes.ice) do
-        if row.phases[1]:find("PortraitFrost",1,true) then
+        if row.phases[1]:find("PortraitFrost",1,true) or row.phases[1]:find("Immersive",1,true) then
             assert((row.texture.alpha or 1)==1)
         else
             assert(row.texture.alpha<.5)
@@ -52,23 +52,25 @@ print("Winter layers keep ice below snow and preserve fall speed across anchors.
 -- Check the complete registration surface, including callers that reuse
 -- another edge's motion. Typing intentionally suspends all moving layers.
 local sheets={}
-local function record(row)
+local function record(key,row)
     if not row then return end
     local loop=row.loop
-    assert(loop.fallHeight>0 and loop.seconds==2.4 and loop.frames==32)
+    assert(loop.fallHeight>0 and loop.seconds==2.4)
+    assert(loop.frames==(key=="player" and 64 or 32),key.." S01 frame count")
     local path=row.phases[1]
     sheets[path]=true
     local f=assert(io.open(path:gsub("^Interface\\AddOns\\",""):gsub("\\","/"),"rb"))
     f:close()
 end
 local function checkPack(key,id,layers)
+    if key=="actionmenu" or key=="actionbags" then return assert(#layers==0) end
     local found=0
     for _,row in ipairs(layers) do
         if row.class=="snowfall" then
             found=found+1
-            record(row.top or row)
-            record(row.left)
-            record(row.right)
+            record(key,row.top or row)
+            record(key,row.left)
+            record(key,row.right)
         end
     end
     assert(found==(id:find("Typing") and 0 or 1),key.." "..id.." S01")

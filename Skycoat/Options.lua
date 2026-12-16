@@ -1,6 +1,6 @@
 local _, A = ...
 
-A.effectProfileNames = {"Subtle", "Balanced", "Immersive"}
+A.effectProfileNames = A.effectProfiles
 A.modeCommands = {lang="extended", kanten="edges", schmelze="thaw", schmiede="forge",
     klimawechsel="climate-tour", sandsturm="sandstorm"}
 A.modeNames = {
@@ -84,8 +84,8 @@ end
 local function profileOptions()
     local options = Settings.CreateControlTextContainer()
     local tips = {"Show the base layers of the registered palette.",
-        "Include the balanced layers. This is the default.",
-        "Include all layers authored for this palette."}
+        "Full weather along frames and exposed edges. This is the default.",
+        "Adds snow, frost and runoff over buttons, portraits and other HUD surfaces."}
     for level, name in ipairs(A.effectProfileNames) do options:Add(level, name, tips[level]) end
     return options:GetData()
 end

@@ -13,7 +13,7 @@ return function(seed)
     floating:layout(610,160,310,240)
     GENERAL_CHAT_DOCK.selected=primary
     SkycoatDB={minimap=false,tracker=false,player=false,target=false,actionbar=false,xp=false,
-        chat=true,next=false,nextbar=false,effekt=3,seed=seed,seedRandom=false}
+        chat=true,next=false,nextbar=false,effekt=2,seed=seed,seedRandom=false}
     local A=C.load()
     C.loadAddon("Skycoat_Palettes")
     function C.chatPanel(owner)

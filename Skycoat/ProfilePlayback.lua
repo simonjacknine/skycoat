@@ -168,6 +168,11 @@ local function validLayer(layer)
             and readable(layer.loop.fallHeight) and (layer.loop.fallHeight==nil
                 or layer.class=="snowfall" and positive(layer.loop.fallHeight))
             and readable(layer.loop.once) and (layer.loop.once==nil or layer.loop.once==true and layer.loop.byAmount==nil)
+            and readable(layer.loop.water) and (layer.loop.water==nil or layer.loop.water==true
+                and (layer.class=="runoff" or layer.class=="rainfilm" or layer.class=="rain" or layer.class=="storm")
+                and layer.loop.once==nil)
+            and readable(layer.loop.pulse) and (layer.loop.pulse==nil or layer.loop.pulse==true
+                and layer.loop.water and layer.class=="runoff" and layer.loop.byAmount==nil)
             and readable(layer.loop.gust)
             and (layer.loop.gust==true and layer.class=="snowdrift" and #layer.phases>=3
                     and layer.loop.once==nil and layer.loop.byAmount==nil
@@ -207,17 +212,43 @@ local function setGrid(animation, book)
     animation:SetFlipBookFrames(book.frames)
 end
 
-local function prepareRepeat(row, loop, height, scale)
+-- Each native book has its own stream. Advance only when that book wraps,
+-- never on a model sample, a density change or a speed-slider update.
+local function waterCycle(row)
+    local seed=row.owner.waterSeed or 1
+    if seed~=row.waterSeed then
+        row.waterSeed=seed
+        row.waterDraw=A.hash(seed,row.waterSalt)
+    end
+    local draw=A.hash(row.waterDraw,row.waterDraw%65521)
+    row.waterDraw=draw
+    local rest=row.loop.pulse and not row.rest and draw%100<32 or false
+    -- Only authored tracks with transparent first and last cells can skip
+    -- a pass. A resting track keeps its native clock, even while drying.
+    if rest~=(row.rest or false) then
+        row.rest=rest
+        row.texture:SetAlpha(rest and 0 or row.opacity or 1)
+    end
+    local jitter=A.unit(draw,8731)
+    if rest then row.waterRate=.95+1.4*jitter
+    elseif row.loop.pulse then row.waterRate=.71+.52*jitter
+    else row.waterRate=1+row.waterSpread*(2*jitter-1) end
+end
+
+local function prepareRepeat(row, layer, height, scale)
+    local loop=layer.loop
     if not row.repeatGroup then
         local group=row.texture:CreateAnimationGroup()
         row.repeatGroup=group
         row.book=group:CreateAnimation("FlipBook")
         row.book:SetOrder(1)
     end
-    local mode=loop.once and "NONE" or "REPEAT"
+    -- The seeded pulse starts each strike. Never wrap to the bright first
+    -- cell while waiting for the driver's dark boundary on a slow client.
+    local mode=(loop.once or layer.class=="lightning") and "NONE" or "REPEAT"
     if row.repeatMode~=mode then
         row.repeatGroup:SetLooping(mode)
-        if loop.once then
+        if mode=="NONE" then
             row.repeatGroup:SetScript("OnFinished",function()
                 repeats[row]=nil
                 row.texture:Hide()
@@ -228,7 +259,15 @@ local function prepareRepeat(row, loop, height, scale)
         end
         row.repeatMode=mode
     end
-    if loop.gust then
+    if loop.water then
+        row.waterSpread=layer.class=="runoff" and .29 or layer.class=="rainfilm" and .19 or .12
+        row.repeatGroup:SetScript("OnLoop",function(group)
+            if repeats[row] and row.shown and flightRate>0 then
+                waterCycle(row)
+                group:SetAnimationSpeedMultiplier(flightRate*row.waterRate)
+            end
+        end)
+    elseif loop.gust then
         row.repeatGroup:SetScript("OnLoop",function()
             if repeats[row] and row.shown and flightRate>0 then
                 paintPhase(row,nextGust(row))
@@ -245,11 +284,12 @@ end
 local function startRepeat(row)
     if repeats[row] then return end
     repeats[row]=true
+    if row.loop.water then waterCycle(row) end
     if flightRate==0 then
         row.texture:SetTexCoord(0,1/row.loop.columns,0,1/row.loop.rows)
         row.firstCell=true
     else
-        row.repeatGroup:SetAnimationSpeedMultiplier(flightRate)
+        row.repeatGroup:SetAnimationSpeedMultiplier(flightRate*(row.waterRate or 1))
         row.repeatGroup:Play()
     end
 end
@@ -258,6 +298,10 @@ local function stopRepeat(row)
     if not repeats[row] then return end
     repeats[row]=nil
     if not row.firstCell then row.repeatGroup:Stop() end
+    if row.rest then
+        row.texture:SetAlpha(row.opacity or 1)
+        row.rest=nil
+    end
     row.firstCell=nil
     row.texture:SetTexCoord(0,1,0,1)
 end
@@ -336,15 +380,15 @@ function A.setProfileFlightRate(rate)
             row.firstCell=nil
             row.texture:SetTexCoord(0,1,0,1)
         end
-        applyRate(row.repeatGroup,rate)
+        applyRate(row.repeatGroup,rate*(row.waterRate or 1))
     end
     flightRate=rate
 end
 
 -- Class order is independent of pack registration and pool reuse. A
 -- released fragment keeps its parent sublevel for an exact first cell.
-local depth={rainfilm=-4,ice=-3,glaze=-2,icefringe=-1,icicle=-1,snow=1,
-    snowdrift=2,snowfall=2,snowslide=2,icechips=2,icewind=2,rain=2,meltwater=2}
+local depth={rainfilm=-4,ice=-3,glaze=-2,icefringe=-1,icicle=-1,snow=1,wind=1,
+    snowdrift=2,snowfall=2,snowslide=2,icechips=2,icewind=2,rain=2,storm=2,runoff=2,meltwater=2,lightning=3}
 local function setDepth(row, class)
     local level=depth[class] or 0
     if row.level~=level and row.texture.SetDrawLayer then
@@ -436,8 +480,19 @@ function Playback:setClassMode(class,mode)
     end
 end
 
+local function overlayAlpha(host)
+    -- Caps and XP inherit opacity through their containers. The detached
+    -- panel already inherits UIParent's contribution, so apply it only once.
+    if host:GetParent()~=UIParent and host.GetEffectiveAlpha and UIParent.GetEffectiveAlpha then
+        local root=UIParent:GetEffectiveAlpha()
+        local inherited=host:GetEffectiveAlpha()
+        if positive(root) and A.finite(inherited) then return math.min(1,inherited/root) end
+    end
+    return host:GetAlpha()
+end
+
 function Playback:syncBarAlpha()
-    local ok,alpha=pcall(self.frameParent.GetAlpha,self.frameParent)
+    local ok,alpha=pcall(overlayAlpha,self.frameParent)
     if ok and A.finite(alpha) and self.frame:GetAlpha()~=alpha then self.frame:SetAlpha(alpha) end
 end
 
@@ -448,11 +503,14 @@ function Playback:syncBarFrame()
     local frame,parent=self.frame,self.frameParent
     local scale,base=parent:GetEffectiveScale(),UIParent:GetEffectiveScale()
     if positive(scale) and positive(base) and scale~=frame:GetEffectiveScale() then frame:SetScale(scale/base) end
-    local strata=parent:GetFrameStrata()
+    -- Native tabs live on MEDIUM or in the LOW dock above level zero.
+    -- The weather is a mouse-transparent sibling, never a tab child.
+    local strata=self.chatHeader and "LOW" or parent:GetFrameStrata()
     if readable(strata) and type(strata)=="string" and strata~=frame:GetFrameStrata() then frame:SetFrameStrata(strata) end
     local level=parent:GetFrameLevel()
     if A.finite(level) then
-        level=level+(self.atContainerLevel and 0 or 1)
+        -- The button container and its buttons sit above the stock rim.
+        level=self.chatHeader and 0 or level+(self.buttonFaces and 4 or self.atContainerLevel and 0 or 1)
         if level~=frame:GetFrameLevel() then frame:SetFrameLevel(level) end
     end
     self:syncBarAlpha()
@@ -460,7 +518,7 @@ end
 
 local function bindFrame(self, parent, anchor, width, height, side, profile)
     local frame = self.frame
-    local detached=(A.nativeActionBars and A.nativeActionBars[parent]) or (profile.chatExterior and profile.detached)
+    local detached=(A.nativeBarHosts and A.nativeBarHosts[parent]) or (profile.chatExterior and profile.detached)
     local owner=detached and UIParent or parent
     if not frame then
         frame = CreateFrame("Frame", nil, owner)
@@ -472,7 +530,7 @@ local function bindFrame(self, parent, anchor, width, height, side, profile)
             self.hidden=true
             for _, row in ipairs(self.pool) do
                 stopFlight(row.flight)
-                if row.loop and row.loop.once then hide(row)
+                if row.loop and row.repeatMode=="NONE" then hide(row)
                 elseif row.loop then stopRepeat(row) end
             end
         end)
@@ -494,6 +552,8 @@ local function bindFrame(self, parent, anchor, width, height, side, profile)
     end
     self.owner,self.detached=owner,detached
     self.frameParent=parent
+    self.chatHeader=profile.chatHeader
+    self.buttonFaces=profile.buttonFaces
     if detached then
         self.atContainerLevel=profile.atContainerLevel
         self:syncBarFrame()
@@ -533,9 +593,10 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
             local row = self.pool[i]
             stopFlight(row.flight)
             hide(row)
-            if row.loop and row.loop.gust then
+            if row.loop and (row.loop.gust or row.loop.water) then
                 row.repeatGroup:SetScript("OnLoop",nil)
                 row.gustSeed,row.gustIndex,row.gustDraw=nil,nil,nil
+                row.waterSeed,row.waterDraw,row.waterRate,row.rest=nil,nil,nil,nil
             end
             row.phases, row.thaw, row.compact, row.regular = nil, nil, nil, nil
         end
@@ -631,6 +692,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 if row.loop then
                     row.owner=self
                     if row.loop.gust then row.gustSalt=A.hash(self.gustSalt,used) end
+                    if row.loop.water then row.waterSalt=A.hash(self.gustSalt,used) end
                     if row.loop.once and row.opacity and row.opacity~=1 then
                         row.texture:SetAlpha(1)
                         row.opacity=1
@@ -638,23 +700,27 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     if row.loop.fallHeight and not self.snowScale then
                         self.snowScale=scale or A.profileSnowScale(parent)
                     end
-                    prepareRepeat(row,row.loop,layer.height*sy,self.snowScale)
+                    prepareRepeat(row,layer,layer.height*sy,self.snowScale)
                 end
                 row.frameSeconds = layer.frameSeconds
                 if not row.ready then row.path = nil end
                 local subscribers = self.classes[layer.class]
                 if not subscribers then subscribers = {}; self.classes[layer.class] = subscribers end
+                if layer.class=="rainfilm" and row.loop then subscribers.flow=true end
                 subscribers[#subscribers + 1] = row
             end
         end
     end
     if profile.layers then prepare(profile.layers) end
     if variant>0 then prepare(profile.variants[variant]) end
+    if tier==3 and array(profile.immersive) then prepare(profile.immersive) end
     if used == 0 then return false end
-    -- Keep native contextual icons and text above the weather on unit frames.
-    if not self.detached and (profile.atContainerLevel or self.atContainerLevel) then
+    -- Unit resources are on ContentMain, one level above the container.
+    -- Restore the original depth when this pooled panel leaves Immersive.
+    if not self.detached and (profile.atContainerLevel or profile.unitFace or self.atContainerLevel or self.unitFace) then
         local level=parent:GetFrameLevel()
-        if A.finite(level) then self.frame:SetFrameLevel(level+(profile.atContainerLevel and 0 or 1)) end
+        self.unitFace=tier==3 and profile.unitFace
+        if A.finite(level) then self.frame:SetFrameLevel(level+(self.unitFace and 2 or profile.atContainerLevel and 0 or 1)) end
         self.atContainerLevel=profile.atContainerLevel
     end
     if #snowCovers>0 then
@@ -732,15 +798,17 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
     -- All amounts in (lower, upper] produce the current pose for these rows.
     local moving, lower, upper = false, 0, 1
     local opacity = 1
-    if fade then
+    if fade or layers.flow then
         local index=math.ceil(amount*32)
         opacity=index/32
         lower,upper=(index-1)/32,opacity
     end
     for _, row in ipairs(layers) do
-        local alpha=row.underlay or opacity
+        -- Native water loops recede by opacity. Flat ledges in the same
+        -- class already dry through their painted phases.
+        local alpha=row.underlay or ((fade or row.loop) and opacity or 1)
         if alpha~=(row.opacity or 1) then
-            row.texture:SetAlpha(alpha)
+            if not row.rest then row.texture:SetAlpha(alpha) end
             row.opacity=alpha
         end
         local paths = row.phases
@@ -816,6 +884,9 @@ function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, bro
     local layers=self.classes[class]
     if not layers then return false,-math.huge,1 end
     if class=="snowdrift" then self.gustSeed=state and state.seed or 1 end
+    if class=="runoff" or class=="rain" or class=="rainfilm" or class=="storm" then
+        self.waterSeed=state and state.seed or 1
+    end
     if class=="snow" and self.underSnow then
         local paths=layers[1].phases
         if thaw then paths=layers[1].thaw end

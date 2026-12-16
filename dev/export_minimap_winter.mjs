@@ -5,8 +5,8 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {over,pasteCell,pixels,randomStream,raster} from './atlas.mjs'
 import {particles} from './particles.mjs'
-import {bakePlate} from './ice_plate.mjs'
-import {fringe,rimFrost} from './ice_contact.mjs'
+import {bakePlate,frostedPlate} from './ice_plate.mjs'
+import {connectSnow,fringe,rimFrost} from './ice_contact.mjs'
 import {balanceSnow,winterCompiler,winterBindings} from './winter_layers.mjs'
 
 const read=file=>JSON.parse(readFileSync(file))
@@ -43,8 +43,8 @@ const [cx,cy]=ring.center
 const clamp=n=>max(0,min(1,n))
 const mix=(a,b,t)=>a+(b-a)*t
 const baseY=x=>cy+sqrt(ring.contact**2-(x-cx)**2)
-const ringIce=fringe(x=>baseY(x)-.85,master.iceBanks,master.icicles)
-const headerIce=fringe(()=>21.35,header.iceBanks,header.icicles)
+const ringIce=fringe(x=>baseY(x)-.85,master.iceBanks,master.icicles,{deep:true})
+const headerIce=fringe(()=>21.35,header.iceBanks,header.icicles,{deep:true})
 const fit=process.argv.includes('--fit')
 const brushes=read('dev/particle_brushes.json')
 const {plane,safe,source,files,save,exportMaterial}=winterCompiler({dir,out,fit,master,points,fitPlanes,brushes})
@@ -128,13 +128,6 @@ function fitPlanes(id,spec,motif) {
                 const gap=lower?clamp((abs(x-cx)-23)/14):1
                 pigment(mix(u0,u1,t),mix(87,264,v),gap*taper,start+1.18*abs(v-(lower ? .45 : .76))+.09*(1-taper))
             }
-            if(id==='S03') {
-                const depth=abs(distance+.5)
-                if(depth<3.7+.9*wave && grain>.79+.04*depth) {
-                    over(full.bytes,k,219,239,255,.52+.25*wave)
-                    threshold=min(threshold,.08+.17*depth)
-                }
-            }
         } else if(id==='I03') {
             ringIce(x,y,pigment)
         } else if(id==='I01') {
@@ -166,6 +159,7 @@ function fitPlanes(id,spec,motif) {
         mask.bytes.set([round(236*clamp(delay)),round(236*clamp(thaw)),round(255*islands),alpha],k)
     })
     if(spec.class==='snow') balanceSnow(mask)
+    if(id==='S03') connectSnow(mask)
     return {full,mask}
 }
 // A gust is one native sheet. Short powder trails ride on longer curved
@@ -268,12 +262,7 @@ const intact=plane('Intact',plate.size,()=>{
         const inner=ring.contact-1.92+.19*cos(y*1.35)
         const outer=ring.contact+1+edge*(5.2+.65*sin(1.25*y)+.55*sin(.56*y))
         if(r<inner||r>outer) return
-        const u=(r-inner)/(outer-inner)
-        const bevel=clamp(1.35-min(r-inner,outer-r))
-        const facet=clamp(.42+.24*cos(y*.36+u*5)+.22*sin(y*.83)+.21*cos(y*.24-u*9))
-        const reflection=clamp((sin(.52*y-.41*x)-.77)*5)
-        over(image.bytes,k,30+117*facet,92+119*facet,153+90*facet,.92)
-        over(image.bytes,k,216,248,255,clamp(.84*bevel+.52*reflection+.37*clamp(1-abs(u-.73)*11)))
+        frostedPlate(image.bytes,k,outer-r,r-inner,progress)
     })
     return image
 })

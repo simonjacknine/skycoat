@@ -2,7 +2,8 @@
 // editable planes. Normal exports preserve edits to the PNG masters.
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
-import {raster,randomStream,over,pixels,pasteCell} from './atlas.mjs'
+import {raster,randomStream,pixels,pasteCell} from './atlas.mjs'
+import {railSnow,cornice} from './rail_snow.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {particles} from './particles.mjs'
 import {exportFlanks} from './action_slides.mjs'
@@ -17,6 +18,7 @@ const clamp=x=>max(0,min(1,x))
 const {source,exportMaterial,files,save}=winterCompiler({
     dir,out,fit:process.argv.includes('--fit'),master,points,fitPlanes
 })
+const powder=railSnow(source)
 
 function stripBox(bar,part,layer) {
     if(part==='Head') return [-bar.Left.depth,-layer.height,width+bar.Left.depth+bar.Right.depth,layer.height]
@@ -58,17 +60,12 @@ function fitPlanes(id,spec) {
             const exposure=head?clamp((abs(x-width*.5)-3.5)/7):1
             ridge=barRime(full.bytes,k,u,d,head?5.8:depth*.95,end*exposure,bank,wave,grain)
         } else {
-            const relief=head ? .28+.62*bank+.072*wave : .029+.84*bank+.068*wave+.038*sin(u*.12)
+            const relief=head ? .27+.64*bank+cornice(u) : .016+.86*bank+.44*cornice(u)
             const extent=depth*end*clamp(relief)
             const shape=clamp(.5+(extent-d)*(head?1.75:3))*clamp(5*end)
             if(!shape) return
             ridge=clamp(d/max(.01,extent))
-            const sx=round(612+468*sin(.026*u+.054*wave))
-            const sy=round(216-91*ridge+6*wave)
-            const at=4*(sx+sy*source.width),texture=source.bytes[at+3]/255
-            const light=.76+.35*ridge+.042*wave+.113*(grain-.5)+.047*cos(.68*x-.32*y)
-            const sample=(c,base)=>min(255,round((base*(1-texture)+source.bytes[at+c]*texture)*light+(grain>.96?21:0)))
-            over(full.bytes,k,sample(0,218),sample(1,234),sample(2,252),shape*(.83+.17*texture))
+            powder(full.bytes,k,u,ridge,shape*(head?1:.86*clamp(bank*3)),grain)
         }
         if(!full.bytes[k+3]) return
         const delay=clamp(.63*ridge+.19*(1-bank)+.09*wave+.095*grain)
@@ -95,7 +92,7 @@ function motion(id,spec,layer) {
         if(layer.id==='W02') {
             emitters=spec.banks.map(([y],i)=>({...e,path:[center,y],
                 count:Math.floor((e.count+i)/spec.banks.length)}))
-        } else e.path=[center,e.path[1]]
+        } else if(e.path) e.path=[center,e.path[1]]
     }
     const draw=particles({box:spec.box,seed:spec.seed,emitters},brushes,layer.seconds)
     for(let i=0;i<frames;i++) {

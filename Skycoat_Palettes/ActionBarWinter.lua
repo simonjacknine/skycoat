@@ -22,8 +22,11 @@ local function register(spec,alternate)
         else
             row.snowCover=cover
             if spec.target=="xp" then
+                -- The original 3.75-unit strip defines the contact with
+                -- the metal. Grow upward on the exposed part of the track.
                 row.point="BOTTOMLEFT"
                 row.y=-box[2]-box[4]
+                row.height=cover and 14 or 6
             end
         end
         layers[#layers+1]=row
@@ -44,22 +47,26 @@ local function register(spec,alternate)
     end
     if spec.target then
         local light,storm=palette.addWinds(layers,spec.target=="xp" and "XP" or spec.id)
+        palette.addRain(layers,spec.id)
         if spec.target=="xp" then
             for _,wind in ipairs({light,storm}) do
                 wind.width=spec.width
                 wind.point,wind.y="BOTTOMLEFT",wind.y-wind.height
+                wind.height=wind==storm and 16 or 9
             end
         end
         api.RegisterProfile(spec.target,spec.layout,{
             width=spec.width, height=spec.height, layers=layers, snowCoverSalt=3491,
+            immersive=spec.target=="xp" and palette.xpInterior(spec) or palette.capInterior(spec),
         })
     else
         palette.addActionFlanks(layers,media,spec)
         palette.addBarWind(layers,spec.id)
+        palette.addBarRain(layers,alternate and "GridB" or spec.id)
         if alternate then
-            for i=3,7,2 do api.RegisterActionBarPalette(spec.layout,layers,"actionbar"..i,true) end
+            for i=3,7,2 do api.RegisterActionBarPalette(spec.layout,layers,"actionbar"..i,true,palette.buttonWeather) end
         else
-            api.RegisterActionBarPalette(spec.layout,layers,nil,true)
+            api.RegisterActionBarPalette(spec.layout,layers,nil,true,palette.buttonWeather)
         end
     end
 end

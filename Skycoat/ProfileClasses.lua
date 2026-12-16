@@ -121,11 +121,33 @@ end
 
 -- The world model keeps precipitation, its remaining wet film and actual
 -- meltwater separate. Only a frozen deposit can supply the latter.
-add("rain","Rain","fast",channel("rain"),true)
+-- As the gust builds, transfer most of the straight shower to W02. Rain
+-- supply (including wetness and runoff) is unchanged by the visual mix.
+local function shower(s)
+    local rain=s.rain or 0
+    local gust=s.charge or 0
+    if gust>0 and A.profileClassEnabled("storm") then rain=rain*(1-.82*gust) end
+    return rain,false
+end
+A.registerProfileClass({id="rain",label="Rain",category="fast",fade=true,sample=shower,
+    steady=function(s,amount) return amount==shower(s) end})
+-- Only rain can feed these drops. A thin wet rim persists after runoff
+-- stops. Thaw has its own water budget and must not spawn a second stream.
+A.registerProfileClass({
+    id="runoff",label="Rain droplets",category="fast",fade=true,
+    sample=function(s)
+        return min(1,max(0,((s.wet or 0)-.12)/.65)),false
+    end,
+    steady=function(s,amount)
+        local wet=s.wet or 0
+        return amount==0 and wet<=.12 or amount==1 and wet>=.77
+    end,
+})
 A.registerProfileClass({
     id="rainfilm",label="Water film",category="material",
-    steady=function(s,amount)
-        return amount==0 and (s.wet or 0)==0 and (s.thawFilm or 0)==0
+    steady=function(s,amount,drying)
+        if amount~=max(s.wet or 0,s.thawFilm or 0) then return false end
+        return amount==0 or drying==((s.rain or 0)<.01 and (s.melt or 0)<.04)
     end,
     sample=function(s)
         local amount=max(s.wet or 0,s.thawFilm or 0)
@@ -213,8 +235,21 @@ end
 A.registerProfileClass({id="snowdrift",label="Blowing snow",category="fast",fade=true,
     particle=true,material="snow",sample=snowdrift})
 add("meltwater","Meltwater","material",channel("melt"),true)
-add("storm","Storm","fast",channel("charge"),true)
-add("wind","Wind","fast",channel("wind"),true)
+A.registerProfileClass({id="storm",label="Storm",category="fast",fade=true,sample=channel("charge"),
+    steady=function(s,amount) return amount==(s.charge or 0) end})
+-- Snow and sand also drive the model's wind channel, but carry their own
+-- particles. Keep the clear-air gusts separate from those material banks.
+local function airWind(s)
+    local wind=s.wind or 0
+    if s.kind=="wind" or s.kind=="storm" then
+        return wind,false
+    elseif s.kind=="rain" then
+        return wind*wind,false
+    end
+    return 0,false
+end
+A.registerProfileClass({id="wind",label="Wind",category="fast",fade=true,sample=airWind,
+    steady=function(s,amount) return amount==airWind(s) end})
 add("sand","Settled sand","material",function(s) return min(1,max(0,s.dust or 0,s.drift or 0)),false end)
 add("sandstorm","Sandstorm","fast",channel("blow"),true)
 add("fog","Fog","gentle",channel("mist"),true)
@@ -318,15 +353,16 @@ A.registerProfileClass({
     end,
 })
 
+local function lightning(s)
+    local settings=A.profileSettings or SkycoatDB
+    if s.kind=="storm" and settings and settings.blitz==true and not settings.reduced then
+        return min(1,max(0,s.charge or 0)),false
+    end
+    return 0,false
+end
 A.registerProfileClass({
-    id="lightning",label="Lightning",category="flash",fade=true,
-    sample=function(s)
-        local settings=A.profileSettings or SkycoatDB
-        if s.kind=="storm" and settings and settings.blitz and not settings.reduced then
-            return min(1,max(0,s.charge or 0)),false
-        end
-        return 0,false
-    end,
+    id="lightning",label="Lightning",category="flash",fade=true,sample=lightning,
+    steady=function(s,amount) return amount==0 and lightning(s)==0 end,
     -- Same 11.3-second storm period and seeded strike offset as the original.
     -- The driver wakes at the next boundary even for a single painted flash.
     pulse=function(s,clock)

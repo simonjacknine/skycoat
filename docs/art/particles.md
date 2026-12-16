@@ -1,5 +1,7 @@
 # Wetterpartikel
 
+[Winterpaletten im gesamten HUD](WinterHarmony/Winterpaletten.md) · S01 V02 verwendet den Flockenpinsel des Spielerrahmens auf den übrigen Kontaktflächen. Bei S04 geht ein Teil der Schneebüschel in feineren Staub über. Die Bewegungsunschärfe folgt der Bahn und bleibt bei Eissplittern kürzer als bei Schnee.
+
 Refs #5 · erste Fassung für den PlayerFrame mit Porträt und den festen Minimap-Standardring. Offline geprüft. Die Abnahme in WoW Forever ist offen.
 
 ## Verhalten
@@ -12,7 +14,7 @@ Die kleineren Eiszapfen verlieren bei einer gefrorenen Randauflage über 48 % ei
 
 | Fläche | Motiv | Native Wiedergabe | Geometrie |
 | --- | --- | --- | --- |
-| PlayerFrame | S01 Flocken | 32 Bilder in 2,10 s | [198 × 71, sichtbares Porträt](PlayerFrame-Winter/master.json) |
+| PlayerFrame | S01 Flocken V02 | 64 Bilder in 2,40 s | [Drei Tiefenebenen über Porträt und Namensleiste](PlayerFrame-Winter/README.md#s01-v02--flocken-über-der-schneekante) |
 | PlayerFrame | S04Arc und S04Rail | je 64 Bilder in 4,00 bzw. 3,65 s | [Porträtbogen und rechte Ecke](PlayerFrame-Winter/particles.json) |
 | PlayerFrame | I04Chips | 64 Bilder in 4,30 s | [Unterkante](PlayerFrame-Winter/particles.json) |
 | PlayerFrame | I04Fall | 16 Bilder in 0,65 s, einmalig | drei mögliche Ansätze, der Clip enthält den Splitterstoß |

@@ -1,0 +1,38 @@
+{
+  "version":2,
+  "brief":"Immersive. Alternate the heavy left cornice, swept right bank, and split folds. Faceted ice tapers under the wind-packed edge. Pools of shade beneath the folds keep the metal readable. No fracture on the icon face.",
+  "reference":"ActionBar-Mit-XP-Und-Bar2-Bar3",
+  "measurements":"../ActionBar-Winter/master.json",
+  "source":"../PlayerFrame-Winter/material.png",
+  "recipe":"node dev/export_immersive_buttons.mjs --fit to rebuild editable RGBA sources. Omit --fit to compile from the PNG planes. Top left, positive y down. Mask R growth, G thaw, B wetness, A footprint.",
+  "proof":"Add --proof with sharp installed to inspect only the new layers on Studio. Full.png shows the full ribbon, Growth-Thaw.png reads left to right, Motion.webp combines the two loops for registration review.",
+  "states":{"class":"snow","stages":6,"growth":["Grow1","Grow2","Grow3","Grow4","Grow5","Full"],"thaw":["Full","Thaw5","Thaw4","Thaw3","Thaw2","Thaw1"],"fracture":"not applicable, supported deposits only"},
+  "slot":{"box":[0,0,45,45],"size":[128,128],"protected":{"hotkey":[9,5,43,15],"cooldown":[10,15,35,31],"label":[3,31,42,41.5]}},
+  "variants":{
+    "ButtonA":{
+      "seed":837,"ridges":[[4,6,9],[15,11,1.8],[34,6,0.95]],
+      "tips":[[3.8,1.7,17,0.21],[7,1.05,13,0.34],[1.9,0.7,7,0.3]],
+      "left":[[9,15,7.8],[24,9,3.1],[39,9,2.1]],"right":[[22,6,1.6],[38,6,1.9]],
+      "glaze":[[6.4,11,15,1.7],[3.3,16,14,1.45],[43.1,18,8,0.65]],
+      "drift":[[10,12,3.6],[30,11,2.3]]},
+    "ButtonB":{
+      "seed":212,"ridges":[[6,4,2],[24,9,1.35],[38,6,1.75]],
+      "tips":[[2.3,1.1,7,0.1],[5,0.9,5,0.25]],
+      "left":[[4,10,2.8],[29,8,3.6]],"right":[[21,10,8.6],[29,7,3.4],[37,10,2.3]],
+      "glaze":[[39.1,18,12,1.65],[41.9,20,13,1.5],[3.4,25,6,0.92]],
+      "drift":[[35,14,3.8],[20,12,2.65]]},
+    "ButtonC":{
+      "seed":469,"ridges":[[3.5,4,4.5],[11,8,1.1],[31,12,1.8]],
+      "tips":[[4,1.6,14,0.24],[7,0.7,6,0.23],[2.1,0.8,18,0.4]],
+      "left":[[6,12,4.7],[19,8,6.7],[34,12,1.8]],"right":[[28,7,6.9],[41,7,2.5]],
+      "glaze":[[2.6,9,15,1.4],[5.3,16,12,1.75],[40.6,21,9,1.6]],
+      "drift":[[15,16,3.4],[30,8,1.7]]}
+  },
+  "ornaments":{"box":[0,0,154,95],"size":[256,128],"ids":["Left","Right","WyvernLeft","WyvernRight"],"guard":"Measured page, beak, first slot and face exclusions in the native cap coordinates."},
+  "motion":{"S01":"snowfall","R04":"meltwater","frames":32,"seconds":2.4,"cell":[64,64],"book":[4,8]},
+  "strips":{"sequence":"ABACBCABCACB","offsets":[0,19,7,26,13,4,21,10,29,17,3,24],"drips":[0,3,7,9,11],
+    "Menu":{"size":[512,64],"box":[0,0,302,40],"cell":[256,32],"book":[4,8],"start":2.5,"pitch":27,"width":27,"insetY":3.5,"slots":11},
+    "Bags":{"size":[512,64],"box":[0,0,315,45],"cell":[256,32],"book":[4,8],"start":35,"keyring":33,"slots":7},
+    "Row":{"size":[1024,128],"box":[0,0,562,45],"cell":[512,64],"book":[2,16]},
+    "Column":{"size":[128,1024],"box":[0,0,45,562],"cell":[64,512],"book":[16,2]}}
+}

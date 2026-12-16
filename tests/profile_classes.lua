@@ -22,7 +22,7 @@ assert(s.wet==0,"warm ambient humidity must leave the prepared model dry")
 for id in pairs(classes) do assert(sample(id)==0,"humid, warm metal activated "..id) end
 weather("rain",10,10)
 assert(sample("rain")>0 and sample("meltwater")==0 and sample("storm")==0)
-assert(sample("rainfilm")>0)
+assert(sample("rainfilm")>0 and sample("runoff")>0)
 weather("wind",10,10)
 assert(sample("rain")==0 and sample("wind")>0 and sample("rainfilm")>0,
     "wind-only weather must preserve draining rainwater")

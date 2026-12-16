@@ -34,7 +34,7 @@ return function(seed,withRing,withTarget)
         if withRing and name:lower()=="ui-hud-minimap-header-button" then return {width=152,height=23} end
         return getAtlas(name)
     end
-    SkycoatDB={player=true,minimap=withRing,target=withTarget,effekt=3,seed=seed,seedRandom=false}
+    SkycoatDB={player=true,minimap=withRing,target=withTarget,effekt=2,seed=seed,seedRandom=false}
     local A=C.load()
     C.loadAddon("Skycoat_Palettes")
     return C,A,groups,counts

@@ -85,6 +85,18 @@ for(const [id,spec] of Object.entries(master.surfaces)) {
     })
 }
 
+test('all four XP snowbanks taper to a continuous, thin contact at the split',()=>{
+    for(const {variant} of motifs) {
+        const {height,width,bytes}=texture('XPS02Full'+(variant==='V01'?'':variant))
+        for(const x of [width/2-1,width/2]) {
+            let depth=0
+            for(let y=0;y<height;y++) depth+=bytes[4*(x+y*width)+3]/255
+            assert(depth>.5 && depth<1.5,variant+' should taper at '+x)
+            assert(bytes[4*(x+(height-1)*width)+3]>127,variant+' seam detached')
+        }
+    }
+})
+
 test('every XP half is pixel-identical to its part of the full atlas',()=>{
     const full=readdirSync(media).filter(name=>/^XP[ISR]\d/.test(name))
     assert.equal(full.length,4*17+7)

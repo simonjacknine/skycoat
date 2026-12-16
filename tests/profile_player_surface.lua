@@ -4,8 +4,9 @@ local driver=A.profileRenderer
 assert(driver:isBound("player") or driver:bind("player",true))
 local canvas=groups[1].texture.owner
 local function visible(name)
+    local path=name=="R03" and "Rain/PlayerR03" or "Surface/"..name
     for _,t in ipairs(canvas.textures) do
-        if t.shown and t.path and t.path:find("Surface/"..name,1,true) then return t end
+        if t.shown and t.path and t.path:find(path,1,true) then return t end
     end
 end
 local world=A.newWeatherState(6257)
@@ -139,7 +140,7 @@ for _,row in ipairs(profile.layers) do
 end
 local fileCount=0
 for _ in pairs(files) do fileCount=fileCount+1 end
-assert(fileCount==159,fileCount)
+assert(fileCount==150,fileCount) -- The nine contour film poses moved out of Surface.
 for _,scale in ipairs({1,.75}) do
     local p=A.newProfilePlayback()
     assert(p:bind(parent,anchor,profile,w*scale,h*scale,nil,3,1))

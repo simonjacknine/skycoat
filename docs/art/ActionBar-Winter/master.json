@@ -24,7 +24,7 @@
       "nape":[[57,50],[60,49],[64,46],[69,43],[70,38],[74,35],[77,32],[80,29],[82,26]]},
     "WyvernRight":{"wyvern":"right","box":[0,-14,154,80],"size":[256,128],
       "nape":[[72,26],[75,30],[78,34],[81,36],[84,38],[85,43],[90,46],[94,49],[97,50]]},
-    "XP":{"target":"xp","layout":"UI-HUD-ExperienceBar-Frame","anchor":"BarFrameTexture","ui":[1020,13],"box":[0,-5,1020,3.75],"size":[2048,8],"protect":"Centered native atlas. Track begins one unit above its top edge. Keep all pixels above it and below the keyboard slots.","span":[3,1017],"splits":["Left","Right"]}
+    "XP":{"target":"xp","layout":"UI-HUD-ExperienceBar-Frame","anchor":"BarFrameTexture","ui":[1020,13],"box":[0,-5,1020,3.75],"size":[1024,16],"protect":"Centered native atlas. Track begins one unit above its top edge. Keep all pixels above it and below the keyboard slots.","span":[3,1017],"splits":["Left","Right"]}
   },
   "bankFields":["crest fraction","half width fraction","height fraction"],
   "banks":[[0.07,0.12,0.91],[0.2,0.087,0.43],[0.36,0.14,0.66],[0.61,0.12,0.72],[0.72,0.065,0.5],[0.91,0.13,0.52]],
@@ -33,7 +33,7 @@
   "seed":9437,
   "movies":{
     "GridS01":{"class":"snowfall","box":[0,-44,562,44],"cell":[512,64],"book":[2,16,32],"seconds":2.4,"seed":28933,
-      "emitters":[{"brush":"flake","count":168,"path":[269,-43],"scatter":[278,5],"velocity":[12,0],"spread":[9,0],"life":1.36,"duration":2.4,"radius":[0.42,1.4],"spin":3,"opacity":0.84}]},
+      "emitters":[{"brush":"flurry","count":92}]},
     "GridW02":{"class":"snowdrift","minEffect":2,"box":[0,-28,562,28],"cell":[512,32],"book":[2,16,32],"seconds":1.8,"seed":31387,
       "emitters":[{"brush":"powder","count":380,"path":[234,-7],"scatter":[271,4],"velocity":[109,-25],"spread":[42,18],"gravity":34,"life":0.94,"duration":1.8,"radius":[0.48,1.55],"opacity":0.84}]},
     "WyvernLeftS04Slide":{"class":"snowslide","minEffect":2,"box":[12,0,88,84],"cell":[128,128],"book":[4,8,32],"seconds":2.6,"seed":39161,

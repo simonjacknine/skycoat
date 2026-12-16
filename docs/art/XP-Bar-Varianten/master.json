@@ -1,0 +1,277 @@
+{
+  "version": 1,
+  "target": "xp",
+  "layout": "UI-HUD-ExperienceBar-Frame",
+  "anchor": "BarFrameTexture",
+  "adapter": "Skycoat/ProfileBindings.lua",
+  "winterMaster": "../ActionBar-Winter/master.json",
+  "coordinateSystem": "UI from the centered atlas TOPLEFT, x right and y down. Boxes are x, y, width, height. Screen and export ranges are half-open.",
+  "nativeAtlasUI": [1020,13],
+  "winterBandUI": [0,-5,1020,3.75],
+  "winterRasterPx": [1024,16],
+  "studioFrameUI": [1192,17],
+  "studioTrackUI": [1189,14],
+  "referenceCropPx": [960,735,2000,200],
+  "status": {
+    "nativePlacementVerified": false,
+    "losslessAlphaVerified": false,
+    "source": "Forever UI Studio · Action bar modules · 4K simulation",
+    "note": "Studio stretches the frame. Only the logical atlas is projected. COVERED is a photographic check only."
+  },
+  "variants": {
+    "FULL": {
+      "template": "XP-Full.svg",
+      "bars": [],
+      "sources": {
+        "green": {
+          "file": "Full/WoWScrnShot_121526_102303.jpg",
+          "sha256": "ed5b1dc039a9623e00b871f3681a3fe855f919f759dae700a218a599ec0e6ed9",
+          "sizePx": [3840,2160]
+        },
+        "white": {
+          "file": "Full/WoWScrnShot_121526_102308.jpg",
+          "sha256": "53ef39a83548ec69f6a095c829ef01428b977874cdae447699e161d9b54fb0c7",
+          "sizePx": [3840,2160]
+        },
+        "measurement": {
+          "file": "Full/measurement.png",
+          "sha256": "3d5aa7d4590ed7d8ea5aa86225c476c54af170f0ef7f564630f91b5bab10b303",
+          "sizePx": [3836,2158]
+        },
+        "export": {
+          "file": "Full/studio-export.json",
+          "sha256": "e83f5bfc06faf124c99993854b2060e33f240ac760e3b51306f79fc3011a2066"
+        }
+      },
+      "layout": "UI-HUD-ExperienceBar-Frame",
+      "bandUI": [0,-5,1020,3.75],
+      "cropPx": [0,0,1024,16],
+      "studio": {
+        "profileId": "actions.modular",
+        "build": "71427",
+        "capturedAt": "2026-12-15T09:29:40Z",
+        "simulation": "4K",
+        "fitScale": 0.760937571525574,
+        "previewOriginPx": {
+          "x": 510.999658878961,
+          "y": 166.187401823461
+        },
+        "measurementOriginPx": [4,2],
+        "xpFrame": {
+          "bottom": 829,
+          "height": 25,
+          "left": 1140,
+          "right": 2774,
+          "top": 804,
+          "width": 1634
+        },
+        "xpTrack": {
+          "bottom": 826,
+          "height": 20,
+          "left": 1141,
+          "right": 2771,
+          "top": 806,
+          "width": 1630
+        },
+        "trackPreviewPx": {
+          "bottom": 867,
+          "height": 26,
+          "left": 829,
+          "right": 2970,
+          "top": 841,
+          "width": 2141
+        },
+        "fillFraction": 0.161111111111111
+      },
+      "projection": {
+        "atlasTopLeftPx": [1258.2759524,807.7158852],
+        "pixelsPerUI": 1.369687635451555,
+        "frameUI": [-86,-2,1192,17],
+        "trackUI": [-85,-1,1189,14],
+        "dividerCount": 19,
+        "buttonRimsUI": []
+      }
+    },
+    "RIGHT": {
+      "template": "XP-Right.svg",
+      "bars": [2],
+      "sources": {
+        "green": {
+          "file": "Right/WoWScrnShot_121526_102523.jpg",
+          "sha256": "127c467deff058287f8eb5bb846d9ec7c76305b715230290ce961ae33141e932",
+          "sizePx": [3840,2160]
+        },
+        "black": {
+          "file": "Right/WoWScrnShot_121526_102527.jpg",
+          "sha256": "aa5c2c901ed4c7e533c55756bed5872cba984816fbbb9c299372956d06a8229c",
+          "sizePx": [3840,2160]
+        },
+        "white": {
+          "file": "Right/WoWScrnShot_121526_102528.jpg",
+          "sha256": "a5783ce0237d96454d9f0b59c3558d1bcd96646dab2bac20ac569ad1dbf1d6c6",
+          "sizePx": [3840,2160]
+        },
+        "measurement": {
+          "file": "Right/measurement.png",
+          "sha256": "c8a0d07c7c73611d0dff4c03e323997905f156646409fe4ec88bac38bb7b2fa9",
+          "sizePx": [3839,2159]
+        },
+        "export": {
+          "file": "Right/studio-export.json",
+          "sha256": "3edf98c934f4af369906ee9cf61b02eb896b3cb6333fe0ef6d80fc207d2c29bf"
+        }
+      },
+      "layout": "UI-HUD-ExperienceBar-Frame-Right",
+      "bandUI": [510,-5,510,3.75],
+      "cropPx": [512,0,512,16],
+      "studio": {
+        "profileId": "actions.modular",
+        "build": "71427",
+        "capturedAt": "2026-12-15T09:30:17Z",
+        "simulation": "4K",
+        "fitScale": 0.760937571525574,
+        "previewOriginPx": {
+          "x": 510.999658878961,
+          "y": 166.187401823461
+        },
+        "measurementOriginPx": [1,1],
+        "xpFrame": {
+          "bottom": 845,
+          "height": 24,
+          "left": 1140,
+          "right": 2774,
+          "top": 821,
+          "width": 1634
+        },
+        "xpTrack": {
+          "bottom": 842,
+          "height": 20,
+          "left": 1141,
+          "right": 2771,
+          "top": 822,
+          "width": 1630
+        },
+        "trackPreviewPx": {
+          "bottom": 889,
+          "height": 27,
+          "left": 829,
+          "right": 2970,
+          "top": 862,
+          "width": 2141
+        },
+        "fillFraction": 0.161111111111111
+      },
+      "projection": {
+        "atlasTopLeftPx": [1258.2759524,824.1523041],
+        "pixelsPerUI": 1.369687635451555,
+        "frameUI": [-86,-2,1192,17],
+        "trackUI": [-85,-1,1189,14],
+        "dividerCount": 19,
+        "buttonRimsUI": [
+          [-64,-51,568,51]
+        ]
+      }
+    },
+    "LEFT": {
+      "template": "XP-Left.svg",
+      "bars": [3],
+      "sources": {
+        "green": {
+          "file": "Left/WoWScrnShot_121526_102638.jpg",
+          "sha256": "68cd68598a5b40bf9a62b28eb7e4b3bb499d4d7b5ec1b6e1b7ed77ab3dd5b0c0",
+          "sizePx": [3840,2160]
+        },
+        "black": {
+          "file": "Left/WoWScrnShot_121526_102642.jpg",
+          "sha256": "ade903b3b5d42775cf85b3c3855cd1a348ca0e9b5d7e08a4568b1bf080504baf",
+          "sizePx": [3840,2160]
+        },
+        "white": {
+          "file": "Left/WoWScrnShot_121526_102643.jpg",
+          "sha256": "32e84cdbe703718c00314a77c10d1ded1ea520ae853ddf9069c9cf81020d878b",
+          "sizePx": [3840,2160]
+        },
+        "measurement": {
+          "file": "Left/measurement.png",
+          "sha256": "10ae6ead05efc233b1d809af53e2cbf9fcecf2e4e1fd2f9b39905b307648857f",
+          "sizePx": [3759,2078]
+        },
+        "export": {
+          "file": "Left/studio-export.json",
+          "sha256": "3cb4749d13db16b1efcc0619dce79ab92d759805a1290c02cc4b13fe17180fd4"
+        }
+      },
+      "layout": "UI-HUD-ExperienceBar-Frame-Left",
+      "bandUI": [0,-5,510,3.75],
+      "cropPx": [0,0,512,16],
+      "studio": {
+        "profileId": "actions.modular",
+        "build": "71427",
+        "capturedAt": "2026-12-15T09:30:37Z",
+        "simulation": "4K",
+        "fitScale": 0.760937571525574,
+        "previewOriginPx": {
+          "x": 510.999658878961,
+          "y": 166.187401823461
+        },
+        "measurementOriginPx": [81,82],
+        "xpFrame": {
+          "bottom": 845,
+          "height": 24,
+          "left": 1140,
+          "right": 2774,
+          "top": 821,
+          "width": 1634
+        },
+        "xpTrack": {
+          "bottom": 842,
+          "height": 20,
+          "left": 1141,
+          "right": 2771,
+          "top": 822,
+          "width": 1630
+        },
+        "trackPreviewPx": {
+          "bottom": 889,
+          "height": 27,
+          "left": 829,
+          "right": 2970,
+          "top": 862,
+          "width": 2141
+        },
+        "fillFraction": 0.161111111111111
+      },
+      "projection": {
+        "atlasTopLeftPx": [1258.2759524,824.1523041],
+        "pixelsPerUI": 1.369687635451555,
+        "frameUI": [-86,-2,1192,17],
+        "trackUI": [-85,-1,1189,14],
+        "dividerCount": 19,
+        "buttonRimsUI": [
+          [520,-51,568,51]
+        ]
+      }
+    },
+    "COVERED": {
+      "template": "XP-Covered.svg",
+      "bars": [2,3],
+      "sources": {
+        "green": {
+          "file": "Covered/WoWScrnShot_121526_102719.jpg",
+          "sha256": "50b254e253440f4d2aaf1d1d083fe10e2f05f3b5a87e9851fea0e9152c144875",
+          "sizePx": [3840,2160]
+        },
+        "white": {
+          "file": "Covered/WoWScrnShot_121526_102723.jpg",
+          "sha256": "29b88c27bfe8599f7b0ed993cd3edf1ee5e68bb1dc32ce5be86a0ad55f26f509",
+          "sizePx": [3840,2160]
+        }
+      },
+      "layout": null,
+      "bandUI": null,
+      "cropPx": null,
+      "registration": "Composite control aligned to RIGHT and LEFT. No independent measurement or export.",
+      "referenceForAlignment": "RIGHT"
+    }
+  }
+}

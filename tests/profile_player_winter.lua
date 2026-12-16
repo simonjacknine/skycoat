@@ -41,7 +41,8 @@ for _,layer in ipairs(profile.layers) do
 end
 local count=0
 for _ in pairs(checked) do count=count+1 end
-assert(count==91+3*23,count) -- Three gusts and three glass banks with 23 poses each.
+assert(count==82+3*23+14+11+11+8,count) -- Winter, shared weather, rim flows, drip and guided tracks.
+assert(byClass.rain.loop and byClass.storm.loop and byClass.runoff.loop)
 local driver=A.profileRenderer
 assert(driver:isBound("player") or driver:bind("player",true))
 local canvas=groups[1].texture.owner
@@ -77,8 +78,9 @@ assert(visible("I01Full") and visible("I03Full") and not visible("S02") and not 
 state.kind,state.snow,state.fall,state.icicle="snow",1,1,.99
 draw(0)
 local snow=animation("S01")
-assert(snow.looping=="REPEAT" and snow.FlipBook.frames==32 and not snow.playing)
-assert(snow.texture.uv[2]==.25 and snow.texture.uv[4]==.125,"paused startup must show only one cell")
+assert(snow.looping=="REPEAT" and snow.FlipBook.frames==64 and not snow.playing)
+assert(snow.FlipBook.columns==4 and snow.FlipBook.rows==16 and snow.FlipBook.duration==2.4)
+assert(snow.texture.uv[2]==.25 and snow.texture.uv[4]==1/16,"paused startup must show only one cell")
 assert(visible("I03Full") and visible("I03TipFull") and visible("S03Full"))
 draw(2)
 assert(snow.playing and snow.rate==2 and snow.texture.uv[2]==1)
@@ -145,7 +147,10 @@ for _,scale in ipairs({1,.75}) do
     local moving=p:setClass("snowfall",1,0,false,false,true,.1)
     local row=p.classes.snowfall[1]
     assert(not moving and row.texture.x==-13*scale and row.texture.w==224*scale)
-    assert(row.repeatGroup.playing and row.book.frames==32)
+    assert(row.texture.y==28*scale and row.texture.h==40*scale)
+    assert(row.repeatGroup.playing and row.book.frames==64 and math.abs(row.book.duration-2.4*scale)<1e-8)
+    assert(#p.classes.snowfall==2 and p.classes.snowfall[2].phases[1]:find("PlayerFlakes"),
+        "one native animation outside and one inside")
 end
 assert(p:bind(parent,anchor,profile,w,h,nil,1,1))
 assert(not p.classes.icicle and not p.classes.snowdrift)
