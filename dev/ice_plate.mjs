@@ -8,6 +8,23 @@ import {particles} from './particles.mjs'
 const {abs,min,max,sin,cos,round}=Math
 const clamp=t=>max(0,min(1,t))
 
+// Both distances are in UI units, measured from the detached and metal edges.
+// The cloudy shoulder gives way to a clearer core and a thin reflected rim.
+// Keep the full silhouette for Cut, including the translucent ends.
+export function frostedPlate(bytes,k,free,attached,t) {
+    const u=free/(free+attached)
+    const fold=sin(21*t+4*u)+.42*cos(39*t-6*u)
+    const root=clamp(1.15-attached*.43+.12*fold)
+    const cap=clamp(1.15-t*4.4+.12*fold)
+    const rim=clamp(1.65-free*1.15)
+    const sheen=clamp(1-abs(u-.29-.1*fold)*7)
+    const light=clamp(.26+.22*fold+.17*cos(9*u+3*t)+.43*cap+.22*root)
+    const fade=(.18+.82*clamp(min(t,1-t)*9))*(.28+.72*clamp(free))
+    over(bytes,k,103+103*light,149+79*light,193+53*light,fade*(.54+.19*light))
+    over(bytes,k,228,240,251,fade*clamp(.68*root+.58*cap+.33*sheen))
+    over(bytes,k,248,251,255,fade*rim*(.52+.4*light))
+}
+
 export function bakePlate({plate,intact,cut,plane,save,safe,seamAt,centerAt}) {
     const crack=copy(intact)
     pixels(intact,(_,__,k)=>{
@@ -39,7 +56,7 @@ export function bakePlate({plate,intact,cut,plane,save,safe,seamAt,centerAt}) {
         pixels(result,(x,y,k)=>{
             const run=clamp(.29+.29*sin(.123*y)+.16*cos(y*.48)+.39*abs(x-centerAt(y))/13)
             const a=clamp((n/4-run)*4)*min(1,.17+n*.25)
-            if(wet) over(result.bytes,k,49,135,187,.36)
+            if(wet) over(result.bytes,k,95,148,185,.24)
             result.bytes[k+3]=round(source.bytes[k+3]*a*(wet?.74:1))
         })
         return result
@@ -53,7 +70,10 @@ export function bakePlate({plate,intact,cut,plane,save,safe,seamAt,centerAt}) {
         pixels(repaired,(x,y,k)=>{
             if(!intact.bytes[k+3]) return
             const t=clamp((n*.25-(plate.side || 1)*(x-seamAt(y))/13)*3.3)
-            for(let c=0;c<4;c++) repaired.bytes[k+c]=round(rest.bytes[k+c]*(1-t)+intact.bytes[k+c]*t)
+            // TGA stores straight alpha. At a bare seam fade coverage alone,
+            // otherwise the returning ice picks up a charcoal band.
+            if(!rest.bytes[k+3]) intact.bytes.copy(repaired.bytes,k,k,k+3)
+            for(let c=0;c<4;c++) repaired.bytes[k+c]=round(repaired.bytes[k+c]*(1-t)+intact.bytes[k+c]*t)
         })
         plateAsset('Repair'+n,repaired)
     }

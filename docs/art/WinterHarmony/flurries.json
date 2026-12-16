@@ -1,0 +1,17 @@
+{
+  "profile":"S01", "variant":"V02",
+  "reference":"../PlayerFrame-Winter/particles.json",
+  "brief":"Forever 71346. Match the three PlayerFrame snow planes on existing Studio contacts. Each layout retains its TOPLEFT UI box, masks and transparent gutters. From the four winter concepts use wind over the crown, faint powder at contact and clear lettering, portraits and icons. No additional hit surface or runtime layer.",
+  "states":["clear","entry","fall","settle","calm"],
+  "planes":{
+    "powder":[0,"fade in","soft trailing dust","fade first",0],
+    "drift":[0,"fade in","tumbling flakes","soften",0],
+    "foreground":[0,"fade in","near crystals","merge with lip",0]
+  },
+  "trigger":"Snowfall only, cyclic. Time in seconds. Fixed vertical speed via particle_brushes.flake. No fracture. Independent phase by seed. Same wind direction on all upper edges.",
+  "density":[0.44,0.36,0.20],
+  "windUI":[-24,-11],
+  "edgeFadeUI":8,
+  "fadeUI":[8,7],
+  "shutterSeconds":0.042
+}

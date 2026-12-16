@@ -1,9 +1,11 @@
 // Run from the repository root with node --test tests/particles.mjs
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readFileSync,readdirSync} from 'node:fs'
 import {raster} from '../dev/atlas.mjs'
 import {particles} from '../dev/particles.mjs'
+import {playerFlurries} from '../dev/player_flurries.mjs'
+import {readTexture} from './helpers/winter.mjs'
 
 const read = file=>JSON.parse(readFileSync(file))
 const brushes=read('dev/particle_brushes.json')
@@ -16,6 +18,97 @@ function intersects(zones,x,y) {
         ? Math.hypot(x-z[0],y-z[1])<z[2]
         : x>=z[0] && y>=z[1] && x<=z[2] && y<=z[3])
 }
+
+const winter='Skycoat_Palettes/Media/PlayerFrame/Winter/'
+// A bright texel surrounded by transparent neighbours reads like a stuck pixel.
+function neighbours({width,bytes},offset) {
+    return [-1,1,-width,width,-width-1,-width+1,width-1,width+1]
+        .filter(d=>bytes[offset+4*d+3]>20).length
+}
+test('all shipped S01 sheets keep bright flakes connected to their soft edges',()=>{
+    const root='Skycoat_Palettes/Media/'
+    const paths=readdirSync(root,{recursive:true}).filter(p=>p.endsWith('S01.tga'))
+    assert(paths.length>=29)
+    for(const path of paths) {
+        const sheet=readTexture(path.slice(0,-4),root)
+        let visible=false
+        for(let i=0;i<sheet.bytes.length;i+=4) {
+            const alpha=sheet.bytes[i+3]
+            if(alpha>=115) assert(neighbours(sheet,i)>0,path+' isolated bright pixel')
+            if(alpha>20) visible=true
+        }
+        assert(visible,path+' empty')
+    }
+})
+for(const [profile,folder,stages] of [
+    ['player',winter,master.layers.S03.stages],
+    ['target','Skycoat_Palettes/Media/Target/PortraitOnC60/',5],
+    ['minimap','Skycoat_Palettes/Media/Minimap/StandardRing/',5],
+]) test(profile+' S03 has no detached white pinpricks during buildup, hold or thaw',()=>{
+    const poses=['S03Full']
+    for(let n=1;n<stages;n++) poses.push('S03Grow'+n,'S03Thaw'+n)
+    for(const id of poses) {
+        const sheet=readTexture(id,folder)
+        let visible=0
+        for(let i=0;i<sheet.bytes.length;i+=4) if(sheet.bytes[i+3]>=140) {
+            assert(neighbours(sheet,i)>0,id+' isolated grain')
+            visible++
+        }
+        assert(visible>0,id+' empty')
+    }
+})
+
+test('a player flake drifts sideways at the shared fall speed and fades at the rim',()=>{
+    const layer=master.layers.S01,recipe=player.sheets.S01
+    const near=recipe.planes.find(p=>p.id==='foreground')
+    const draw=playerFlurries(layer,{...recipe,planes:[{...near,paths:[[0,140,-18,2.8]]}]},brushes.flake)
+    const [left,top,w,h]=layer.box
+    function centre(time) {
+        const cell=raster(layer.size)
+        draw(cell,time)
+        let x=0,y=0,m=0
+        for(let i=0;i<cell.width*cell.height;i++) {
+            const a=cell.bytes[4*i+3]
+            x+=(i%cell.width+.5)*a
+            y+=(Math.floor(i/cell.width)+.5)*a
+            m+=a
+        }
+        return m && [left+x*w/(cell.width*m),top+y*h/(cell.height*m)]
+    }
+    const [x0,y0]=centre(.4),[x1,y1]=centre(.9)
+    assert(x1<x0 && Math.abs(y1-y0-12)<.4)
+    assert.equal(centre(0),0)
+    assert.equal(centre(1.45),0)
+})
+
+test('player S01 uses one soft, continuous sheet with no bright single pixels or UI overlap',()=>{
+    const layer=master.layers.S01
+    const {size:[w,h],box:[left,top,width,height],loop:[cols,rows,frames,period]}=layer
+    const sheet=readTexture('S01',winter)
+    assert.deepEqual([sheet.width,sheet.height],[cols*w,rows*h])
+    const draw=playerFlurries(layer,player.sheets.S01,brushes.flake)
+    const masses=[]
+    for(let n=0;n<=frames;n++) {
+        const cell=raster(layer.size)
+        draw(cell,n*period/frames)
+        // Include t=period to compare the wraparound with the actual first cell.
+        const x0=n%frames%cols*w,y0=Math.floor(n%frames/cols)*h
+        let mass=0,peak=0
+        for(let y=0;y<h;y++) for(let x=0;x<w;x++) {
+            const p=4*((y+y0)*sheet.width+x+x0),a=sheet.bytes[p+3]
+            assert.equal(a,cell.bytes[4*(y*w+x)+3],'stale S01 export')
+            if(!a) continue
+            assert(x>0 && x<w-1 && y>0 && y<h-1,'frame bleed')
+            assert(!intersects(master.protected,left+(x+.5)*width/w,top+(y+.5)*height/h))
+            if(a>130) assert(neighbours(sheet,p)>=3,'hard spark')
+            mass+=a
+            peak=Math.max(peak,a)
+        }
+        assert(peak>150 && peak<255,'missing foreground or clipped white')
+        if(n) assert(Math.abs(mass-masses[n-1])<mass*.15,'snow flashes between cells')
+        masses.push(mass)
+    }
+})
 
 for (const layout of [player,map]) {
     for (const [id,layer] of Object.entries(layout.layers)) {

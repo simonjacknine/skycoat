@@ -38,7 +38,19 @@ for _,side in ipairs({"Left","Right"}) do
         subtle:bind(nil)
     end
 end
-assert(visible("actionbar","MainS02FullV03") and visible("xp","XPS02FullV03"))
+assert(visible("xp","XPS02FullV03") and driver:visibleRegionCount("actionbar")==0)
+C.command("module xp off")
+C.run(.3,30)
+assert(driver:visibleRegionCount("actionbar")==0 and driver:visibleRegionCount("xp")==0)
+MainStatusTrackingBarContainer.visible=false
+A.weatherProfileChanged("xp")
+C.run(.3,30)
+assert(visible("actionbar","MainS02FullV03"))
+MainStatusTrackingBarContainer.visible=true
+A.weatherProfileChanged("xp")
+C.command("module xp on")
+C.run(.3,30)
+assert(visible("xp","XPS02FullV03") and driver:visibleRegionCount("actionbar")==0)
 
 local s=A.newWeatherState(6257)
 s.kind,s.surfaceC,s.snow,s.coverSeed="wind",-10,1,6257

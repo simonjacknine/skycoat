@@ -101,7 +101,7 @@ local function register(side)
         for region in pairs(observed) do observed[region] = nil end
         local bar = MainActionBar
         if not available(bar) then return end
-        watch(bar,parent)
+        watch(bar)
         if not child(bar,UIParent) or A.specialActionMode() then return end
         local caps = bar.EndCaps
         watch(caps,parent)
@@ -131,6 +131,7 @@ local function register(side)
         local scale = cap:GetEffectiveScale()
         if not (A.finite(scale) and scale > 0 and near(scale,art:GetEffectiveScale()) and attached(art,cap)
             and near(cw,154) and near(ch,95) and near(x,cx) and near(y,cy) and near(w,cw) and near(h,ch)) then return end
+        A.nativeBarHosts[cap]=true
         return id, cap, art, w, h
     end
     A.registerBuiltinWeatherTarget(key,resolve)

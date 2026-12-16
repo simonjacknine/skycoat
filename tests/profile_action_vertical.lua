@@ -28,6 +28,18 @@ for _,scale in ipairs({.75,1,1.5}) do
         assert(view:bind(bar,bar,profile(n),45*scale,562*scale,nil,tier))
         assert(not view.frame.mouse and not view.frame.wheel and view.frame:GetParent()==UIParent)
         local left,right=(n==4 and 2 or 4)*scale,(n==4 and 4 or 2)*scale
+        local flows=view.classes.rainfilm
+        assert(#flows>=2)
+        for _,amount in ipairs({1,.38,.07,0}) do
+            assert(not view:setClass("rainfilm",amount,0,true,false,false))
+            for _,r in ipairs(flows) do
+                assert(r.loop and #r.phases==1 and not r.frameSeconds)
+                assert(r.texture.point~="BOTTOMLEFT","residual water hangs in the air above the bar")
+                if amount>0 then
+                    assert(r.shown and r.repeatGroup.playing and r.texture.alpha==math.ceil(amount*32)/32)
+                else assert(not r.shown and not r.repeatGroup.playing) end
+            end
+        end
         for _,class in ipairs({"ice","snow","snowfall","snowdrift"}) do
             local rows=view.classes[class]
             if class=="snowdrift" and tier==1 then assert(not rows)

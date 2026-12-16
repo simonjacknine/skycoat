@@ -4,7 +4,7 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {copy,over,pixels,raster,writeTGA} from './atlas.mjs'
-import {bakePlate} from './ice_plate.mjs'
+import {bakePlate,frostedPlate} from './ice_plate.mjs'
 
 const art='docs/art/PlayerFrame-Surface', media='Skycoat_Palettes/Media/PlayerFrame', out=media+'/Surface'
 const master=JSON.parse(readFileSync(art+'/master.json'))
@@ -135,7 +135,7 @@ for(const [id,source] of [[film.id,water],[glaze.id,ice]]) {
     }
 }
 
-// One faceted lip. The same crack mask cuts the last intact artwork, never
+// One glass lip. The same crack mask cuts the last intact artwork, never
 // a separately aligned replacement. Each texel belongs to exactly one side.
 function atY(points,y) {
     for(let i=1;i<points.length;i++){
@@ -149,18 +149,12 @@ function makeLip() {
     const p=plate.outlinePx
     const low=p.findIndex(v=>v[1]===max(...p.map(q=>q[1])))
     const right=p.slice(1,low+1),left=[p[1],p[0],...p.slice(low).reverse()]
+    const pitch=plate.box[2]/plate.size[0]
     pixels(result,(i,j,k)=>{
         const x=i+.5,y=j+.5
         const a=atY(left,y),b=atY(right,y)
         if(x<a||x>b||b<=a) return
-        const u=(x-a)/(b-a)
-        const edge=min(x-a,b-x)
-        const facet=clamp(.46+.25*cos(y*.24+x*.37)+.19*sin(x*.93-y*.1)+.14*cos(1.44*x+y*.66))
-        const highlight=clamp(1-abs(u-.79)*14)+clamp(1-abs(u-.27)*17)
-        const glint=clamp((sin(.39*y+.61*x)-.79)*4.8)
-        over(result.bytes,k,23+96*facet,77+116*facet,140+95*facet,.87)
-        over(result.bytes,k,148,220,254,.57*(1-u)+.31*glint)
-        over(result.bytes,k,226,250,255,clamp(.68*highlight+.52*glint+clamp(1.45-edge)*.89))
+        frostedPlate(result.bytes,k,(b-x)*pitch,(x-a)*pitch,(y-p[1][1])/(p[low][1]-p[1][1]))
     })
     return result
 }

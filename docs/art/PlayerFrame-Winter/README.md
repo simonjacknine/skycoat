@@ -8,6 +8,16 @@ Die tatsächlichen Kontakte folgen der [Originalaufnahme](../PlayerFrame-S02/WoW
 
 Die [Partikelbahnen](../particles.md) ergänzen den Porträtbogen, die rechteckige Kante und die Eiszapfen ab Effektstufe 2. Die [Emissionsdaten](particles.json) sind Teil des Masters. Sie steuern auch die fallenden Flocken und das Tauwasser.
 
+## S01 V02 · Flocken über der Schneekante
+
+Für den sichtbaren Standardrahmen mit Porträt dient Bild 02 „Kompakter Winterschnee“ der Konzeptzeichnung als Vorbild. Die Flocken ziehen in lockeren Gruppen schräg auf den Rahmen zu. Zwischen den Gruppen bleibt Luft. Vorn drehen sich einzelne helle, unregelmäßig verzweigte Flocken. Dahinter liegen kleinere, weichere Flocken und kurze durchscheinende Spuren aus Schnee. Sie verschwinden am Porträtbogen früher als an der flacheren Namensleiste. Die Verwehungen bei Sturm bleiben W02 vorbehalten.
+
+Der [Ebenenmaster](particles.json) nutzt den oben vermessenen Anker. S01 darf links und rechts je 13 und oben 28 UI-Einheiten überstehen. Nach unten endet die Leinwand 12 Einheiten unter der Ankeroberkante. Porträt, Stufe, Name, Lebens- und Ressourcenleisten bleiben frei. Alle Ebenen teilen sich Ursprung, Raster und die [Schutzflächen](master.json). Jede Flocke blendet ein, driftet seitlich und verblasst an der Schneekante. Beim Ende des Schneefalls verschwindet S01. Die Auflage S02 behält ihre eigene Masse. Bruch ist für S01 nicht anwendbar.
+
+Der [Export](../../../dev/player_flurries.mjs) zeichnet die drei Ebenen aus `sheets.S01.planes` in Listenreihenfolge. Für jede der 36 Bahnen stehen dort Eintrittszeit, Startposition X, seitliche Geschwindigkeit und Radius. Der gemeinsame Pinsel `flake` liefert die Farben und die Fallgeschwindigkeit von 24 UI-Einheiten pro Sekunde. Die Kurve `rim` bestimmt die Ausblendhöhe. Die Zufallsfolge für das Taumeln bleibt bei jedem Export gleich.
+
+Alle Ebenen liegen in einer einzigen Textur mit 4 × 16 Zellen zu je 512 × 64 Pixeln. Das ergibt 8 MiB statt bisher 4 MiB. Das Spiel nutzt weiterhin eine native Animation. Der S03-Export übernimmt ausschließlich das gemalte Material. Die zusätzlichen weißen Zufallspixel entfielen in allen 13 Aufbau-, Voll- und Taubildern.
+
 ## Gemeinsame Winterpalette
 
 | Effekt | Klasse | Sichtbarer Zustand |
@@ -15,8 +25,8 @@ Die [Partikelbahnen](../particles.md) ergänzen den Porträtbogen, die rechtecki
 | S02 / S04 | `snow`, `snowlip` | [Fünf bestehende Konturen](../PlayerFrame-S02/README.md) mit je zwölf Stufen und gemeinsamer kühler Tönung. Ein Motiv bleibt bis zum Abtauen. Wind kann die vorbereitete linke Lippe lösen. |
 | I01 | `ice` | Fünf Stufen Raureif, auch auf trockenen Kanten |
 | I03 | `icefringe` | Sieben Stufen, 17 Spitzen wachsen in Gruppen am Porträtbogen und an der Unterkante. Die Kontaktlinie verbindet den äußeren Ring mit der Leiste und lässt die Mitte frei. Bei trockener Kälte bildet dichter Reif die vollständige Eiskante. Gefrorene Nässe und Schnee können den Aufbau beschleunigen. |
-| S03 | `snow` | Sieben Stufen für Ecken, Seitensäume, leichte Überhänge, kleine gefrorene Spitzen und haftende Körner |
-| S01 | `snowfall` | 32 native Bilder in 2,10 s für fallende Flocken |
+| S03 | `snow` | Sieben Stufen für Ecken, Seitensäume, leichte Überhänge und kleine gefrorene Spitzen |
+| S01 | `snowfall` | 64 native Bilder in 2,40 s für Pulverschnee, seitlich driftende Flocken und nahe Kristalle |
 | W01 | `snowdrift` | 32 native Bilder in 1,52 s ab Effektstufe 2. Die Verwehung setzt kalten Schnee voraus. Bei starkem Schneefall bleibt sie schwach, bei Wind oder Sturm kann sie volle Stärke erreichen. |
 | R04 | `meltwater` | 32 native Bilder in 2,40 s mit acht zeitlich versetzten Tropfenbahnen |
 | I03Tip / I04 | `icicle` | Ab Effektstufe 2 wächst eine weitere Spitze in zehn Stufen an einem von drei Ansätzen. Der Seed legt den Ansatz fest. |
@@ -39,6 +49,7 @@ Die Restkante entspricht pixelgenau `I03TipGrow1`. Bei anhaltendem Frost wächst
 ```sh
 node dev/export_playerframe_winter.mjs
 node dev/export_particles.mjs
+node --test tests/particles.mjs
 python3 tests/run.py
 node dev/preview_playerframe_winter.mjs /tmp/skycoat-winter 6257 --movie
 ```

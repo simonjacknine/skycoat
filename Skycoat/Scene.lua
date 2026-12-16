@@ -5,13 +5,8 @@ A.weatherNames = {
     unknown="Unknown", storm="Storm", fog="Fog", frost="Frost", dew="Dew", wind="Wind",
 }
 A.levelNames = { "Light", "Moderate", "Heavy" }
--- Physical presentation relative to the original Immersive profile.
--- Wetness, lighting, animation envelopes and material opacity come from the scene.
-A.effectProfiles = {
-    { scale=.84, density=.84, reach=22, front=.84, pockets=1 },
-    { scale=1,   density=1,   reach=22, front=1, pockets=2 },
-    { scale=1.42, density=1.5, reach=34, front=1.65, pockets=4 },
-}
+-- Saved tier IDs are stable. Palettes own coverage, never the material clock.
+A.effectProfiles = { "Subtle", "Balanced", "Immersive" }
 
 -- A slot owns mass and brush history. Its latched shape chooses a location
 -- along the available ledge each time new material starts to accumulate.

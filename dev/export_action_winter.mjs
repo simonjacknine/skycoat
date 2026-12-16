@@ -2,14 +2,15 @@
 // regenerates editable planes. Normal exports preserve hand-painted changes.
 import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
-import {raster,randomStream,over,pixels} from './atlas.mjs'
+import {raster,randomStream,pixels} from './atlas.mjs'
+import {railSnow,cornice} from './rail_snow.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {exportActionMovie,exportFlanks} from './action_slides.mjs'
 import {barRime} from './ice_contact.mjs'
 import {dir,master,media,motifs,read,reference} from './action_studio.mjs'
 
 const fit=process.argv.includes('--fit')
-const {round,abs,min,max,sin,cos,floor}=Math
+const {round,abs,min,max,sin,cos}=Math
 const clamp=x=>max(0,min(1,x))
 const brushes=read('dev/particle_brushes.json')
 for(const name of master.references) reference(name)
@@ -31,6 +32,7 @@ function derivedTiles(id,image,save) {
 const {files,source,save,exportMaterial}=winterCompiler({
     dir,out:media,fit,master,points,fitPlanes,derivedTiles
 })
+const powder=railSnow(source)
 
 function points(image,spec,visit) {
     const [left,top,w,h]=spec.box
@@ -64,6 +66,7 @@ function fitPlanes(id,spec,motif=master) {
     const frost=spec.class==='ice'
     const cap=spec.contacts
     const thin=spec.box[3]<5
+    const xp=spec.name==='XP'
     const banks=cap?motif[spec.wyvern||spec.name.toLowerCase()]:motif.banks
     const offset=motif.seed%171
     points(full,spec,(x,y,k,_,blocked,border)=>{
@@ -78,7 +81,10 @@ function fitPlanes(id,spec,motif=master) {
         const bottom=cap?contact(line,x):spec.box[1]+spec.box[3]
         const grain=random(),u=x+offset
         const wave=.51*sin(.23*u)+.28*cos(.57*u)+.14*sin(1.42*u)
-        const edge=clamp(min(x-a,b-x)/(spur?2:tail?3:cap?7:10))
+        // The two XP crops must meet at a shallow saddle, even for the
+        // centre-heavy third motif. No vertical cut through a high drift.
+        const saddle=xp?clamp(abs(x-spec.ui[0]/2)/30):1
+        const edge=clamp(min(x-a,b-x)/(spur?2:tail?3:cap?7:10))*(frost?saddle:1)
         // A whole two-crest motif across a six-unit horn produces spikes.
         // Give each small ledge a single rounded cap, varied by the same seed.
         let relief=0
@@ -88,30 +94,22 @@ function fitPlanes(id,spec,motif=master) {
             relief=max(relief,peak*max(0,1-z*z)**1.85)
         }
         const foot=cap?2.45+1.15*wave:0
-        const d=bottom-y
+        const d=(bottom-y)*(xp?(frost?6:14)/spec.box[3]:1)
         if(d< -foot) return
         let ridge
         if(frost) {
-            const limit=thin?spec.box[3]*.9:tail||spur?3:cap?5.5:6.4
+            const limit=xp?5.4:thin?spec.box[3]*.9:tail||spur?3:cap?5.5:6.4
             ridge=barRime(full.bytes,k,u,d,limit,edge,relief,wave,grain)
         } else {
-            let height=thin?spec.box[3]*.87:tail?5.8:cap?13:16
+            let height=xp?12.4:thin?spec.box[3]*.87:tail?5.8:cap?13:16
             if(spec.wyvern) height=spur?5.8:line===spec.nape?7:11
-            const depth=height*edge**.55*clamp(.24+.78*relief+.09*wave+.028*sin(u*.8+y))
+            const crest=height*edge**.55*clamp(.205+.73*relief+cornice(u))
+            const depth=saddle<1 ? .91+(crest-.91)*saddle*saddle*(3-2*saddle) : crest
             if(d>depth+1) return
             ridge=clamp((d+foot)/(depth+foot))
             const inset=cap?clamp(.95*(d+foot)):1
             const shape=clamp(1.5*(depth-d)+.22)*inset*clamp(edge*4)
-            // Sample the same painted snow material as the unit frames. Each
-            // crest follows the measured local rail, wing, head or tail.
-            const sx=580+floor(459*sin(u*(cap?.022:.014)+.07*wave))
-            const sy=round(211-95*ridge+6*wave)
-            const j=4*(sx+sy*source.width)
-            const texture=source.bytes[j+3]/255
-            const sparkle=grain>.953?27:0
-            const light=.77+.34*ridge+.045*wave+.095*(grain-.5)+.055*cos(.31*x-.37*y)
-            const shade=(c,base)=>min(255,round((base*(1-texture)+source.bytes[j+c]*texture)*light+sparkle))
-            over(full.bytes,k,shade(0,218),shade(1,234),shade(2,252),shape*(.82+.18*texture))
+            powder(full.bytes,k,u,ridge,shape,grain)
         }
         const strength=full.bytes[k+3]
         if(!strength) return

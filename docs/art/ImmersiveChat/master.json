@@ -1,0 +1,33 @@
+{
+  "variant":"V01",
+  "source":"../PlayerFrame-Winter/material.png",
+  "reference":"../ChatFrame1-RightRail/reference.json",
+  "studio":"../ChatFrame1-RightRail/studio-export.json",
+  "layouts":["Blizzard-Chat-Docked-Top","Blizzard-Chat-Undocked-Top"],
+  "anchor":"ChatFrame.Background TOPLEFT, at the validated upper sill. UI x right, y down, aligned to the inner span after guard insets.",
+  "brief":"A soft white lip over the sill. Thin veined glaze descends in loose fans under the heavier banks. Deepest at opposite corners, sparing the middle of the message field. The short glass tips share their roots with the thaw droplets. All layers sit behind native text and tabs.",
+  "status":"Offline V01. Native verification pending.",
+  "fracture":false,
+  "box":[0,0,420,32],
+  "size":[1024,64],
+  "seed":34671,
+  "states":{
+    "columns":["clear","grow","cold","thaw","clear"],
+    "deposits":["hidden","Grow1..3","Full","Thaw3..1","hidden"],
+    "snowfall":["hidden","loop","hidden","hidden","hidden"],
+    "meltwater":["hidden","hidden","hidden","loop","hidden"],
+    "offset":[0,0],
+    "trigger":"Material mass drives deposit growth and thaw. S01 drifts below the ledge using the PlayerFrame snow planes at 24 UI/s during snowfall. The melt signal drives the shared runoff sheet. No motion while typing."
+  },
+  "layers":[
+    {"id":"VeilI01","class":"ice","stages":4},
+    {"id":"VeilI03","class":"icefringe","stages":4},
+    {"id":"VeilS02","class":"snow","stages":4},
+    {"id":"VeilS01","class":"snowfall","box":[0,0,420,50],"cell":[512,32],"book":[4,8,32],"seconds":2.4,"emitter":{"brush":"flurry","count":18,"opacity":0.48}},
+    {"id":"VeilR04","class":"meltwater","box":[0,0,420,50],"cell":[512,64],"book":[4,4,16],"seconds":1.32}
+  ],
+  "banksXRadiusDepth":[[7,22,6],[27,29,4.7],[64,14,2.1],[102,23,3.8],[111,12,4.1],[147,16,1.9],[194,27,2.2],[260,34,4],[283,14,2.8],[331,18,2.8],[379,29,4.2],[406,32,7.3]],
+  "needlesXWidthLengthDelay":[[6,2.5,23,0.07],[11,1.1,10,0.11],[14,1.6,13,0.12],[31,2,17,0.08],[35,1.3,7,0.19],[101,1.8,11,0.05],[108,1.3,6,0.23],[193,1.3,7,0.16],[258,1.8,13,0.17],[262,1.1,6,0.21],[279,1.3,8,0.08],[372,1.5,10,0.18],[381,1.9,16,0.1],[402,1.8,13,0.14],[408,2.5,26,0.07],[412,1.1,10,0.22]],
+  "drops":[0,3,5,7,8,12,14],
+  "fansXLengthInclination":[[6,28,0.34],[17,17,-0.36],[29,19,0.41],[103,14,0.5],[112,12,-0.41],[195,9,0.31],[257,15,0.43],[278,9,-0.33],[334,9,-0.24],[379,17,-0.43],[398,16,0.42],[414,29,-0.34]]
+}

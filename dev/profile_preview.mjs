@@ -4,15 +4,16 @@ import { execFileSync, spawn } from 'node:child_process'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
 const master=JSON.parse(readFileSync('docs/art/PlayerFrame-Winter/master.json'))
-export function capture(fps,sceneSeed,earlyThaw=false,withRing=false,scene='winter') {
+export function capture(fps,sceneSeed,earlyThaw=false,withRing=false,scene='winter',tier=2) {
     const bridge = `from lupa.lua51 import LuaRuntime
 import sys
 run = LuaRuntime().execute
 print(run('return assert(loadfile("dev/trace_playerframe_winter.lua"))(...)',
-          int(sys.argv[1]), int(sys.argv[2]), sys.argv[3] == 'early', sys.argv[4] == 'ring',sys.argv[5]))`
+          int(sys.argv[1]), int(sys.argv[2]), sys.argv[3] == 'early', sys.argv[4] == 'ring',sys.argv[5],int(sys.argv[6])))`
     return execFileSync(process.env.PYTHON || 'python3',
-        ['-c',bridge,String(fps),String(sceneSeed),earlyThaw ? 'early' : 'regular',withRing ? 'ring' : 'player',scene],
-        {encoding:'utf8'}).slice(0,-1).split('\n')
+        ['-c',bridge,String(fps),String(sceneSeed),earlyThaw ? 'early' : 'regular',withRing ? 'ring' : 'player',scene,String(tier)],
+        // A 24 fps trace with the ring, unit frame and header exceeds 1 MiB.
+        {encoding:'utf8',maxBuffer:8<<20}).replace(/\r?\n$/,'').split(/\r?\n/)
 }
 const scale=2, w=448*scale, h=272*scale
 const px=master.pixelsPerUI*scale

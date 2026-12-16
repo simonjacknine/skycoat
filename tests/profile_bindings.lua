@@ -208,7 +208,7 @@ C.command("test night snow heavy")
 C.run(3,60)
 local overlay
 for _,frame in ipairs(C.frames) do
-    if frame.parent==track and #frame.textures>0 then overlay=frame end
+    if frame.parent==UIParent and frame.anchor==art and #frame.textures>0 then overlay=frame end
 end
 assert(overlay and overlay.textures[1].shown and native.runtime.edges==nil)
 local deposit=overlay.textures[1]
@@ -259,7 +259,7 @@ assert(not deposit.shown and not native.profileRenderer:isBound("xp"),"reputatio
 selected=track
 main:ApplyPendingBarToShow()
 C.run(.15,60)
-assert(deposit.shown and overlay.parent==track,"XP must resume using the existing weather")
+assert(deposit.shown and overlay.parent==UIParent and overlay.anchor==art,"XP must resume using the existing weather")
 C.event("PLAYER_LEAVING_WORLD")
 assert(not deposit.shown)
 C.event("PLAYER_ENTERING_WORLD")

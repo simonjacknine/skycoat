@@ -30,7 +30,9 @@ function palette.addWinds(layers,name,first)
 end
 
 function palette.addSillGust(layers)
-    setGust(layers,gust("Sill"))
+    local row=gust("Sill")
+    setGust(layers,row)
+    return row
 end
 
 -- Fit both winds to exposed ledges, including partial rows. Existing bar

@@ -1,7 +1,8 @@
 {
-  "clump":{"light":[247,252,255],"dark":[112,155,203],"aspect":0.79},
-  "powder":{"light":[252,254,255],"dark":[176,212,246],"aspect":0.92},
-  "ice":{"light":[233,254,255],"dark":[56,137,213],"aspect":1.58,"faceted":true},
+  "clump":{"light":[247,251,255],"dark":[128,160,197],"aspect":0.73,"exposure":0.052,
+    "crumble":{"after":0.18,"brush":"powder","count":5,"spread":[16,13],"life":0.52,"radius":[0.59,1.18]}},
+  "powder":{"light":[252,254,255],"dark":[176,212,246],"aspect":0.92,"exposure":0.043},
+  "ice":{"light":[237,251,255],"dark":[73,131,189],"aspect":1.62,"faceted":true,"exposure":0.021},
   "flake":{"light":[255,254,250],"dark":[185,215,244],"aspect":1.12,"fallSpeed":24},
   "water":{"light":[215,249,255],"dark":[48,122,191],"aspect":1.75}
 }

@@ -29,6 +29,29 @@ test('powder inherits the actual airborne position, not the top of the rail',()=
     assert.throws(()=>sample(.2,{...e,split:{...split,after:.6}}))
 })
 
+test('a group of tufts erodes and sheds a wider powder trail after release',()=>{
+    const part={brush:'clump',path:[16,3,16,5,16,7,16,9],count:2,
+        slide:.4,life:1.55,velocity:[0,12],gravity:30,radius:[2.6,2.6]}
+    const draw=particles({box:[0,0,32,32],seed:31,emitters:[part]},brushes)
+    function footprint(time) {
+        const tile=raster([128,128])
+        draw(tile,time)
+        let spread=0,mass=0
+        for(let i=0;i<128*128;i++) {
+            const a=tile.bytes[i*4+3]
+            if(a>10) spread=Math.max(spread,Math.abs((i%128+.5)/4-16))
+            mass+=a
+        }
+        return {spread,mass}
+    }
+    const rail=footprint(.4),air=footprint(.98)
+    assert(air.spread>rail.spread+1,'dust should separate from the core')
+    const {after,life}=brushes.clump.crumble
+    const core=footprint(part.slide+after+life)
+    assert(core.mass>0 && core.mass<rail.mass*.5,'a solid snowball survived the slide')
+    assert.equal(footprint(part.life).mass,0)
+})
+
 test('horizontal flank strips clear slots, XP, the micro menu and each other on every Studio composition',()=>{
     for(const name of master.references){
         const ref=reference(name)

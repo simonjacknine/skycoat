@@ -1,6 +1,6 @@
 -- Native Forever holders and atlases. Only the game is simulated. Both
 -- addons load through their TOCs and install the real adapters and artwork.
-return function(seed,left,right)
+return function(seed,left,right,prepare)
     local C=dofile("tests/client.lua")
     local groups=dofile("tests/native_flight_fixture.lua")()
     local create=CreateFrame
@@ -71,7 +71,8 @@ return function(seed,left,right)
     function container:GetShownBar() return track end
     MainStatusTrackingBarContainer=container
     SkycoatDB={minimap=false,tracker=false,player=false,target=false,actionbar=true,xp=true,
-        next=false,nextbar=false,effekt=3,seed=seed,seedRandom=false}
+        next=false,nextbar=false,effekt=2,seed=seed,seedRandom=false}
+    if prepare then prepare(C) end
     local A=C.load()
     C.loadAddon("Skycoat_Palettes")
     function C.setActionCap(side,figure,file)
@@ -97,8 +98,7 @@ return function(seed,left,right)
         for _,key in ipairs({"actionbar","actionbar2","actionbar3","actionbar4","actionbar5","xp","actioncapleft","actioncapright"}) do
             local host,anchor=A.resolveWeatherProfile(key)
             for _,frame in ipairs(C.frames) do
-                local parent=A.actionBarNames[key] and UIParent or host
-                if host and frame.anchor==anchor and frame.parent==parent then panels[key]=frame end
+                if host and frame.anchor==anchor and frame.parent==UIParent then panels[key]=frame end
             end
         end
         return panels

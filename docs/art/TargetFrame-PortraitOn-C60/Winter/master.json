@@ -42,7 +42,7 @@
     "R03":{"class":"rainfilm","box":[-8,-10,216,86],"size":[256,128],"stages":5},
     "I03":{"class":"icefringe","box":[-1,50,160,40],"size":[512,128],"stages":7},
     "S01":{"class":"snowfall","box":[-16,-20,228,68],"size":[256,64],"loop":[4,8,32,2.4],"seed":32219,
-      "emitters":[{"brush":"flake","path":[94,-20],"count":68,"duration":2.4,"life":2.4,"scatter":[107,0],"velocity":[6,0],"spread":[8,0],"radius":[0.45,1.22],"spin":5}]},
+      "emitters":[{"brush":"flurry","count":37,"rim":[[-16,10],[4,7],[30,4],[53,6],[89,8],[110,4],[128,6],[149,-2],[164,-3],[180,5],[194,10],[212,10]]}]},
     "W02":{"class":"snowdrift","tier":2,"box":[-18,-20,236,64],"size":[256,64],"loop":[4,8,32,1.68],"seed":4703},
     "S04Slide":{"class":"snowslide","tier":2,"box":[-23,-10,243,76],"size":[256,64],"loop":[4,8,32,2.4],"seed":12722,
       "emitters":[

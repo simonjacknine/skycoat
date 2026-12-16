@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import {randomStream, raster, writeTGA as save, over, pasteCell} from './atlas.mjs'
 import {particles} from './particles.mjs'
+import {playerFlurries} from './player_flurries.mjs'
 import {rime} from './winter_rime.mjs'
 import {fringe,lowerRim,rimFrost} from './ice_contact.mjs'
 
@@ -13,7 +14,7 @@ const out = 'Skycoat_Palettes/Media/PlayerFrame/Winter'
 const writeTGA = (name, image) => save(out,name,image)
 const master = JSON.parse(readFileSync(art + '/master.json'))
 const { layers, protected: zones } = master
-const edgeIce=fringe(lowerRim(...master.contacts.lowerRim),master.contacts.iceBanks,master.contacts.ice)
+const edgeIce=fringe(lowerRim(...master.contacts.lowerRim),master.contacts.iceBanks,master.contacts.ice,{deep:true})
 const brushes = JSON.parse(readFileSync('dev/particle_brushes.json'))
 const emitters = JSON.parse(readFileSync(art + '/particles.json'))
 const clamp = x => Math.max(0, Math.min(1, x))
@@ -112,12 +113,6 @@ function fit(id, source) {
                 const u = (x-cx)/2.9, v=(y-top)/length
                 if (Math.abs(u)<1.55 && v>=0 && v<1)
                     deposit(624+62*u,690+v*231,clamp((1.55-Math.abs(u))*2),.46+.47*v)
-            }
-            const dust = Math.min(rim, level, x > 64 && x < 197 ? rail : 100,
-                y > 11 && y < 59 ? Math.abs(x - 194) : 100)
-            if (dust < 1.6 + 3 * wave && grain > .90 + .014 * dust) {
-                over(full.bytes, i, 238, 249, 255, .4 + .55 * wave)
-                threshold = Math.min(threshold, .07 + dust * .14)
             }
         } else if (id === 'I01') {
             const side = y > 11 && y < 59 ? Math.abs(x - 194) : 100
@@ -247,7 +242,8 @@ for (const [id,layer] of Object.entries(layers)) {
     if (layer.loop) {
         const [columns,rows,frames,period] = layer.loop
         const recipe = emitters.sheets[id]
-        const draw = recipe && particles({...layer,emitters:recipe},brushes,period)
+        const draw = id==='S01' ? playerFlurries(layer,recipe,brushes.flake)
+            : recipe && particles({...layer,emitters:recipe},brushes,period)
         const atlas = raster([layer.size[0]*columns,layer.size[1]*rows])
         for (let frame=0; frame<frames; frame++) {
             pasteCell(atlas,motionCell(layer,frame/frames,draw),columns,frame)

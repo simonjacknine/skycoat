@@ -28,11 +28,12 @@ for _,bar in ipairs(data.bars) do
     end
     palette.addActionFlanks(rows,media,bar)
     palette.addBarWind(rows,"Head",bar)
+    palette.addBarRain(rows,"Head",bar)
     local register=SkycoatWeatherProfiles.RegisterActionBarPalette
     if bar.key=="actionbar4" then
-        register(data.layout,rows,nil,true)
-        register("UI-HUD-ActionBar-Frame-Vertical",rows,"actionbar",true)
+        register(data.layout,rows,nil,true,palette.buttonWeather)
+        register("UI-HUD-ActionBar-Frame-Vertical",rows,"actionbar",true,palette.buttonWeather)
     else
-        register(data.layout,rows,bar.key,true)
+        register(data.layout,rows,bar.key,true,palette.buttonWeather)
     end
 end

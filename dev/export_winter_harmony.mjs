@@ -29,20 +29,46 @@ function clear(spec,x,y) {
     }
     return false
 }
+// A layout change reveals the same trajectories on the exposed half. Only
+// the inner edge fades out before reaching the neighbouring action buttons.
+function cropXP(tile,whole,offset) {
+    const w=tile.width
+    assert(w*2===whole.width && tile.height===whole.height && (offset===0 || offset===w))
+    for(let v=0;v<tile.height;v++) {
+        const row=4*v*w,i=4*(offset+v*whole.width)
+        whole.bytes.copy(tile.bytes,row,i,i+4*w)
+        for(let distance=0;distance<14;distance++) {
+            const t=distance/14
+            const k=row+4*(offset?distance:w-1-distance)+3
+            tile.bytes[k]=Math.round(tile.bytes[k]*t*t*(3-2*t))
+        }
+    }
+}
+// Derive all three widths from a single source, even if the manifest is
+// reordered. Cached only during --fit. A normal export preserves the PNGs.
+let fullXP
+function xpFrame(i) {
+    if(!fullXP) {
+        const xp=master.surfaces.XP
+        const draw=particles({...xp,emitters:[{brush:'flurry',...xp}]},brushes,period)
+        fullXP=Array.from({length:n},(_,frame)=>{
+            const tile=raster(xp.cell)
+            draw(tile,period*frame/n)
+            return tile
+        })
+    }
+    return fullXP[i]
+}
 for(const [id,spec] of Object.entries(master.surfaces)){
-    const {box,cell,seed,count,side}=spec
+    const {box,cell,seed,cropX}=spec
     const [x,y,w,h]=box,[cw,ch]=cell
-    const life=side?1.7:Math.min(period*.93,h/brushes.flake.fallSpeed)
     const sheet=plane(id+'S01',[cw*cols,ch*rows],()=>{
         const atlas=raster([cw*cols,ch*rows])
-        const draw=particles({box,seed,emitters:[{
-            brush:'flake',count,life,duration:period,opacity:.87,spin:3,
-            path:[x+w/2,y+(side?h*.43:0)],scatter:[w*.48,side?h*.43:0],
-            velocity:[side?0:3,0],spread:[side?.65:6,0],radius:h<10?[.43,.97]:[.5,1.36]
-        }]},brushes,period)
+        const draw=id!=='XP' && cropX===undefined && particles({box,seed,emitters:[{brush:'flurry',...spec}]},brushes,period)
         for(let i=0;i<n;i++) {
-            const tile=raster(cell)
-            draw(tile,period*i/n)
+            const tile=id==='XP'?xpFrame(i):raster(cell)
+            if(draw) draw(tile,period*i/n)
+            if(cropX!==undefined) cropXP(tile,xpFrame(i),cropX)
             pixels(tile,(u,v,k)=>{
                 if(tile.bytes[k+3] && !clear(spec,x+(u+.5)*w/cw,y+(v+.5)*h/ch)) tile.bytes.fill(0,k,k+4)
             })

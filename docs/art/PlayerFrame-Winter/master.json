@@ -26,7 +26,7 @@
     "I01": {"class":"ice", "box":[-3,-5,204,84], "size":[256,128], "stages":5, "contact":"outer rim, title plate, underside"},
     "I03": {"class":"icefringe", "box":[30,54,170,32], "size":[512,64], "stages":7, "contact":"lower portrait arc and lower rail"},
     "S03": {"class":"snow", "box":[-3,-5,204,84], "size":[512,256], "stages":7, "contact":"level bezel, portrait rim, rail ends, nameplate corners and seams"},
-    "S01": {"class":"snowfall", "box":[-13,-21,224,112], "size":[256,128], "loop":[4,8,32,2.4], "seed":6257},
+    "S01": {"class":"snowfall", "box":[-13,-28,224,40], "size":[512,64], "loop":[4,16,64,2.4], "seed":6257},
     "W01": {"class":"snowdrift", "box":[-13,-21,224,112], "size":[256,128], "loop":[4,8,32,1.52], "seed":7539, "tier":2},
     "R04": {"class":"meltwater", "box":[30,54,170,48], "size":[256,64], "loop":[4,8,32,2.4], "seed":3407},
     "I03Tip": {"class":"icicle", "box":[-8,0,16,32], "size":[32,64], "stages":10, "contact":"one seeded socket at the lower edge", "sockets":[[44,63.5],[85,56],[187,56]], "tier":2}

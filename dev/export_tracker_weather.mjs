@@ -6,6 +6,7 @@ import {over,pixels,randomStream,raster,pasteCell} from './atlas.mjs'
 import {fringe,rimFrost} from './ice_contact.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {particles} from './particles.mjs'
+import {railSnow,cornice} from './rail_snow.mjs'
 
 const dir='docs/art/QuestTracker-PrimaryHeader-C60/Weather/'
 const out='Skycoat_Palettes/Media/Tracker'
@@ -34,7 +35,8 @@ function points(image,spec,visit) {
         visit(x,y,k,0,blocked,border)
     })
 }
-const needles=fringe(()=>0,master.banks,master.tips)
+const needles=fringe(()=>0,master.banks,master.tips,{deep:true})
+const powder=railSnow(source)
 function fitPlanes(id,spec) {
     const full=raster(spec.size),mask=raster(spec.size),random=randomStream(6281)
     points(full,spec,(x,y,k,_,blocked,border)=>{
@@ -44,7 +46,10 @@ function fitPlanes(id,spec) {
         const joint=clamp(drift+.46*clamp(1-min(x-left,right-x)/20))
         let delay=1
         function pigment(u,v,alpha,start) {
-            const j=4*(round(u>1248?u-536:u)+source.width*round(v))
+            // Unwrap each socket across the painting without restarting
+            // the brush in the middle of the right-hand cluster.
+            const sample=v<640 ? 128+994*(x-left)/(right-left) : u
+            const j=4*(round(sample)+source.width*round(v))
             const a=end*clamp(alpha)*source.bytes[j+3]/255
             if(a<.024) return
             over(full.bytes,k,source.bytes[j],source.bytes[j+1],source.bytes[j+2],a)
@@ -52,9 +57,19 @@ function fitPlanes(id,spec) {
         }
         if(spec.class==='icefringe') needles(x,y,pigment)
         else if(spec.class==='snow') {
-            const height=2.1+8.8*joint+.5*grain
-            const d=(y+.56+.36*sin(.64*x))/height
-            if(d>=-1 && d<.34) pigment(31+4.4*(x-left),218+126*d,clamp((1+d)*6),.05+.85*abs(d))
+            // Mass on the upper trim follows the very same joints that
+            // feed the lower icicle roots. Keep the centre lightly dusted.
+            let bank=0
+            for(const [center,radius,peak] of master.banks) {
+                const t=(x-center)/radius
+                bank=max(bank,peak*max(0,1-t*t)**1.56)
+            }
+            const height=(2.25+6.85*bank+8*cornice(x+13))*end**.52
+            const d=.9+.26*sin(.57*x)+.12*sin(1.47*x)-y
+            const ridge=clamp(d/max(height,.01))
+            const shape=clamp((height-d)*1.9+.45)*clamp(d*1.6+.25)*end
+            powder(full.bytes,k,x+13,ridge,shape,grain)
+            delay=.04+.69*ridge+.15*(1-bank)+.065*grain+.05*sin(.32*x)
         } else {
             const dist=abs(y+.28*cos(.4*x)+.15*sin(1.47*x))
             if(spec.class==='ice') {

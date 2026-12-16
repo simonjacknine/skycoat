@@ -12,13 +12,13 @@ local function check(key,owner,id,height,typing)
     local host,anchor,p,w,h,layout=A.resolveWeatherProfile(key)
     assert(host==owner and anchor==_G[owner:GetName().."RightTexture"] and layout==id,key.." "..id)
     assert(w==16 and h==height and p.width==16 and p.height==171)
-    assert(#p.layers==(typing and 4 or 10))
+    assert(#p.layers==(typing and 3 or 15)) -- Four independent rail outlets hide together on focus.
     for _,row in ipairs(p.layers) do
         assert(row.point=="TOPLEFT" and row.relativePoint=="TOPLEFT")
         assert(row.x>6 and row.x+row.width<=16 and row.y<0 and (row.height-row.y)*h/171<h-27)
         if row.class=="snow" then
             assert(#row.phases==9 and #row.thaw==9 and row.thaw[9]==row.phases[9])
-        elseif row.class=="ice" or row.class=="rainfilm" then assert(#row.phases==4)
+        elseif row.class=="ice" then assert(#row.phases==4)
         elseif row.class=="icefringe" then assert(#row.phases==7)
         else
             assert(not typing and row.loop and not row.frameSeconds and not row.fall)
@@ -197,7 +197,7 @@ for _,t in ipairs(panel.textures) do
         stream=stream or t.path:find("RailR01",1,true)
     end
 end
-assert(film and not stream,"only the film stays when typing")
+assert(not film and not stream,"typing must clear all water on the vertical rail")
 ChatFrame10:SetAlpha(.6)
 assert(panel:GetAlpha()==.6)
 ChatFrame10:SetAlpha(1)
@@ -207,6 +207,10 @@ C.run(.3,60)
 assert(panel.parent==ChatFrame10)
 driver:update(liquid,401,401,true,1)
 assert(painted(ChatFrame10,"RailR01") and painted(ChatFrame10,"RailR03"))
+assert(painted(ChatFrame10,"Rain/RailR04") and not painted(ChatFrame10,"Rain/RailW02"))
+liquid.kind,liquid.charge="storm",1
+driver:update(liquid,402,402,true,1)
+assert(painted(ChatFrame10,"Rain/RailW02"))
 C.command("module chat off")
 C.run(.25,60)
 assert(not driver:isBound("chat2") and not driver:isBound("chat10") and reads.content==0)

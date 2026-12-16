@@ -1,6 +1,10 @@
 local _, A = ...
 local profiles, targets, builtins = {}, {}, {}
 A.weatherTargets = targets
+-- Keep the entire native action-bar stack, including the independent caps
+-- and the tracked XP bar, free of addon children. Only our panel follows
+-- the validated anchor. Edit Mode owns the frames and their layout.
+A.nativeBarHosts = setmetatable({}, {__mode="k"})
 A.profileVisibilityChecks = {}
 -- Most anchors are the actual painted surface. The stock chat border is
 -- also a layout guide when Blizzard fades the whole background to zero.
@@ -94,6 +98,16 @@ end
 
 function A.watchWeatherMethods(key, region, methods, callback)
     if not hooksecurefunc or not available(region) then return end
+    -- EditModeActionBarMixin runs UpdateVisibility and repositions the
+    -- whole stack during PLAYER_REGEN_DISABLED. On protected hosts use
+    -- only the script notifications below, never install method wrappers
+    -- (including the Show/Hide fallback when a script is unavailable).
+    if (key=="xp" or A.actionBarNames and A.actionBarNames[key] or A.actionCaps and A.actionCaps[key]
+        or A.actionUtilities and A.actionUtilities[key])
+        and region.IsProtected then
+        local protected=region:IsProtected()
+        if not readable(protected) or protected then return end
+    end
     for _, method in ipairs(methods) do
         if type(region[method]) == "function" then subscribe(key, region, method, callback, false) end
     end
@@ -106,14 +120,18 @@ local layoutSignals = {
 function A.watchWeatherRegion(key, region, callback)
     if not available(region) then return end
     for script, methods in pairs(layoutSignals) do
-        local supported = region.HookScript and (not region.HasScript or region:HasScript(script))
-        if readable(supported) and supported then subscribe(key, region, script, callback, true)
+        -- Some script regions reject a frame-only script at the probe.
+        -- A missing optional notification must not abort the whole binding.
+        local ok,supported = true,region.HookScript
+        if supported and region.HasScript then ok,supported=pcall(region.HasScript,region,script) end
+        if ok and readable(supported) and supported then subscribe(key, region, script, callback, true)
         else A.watchWeatherMethods(key, region, methods, callback) end
     end
 end
 
 local function xpBarsChanged()
-    if profiles.xp and (not SkycoatDB or (SkycoatDB.enabled ~= false and SkycoatDB.xp ~= false)) then
+    if A.builtinWeatherTargetActive("actionbar")
+        or profiles.xp and (not SkycoatDB or (SkycoatDB.enabled ~= false and SkycoatDB.xp ~= false)) then
         changed("xp")
     end
 end
@@ -155,7 +173,8 @@ local function observeXPBars()
 end
 
 local function settingToggle(variable)
-    local mirrored = Settings.GetValue(variable)
+    local ok,mirrored=pcall(Settings.GetValue,variable)
+    if not ok then return end
     local pending = pendingToggles[variable]
     if not pending or not readable(mirrored) or type(mirrored) ~= "boolean" then return mirrored end
     if observedSettings == Settings and GetTime() < pending.expires then return pending.value end
@@ -164,13 +183,20 @@ end
 
 local function occupiesXP(bar, enabled, hasToggles)
     if hasToggles then
-        if not readable(enabled) or type(enabled) ~= "boolean" then return end
-        if not enabled then return false end
+        if not readable(enabled) then return end
+        -- A loading proxy can return nil while the stock row is already
+        -- available. Do not infer a free half if both sources are missing.
+        if enabled==nil then
+            if not available(bar) then return end
+        elseif type(enabled)~="boolean" then return
+        elseif not enabled then return false end
     end
     if not readable(bar) then return end
     -- Before the native holder loads, only a known setting can reserve a half.
     if not bar then return hasToggles end
-    if available(bar) then return bar:IsShown() end
+    -- IsShownOverride can report the external toggle even while Edit
+    -- Mode hides the row. Only a visibly occupied half covers XP.
+    if available(bar) then return bar:IsVisible() end
 end
 
 -- Forever's first two optional rows are Bar 2 (left) and Bar 3 (right).
@@ -200,8 +226,9 @@ end
 
 local function xpContainerFor(region)
     local container = watched[region]
-    if A.builtinWeatherTargetActive("xp") and (A.hasWeatherProfile("xp", xpLayout) or A.hasWeatherProfile("xp", xpLayout.."-Left")
-        or A.hasWeatherProfile("xp", xpLayout.."-Right")) and container
+    local nativeRim = A.builtinWeatherTargetActive("xp") and (A.hasWeatherProfile("xp", xpLayout)
+        or A.hasWeatherProfile("xp", xpLayout.."-Left") or A.hasWeatherProfile("xp", xpLayout.."-Right"))
+    if (nativeRim or A.builtinWeatherTargetActive("actionbar")) and container
         and (rawequal(container, MainStatusTrackingBarContainer) or rawequal(container, SecondaryStatusTrackingBarContainer)) then
         return container
     end
@@ -231,6 +258,11 @@ local function observe(region, container, methods)
     if methods then A.watchWeatherMethods("xp", region, methods, xpChanged) end
     return true
 end
+local function xpTrack(container)
+    local index = StatusTrackingBarInfo and StatusTrackingBarInfo.BarsEnum.Experience
+    local bars = container.bars
+    if A.finite(index) and readable(bars) and type(bars)=="table" then return bars[index],index end
+end
 local function observeXP(container)
     if not available(container) then return end
     observe(container, container, xpSwitch)
@@ -246,13 +278,8 @@ local function observeXP(container)
         A.watchWeatherMethods("xp", art, xpOpacity, xpFaded)
     end
     if available(art) then paintedXP[art] = A.weatherRegionPainted(art) end
-    local index = StatusTrackingBarInfo and StatusTrackingBarInfo.BarsEnum.Experience
-    local bars = container.bars
-    if A.finite(index) and readable(bars) and type(bars) == "table" then
-        local track = bars[index]
-        observe(track, container, xpPlacement)
-        return track, index
-    end
+    local track=xpTrack(container)
+    observe(track, container, xpPlacement)
 end
 
 -- All three regions share the container's local units in the stock layout.
@@ -260,27 +287,70 @@ end
 local function near(a, b)
     return A.finite(a) and A.finite(b) and math.abs(a-b) < .01
 end
-local function xpIn(container)
-    local experience, index = observeXP(container)
+
+-- In the 17-unit frame the centered 13-unit atlas begins two units
+-- below the top. Keep the original depth and clearance above xpTrack
+-- while letting the renderer stretch only the width of the band.
+local wideRims=setmetatable({}, {__mode="k"})
+local function wideRim(profile)
+    if wideRims[profile] then return wideRims[profile] end
+    local fitted={layers={}}
+    for k,v in pairs(profile) do if k~="layers" then fitted[k]=v end end
+    fitted.height=17
+    for i,layer in ipairs(profile.layers) do
+        local row={}
+        for k,v in pairs(layer) do row[k]=v end
+        if layer.relativePoint=="TOPLEFT" then row.y=layer.y-2 end
+        fitted.layers[i]=row
+    end
+    wideRims[profile]=fitted
+    return fitted
+end
+local function visibleXP(container)
     if not A.edgeVisible(container) or not container.GetShownBar then return end
+    local experience,index=xpTrack(container)
     local selection = container.Selection
-    if not readable(selection) then return end
+    if not readable(selection) then return nil,"selection unavailable" end
     if selection then
-        if not available(selection) then return end
+        if not available(selection) then return nil,"selection unavailable" end
         local shown = selection:IsShown()
-        if not readable(shown) or shown ~= false then return end
+        if not readable(shown) or shown ~= false then return nil,"editing layout" end
     end
     local track, art = container:GetShownBar(), container.BarFrameTexture
+    local atlas=A.edgeAtlas(art)
     if not A.edgeVisible(track) or not readable(experience) or track ~= experience
-        or not readable(track.barIndex) or track.barIndex ~= index or not readable(track.isExpBar) or track.isExpBar ~= true
-        or not A.edgeVisible(art) or not paintedXP[art] or A.edgeAtlas(art) ~= "ui-hud-experiencebar-frame" then return end
+        or not readable(track.barIndex) or track.barIndex ~= index or not readable(track.isExpBar)
+        or track.isExpBar ~= true then return nil,"no XP track" end
+    if not A.edgeVisible(art) or not A.weatherRegionPainted(art) then return nil,"rim hidden" end
+    if atlas~="ui-hud-experiencebar-frame" and atlas~="ui-hud-experiencebar-frame-c60" then
+        return nil,"unsupported rim atlas"
+    end
     local trackParent, artParent = track:GetParent(), art:GetParent()
     if not readable(trackParent) or not readable(artParent)
-        or trackParent ~= container or artParent ~= container then return end
+        or trackParent ~= container or artParent ~= container then return nil,"rim parent" end
+    return track,art
+end
+
+-- Only the native main bar sits below XP. Both optional rows keep their
+-- own weather. This can run in combat, so never measure or move a bar.
+function A.xpCoversBar(key,parent)
+    if key~="actionbar" or not rawequal(parent,MainActionBar) or not A.nativeBarHosts[parent]
+        or not A.builtinWeatherTargetActive(key) then return false end
+    local ok,track=pcall(visibleXP,MainStatusTrackingBarContainer)
+    if ok and track then return true end
+    ok,track=pcall(visibleXP,SecondaryStatusTrackingBarContainer)
+    return ok and track~=nil
+end
+
+local function xpIn(container)
+    observeXP(container)
+    local track,art=visibleXP(container)
+    if not track then return nil,art end
 
     -- InitializeBars() sizes and anchors this track inside the container.
-    -- The frame art uses useAtlasSize. A resized track, gamepad width, moved
-    -- artwork, or a replacement skin needs its own registered layout.
+    -- Forever can stretch the frame to the full 1192x17 container even
+    -- though GetAtlasInfo reports the source tile (1020x13). Keep the
+    -- centered original as well. Split the actual rendered width, not the tile.
     local x,y,w,h = container:GetRect()
     local tx,ty,tw,th = track:GetRect()
     local ax,ay,aw,ah = art:GetRect()
@@ -288,13 +358,18 @@ local function xpIn(container)
     if not (A.finite(x) and A.finite(y) and A.finite(adjustment)
         and near(w, STATUS_BAR_CONTAINER_WIDTH) and near(h, STATUS_BAR_CONTAINER_HEIGHT)
         and near(tx, x+1) and near(ty, y+adjustment-1)
-        and near(tw, w-adjustment) and near(th, h-adjustment)
-        and A.finite(aw) and A.finite(ah)
-        and near(ax, x+(w-aw)/2) and near(ay, y+(h-ah)/2)) then return end
+        and near(tw, w-adjustment) and near(th, h-adjustment)) then return nil,"track bounds" end
+    if not (A.finite(aw) and A.finite(ah)
+        and near(ax, x+(w-aw)/2) and near(ay, y+(h-ah)/2)) then return nil,"rim bounds" end
     local scale = container:GetEffectiveScale()
-    if not near(track:GetEffectiveScale(), scale) or not near(art:GetEffectiveScale(), scale) then return end
-    local info = C_Texture.GetAtlasInfo(xpLayout)
-    if not readable(info) or not info or not near(aw, info.width) or not near(ah, info.height) then return end
+    if not near(track:GetEffectiveScale(), scale) or not near(art:GetEffectiveScale(), scale) then return nil,"rim scale" end
+    if not (near(w,1192) and near(h,17) and near(aw,w) and near(ah,h)) then
+        local info = C_Texture.GetAtlasInfo(xpLayout)
+        if not readable(info) or not info or not near(aw, info.width) or not near(ah, info.height) then
+            return nil,("rim %.1f x %.1f"):format(aw,ah)
+        end
+    end
+    A.nativeBarHosts[track]=true
     return xpLayout, track, art, aw, ah
 end
 
@@ -306,7 +381,9 @@ nativeXP = function()
         pcall(observeXP, secondary)
         return layout, parent, anchor, w, h
     end
-    return xpIn(secondary)
+    local other,track,art,width,height=xpIn(secondary)
+    if other then return other,track,art,width,height end
+    A.xpLayoutStatus=track or (ok and parent) or "container unavailable"
 end
 A.registerBuiltinWeatherTarget("xp", nativeXP)
 
@@ -325,10 +402,18 @@ end
 
 local function resolve(key, resolver, layouts, prepare)
     local layout, parent, anchor, w, h, span, blocked, fitted, dormant
+    if prepare and key=="actionbar" and resolver==builtins[key] then
+        -- Track native XP visibility even when both rows cover the rim
+        -- or the XP weather module is disabled.
+        pcall(observeXP,MainStatusTrackingBarContainer)
+        pcall(observeXP,SecondaryStatusTrackingBarContainer)
+    end
     if key == "xp" then
+        A.xpLayoutStatus="bar settings unavailable"
         observeXPBars()
         span = xpSpan()
         if not span or span == "COVERED" then return end
+        A.xpLayoutStatus=nil
     end
     local claimed = false
     if resolver == builtins[key] then
@@ -351,6 +436,8 @@ local function resolve(key, resolver, layouts, prepare)
         or not available(anchor) or not anchor.GetRect
         or not A.finite(w) or w <= 0 or not A.finite(h) or h <= 0 then return end
     if not (prepare and dormant) and not A.profileAnchorVisible(key,parent,anchor,profile) then return end
+    if resolver==nativeXP and not claimed and near(w,1192) and near(h,17)
+        and profile.height==13 and profile.layers then profile=wideRim(profile) end
     if span and span ~= "FULL" then return parent, anchor, profile, w / 2, h, layout, span end
     return parent, anchor, profile, w, h, layout, nil, blocked, dormant
 end

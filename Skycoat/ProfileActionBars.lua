@@ -2,9 +2,6 @@ local _, A = ...
 local horizontal, vertical = "Blizzard-ActionBar-Horizontal", "Blizzard-ActionBar-Vertical"
 local framedHorizontal, framedVertical = "UI-HUD-ActionBar-Frame-Horizontal", "UI-HUD-ActionBar-Frame-Vertical"
 local readable, available = A.readableProfileValue, A.availableWeatherRegion
--- Bar identity belongs to the validated host, including when a pack provides
--- an exact RegisterProfile override instead of the built-in strip bank.
-A.nativeActionBars=setmetatable({}, {__mode="k"})
 local forms = {
     [horizontal]={width=562, height=45, maxInset=1.5, flanks={left=5,right=5,top=-8}},
     [vertical]={width=45, height=562, sides=true, flanks={left=4,right=4,top=-8}},
@@ -59,6 +56,17 @@ local function addLayer(layers, row, strip, point, relative, x, w, h, top)
     layers[#layers+1]=layer
     return true
 end
+local function addSides(layers,form,row,left,right)
+    if not addLayer(layers,row,row.left,"TOPRIGHT","TOPLEFT",0,left,form.height)
+        or not addLayer(layers,row,row.right,"TOPLEFT","TOPRIGHT",0,right,form.rightHeight or form.height) then return false end
+    if form.rightHeight then
+        -- Vertical grids fill from top left. Continue below the short
+        -- rightmost column on the exposed edge of its neighbour.
+        local y=form.rightHeight+form.padding
+        return addLayer(layers,row,row.right,"TOPLEFT","TOPRIGHT",-45-form.padding,right,form.height-y,y)
+    end
+    return true
+end
 -- Side motion is independent of the top strip. The main frame has a
 -- narrow rim inside its bounds. All bare grids use external lanes only.
 local function addFlanks(layers,form,row)
@@ -67,6 +75,9 @@ local function addFlanks(layers,form,row)
     if not edge or row.flanks~=true or not readable(row.top) or row.top~=nil or row.snowCover
         or not validStrip(l) or not validStrip(r) or l.depth>edge.left or r.depth>edge.right
         or not readable(l.loop) or not l.loop or not readable(r.loop) or not r.loop then return false end
+    if form.sides and (row.class=="rainfilm" or row.class=="runoff") then
+        return addSides(layers,form,row,l.depth,r.depth)
+    end
     local inset=form.main and not form.sides
     local x1=inset and 0 or -l.depth
     local x2=inset and form.width-r.depth or form.width
@@ -77,6 +88,10 @@ local function addFlanks(layers,form,row)
 end
 local function addSurface(layers,form,row)
     if not validStrip(row.top,form.maxInset) or form.sides and row.snowCover then return false end
+    if row.headOnly then
+        return form.sides and (row.class=="wind" or row.class=="lightning")
+            and addLayer(layers,row,row.top,"BOTTOMLEFT","TOPLEFT",0,form.width,row.top.depth)
+    end
     local left, right = 0, 0
     if form.sides then
         if not validStrip(row.left) or not validStrip(row.right) then return false end
@@ -93,16 +108,7 @@ local function addSurface(layers,form,row)
             form.drop+(row.top.inset or 0)) then return false end
         layers[#layers].extendCover=row.snowCover
     end
-    if not form.sides then return true end
-    if not addLayer(layers,row,row.left,"TOPRIGHT","TOPLEFT",0,left,form.height)
-        or not addLayer(layers,row,row.right,"TOPLEFT","TOPRIGHT",0,right,form.rightHeight or form.height) then return false end
-    if form.rightHeight then
-        -- Vertical grids fill from top left. Continue below the short
-        -- rightmost column on the exposed edge of its neighbour.
-        local y=form.rightHeight+form.padding
-        return addLayer(layers,row,row.right,"TOPLEFT","TOPRIGHT",-45-form.padding,right,form.height-y,y)
-    end
-    return true
+    return not form.sides or addSides(layers,form,row,left,right)
 end
 local function makeProfile(form, strips)
     if not readable(strips) or type(strips) ~= "table" or #strips == 0 then return end
@@ -117,7 +123,8 @@ local function makeProfile(form, strips)
     -- 12-slot grid, the painted rim starts inside the transparent margin.
     -- Keep inset art below the child button containers on both layouts.
     for _, row in ipairs(strips) do
-        if not readable(row) or type(row)~="table" or not readable(row.snowCover) or not readable(row.flanks) then return end
+        if not readable(row) or type(row)~="table" or not readable(row.snowCover)
+            or not readable(row.flanks) or not readable(row.headOnly) then return end
         if row.flanks~=nil then
             if not addFlanks(layers,form,row) then return end
             if form.main and not form.sides then underlay=true end
@@ -133,10 +140,41 @@ end
 -- A palette pack can share a strip sequence across bars and orientations.
 -- Asymmetric strips can target one bar without replacing the other profiles.
 local templates=setmetatable({}, {__mode="k"})
-function A.registerActionBarPalette(layout, strips, onlyKey, fitGrid)
+local faces=setmetatable({}, {__mode="k"})
+local function validFace(layer,w,h,topOnly)
+    return A.validWeatherLayer(layer) and layer.minEffect==3 and layer.point=="TOPLEFT"
+        and layer.relativePoint=="TOPLEFT" and layer.width==w
+        and (layer.height==h or topOnly and layer.height<h)
+        and not layer.fracture and not layer.fall and not layer.snowCover
+end
+local function validBank(bank)
+    if not readable(bank) or type(bank)~="table" or not validFace(bank.flakes,45,45)
+        or not validFace(bank.drops,45,45) then return false end
+    local function three(rows,w,h)
+        if not readable(rows) or type(rows)~="table" or #rows~=3 then return false end
+        for i=1,3 do if not validFace(rows[i],w,h) then return false end end
+        return true
+    end
+    local function water(rows,w,h)
+        if not readable(rows) then return false end
+        if rows==nil then return true end
+        if type(rows)~="table" or #rows~=4 then return false end
+        for i,class in ipairs({"rainfilm","rain","storm","runoff"}) do
+            -- Top reflections need only the upper few pixels of a row.
+            if not validFace(rows[i],w,h,h==45 and class~="runoff") or rows[i].class~=class then return false end
+        end
+        return true
+    end
+    local wet=bank.water
+    return three(bank.horizontal,562,45) and three(bank.vertical,45,562) and three(bank.tiles,45,45)
+        and readable(wet) and (wet==nil or type(wet)=="table" and water(wet.horizontal,562,45)
+            and water(wet.vertical,45,562) and water(wet.tiles,45,45))
+end
+function A.registerActionBarPalette(layout, strips, onlyKey, fitGrid, buttons)
     if not readable(layout) or type(layout) ~= "string" or not readable(strips) or not readable(onlyKey) then return false end
     local form = layoutForm(layout)
     if not form or not readable(fitGrid) or fitGrid~=nil and (fitGrid~=true or not form.flanks) then return false end
+    if not readable(buttons) or buttons~=nil and (not fitGrid or not validBank(buttons)) then return false end
     if onlyKey~=nil and (type(onlyKey)~="string" or not A.actionBarNames[onlyKey]
         or form.main and onlyKey~="actionbar") then return false end
     local profile, hasCovers
@@ -152,7 +190,7 @@ function A.registerActionBarPalette(layout, strips, onlyKey, fitGrid)
                 target = {width=form.width, height=form.height, layers=profile.layers,
                     atContainerLevel=profile.atContainerLevel, snowCoverSalt=A.moduleSalts[key]}
             end
-            if target and fitGrid then templates[target]=strips end
+            if target and fitGrid then templates[target],faces[target]=strips,buttons end
             A.registerWeatherProfile(key, layout, target)
         end
     end
@@ -200,8 +238,58 @@ local function gridProfile(binding,layouts,base,id,width,height,padding,last)
     if not profile then return end
     fitDeposits(profile,family)
     profile.snowCoverSalt=source.snowCoverSalt
+    faces[profile]=faces[source]
     binding.source,binding.id,binding.profile=source,id,profile
     return profile
+end
+
+-- Compile only for a verified native grid. Never crop an animation book or
+-- stretch one button across a gap. Both views share the same interior rows.
+local views=setmetatable({}, {__mode="k"})
+local function fitFaces(profile,base,row,count,stride,lanes,padding)
+    if views[profile] then return end
+    local bank=faces[profile]
+    if not bank then return end
+    local layers={}
+    local inset=forms[base].main and 6 or 0
+    local function place(source,x,y)
+        local layer={}
+        for k,v in pairs(source) do layer[k]=v end
+        layer.x,layer.y=inset+x,-inset-y
+        layers[#layers+1]=layer
+    end
+    if count==12 and lanes==1 and padding==2 then
+        for _,layer in ipairs(row and bank.horizontal or bank.vertical) do place(layer,0,0) end
+        local wet=bank.water and bank.water[row and "horizontal" or "vertical"]
+        if wet then for _,layer in ipairs(wet) do place(layer,0,0) end end
+    else
+        local pitch=45+padding
+        for n=0,count-1 do
+            local lane,slot=math.floor(n/stride),n%stride
+            local x=(row and slot or lane)*pitch
+            local y=(row and lanes-1-lane or slot)*pitch
+            place(bank.tiles[1+(n+lane)%3],x,y)
+            if n%4==0 then place(bank.flakes,x,y)
+            elseif n%4==2 then place(bank.drops,x,y) end
+            -- Only occupied tiles get wet. Spread the three moving effects
+            -- across separate sockets rather than animating each three times.
+            if bank.water and bank.water.tiles then
+                if row then place(bank.water.tiles[1],x,y) end
+                place(bank.water.tiles[2+n%3],x,y)
+            end
+        end
+    end
+    if #layers==0 then return end
+    views[profile]={
+        full={width=profile.width,height=profile.height,buttonFaces=true,
+            layers=profile.layers,immersive=layers,snowCoverSalt=profile.snowCoverSalt},
+        covered={width=profile.width,height=profile.height,buttonFaces=true,
+            layers=layers,coveredOnly=true},
+    }
+end
+function A.buttonWeatherProfile(profile,covered)
+    local pair=views[profile]
+    if pair then return covered and pair.covered or pair.full end
 end
 
 local function checked(value)
@@ -214,7 +302,6 @@ end
 
 -- Edit Mode owns the secure setting methods. Observe the resulting frame
 -- changes and the layout commit/exit events, including square rotations.
-local barChanges = {"SetParent", "SetScale"}
 local artChanges = {"SetParent", "SetScale", "SetPoint", "ClearAllPoints", "SetAllPoints",
     "SetAtlas", "SetTexture", "SetColorTexture", "SetTexCoord", "SetRotation", "SetVertexOffset", "ClearVertexOffsets",
     "AddMaskTexture", "RemoveMaskTexture"}
@@ -316,10 +403,10 @@ local function resolve(binding, layouts, prepare)
     if not binding.watching then return end
     if claimed(binding) then return end
     local bar = _G[A.actionBarNames[key]]
-    if not observe(binding, bar, barChanges) then return end
+    if not observe(binding, bar) then return end
     -- InCombat bars are hidden precisely when the layout is safe to bind.
     -- Prepare their panel without subscribing it to any weather class.
-    local dormant=prepare and checked(bar.visibility)=="InCombat" and checked(bar:IsShown())==false
+    local dormant=prepare and checked(bar.visibility)=="InCombat" and checked(bar:IsVisible())==false
     if not dormant and not A.edgeVisible(bar)
         or checked(bar:GetParent()) ~= UIParent or checked(bar:GetObjectType()) ~= "Frame"
         or checked(bar.buttonTemplate) ~= binding.template or checked(bar.isNormalBar) ~= true
@@ -358,7 +445,8 @@ local function resolve(binding, layouts, prepare)
     if last>0 then id=id.."-N"..count end
     local profile=gridProfile(binding,layouts,base,id,gridWidth,gridHeight,padding,last)
     if profile then
-        A.nativeActionBars[bar]=true
+        if A.profileEffectTier()==3 then fitFaces(profile,base,row,count,stride,lanes,padding) end
+        A.nativeBarHosts[bar]=true
         return id,bar,anchor,w,h,nil,profile,dormant
     end
 end
@@ -380,7 +468,7 @@ for key in pairs(A.actionBarNames) do
         local previous = binding.observed[region]
         if previous == nil or not A.builtinWeatherTargetActive(key) then return end
         local visible = shownAlpha(region)
-        if A.nativeActionBars[region] and A.profileRenderer then
+        if A.nativeBarHosts[region] and A.profileRenderer then
             A.profileRenderer:syncBarAlpha(key,region)
         end
         if previous ~= visible then
@@ -390,3 +478,41 @@ for key in pairs(A.actionBarNames) do
     end
     A.registerBuiltinWeatherTarget(key, function(_, layouts, prepare) return resolve(binding, layouts, prepare) end)
 end
+
+-- MicroMenu and BagsBar can move independently from XP and the twelve
+-- action buttons. Use the actual bookends, never an offset from the bar.
+local function utility(key,id,first,last,firstWidth,lastWidth,span,height)
+    local function dirty()
+        if A.builtinWeatherTargetActive(key) then A.weatherProfileChanged(key) end
+    end
+    local function visible(host,anchor)
+        return rawequal(host,_G[A.actionUtilities[key]]) and rawequal(anchor,_G[first])
+            and A.edgeVisible(_G[last]) and A.edgeVisible(host.BorderArt)
+            and not A.specialActionMode()
+    end
+    A.profileVisibilityChecks[key]=visible
+    A.registerBuiltinWeatherTarget(key,function()
+        if A.profileEffectTier()~=3 or not A.builtinWeatherTargetActive(key) then return end
+        local host,a,b=_G[A.actionUtilities[key]],_G[first],_G[last]
+        if not available(host) or not available(a) or not available(b) then return end
+        local art=checked(host.BorderArt)
+        if not available(art) then return end
+        for _,region in ipairs({host,a,b,art}) do A.watchWeatherRegion(key,region,dirty) end
+        if not visible(host,a) or not A.edgeVisible(a) or not A.edgeVisible(host)
+            or checked(host.isHorizontal)~=true or A.edgeAtlas(art)~="ui-hud-actionbar-frame"
+            or checked(a:GetParent())~=host or checked(b:GetParent())~=host
+            or checked(host.Selection) and host.Selection:IsShown() then return end
+        local scale=host:GetEffectiveScale()
+        local ax,ay,aw,ah=a:GetRect()
+        local bx,by,bw,bh=b:GetRect()
+        -- KeyRingButton may abut the first bag directly (two units less).
+        if not (near(a:GetEffectiveScale(),scale) and near(b:GetEffectiveScale(),scale)
+            and near(aw,firstWidth) and near(bw,lastWidth) and near(ah,height) and near(bh,height)
+            and near(ay,by) and A.finite(ax) and A.finite(bx)
+            and math.abs(bx+bw-ax-span)<=2.01) then return end
+        A.nativeBarHosts[host]=true
+        return "Camelot-"..id,host,a,aw,ah
+    end)
+end
+utility("actionmenu","Menu","CharacterMicroButton","MainMenuMicroButton",32,32,302,40)
+utility("actionbags","Bags","KeyRingButton","MainMenuBarBackpackButton",33,45,315,45)

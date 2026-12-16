@@ -33,7 +33,10 @@ local function dry()
     assert(s.kind=="clear" and s.surfaceC<0 and s.snow==0 and s.fall==0 and s.rain==0)
     assert(s.wet==0 and s.ice==0 and s.melt==0 and s.thawFilm==0 and not s.iceplateStage)
 end
-assert(A.profileRenderer:hasSubscribers() and A.profileRenderer:visibleRegionCount()==0,
+-- The first three budgeted layout resolutions may all be hidden bars.
+-- Bind the reference before advancing the weather clock.
+A.profileRenderer:bind("player",true)
+assert(A.profileRenderer:isBound("player") and A.profileRenderer:hasSubscribers() and A.profileRenderer:visibleRegionCount()==0,
     "Dun Morogh should start with bare frames")
 C.run(10)
 dry()
