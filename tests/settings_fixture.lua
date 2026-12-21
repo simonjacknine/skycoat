@@ -7,7 +7,10 @@ return function(C)
     C.settings = {categories=categories, variables=variables, opened={}}
     SettingsPanel={}
     function SettingsPanel:IsShown() return C.settings.current~=nil end
-    function SettingsPanel:Close() C.settings.current,C.settings.visible=nil,nil end
+    function SettingsPanel:Close()
+        if C.settings.current then C.settings.current.frame:Hide() end
+        C.settings.current,C.settings.visible=nil,nil
+    end
     function SettingsPanel:GetCurrentCategory() return C.settings.current end
     function CreateSettingsListSectionHeaderInitializer(name)
         return {heading=name}
@@ -17,25 +20,53 @@ return function(C)
         return {button=text, onClick=onClick}
     end
 
-    local function category(name, parent)
-        assert(type(name)=="string" and #name>0)
-        local layout = {rows={}}
-        function layout:GetInitializers() return self.rows end
-        function layout:AddInitializer(row)
-            self.rows[#self.rows+1]=row
-            return row
+    SETTINGS_DEFAULTS,CANCEL,StaticPopupDialogs="Defaults","Cancel",{}
+    SettingsListMixin={}
+    function C.settings.setupList(frame)
+        local defaults=CreateFrame("Button",nil,frame,"UIPanelButtonTemplate")
+        defaults.Text=defaults:CreateFontString()
+        frame.Header={Title=frame:CreateFontString(),DefaultsButton=defaults}
+        function frame:Display(initializers)
+            assert(C.settings.current.frame==self)
+            -- The native ScrollBox snapshots the visible rows on display.
+            self.initializers={}
+            C.settings.visible={}
+            for _,control in ipairs(initializers) do
+                self.initializers[#self.initializers+1]=control
+                if control.button then
+                    C.settings.visible[control]=true
+                elseif not control.heading then
+                    local setting=control.setting
+                    assert(setting.category.frame==self)
+                    C.settings.visible[setting]=true
+                    setting:NotifyUpdate()
+                end
+            end
         end
-        local result = {name=name, parent=parent, id=#categories+1, controls={}, layout=layout}
+        function frame:RepairDisplay(layout) self:Display(layout:GetInitializers()) end
+    end
+    function CreateVerticalLayout()
+        local layout={initializers={}}
+        function layout:GetInitializers() return self.initializers end
+        function layout:AddInitializer(control)
+            self.initializers[#self.initializers+1]=control
+            return control
+        end
+        return layout
+    end
+    local function category(frame, name, parent)
+        assert(type(name)=="string" and #name>0)
+        local result = {name=name, parent=parent, id=#categories+1, frame=frame}
         function result:GetID() return self.id end
         categories[result.id] = result
-        return result, layout
+        return result
     end
-    function api.RegisterVerticalLayoutCategory(name)
-        return category(name)
+    function api.RegisterCanvasLayoutCategory(frame,name)
+        return category(frame,name)
     end
-    function api.RegisterVerticalLayoutSubcategory(parent, name)
+    function api.RegisterCanvasLayoutSubcategory(parent,frame,name)
         assert(categories[parent.id]==parent)
-        return category(name, parent)
+        return category(frame,name,parent)
     end
     function api.RegisterAddOnCategory(root)
         assert(categories[root.id]==root and not root.parent and not root.registered)
@@ -55,6 +86,11 @@ return function(C)
             assert(type(value)==kind)
             if value~=getter() then setter(value); self:NotifyUpdate() end
         end
+        function setting:SetValueToDefault()
+            if self.default==nil then return false end
+            self:SetValue(self.default)
+            return true
+        end
         variables[variable]=setting
         return setting
     end
@@ -67,20 +103,20 @@ return function(C)
         function container:GetData() return self.data end
         return container
     end
-    local function control(page, setting, widget, options)
-        assert(setting.category==page and not setting.widget)
+    local function control(setting, widget, options)
+        assert(not setting.widget)
         setting.widget, setting.options = widget, options
-        function setting:SetParentInitializer(parent, predicate)
-            assert(parent.category==page and type(predicate)=="function")
-            self.parentControl,self.enabled=parent,predicate
+        local initializer={setting=setting}
+        function initializer:SetParentInitializer(parent, predicate)
+            assert(parent.setting.category==setting.category and type(predicate)=="function")
+            setting.parentControl,setting.enabled=parent.setting,predicate
         end
-        function setting:AddEvaluateStateCVar(variable)
-            self.watch=assert(variables[variable])
+        function initializer:AddEvaluateStateCVar(variable)
+            setting.watch=assert(variables[variable])
         end
-        page.controls[#page.controls+1] = setting
-        page.layout:AddInitializer(setting)
+        setting.control=initializer
         setting:NotifyUpdate()
-        return setting
+        return initializer
     end
     MinimalSliderWithSteppersMixin={Label={Right="right"}}
     function api.CreateSliderOptions(low, high, step)
@@ -88,31 +124,23 @@ return function(C)
         function options:SetLabelFormatter(side,formatter) self[side]=formatter end
         return options
     end
-    function api.CreateSlider(page, setting, options) return control(page, setting, "slider", options) end
-    function api.CreateCheckbox(page, setting, tooltip)
-        assert(setting.kind==api.VarType.Boolean)
-        return control(page, setting, "checkbox")
+    function api.CreateSliderInitializer(setting, options) return control(setting, "slider", options) end
+    function api.CreateCheckboxInitializer(setting, options, tooltip)
+        assert(setting.kind==api.VarType.Boolean and options==nil)
+        return control(setting, "checkbox")
     end
-    function api.CreateDropdown(page, setting, options, tooltip)
+    function api.CreateDropdownInitializer(setting, options, tooltip)
         assert(type(options)=="function")
-        return control(page, setting, "dropdown", options)
-    end
-    function SettingsPanel:DisplayCategory(page)
-        C.settings.visible={}
-        for _,setting in ipairs(page.layout:GetInitializers()) do
-            if not setting.heading then
-                C.settings.visible[setting]=true
-                if not setting.button then setting:NotifyUpdate() end
-            end
-        end
+        return control(setting, "dropdown", options)
     end
     function api.OpenToCategory(id)
         assert(not C.combat, "Blizzard Settings opened in combat")
         local page = assert(categories[id])
         assert((page.parent or page).registered)
         C.settings.opened[#C.settings.opened+1] = page
+        if C.settings.current then C.settings.current.frame:Hide() end
         C.settings.current = page
-        SettingsPanel:DisplayCategory(page)
+        page.frame:Show()
     end
     function C.settings.select(key, value)
         local setting = assert(variables["SKYCOAT_"..key], key)

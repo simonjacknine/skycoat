@@ -38,13 +38,18 @@ assert(deposit.path == "Profile/Full")
 player:setClass("snow", .51, 0, true)
 assert(deposit.path == "Profile/Thaw")
 player:setClass("snow", .01, 0, true)
-assert(deposit.path == "Profile/Remnant")
+assert(deposit.path == "Profile/Remnant" and deposit.alpha>0 and deposit.alpha<.2)
+local faint=deposit.alpha
+local _,lo,hi=player:setClass("snow", .041, 0, true)
+assert(deposit.path == "Profile/Remnant" and deposit.alpha>faint and deposit.alpha<1)
+assert(lo>.01 and lo<.04 and hi>=.041)
 player:setClass("rain", .01, 1.25)
 assert(drops.shown and drops.path == "Profile/Drop3")
 player:setClass("rain", 1, 1.5)
 assert(drops.path == "Profile/Drop1" and deposit.shown)
 
--- A second layout notification and updates in the same authored phase cost no UI calls.
+-- A second layout notification and updates within the same phase and
+-- opacity band cost no UI calls, even without native animation support.
 local function guard(objects, methods)
     local saved = {}
     for _, object in ipairs(objects) do

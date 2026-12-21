@@ -99,6 +99,9 @@ local function shown(key,name)
 end
 local now=GetTime()+10
 local function sample(s,mass,warm)
+    -- This synthetic sample bypasses advanceWeather. Do not retain the
+    -- growth flag from deposit() when simulating a warm, receding bank.
+    s.snowGrowing=nil
     s.snow,s.melt,s.surfaceC=mass,warm and .7 or 0,warm and 12 or -12
     now=now+.25
     driver:update(s,now,now,true,0)

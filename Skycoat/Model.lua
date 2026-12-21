@@ -56,12 +56,25 @@ local function approach(value, target, rate, dt)
 end
 A.approach=approach
 
+-- A thin deposit loses its last layer at the rate it had at the crossover.
+-- Match both value and slope, including a tick that crosses the boundary.
+-- This reaches zero without dumping a whole epsilon of ice into one frame.
+local function recede(mass,retain,exposure,edge)
+    if mass==0 or exposure==0 then return mass end
+    if mass<=edge then return max(0,mass-edge*exposure) end
+    local remaining=mass*retain
+    if remaining>=edge then return remaining end
+    return max(0,edge*(1+math.log(mass/edge)-exposure))
+end
+A.recede=recede
+A.thinDeposit,A.icicleThawRate=.1,.12
+
 -- Existing tips belong to the surface, even when no palette draws them.
 function A.thawIcicle(s,dt,warmth)
     local mass=s.icicle or 0
     if mass<=0 or warmth<=0 or dt<=0 then return 0 end
-    local retained=mass*exp(-dt*.12*warmth)
-    if retained<.0005 then retained=0 end
+    local exposure=dt*A.icicleThawRate*warmth
+    local retained=recede(mass,exp(-exposure),exposure,A.thinDeposit)
     s.icicle,s.icicleHold=retained,nil
     return (mass-retained)*(.095+.078*A.unit(s.seed,505))
 end

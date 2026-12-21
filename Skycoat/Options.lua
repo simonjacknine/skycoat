@@ -10,20 +10,55 @@ A.modeNames = {
     material = "Surface deposits", test = "Manual test",
 }
 
-local root, weatherEffects, weatherLayout
+local root, weatherEffects
 local entries = {}
+
+local function confirmDefaults(category, title)
+    if InCombatLockdown() or not StaticPopupDialogs or not StaticPopup_Show then return end
+    local dialog = "SKYCOAT_RESTORE_PAGE_DEFAULTS"
+    if not StaticPopupDialogs[dialog] then
+        StaticPopupDialogs[dialog] = {
+            text = "Restore the Skycoat defaults for %s?", button1 = SETTINGS_DEFAULTS, button2 = CANCEL,
+            timeout = 0, whileDead = true, hideOnEscape = true,
+            OnAccept = function(_, selected)
+                if InCombatLockdown() then return end
+                for _, entry in ipairs(entries) do
+                    if entry.category == selected then entry.setting:SetValueToDefault() end
+                end
+            end,
+        }
+    end
+    StaticPopup_Show(dialog, title, nil, category)
+end
+
+-- Forever also uses its shared vertical layouts for search results, including
+-- protected Social / Discord rows. Register only canvases with Settings and
+-- keep each native list and its initializers private to the addon.
+local function createPage(parent, title)
+    local frame = CreateFrame("Frame", nil, nil, "SettingsListTemplate")
+    frame:Hide()
+    local category
+    if parent then category = Settings.RegisterCanvasLayoutSubcategory(parent.category, frame, title)
+    else category = Settings.RegisterCanvasLayoutCategory(frame, title) end
+    local layout = CreateVerticalLayout()
+    frame.Header.Title:SetText(title)
+    frame.Header.DefaultsButton.Text:SetText(SETTINGS_DEFAULTS)
+    frame.Header.DefaultsButton:SetScript("OnClick", function() confirmDefaults(category, title) end)
+    frame:SetScript("OnShow", function() frame:Display(layout:GetInitializers()) end)
+    return {category=category, layout=layout, frame=frame}
+end
 
 -- The native proxy setter already notifies its own listeners. Cache its new
 -- value before dispatch so a linked change (e.g. Next!'s bar) still notifies once.
-local function proxy(category, key, kind, name, default, get, set)
-    local entry = {get = get, last = get()}
+local function proxy(page, key, kind, name, default, get, set)
+    local entry = {category = page.category, get = get, last = get()}
     local function write(value)
         if value == get() then return end
         entry.last = value
         set(value)
         entry.last = get()
     end
-    entry.setting = Settings.RegisterProxySetting(category, "SKYCOAT_" .. key, kind, name, default, get, write)
+    entry.setting = Settings.RegisterProxySetting(page.category, "SKYCOAT_" .. key, kind, name, default, get, write)
     entries[#entries + 1] = entry
     return entry.setting
 end
@@ -44,11 +79,18 @@ local function settingValue(key)
     return function() return A.profileSettings[key] end
 end
 
-local function checkbox(category, key, label, tip, default, on, off)
-    local setting = proxy(category, key, Settings.VarType.Boolean, label, default,
+local function checkbox(page, key, label, tip, default, on, off)
+    local setting = proxy(page, key, Settings.VarType.Boolean, label, default,
         settingValue(key),
         function(value) A.runOptionCommand(value and on or off) end)
-    return Settings.CreateCheckbox(category, setting, tip)
+    return page.layout:AddInitializer(Settings.CreateCheckboxInitializer(setting, nil, tip))
+end
+
+-- The public canvas has no initializer iterator. Parent and child are
+-- always rows in the same private list, including late particle controls.
+local function setParent(control, parent, predicate)
+    control:SetParentInitializer(parent, predicate)
+    control.IsParentInitializerInLayout = function() return true end
 end
 
 local function section(layout, title)
@@ -78,8 +120,8 @@ local function classCheckbox(class)
     local id = class.id
     local setting = proxy(weatherEffects, "class_"..id, Settings.VarType.Boolean, class.label, true,
         function() return A.profileClassEnabled(id) end, function(value) A.setProfileClassEnabled(id, value) end)
-    local control = Settings.CreateCheckbox(weatherEffects, setting,
-        classTips[id] or "Show this effect on frames with a matching weather palette.")
+    local control = weatherEffects.layout:AddInitializer(Settings.CreateCheckboxInitializer(setting, nil,
+        classTips[id] or "Show this effect on frames with a matching weather palette."))
     classControls[id] = control
     return control
 end
@@ -90,13 +132,13 @@ end
 local function addExtraEffect(class)
     local material = class.particle and class.material
     local parent = classControls[material]
-    local rows = parent and weatherLayout and weatherLayout.GetInitializers and weatherLayout:GetInitializers()
+    local rows = parent and weatherEffects.layout:GetInitializers()
     if rows then
         local anchor = lastChild[material] or parent
         for i, row in ipairs(rows) do
             if row == anchor then
                 local child = classCheckbox(class)
-                child:SetParentInitializer(parent, function()
+                setParent(child, parent, function()
                     return A.profileClassEnabled(material) and (not class.fragments or A.profileSettings.fractures ~= false)
                 end)
                 if class.fragments and child.AddEvaluateStateCVar then
@@ -112,7 +154,7 @@ local function addExtraEffect(class)
         end
     end
     if not hasExtras then
-        section(weatherLayout, "Additional effects")
+        section(weatherEffects.layout, "Additional effects")
         hasExtras = true
     end
     classCheckbox(class)
@@ -122,13 +164,14 @@ function A.addProfileClassOption(class)
     if not weatherEffects then return end
     addExtraEffect(class)
     -- Forever builds a snapshot of the layout when the category is displayed.
-    if SettingsPanel and SettingsPanel:IsShown() and SettingsPanel:GetCurrentCategory()==weatherEffects then
-        SettingsPanel:DisplayCategory(weatherEffects)
+    if weatherEffects.frame:IsVisible() then
+        weatherEffects.frame:RepairDisplay(weatherEffects.layout)
     end
 end
 
-local function addWeatherEffects(category, layout)
-    weatherEffects, weatherLayout = category, layout
+local function addWeatherEffects(page)
+    local layout = page.layout
+    weatherEffects = page
     local classes = {}
     for _, class in ipairs(A.profileClasses) do classes[class.id] = class end
     local function group(title, ids)
@@ -138,11 +181,11 @@ local function addWeatherEffects(category, layout)
     group("Snow", {"snowfall", "snow"})
     group("Frost and icicles", {"ice", "glaze", "icefringe", "icicle"})
     section(layout, "Breaks and fragments")
-    local fractures = checkbox(category, "fractures", "Material fractures",
+    local fractures = checkbox(page, "fractures", "Material fractures",
         "Allow snow ledges, ice plates and icicles to break and shed fragments.",
         true, "fractures on", "fractures off")
     for _, id in ipairs({"snowlip", "iceplate"}) do
-        classCheckbox(classes[id]):SetParentInitializer(fractures, settingValue("fractures"))
+        setParent(classCheckbox(classes[id]), fractures, settingValue("fractures"))
     end
     group("Rain and meltwater", {"rain", "runoff", "rainfilm", "meltwater"})
     group("Wind, fog and storms", {"wind", "icewind", "fog", "storm", "lightning"})
@@ -152,7 +195,8 @@ local function addWeatherEffects(category, layout)
     end
 end
 
-local function addPerformance(category, layout)
+local function addPerformance(page)
+    local layout = page.layout
     local examples = {
         material = "snow buildup, ice and wet surfaces",
         gentle = "slow effects such as fog",
@@ -162,11 +206,11 @@ local function addPerformance(category, layout)
     section(layout, "Maximum updates per second")
     for _, cadence in ipairs(A.profileCadences) do
         local id = cadence.id
-        local setting = proxy(category, "hz_"..id, Settings.VarType.Number, cadence.label.." (Hz)", cadence.hz,
+        local setting = proxy(page, "hz_"..id, Settings.VarType.Number, cadence.label.." (Hz)", cadence.hz,
             function() return A.profileCadenceHz(id) end, function(value) A.setProfileCadenceHz(id, value) end)
         local tip = "Limits updates for %s. Lower values can save CPU time. Simulation and animation speeds stay the same. Default %d Hz."
-        Settings.CreateSlider(category, setting, Settings.CreateSliderOptions(1, 60, 1),
-            tip:format(examples[id] or cadence.label, cadence.hz))
+        layout:AddInitializer(Settings.CreateSliderInitializer(setting, Settings.CreateSliderOptions(1, 60, 1),
+            tip:format(examples[id] or cadence.label, cadence.hz)))
     end
 end
 
@@ -223,15 +267,16 @@ local function levelOptions()
     return options:GetData()
 end
 
-local function addPresentations(category, layout)
+local function addPresentations(page)
+    local layout = page.layout
     section(layout, "Playback")
-    local mode = proxy(category, "mode", Settings.VarType.String, "Mode", "live",
+    local mode = proxy(page, "mode", Settings.VarType.String, "Mode", "live",
         function() return A.runtime.mode end, function(value)
             A.runOptionCommand(value == "test" and "test dusk rain moderate" or A.modeCommands[value] or value)
         end)
-    local modeControl = Settings.CreateDropdown(category, mode, modeOptions,
-        "Live uses your current zone, time, and weather. Manual test lets you choose the time and weather.")
-    checkbox(category, "seedRandom", "Randomize demo seed",
+    local modeControl = layout:AddInitializer(Settings.CreateDropdownInitializer(mode, modeOptions,
+        "Live uses your current zone, time, and weather. Manual test lets you choose the time and weather."))
+    checkbox(page, "seedRandom", "Randomize demo seed",
         "When off, demos use a fixed seed. Use /skycoat seed 1729 to set it. Changing the seed restarts the current demo.",
         false, "seed random", "seed fixed")
 
@@ -240,11 +285,11 @@ local function addPresentations(category, layout)
     local function testDropdown(key, kind, label, tip, options, get, set, enabled)
         -- These session values belong to the running test. Resetting the addon
         -- to defaults returns to Live without starting another test.
-        local setting = proxy(category, key, kind, label, nil, get, function(value)
+        local setting = proxy(page, key, kind, label, nil, get, function(value)
             if inTest() then set(value) end
         end)
-        local control = Settings.CreateDropdown(category, setting, options, tip)
-        control:SetParentInitializer(modeControl, enabled or inTest)
+        local control = layout:AddInitializer(Settings.CreateDropdownInitializer(setting, options, tip))
+        setParent(control, modeControl, enabled or inTest)
         return control
     end
     testDropdown("testTime", Settings.VarType.Number, "Time of day", "Use /skycoat time 06:45 to set an exact time.",
@@ -259,24 +304,25 @@ local function addPresentations(category, layout)
     if level.AddEvaluateStateCVar then level:AddEvaluateStateCVar("SKYCOAT_testWeather") end
 end
 
-local function speedSlider(category, key, label, command, maximum, tip)
-    local setting = proxy(category, key, Settings.VarType.Number, label, 100,
+local function speedSlider(page, key, label, command, maximum, tip)
+    local setting = proxy(page, key, Settings.VarType.Number, label, 100,
         settingValue(key), function(value) A.runOptionCommand(command .. " " .. value) end)
     local range = Settings.CreateSliderOptions(0, maximum, 1)
     if range.SetLabelFormatter and MinimalSliderWithSteppersMixin then
         range:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, function(value) return ("%d%%"):format(value) end)
     end
-    Settings.CreateSlider(category, setting, range, tip)
+    page.layout:AddInitializer(Settings.CreateSliderInitializer(setting, range, tip))
 end
 
-local function addGeneral(category, layout)
+local function addGeneral(page)
+    local layout = page.layout
     section(layout, "General")
-    checkbox(category, "enabled", "Enable frame weather", "Show weather on the surfaces selected under Frames.",
+    checkbox(page, "enabled", "Enable frame weather", "Show weather on the surfaces selected under Frames.",
         true, "on", "off")
-    local profile = proxy(category, "effekt", Settings.VarType.Number, "Effect profile", 2,
+    local profile = proxy(page, "effekt", Settings.VarType.Number, "Effect profile", 2,
         settingValue("effekt"), function(value) A.runOptionCommand("effect " .. value) end)
-    Settings.CreateDropdown(category, profile, profileOptions, "Choose how much detail appears along the edges and inside frames.")
-    checkbox(category, "minimapIcon", "Show minimap button", "Open Skycoat settings from the minimap. Weather on the minimap is controlled under Frames.",
+    layout:AddInitializer(Settings.CreateDropdownInitializer(profile, profileOptions, "Choose how much detail appears along the edges and inside frames."))
+    checkbox(page, "minimapIcon", "Show minimap button", "Open Skycoat settings from the minimap. Weather on the minimap is controlled under Frames.",
         true, "icon on", "icon off")
     if layout and layout.AddInitializer and CreateSettingsButtonInitializer then
         local label = GetLocale() == "deDE" and "Einrichtung wiederholen" or "Repeat setup"
@@ -285,24 +331,25 @@ local function addGeneral(category, layout)
     end
 
     section(layout, "Simulation and motion")
-    speedSlider(category, "simulationSpeed", "Simulation speed (%)", "simulation", 200,
+    speedSlider(page, "simulationSpeed", "Simulation speed (%)", "simulation", 200,
         "Controls how fast snow builds up or melts, surfaces get wet and wind builds. Lower values run fewer simulation steps. At 0% deposits hold while particles can move.")
-    speedSlider(category, "effectSpeed", "Effect speed (%)", "speed", 300,
+    speedSlider(page, "effectSpeed", "Effect speed (%)", "speed", 300,
         "Controls particles, slides, falling ice and ripples. At 0% motion pauses while deposits can grow or melt.")
 
     section(layout, "Accessibility")
-    checkbox(category, "reduced", "Reduce motion", "Holds weather animations and disables lightning reflections.",
+    checkbox(page, "reduced", "Reduce motion", "Holds weather animations and disables lightning reflections.",
         false, "motion reduced", "motion normal")
-    checkbox(category, "blitz", "Allow lightning flashes", "Allow brief reflections during thunderstorms. Requires Lightning under Weather effects and normal motion.",
+    checkbox(page, "blitz", "Allow lightning flashes", "Allow brief reflections during thunderstorms. Requires Lightning under Weather effects and normal motion.",
         false, "lightning on", "lightning off")
 end
 
-local function addFrames(category, layout)
+local function addFrames(page)
+    local layout = page.layout
     local listed = {}
     local function frame(key, tip, name)
         listed[key] = true
         local command = "module " .. key
-        checkbox(category, key, name or A.moduleNames[key], tip or "Shows weather on this frame.",
+        checkbox(page, key, name or A.moduleNames[key], tip or "Shows weather on this frame.",
             true, command .. " on", command .. " off")
     end
     section(layout, "Unit frames")
@@ -325,19 +372,20 @@ end
 
 function A.registerOptions()
     if root then return true end
-    if not (Settings and Settings.VarType and Settings.RegisterVerticalLayoutCategory
-        and Settings.RegisterVerticalLayoutSubcategory and Settings.RegisterAddOnCategory and Settings.RegisterProxySetting
-        and Settings.CreateCheckbox and Settings.CreateDropdown and Settings.CreateControlTextContainer
-        and Settings.CreateSlider and Settings.CreateSliderOptions) then return false end
+    if not (Settings and Settings.VarType and SettingsListMixin and CreateVerticalLayout
+        and Settings.RegisterCanvasLayoutCategory and Settings.RegisterCanvasLayoutSubcategory
+        and Settings.RegisterAddOnCategory and Settings.RegisterProxySetting and Settings.CreateControlTextContainer
+        and Settings.CreateCheckboxInitializer and Settings.CreateDropdownInitializer
+        and Settings.CreateSliderInitializer and Settings.CreateSliderOptions) then return false end
 
-    local category, layout = Settings.RegisterVerticalLayoutCategory("Skycoat")
-    addGeneral(category, layout)
-    addFrames(Settings.RegisterVerticalLayoutSubcategory(category, "Frames"))
-    if A.profileClasses then addWeatherEffects(Settings.RegisterVerticalLayoutSubcategory(category, "Weather effects")) end
-    if A.profileCadences then addPerformance(Settings.RegisterVerticalLayoutSubcategory(category, "Performance")) end
-    addPresentations(Settings.RegisterVerticalLayoutSubcategory(category, "Demos"))
-    Settings.RegisterAddOnCategory(category)
-    root = category
+    local page = createPage(nil, "Skycoat")
+    addGeneral(page)
+    addFrames(createPage(page, "Frames"))
+    if A.profileClasses then addWeatherEffects(createPage(page, "Weather effects")) end
+    if A.profileCadences then addPerformance(createPage(page, "Performance")) end
+    addPresentations(createPage(page, "Demos"))
+    Settings.RegisterAddOnCategory(page.category)
+    root = page.category
     return true
 end
 

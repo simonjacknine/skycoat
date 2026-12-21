@@ -6,6 +6,11 @@
 
 - Compare weather profiles and simulation speeds at first login or reopen the guide with `/skycoat setup`.
 
+### Fixed
+
+- Skycoat now keeps its controls out of Blizzard's shared search results to prevent blocked actions in Social settings. Open **AddOns → Skycoat** or type `/skycoat options` to access them.
+- Snow and ice blend smoothly between stages. In clear weather, the last traces of frost and meltwater now fade away completely.
+
 ## [0.19.0] - 2026-12-10
 
 ### Added

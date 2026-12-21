@@ -14,7 +14,17 @@ function A.newWeatherState(seed)
     return s
 end
 
+local recede,thinDeposit,tipRate=A.recede,A.thinDeposit,A.icicleThawRate
+local function thawDuration(mass,rate)
+    if mass<=thinDeposit then return mass/(thinDeposit*rate) end
+    return (1+math.log(mass/thinDeposit))/rate
+end
+
 local function settleSnow(old,snowfall,sticking,thawRate,retain,dt)
+    if snowfall==0 then
+        local remaining=recede(old,retain,thawRate*dt,thinDeposit)
+        return remaining,old-remaining
+    end
     local remaining=old*retain
     if remaining>=snowfall then return remaining,old-remaining end
     -- If the weather lightens, the older bank must thaw down to the new
@@ -79,23 +89,23 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
     local thawRate=.10*warmth
     local retain=exp(-thawRate*dt)
     local thaw
-    local oldSnow=s.snow
-    local frozenBefore=s.snow+s.frost+s.ice
+    local oldSnow,oldTip,oldFrost,oldIce=s.snow,s.icicle,s.frost,s.ice
     s.snow,thaw=settleSnow(s.snow,input.snow,sticking,thawRate,retain,dt)
-    local previous=s.frost+s.ice
-    s.frost,s.ice=s.frost*retain,s.ice*retain
     if warmth>0 then
-        if s.snow<.00025 then thaw=thaw+s.snow; s.snow=0 end
-        if s.frost<.00025 then s.frost=0 end
-        if s.ice<.00025 then s.ice=0 end
+        s.frost=recede(oldFrost,retain,thawRate*dt,thinDeposit)
+        s.ice=recede(oldIce,retain,thawRate*dt,thinDeposit)
+        thaw=thaw+(oldFrost-s.frost)+(oldIce-s.ice)
+        if input.snow>0 and s.snow<.00025 then thaw=thaw+s.snow; s.snow=0 end
     end
+    -- Warm metal can produce runoff while the blanket is still growing.
+    -- Only a net loss should turn its artwork toward thaw.
+    if s.snow~=oldSnow then s.snowGrowing=s.snow>oldSnow or nil end
     if s.snow==0 and s.coverSeed then
         -- The snow class can be disabled while the last deposit melts.
         s.coverSeed,s.snowlipStage,s.snowlipBreakAmount,s.snowlipLow=nil,nil,nil,nil
     elseif s.snow>0 and not s.coverSeed then
         s.coverSeed=newCoverSeed(s)
     end
-    thaw=thaw+max(0,previous-(s.frost+s.ice))
     if warmth>0 and s.icicle>0 then thaw=thaw+A.thawIcicle(s,dt,warmth) end
     s.frost=approach(s.frost,1,.032*freeze,dt)
     if A.advanceProfileEvents then thaw=thaw+(A.advanceProfileEvents(s,dt,freeze,warmth) or 0) end
@@ -108,6 +118,8 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
         s.wet,rainIce=freezeFilm(s.wet,.3*input.rain,input.rain>0 and .3 or .012,.20*freeze,dt)
         s.thawFilm,thawIce=freezeFilm(s.thawFilm,.55*liquid,.012,.20*freeze,dt)
         s.ice=min(1,s.ice+rainIce+thawIce)
+    elseif input.rain==0 and warmth>0 then
+        if s.wet>0 then s.wet=recede(s.wet,exp(-.14*dt),.14*dt,.04) end
     else
         s.wet=approach(s.wet,input.rain,input.rain>0 and .3 or .14,dt)
     end
@@ -119,12 +131,24 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
             local dry=exp(-drain*dt)
             local delta=drain-thawRate
             local factor=math.abs(delta)<.000001 and dt*dry or (retain-dry)/delta
+            local frozenBefore=oldSnow+oldFrost+oldIce
             local extra=max(0,thaw-frozenBefore*(1-retain))
             s.thawFilm=min(1,s.thawFilm*dry+.55*(frozenBefore*thawRate*factor+extra*exp(-.5*drain*dt)))
             if s.thawFilm<.00025 then s.thawFilm=0 end
         else
             s.thawFilm=min(1,approach(s.thawFilm,.55*liquid/drain,drain,dt))
         end
+    end
+    -- Only the time *after* the final source has gone can dry the last film.
+    -- A single catch-up step can span both melting and evaporation.
+    if (s.thawFilm>0 or s.melt>0) and warmth>0 and input.snow==0 and s.snow+s.ice+s.frost+s.icicle==0 then
+        local dryFor=dt
+        if thaw>0 then
+            local deepest=max(oldSnow,oldFrost,oldIce)
+            dryFor=max(0,dt-max(thawDuration(deepest,thawRate),thawDuration(oldTip,tipRate*warmth)))
+        end
+        s.thawFilm=max(0,s.thawFilm-.035*dryFor)
+        s.melt=max(0,s.melt-.025*dryFor)
     end
     if s.ice==0 and (s.snow==0 or s.frost==0) then
         s.iceplateStage,s.iceplateLow=nil,nil
@@ -139,7 +163,7 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
     local oldDust=s.dust
     s.dust=approach(oldDust,sand,oldDust<sand and .04*sand or erosion,dt)
     -- Keep the stacking order through weather changes until material lands.
-    if s.dust==0 or s.snow>oldSnow or (s.snow==0 and input.sand==0 and s.frost+s.ice>previous) then
+    if s.dust==0 or s.snow>oldSnow or (s.snow==0 and input.sand==0 and s.frost+s.ice>oldFrost+oldIce) then
         s.sandOnTop=nil
     elseif s.dust>oldDust and s.snow+s.frost+s.ice>0 then
         s.sandOnTop=true
@@ -216,6 +240,7 @@ function A.restoreWeatherState(data,seed)
     for _,field in ipairs(fractions) do s[field]=normalized(data[field]) end
     if s.dust>0 and data.sandOnTop==true then s.sandOnTop=true end
     if s.blow>0 then s.sandWest=data.sandWest==true or data.sandWest==nil and s.windBearing<0 end
+    s.snowGrowing=s.snow>0 and data.snowGrowing==true or nil
     s.windX=s.wind*s.windBearing
     s.age=A.finite(data.age) and max(0,data.age) or 0
     s.surfaceC=A.finite(data.surfaceC) and data.surfaceC or nil

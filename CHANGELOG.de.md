@@ -6,6 +6,11 @@
 
 - Vergleiche Wetterprofile und Simulationsgeschwindigkeiten beim ersten Start oder öffne die Einrichtung erneut mit `/skycoat setup`.
 
+### Behoben
+
+- Skycoat verwendet eigene Optionslisten, damit die Blizzard-Suche die Social-Einstellungen ohne Skycoat-Steuerelemente laden kann. Die Optionen findest du unter **AddOns → Skycoat** oder mit `/skycoat options`.
+- Schnee und Eis gehen weicher von einer Stufe zur nächsten über. Bei klarem Wetter verschwinden auch die letzten Reste von Frost und Schmelzwasser vollständig.
+
 ## [0.19.0] - 2026-12-10
 
 ### Neu

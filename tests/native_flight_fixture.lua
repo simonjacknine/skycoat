@@ -1,7 +1,8 @@
-return function(setupOnly)
+return function(setupOnly, materials)
     local groups = {}
     local function animation()
         return {SetOrder=function(self, order) self.order=order end,
+            SetTarget=function(self,target) self.target=target end,
             SetDuration=function(self, v) self.duration=v end, SetStartDelay=function(self,v) self.delay=v end,
             SetOffset=function(self,x,y) self.x,self.y=x,y end,
             SetFromAlpha=function(self,v) self.start=v end, SetToAlpha=function(self,v) self.finish=v end,
@@ -26,10 +27,14 @@ return function(setupOnly)
     function CreateFrame(...)
         local frame = makeFrame(...)
         if frame.setup~=setupOnly then return frame end
+        if materials then frame.CreateAnimationGroup=newGroup end
         local make = frame.CreateTexture
         function frame:CreateTexture(...)
             local texture = make(self,...)
             texture.CreateAnimationGroup = newGroup
+            if materials then
+                function texture:IsObjectLoaded() return not materials.cold[self.path] end
+            end
             return texture
         end
         return frame

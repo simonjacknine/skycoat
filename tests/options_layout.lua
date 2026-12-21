@@ -1,9 +1,12 @@
 -- Inspect the native initializer order rather than the order of proxy creation.
 local function rows(page)
     local names = {}
-    for _, row in ipairs(page.layout:GetInitializers()) do
-        names[#names+1] = row.heading and "["..row.heading.."]" or row.button or row.variable:sub(9)
+    local previous = SettingsPanel:GetCurrentCategory()
+    if previous ~= page then Settings.OpenToCategory(page:GetID()) end
+    for _, row in ipairs(page.frame.initializers) do
+        names[#names+1] = row.heading and "["..row.heading.."]" or row.button or row.setting.variable:sub(9)
     end
+    if previous and previous ~= page then Settings.OpenToCategory(previous:GetID()) end
     return table.concat(names, " ")
 end
 
@@ -43,6 +46,9 @@ local function check(loadSettingsLast)
     assert(rows(weather)==expected,rows(weather))
     assert(ui.current==weather and ui.visible[get("class_icechips")] and ui.visible[get("class_snowslide")])
     assert(get("effectSpeed").displayed==145 and get("simulationSpeed").displayed==45 and get("hz_fast").displayed==8)
+    for _, setting in pairs(ui.variables) do
+        if setting.parentControl then assert(setting.control:IsParentInitializerInLayout()) end
+    end
     local chips=get("class_icechips")
     assert(chips.parentControl==get("class_icefringe") and chips.watch==get("fractures"))
     assert(not chips.displayed and chips.enabled())

@@ -313,8 +313,152 @@ local function stopRepeat(row)
     row.texture:SetTexCoord(0,1,0,1)
 end
 
+-- SetTexture accepts a file before its pixels are resident. Stage the next
+-- pose on the spare region and keep the last rendered pose until it is ready.
+-- One short-lived timer serves all cold loads. Native groups own the fades.
+local loading, blending = {}, {}
+local loadInterval, maxPolls = .025, 80
+local timerPending
+local presentMaterial, releaseFlight
+
+local function materialReady(row)
+    return row.mix.texture:IsObjectLoaded()
+        and (not row.flight or not row.flight.pending or row.flight.texture:IsObjectLoaded())
+end
+
+local function discardLoad(row)
+    loading[row]=nil
+    row.mix.texture:Hide()
+    row.mix.staged=nil
+    if row.flight and row.flight.pending then releaseFlight(row.flight) end
+end
+
+local function pollMaterials()
+    for row,tries in pairs(loading) do
+        if materialReady(row) then
+            loading[row]=nil
+            presentMaterial(row)
+        elseif tries>=maxPolls then
+            -- A bad file must not keep the client awake or blank a good pose.
+            discardLoad(row)
+        else
+            loading[row]=tries+1
+        end
+    end
+    timerPending=next(loading)~=nil
+    if timerPending then C_Timer.After(loadInterval,pollMaterials) end
+end
+
+local function finishMaterial(row)
+    local mix=row.mix
+    blending[row]=nil
+    mix.texture:Hide()
+    mix.overlap=nil
+    mix.alpha=mix.finish
+    row.texture:SetAlpha(mix.alpha)
+    if mix.alpha==0 then
+        row.texture:Hide()
+        row.shown=false
+    end
+    -- Coalesce rapid simulation steps, including a change of direction.
+    -- There is never a backlog of obsolete poses to play.
+    if mix.target~=(row.shown and row.path or nil) or row.shown and mix.alpha~=(row.opacity or 1) then
+        presentMaterial(row)
+    end
+end
+
+local function cancelMaterial(row)
+    local mix=row.mix
+    loading[row]=nil
+    if blending[row] then
+        blending[row]=nil
+        mix.group:Stop()
+    end
+    mix.texture:Hide()
+    mix.overlap,mix.target,mix.staged=nil,nil,nil
+    mix.alpha=row.opacity or 1
+    row.texture:SetAlpha(mix.alpha)
+end
+
+local function ramp(anim,from,to,curve,seconds)
+    anim:SetFromAlpha(from)
+    anim:SetToAlpha(to)
+    anim:SetSmoothing(curve)
+    anim:SetDuration(seconds)
+end
+
+presentMaterial=function(row)
+    if blending[row] then return end
+    local mix=row.mix
+    local asset=mix.target
+    local split=row.flight and row.flight.pending
+    local replace=asset and (split or not row.shown or asset~=row.path)
+    local start=row.shown and mix.alpha or 0
+    local finish=asset and (row.opacity or 1) or 0
+    if not replace then
+        if loading[row] then discardLoad(row) end
+        if start==finish then return end
+    else
+        if asset~=mix.staged then
+            loading[row],mix.staged=nil,nil
+            mix.texture:SetAlpha(0)
+            if A.countBenchmark then A.countBenchmark("Profile texture assignments",1) end
+            if mix.texture:SetTexture(asset)==false then return discardLoad(row) end
+            mix.staged=asset
+            mix.texture:Show()
+            if not materialReady(row) then
+                loading[row]=1
+                if not timerPending then
+                    timerPending=true
+                    C_Timer.After(loadInterval,pollMaterials)
+                end
+                return
+            end
+        elseif loading[row] then return end
+        -- Swap roles, not files. The ready pixels stay on their own region.
+        row.texture,mix.texture=mix.texture,row.texture
+        mix.front,mix.back=mix.back,mix.front
+        row.path,row.ready,row.shown,mix.staged=asset,true,true,nil
+    end
+    mix.finish=finish
+    if split then
+        -- The zero-offset fragment and the rest replace the intact layer
+        -- together. Fading either half would reveal a hole at the break.
+        local flight=row.flight
+        flight.pending=nil
+        finishMaterial(row)
+        if flightRate==0 or mix.owner.hidden then return releaseFlight(flight) end
+        flight.texture:SetAlpha(1)
+        flight.group:SetAnimationSpeedMultiplier(flightRate)
+        flight.group:Play()
+        return
+    elseif flightRate==0 or mix.owner.hidden then
+        finishMaterial(row)
+        return
+    end
+    -- Two half-transparent copies of opaque snow leave a 25% hole at
+    -- mid-fade. Bring in the new crest early and release the old one late.
+    -- Thin translucent films need a linear mix instead.
+    local overlap=replace and start>0
+    local dense=overlap and mix.dense
+    local seconds=mix.seconds
+    ramp(mix.front,replace and 0 or start,finish,dense and "OUT" or overlap and "NONE" or "IN_OUT",seconds)
+    ramp(mix.back,overlap and start or 0,0,dense and "IN" or "NONE",seconds)
+    mix.overlap=overlap
+    blending[row]=true
+    -- This is a short display transition, not the particle clock. Even a
+    -- 1% motion setting must not hold back the simulated mass for 52 s.
+    mix.group:Play()
+end
+
+local function requestMaterial(row,asset)
+    row.mix.target=asset
+    presentMaterial(row)
+end
+
 local function hide(row)
     if row.wash and row.wash.shown then hide(row.wash) end
+    if row.mix and (row.shown or loading[row]) then cancelMaterial(row) end
     row.loopPaths = nil
     if row.shown then
         if row.loop then stopRepeat(row) end
@@ -345,14 +489,19 @@ end
 -- rest is visible. The native completion callback publishes that pose once.
 local function basePose(row, asset)
     if row.holding then row.follow=asset
+    elseif row.mix then requestMaterial(row,asset)
     elseif asset then return paintPhase(row,asset)
     else hide(row) end
 end
 
-local function releaseFlight(flight)
+releaseFlight=function(flight)
     flights[flight] = nil
     hide(flight)
     local row=flight.row
+    if flight.pending then
+        flight.pending=nil
+        if not blending[row] then cancelMaterial(row) end
+    end
     if row and row.holding then
         row.holding=false
         basePose(row,row.follow)
@@ -382,7 +531,12 @@ end
 
 function A.setProfileFlightRate(rate)
     if rate==flightRate then return end
-    for flight in pairs(flights) do applyRate(flight.group,rate) end
+    for flight in pairs(flights) do
+        local row=flight.row
+        if rate==0 and row.holding and not row.follow then
+            stopFlight(flight)
+        elseif not flight.pending then applyRate(flight.group,rate) end
+    end
     for row in pairs(repeats) do
         if row.firstCell then
             row.firstCell=nil
@@ -391,6 +545,12 @@ function A.setProfileFlightRate(rate)
         applyRate(row.repeatGroup,rate*(row.waterRate or 1))
     end
     flightRate=rate
+    if rate==0 then
+        for row in pairs(blending) do
+            row.mix.group:Stop()
+            finishMaterial(row)
+        end
+    end
 end
 
 -- Class order is independent of pack registration and pool reuse. A
@@ -404,6 +564,53 @@ local function setDepth(row, class)
         row.level=level
     end
 end
+-- Only static winter material and the flat film fed by meltwater need a
+-- second region. Both regions keep the same crop, anchor and draw level.
+local materialSeconds={snow=.52,snowlip=.52,ice=.42,glaze=.42,iceplate=.42,
+    icefringe=.46,icicle=.4,rainfilm=.32}
+local function prepareMaterial(self,row,layer,crop)
+    local seconds=materialSeconds[layer.class]
+    if not seconds or layer.loop or layer.frameSeconds or not row.texture.IsObjectLoaded
+        or not C_Timer or not C_Timer.After then return end
+    local mix=row.buffer
+    if not mix then
+        local spare=self.frame:CreateTexture(nil,"ARTWORK")
+        spare:Hide()
+        spare:SetAllPoints(row.texture)
+        local group=self.frame:CreateAnimationGroup()
+        local front,back=group:CreateAnimation("Alpha"),group:CreateAnimation("Alpha")
+        front:SetTarget(row.texture)
+        back:SetTarget(spare)
+        front:SetOrder(1)
+        back:SetOrder(1)
+        mix={owner=self,original=row.texture,texture=spare,group=group,front=front,back=back}
+        row.buffer=mix
+        group:SetScript("OnFinished",function()
+            if blending[row] then finishMaterial(row) end
+        end)
+    end
+    row.mix=mix
+    mix.dense=layer.class=="snow" or layer.class=="snowlip" or layer.class=="icicle" or layer.class=="icefringe"
+    mix.seconds=seconds
+    mix.alpha=0
+    setDepth(mix,layer.class)
+    applyTint(mix,layer.tint)
+    if crop then mix.texture:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
+    elseif mix.cropped then mix.texture:SetTexCoord(0,1,0,1) end
+    mix.cropped=not not crop
+end
+
+-- Repeat animations in a reused pool slot always target the original region.
+local function resetMaterial(row)
+    local mix=row.mix
+    if row.texture~=mix.original then
+        row.texture,mix.texture=mix.texture,row.texture
+        mix.front,mix.back=mix.back,mix.front
+    end
+    row.texture:SetAlpha(1)
+    row.mix,row.path,row.ready,row.opacity=nil,nil,nil,nil
+end
+
 local function prepareFlight(frame, row, layer, sx, sy, fall)
     local book = fall.flipbook
     local slot = book and "flipbookFlight" or "translationFlight"
@@ -455,11 +662,11 @@ local function blanket(self,mass)
     if not self.underSnow or mass==self.blanket then return end
     self.blanket=mass
     for _,row in ipairs(self.underSnow) do
-        local opacity=1-row.attenuation*mass
-        row.underlay=opacity
-        if row.shown and (row.opacity or 1)~=opacity then
-            row.texture:SetAlpha(opacity)
+        row.underlay=1-row.attenuation*mass
+        local opacity=row.underlay*(row.coverage or 1)
+        if (row.shown or loading[row]) and (row.opacity or 1)~=opacity then
             row.opacity=opacity
+            if row.mix then presentMaterial(row) else row.texture:SetAlpha(opacity) end
         end
     end
 end
@@ -538,6 +745,10 @@ local function bindFrame(self, parent, anchor, width, height, side, profile)
             self.hidden=true
             for _, row in ipairs(self.pool) do
                 stopFlight(row.flight)
+                if blending[row] then
+                    row.mix.group:Stop()
+                    finishMaterial(row)
+                end
                 if row.loop and row.repeatMode=="NONE" then hide(row)
                 elseif row.loop then stopRepeat(row) end
             end
@@ -617,6 +828,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
             local row = self.pool[i]
             stopFlight(row.flight)
             hide(row)
+            if row.mix then resetMaterial(row) end
             if row.loop and (row.loop.gust or row.loop.water) then
                 row.repeatGroup:SetScript("OnLoop",nil)
                 row.gustSeed,row.gustIndex,row.gustDraw=nil,nil,nil
@@ -668,6 +880,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 texture:ClearAllPoints()
                 texture:SetPoint(layer.point, self.frame, layer.relativePoint, layer.x * sx, layer.y * sy)
                 texture:SetSize(layer.width * sx, layer.height * sy)
+                prepareMaterial(self,row,layer,crop)
                 -- A profile without separate thaw art recedes through the same painted phases.
                 row.phases, row.thaw = layer.phases, layer.phases
                 if not readable(layer.thaw) then row.thaw = nil
@@ -707,7 +920,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     end
                 end
                 local flight=split or layer.fall
-                row.underlay,row.attenuation=nil,nil
+                row.underlay,row.attenuation,row.coverage=nil,nil,nil
                 if not flight and not layer.glass and (layer.class=="ice" or layer.class=="glaze") then
                     row.attenuation=layer.class=="ice" and .68 or .56
                     self.underSnow=self.underSnow or {}
@@ -805,7 +1018,7 @@ local function loopFrame(row, paths, clock, tickSeconds)
 end
 
 -- A clock deadline is useful only while an active strip has another frame to show.
-local function paintRows(self, layers, amount, motionClock, isThaw, triggered, fade, tickSeconds, broken, breakAmount, repair, finish,west)
+local function paintRows(self, layers, amount, motionClock, isThaw, triggered, fade, tickSeconds, broken, breakAmount, repair, tail, finish, west)
     if layers[1] and layers[1].loop and layers[1].loop.once then
         for _,row in ipairs(layers) do
             if amount<=0 then hide(row)
@@ -834,13 +1047,22 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             if row.canFall and row.shown and (not split or selected) then
                 local flight=row.flight
                 stopFlight(flight)
+                if loading[row] then cancelMaterial(row) end
                 if paintPhase(flight,selected and selected.texture or flight.asset)
-                    and (not selected or paintPhase(row,selected.rest)) then
+                    and (not selected or row.mix or paintPhase(row,selected.rest)) then
                     row.holding = selected ~= nil
                     row.selectedSplit = selected
                     flights[flight]=true
-                    flight.group:SetAnimationSpeedMultiplier(flightRate)
-                    flight.group:Play()
+                    if selected and row.mix then
+                        flight.pending=true
+                        flight.texture:SetAlpha(0)
+                        row.follow=row.path
+                        requestMaterial(row,selected.rest)
+                    else
+                        flight.texture:SetAlpha(1)
+                        flight.group:SetAnimationSpeedMultiplier(flightRate)
+                        flight.group:Play()
+                    end
                 else
                     hide(flight)
                     -- An unavailable split asset leaves the ordinary material
@@ -851,7 +1073,12 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
         end
     end
     if not positive(amount) then
-        for _,row in ipairs(layers) do basePose(row,nil) end
+        for _,row in ipairs(layers) do
+            basePose(row,nil)
+            -- A fresh fracture can consume the whole deposit. An older
+            -- flight, especially a paused one, must not pin its last pose.
+            if not triggered or flightRate==0 then stopFlight(row.flight) end
+        end
         return false, -math.huge, 0
     end
     amount = math.min(amount, 1)
@@ -872,10 +1099,18 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
         opacity=index/32
         lower,upper=(index-1)/32,opacity
     end
+    -- The smallest painted cell still contains opaque pixels. Fade those
+    -- out in cached bands, using the existing native transitions between
+    -- bands. Intersect the interval with the water loop and artwork stages.
+    local coverage=1
+    if tail then
+        local step=math.min(16,math.ceil(amount*16/tail))
+        coverage=step/16
+        lower=math.max(lower,(step-1)*tail/16)
+        if step<16 then upper=math.min(upper,coverage*tail) end
+    end
     for _, row in ipairs(layers) do
-        -- Native water loops recede by opacity. Flat ledges in the same
-        -- class already dry through their painted phases.
-        local alpha=row.underlay or ((fade or row.loop) and opacity or 1)
+        local alpha=(fade or row.loop) and opacity or coverage
         local useThaw=isThaw
         if finish then
             local depthKey=finish>=16 and "freshSand" or "sand"
@@ -894,9 +1129,12 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
                     useThaw=false
                 end
             elseif row.wash then hide(row.wash) end
+        elseif row.attenuation then
+            row.coverage=coverage
+            alpha=coverage*(row.underlay or 1)
         end
         if alpha~=(row.opacity or 1) then
-            if not row.rest then row.texture:SetAlpha(alpha) end
+            if not row.rest and not row.mix then row.texture:SetAlpha(alpha) end
             row.opacity=alpha
         end
         local paths = row.phases
@@ -976,10 +1214,10 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
     return moving, lower, upper
 end
 
-local function hideCover(cover)
+local function hideCover(cover,recede)
     for _,row in ipairs(cover.single) do
         stopFlight(row.flight)
-        hide(row)
+        if recede then basePose(row,nil) else hide(row) end
     end
 end
 
@@ -1014,6 +1252,9 @@ end
 function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, broken, breakAmount, state, repair)
     local layers=self.classes[class]
     if not layers then return false,-math.huge,1 end
+    -- R03 can already be thin while the last trickle still feeds it.
+    -- Switching its artwork to dry must not cause a jump in opacity.
+    local tail=class=="rainfilm" and .25 or thaw and materialSeconds[class] and .125
     if class=="snowdrift" then self.gustSeed=state and state.seed or 1 end
     if class=="runoff" or class=="rain" or class=="rainfilm" or class=="storm" then
         self.waterSeed=state and state.seed or 1
@@ -1027,11 +1268,11 @@ function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, bro
     if not self.snowCovers or class~="snow" then
         local finish=class=="sand" and (state and A.sandFinish(state) or (thaw and 8 or 0))
         local west=class=="sandstorm" and state and state.sandWest
-        return paintRows(self,layers,amount,clock,thaw,fracture,fade,tick,broken,breakAmount,repair,finish,west)
+        return paintRows(self,layers,amount,clock,thaw,fracture,fade,tick,broken,breakAmount,repair,tail,finish,west)
     end
     if not positive(amount) then
         if self.activeCover then
-            hideCover(self.activeCover)
+            hideCover(self.activeCover,true)
             self.activeCover,self.coverSeed=nil,nil
         end
         if self.snowPoses then self.snowPoses.seed=nil end
@@ -1039,7 +1280,7 @@ function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, bro
     end
     local seed=state and (state.coverSeed or state.seed) or 1
     local row=activeSnowCover(self,seed)
-    local moving,lower,upper=paintRows(self,self.staticSnow,amount,clock,thaw,fracture,fade,tick,broken,breakAmount)
+    local moving,lower,upper=paintRows(self,self.staticSnow,amount,clock,thaw,fracture,fade,tick,broken,breakAmount,nil,tail)
     local eligible=broken and row.stageSplits and breakAmount
         and (self.coverCanRelease or A.runtime and A.runtime.mode=="test")
     -- On a warm turn, keep the exact visible landing pose until mass crosses
@@ -1047,6 +1288,6 @@ function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, bro
     if not row.contact and thaw and row.shown and row.thaw and row.phases and #row.thaw==#row.phases
         and row.path==row.phases[math.ceil(amount*#row.phases)] then thaw=false end
     local rowMoving,lo,hi=paintRows(self,row.single,amount,clock,thaw,
-        fracture and eligible,fade,tick,eligible,breakAmount,repair)
+        fracture and eligible,fade,tick,eligible,breakAmount,repair,tail)
     return moving or rowMoving,math.max(lower,lo),math.min(upper,hi)
 end

@@ -227,7 +227,8 @@ local function visibleRegions(slot)
         local row=player.pool[i]
         if row.shown then count=count+1 end
         if row.wash and row.wash.shown then count=count+1 end
-        if row.flight and row.flight.shown then count=count+1 end
+        if row.mix and row.mix.overlap then count=count+1 end
+        if row.flight and row.flight.shown and not row.flight.pending then count=count+1 end
     end
     return count
 end
