@@ -134,6 +134,7 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [ ] In der Wiedergabe keine Laufzeitgeometrie oder UI-Abfragen; bei fehlendem Profil Effekt auslassen. Minimap-Buttons bei der Asset-Erstellung und zur Laufzeit ignorieren, Klickbarkeit prüfen.
 
 ### Welle 1 · Erste Produktionswelle für den kompletten Zyklus
+- [x] PlayerFrame V01–V05 und normaler TargetFrame C60 V01–V04 · [Gemeinsame Schneekanten, Eis und Tauübergänge](Schnee-Eis-Uebergaenge.md) offline geprüft. Der Testbuild enthält die motivgebundene Innenlippe für Target V02 und den stufenweisen Wiederaufbau der Player-Schneelippe. Die Ingame-Abnahme bleibt offen.
 - [x] PlayerFrame · [Winterpalette](art/PlayerFrame-Winter/README.md) und [Eisglasur und Tauwasser](art/PlayerFrame-Surface/README.md) für S01/S02/S03, I02/I03/I04 und R03/R04/R05 produziert und offline geprüft. Fünf S02-Motive mit passenden Taufolgen liegen vor.
 - [x] PlayerFrame · I05 V01 an der rechten Außenkante mit Einmalclip, Kontaktbogen, Abtauen und Wiederaufbau aus der Restkante offline geprüft.
 - [ ] PlayerFrame · Ingame-Abnahme aller Welle-1-Schichten und native CPU-/FPS-Messung mit demselben Seed auf beiden UI-Skalierungen durchführen.
@@ -166,6 +167,9 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [ ] Chatfenster · Andockzustand und Eingabefokus in getrennten Studio-Aufnahmen vermessen. Alpha-Kontur, Filterleiste, Links, Tabs, Scrollen und Größenänderungen bei 0,75 und 1,00 im Client abnehmen.
 - [x] Quest Tracker · [C60-Kopf „All Objectives“](art/QuestTracker-PrimaryHeader-C60/README.md) allein und mit einer Zielzeile aufgenommen.
 - [ ] Quest Tracker · Weitere Ansichten laut [Vorlagenübersicht](art/README.md) prüfen und Wetterfamilien gemäß Abschnitt 1 ergänzen. Weitere Wetterfamilien für PlayerFrame, Minimap, Zielrahmen, Aktionsleisten, Endstücke und EXP-Leiste ergänzen.
+- [x] [H02 Nebel und Dunst V01](art/Fog/README.md) für PlayerFrame, normales Ziel C60, Minimap, Kopfzeile und Tracker-Hauptkopf offline geprüft. Acht native Phasen je Kontur. Abnahme im Client offen.
+- [x] [Sand und Sandsturm V01](art/Sand/README.md) für Spieler, normales Ziel C60, Minimap und Kopfzeile, Tracker-Hauptkopf, Chatkanten, Aktionsleisten, EXP und beide Endstückpaare produziert. D02/D03 mit je acht Massenstufen ausschließlich auf tragenden Oberkanten. D01 zeigt Böen, Abrutschen und freien Fall. Die Seiten bleiben bei Windstille frei. Fünf Ansichten der Konzepttafeln und Windstille offline geprüft.
+- [ ] Sand V01 bei 0,75 und 1,00 im Client abnehmen. Lesbarkeit, Fokus im Chat, Zielauren, beide Fraktionen, EXP-Teilung, Regen, Innenräume und CPU prüfen. Senkrechte Leisten bleiben bis zur Studio-Messung ein Entwurf.
 - [ ] Reihenfolge pro Profil: Schnee/Eis → Regen/Schmelze → Wind/Sand → Nebel/Dunst → Blitz.
 - [ ] Pro Profil in der UI-Matrix **jede P-Zelle** mit eigenem, freigegebenem Formpaket belegen; **jede S-/K-Zelle** mit Set-ID plus gültigen Platzierungsankern verknüpfen; **jede –-Zelle** absichtlich leer lassen.
 - [ ] Chat separat testen: laufende Nachrichten und Links, Tabs, Eingabe, Scrollen, Resize, abgedockter Chat, transparenter Hintergrund; keine Beeinträchtigung der Lesbarkeit oder Eingabe.

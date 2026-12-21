@@ -178,8 +178,15 @@ local function validLayer(layer)
                     and layer.loop.once==nil and layer.loop.byAmount==nil
                 or layer.loop.gust==nil and (layer.loop.byAmount==true or layer.loop.byAmount==nil and #layer.phases==1))
             and layer.frameSeconds==nil
+            and readable(layer.loop.west) and (layer.loop.west==nil or layer.class=="sandstorm"
+                and layer.loop.byAmount==true and type(layer.loop.west)=="table"
+                and validSequence(layer.loop.west.phases) and #layer.loop.west.phases==#layer.phases
+                and validSequence(layer.loop.west.thaw) and #layer.loop.west.thaw==#layer.phases)
             and layer.fall==nil and readable(layer.fracture) and layer.fracture==nil
-            and readable(layer.thaw) and layer.thaw==nil)
+            -- A sand gust can use an alternate density bank on bare rims.
+            -- Both sets share the exact same native grid and playback clock.
+            and readable(layer.thaw) and (layer.thaw==nil or layer.class=="sandstorm"
+                and layer.loop.byAmount==true and validSequence(layer.thaw) and #layer.thaw==#layer.phases))
 end
 A.validWeatherLayer = validLayer
 
@@ -307,6 +314,7 @@ local function stopRepeat(row)
 end
 
 local function hide(row)
+    if row.wash and row.wash.shown then hide(row.wash) end
     row.loopPaths = nil
     if row.shown then
         if row.loop then stopRepeat(row) end
@@ -387,8 +395,8 @@ end
 
 -- Class order is independent of pack registration and pool reuse. A
 -- released fragment keeps its parent sublevel for an exact first cell.
-local depth={rainfilm=-4,ice=-3,glaze=-2,icefringe=-1,icicle=-1,snow=1,wind=1,
-    snowdrift=2,snowfall=2,snowslide=2,icechips=2,icewind=2,rain=2,storm=2,runoff=2,meltwater=2,lightning=3}
+local depth={rainfilm=-5,sand=-4,ice=-3,glaze=-2,icefringe=-1,icicle=-1,snow=0,freshSand=1,wind=1,
+    snowdrift=2,snowfall=2,snowslide=2,icechips=2,icewind=2,sandstorm=2,rain=2,storm=2,runoff=2,meltwater=2,lightning=3}
 local function setDepth(row, class)
     local level=depth[class] or 0
     if row.level~=level and row.texture.SetDrawLayer then
@@ -582,6 +590,22 @@ function A.profileSnowScale(parent)
     return 1
 end
 
+-- A static contact can have a different silhouette for a particular bank.
+-- Validate both directions together at bind time. All alternatives share
+-- one texture, one anchor and the same mass thresholds.
+local function contactBanks(layer, count)
+    if not readable(layer.byCover) or type(layer.byCover)~="table" then return end
+    local banks={}
+    for i=1,count do
+        local bank=layer.byCover[i]
+        if readable(bank) and type(bank)=="table" and validSequence(bank.phases)
+            and validSequence(bank.thaw) and #bank.phases==#layer.phases and #bank.thaw==#layer.phases then
+            banks[i]=bank
+        end
+    end
+    return banks
+end
+
 -- Atlas measurements are already resolved into the parent's layout units by the adapter.
 function Playback:bind(parent, anchor, profile, width, height, side, tier, variant, blocked, scale)
     if not readable(profile) then profile = nil end
@@ -599,6 +623,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 row.waterSeed,row.waterDraw,row.waterRate,row.rest=nil,nil,nil,nil
             end
             row.phases, row.thaw, row.compact, row.regular = nil, nil, nil, nil
+            row.contact,row.byCover=nil,nil
         end
         self.classes, self.profile, self.blocked = {}, nil, nil
         self.underSnow,self.blanket=nil,nil
@@ -614,6 +639,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     self.snowScale=nil
     local sx, sy = width / profile.width, height / profile.height
     local snowCovers,staticSnow={},{}
+    local continuity=readable(profile.snowContinuity) and profile.snowContinuity==true
     self.snowCovers,self.activeCover=nil,nil
     self.coverSeed=nil
     local used = 0
@@ -646,6 +672,21 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 row.phases, row.thaw = layer.phases, layer.phases
                 if not readable(layer.thaw) then row.thaw = nil
                 elseif layer.thaw ~= nil then row.thaw = validSequence(layer.thaw) and layer.thaw end
+                -- Reserve one reusable overlay at bind time. Neither changing
+                -- wetness nor entering combat may allocate a new region.
+                if layer.class=="sand" and row.thaw and row.thaw~=row.phases and #row.thaw==#row.phases then
+                    if not row.wash then
+                        row.wash={texture=self.frame:CreateTexture(nil,"ARTWORK")}
+                        row.wash.texture:Hide()
+                    end
+                    local extra=row.wash.texture
+                    extra:ClearAllPoints()
+                    extra:SetPoint(layer.point,self.frame,layer.relativePoint,layer.x*sx,layer.y*sy)
+                    extra:SetSize(layer.width*sx,layer.height*sy)
+                    if crop then extra:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
+                    else extra:SetTexCoord(0,1,0,1) end
+                    applyTint(row.wash,layer.tint)
+                end
                 local compact=layer.compact
                 if readable(compact) and type(compact)=="table" and layer.class=="icefringe"
                     and validSequence(compact.phases) and validSequence(compact.thaw)
@@ -703,6 +744,8 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     prepareRepeat(row,layer,layer.height*sy,self.snowScale)
                 end
                 row.frameSeconds = layer.frameSeconds
+                if continuity and layer.class=="snow" and row.thaw and #row.thaw==#row.phases
+                    and not row.loop and not row.frameSeconds then row.contact=layer end
                 if not row.ready then row.path = nil end
                 local subscribers = self.classes[layer.class]
                 if not subscribers then subscribers = {}; self.classes[layer.class] = subscribers end
@@ -725,6 +768,18 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     end
     if #snowCovers>0 then
         self.snowCovers,self.staticSnow=snowCovers,staticSnow
+    end
+    if self.snowCovers and continuity then
+        -- Keep the last shape through a layout/tier rebind. Layer identity
+        -- survives pool reordering and prevents cross-profile reuse.
+        if not self.snowPoses or self.snowPoses.profile~=profile then
+            self.snowPoses={profile=profile}
+        end
+        for _,row in ipairs(staticSnow) do
+            if row.contact and not row.split then row.byCover=contactBanks(row.contact,#snowCovers) end
+        end
+    else
+        self.snowPoses=nil
     end
     self.used, self.profile, self.width, self.height = used, profile, width, height
     return true
@@ -750,7 +805,7 @@ local function loopFrame(row, paths, clock, tickSeconds)
 end
 
 -- A clock deadline is useful only while an active strip has another frame to show.
-local function paintRows(self, layers, amount, motionClock, isThaw, triggered, fade, tickSeconds, broken, breakAmount, repair)
+local function paintRows(self, layers, amount, motionClock, isThaw, triggered, fade, tickSeconds, broken, breakAmount, repair, finish,west)
     if layers[1] and layers[1].loop and layers[1].loop.once then
         for _,row in ipairs(layers) do
             if amount<=0 then hide(row)
@@ -768,6 +823,11 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             if row.stageSplits then
                 selected = row.stageSplits[row.path]
                 row.restoreSplit = false
+                -- A refrozen thaw pose may have no matching fragment.
+                -- Restore that exact decision on a later layout rebind.
+                if self.snowPoses and row==self.activeCover and row.shown then
+                    self.snowPoses.releasedFrom=row.path
+                end
             elseif split and (row.path == split.intact or row.path == split.cracked) then
                 selected = split
             end
@@ -798,7 +858,16 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
     -- All amounts in (lower, upper] produce the current pose for these rows.
     local moving, lower, upper = false, 0, 1
     local opacity = 1
-    if fade or layers.flow then
+    if finish then
+        local count=#layers[1].phases
+        if amount<=1/count then
+            -- The final grains can take minutes to disappear. Only update
+            -- alpha when crossing one of the 32 cached coverage thresholds.
+            local index=math.ceil(math.sqrt(amount*count)*32)
+            opacity=index/32
+            lower,upper=(index-1)^2/(1024*count),index^2/(1024*count)
+        end
+    elseif fade or layers.flow then
         local index=math.ceil(amount*32)
         opacity=index/32
         lower,upper=(index-1)/32,opacity
@@ -807,6 +876,25 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
         -- Native water loops recede by opacity. Flat ledges in the same
         -- class already dry through their painted phases.
         local alpha=row.underlay or ((fade or row.loop) and opacity or 1)
+        local useThaw=isThaw
+        if finish then
+            local depthKey=finish>=16 and "freshSand" or "sand"
+            setDepth(row,depthKey)
+            alpha=opacity
+            local mix=(finish%16)/8
+            if row.wash and mix>0 and mix<1 and row.thaw and #row.thaw==#row.phases then
+                local wash=row.wash
+                setDepth(wash,depthKey)
+                local top=mix*opacity
+                if wash.opacity~=top then wash.texture:SetAlpha(top); wash.opacity=top end
+                if paintPhase(wash,row.thaw[math.ceil(amount*#row.thaw)]) then
+                    -- Compensate for coverage of the lower layer so the dune
+                    -- does not become translucent halfway through wetting.
+                    alpha=opacity*(1-mix)/(1-.75*top)
+                    useThaw=false
+                end
+            elseif row.wash then hide(row.wash) end
+        end
         if alpha~=(row.opacity or 1) then
             if not row.rest then row.texture:SetAlpha(alpha) end
             row.opacity=alpha
@@ -815,7 +903,16 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
         if row.stageSplits then
             if row.restoreSplit then
                 if broken and A.finite(breakAmount) and breakAmount > 0 then
-                    local source = row.phases[math.ceil(math.min(breakAmount, 1)*#row.phases)]
+                    local index=math.ceil(math.min(breakAmount,1)*#row.phases)
+                    local source=row.phases[index]
+                    local poses=self.snowPoses
+                    if poses and row==self.activeCover and row.contact then
+                        -- Motion may have been paused when the gust arrived.
+                        -- Only reuse a held surface from the actual break bin.
+                        if poses[row.contact]==row.thaw[index] then source=poses[row.contact] end
+                        source=poses.releasedFrom or source
+                        poses.releasedFrom=source
+                    end
                     row.selectedSplit = row.stageSplits[source]
                 end
                 row.restoreSplit = false
@@ -823,11 +920,24 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             if not broken then row.selectedSplit,row.restoreSplit = nil,true end
         end
         local selected = row.stageSplits and row.selectedSplit
+        if row.contact and self.snowPoses and broken and (selected or row.split and not row.stageSplits) then
+            self.snowPoses[row.contact]=nil
+        end
         if broken and selected then paths = selected.after
         elseif broken and row.split and not row.stageSplits then paths = row.split.after
-        elseif isThaw then paths = row.thaw end
-        if broken and repair and (selected or not row.stageSplits) and row.split and row.split.rebuild and row.split.rebuild[repair] then
-            basePose(row,row.split.rebuild[repair])
+        elseif west and row.loop and row.loop.west then
+            paths=useThaw and row.loop.west.thaw or row.loop.west.phases
+        elseif useThaw then paths = row.thaw end
+        local rebuild=broken and repair and (selected or not row.stageSplits) and row.split
+            and row.split.rebuild and row.split.rebuild[repair]
+        if rebuild and row.contact and row.phases then
+            -- Player shares the repair clock with nine-stage covers. Its
+            -- first repair requires phase 12, which excludes exactly 11/12.
+            local start=(#row.phases-1)/#row.phases
+            if amount<=start then rebuild=nil else lower=math.max(lower,start) end
+        end
+        if rebuild then
+            basePose(row,rebuild)
         elseif not paths then
             basePose(row,nil)
         elseif row.loop and row.loop.gust then
@@ -849,7 +959,18 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             local index = math.ceil(amount * count)
             lower = math.max(lower, (index - 1) / count)
             upper = math.min(upper, index / count)
-            basePose(row, paths[index])
+            local asset=paths[index]
+            if row.contact and self.snowPoses and row.phases and row.thaw and (paths==row.phases or paths==row.thaw) then
+                -- A temperature turn (or a neighbour crossing its threshold)
+                -- cannot change this row's silhouette within the same bin.
+                local previous=self.snowPoses[row.contact]
+                if previous==row.phases[index] or previous==row.thaw[index] then
+                    asset=previous
+                else
+                    self.snowPoses[row.contact]=asset
+                end
+            end
+            basePose(row,asset)
         end
     end
     return moving, lower, upper
@@ -872,7 +993,17 @@ local function activeSnowCover(self, seed)
         -- salt 703 correlates the motif with the live release roll (706).
         local salt=self.profile.snowCoverSalt
         local draw=readable(salt) and integer(salt) and A.hash(seed,salt) or seed
-        local row=covers[1+math.floor(#covers*A.unit(draw,703))]
+        local index=1+math.floor(#covers*A.unit(draw,703))
+        local row=covers[index]
+        if self.snowPoses then
+            if self.snowPoses.seed~=seed then self.snowPoses={profile=self.profile,seed=seed} end
+            for _,contact in ipairs(self.staticSnow) do
+                if contact.byCover then
+                    local bank=contact.byCover[index] or contact.contact
+                    contact.phases,contact.thaw=bank.phases,bank.thaw or bank.phases
+                end
+            end
+        end
         self.activeCover,self.coverSeed=row,seed
         self.coverCanRelease=A.unit(seed,706)<.5
         row.selectedSplit,row.restoreSplit=nil,row.stageSplits~=nil
@@ -894,23 +1025,26 @@ function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, bro
         blanket(self,phases>0 and positive(amount) and math.ceil(math.min(1,amount)*phases)/phases or 0)
     end
     if not self.snowCovers or class~="snow" then
-        return paintRows(self,layers,amount,clock,thaw,fracture,fade,tick,broken,breakAmount,repair)
+        local finish=class=="sand" and (state and A.sandFinish(state) or (thaw and 8 or 0))
+        local west=class=="sandstorm" and state and state.sandWest
+        return paintRows(self,layers,amount,clock,thaw,fracture,fade,tick,broken,breakAmount,repair,finish,west)
     end
-    local moving,lower,upper=paintRows(self,self.staticSnow,amount,clock,thaw,fracture,fade,tick,broken,breakAmount)
     if not positive(amount) then
         if self.activeCover then
             hideCover(self.activeCover)
             self.activeCover,self.coverSeed=nil,nil
         end
-        return moving,lower,upper
+        if self.snowPoses then self.snowPoses.seed=nil end
+        return paintRows(self,self.staticSnow,amount,clock,thaw,fracture,fade,tick,broken,breakAmount)
     end
     local seed=state and (state.coverSeed or state.seed) or 1
     local row=activeSnowCover(self,seed)
+    local moving,lower,upper=paintRows(self,self.staticSnow,amount,clock,thaw,fracture,fade,tick,broken,breakAmount)
     local eligible=broken and row.stageSplits and breakAmount
         and (self.coverCanRelease or A.runtime and A.runtime.mode=="test")
     -- On a warm turn, keep the exact visible landing pose until mass crosses
     -- the first threshold. Partial covers must not jump to a different mask.
-    if thaw and row.shown and row.thaw and #row.thaw==#row.phases
+    if not row.contact and thaw and row.shown and row.thaw and row.phases and #row.thaw==#row.phases
         and row.path==row.phases[math.ceil(amount*#row.phases)] then thaw=false end
     local rowMoving,lo,hi=paintRows(self,row.single,amount,clock,thaw,
         fracture and eligible,fade,tick,eligible,breakAmount,repair)

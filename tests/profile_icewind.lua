@@ -18,6 +18,7 @@ local seq,t=series(37,"clear",-10)
 assert(#t>=4 and t[1]>=60 and t[1]<=120)
 assert(seq==series(37,"clear",-10) and seq~=series(38,"clear",-10))
 assert(series(37,"snow",-2)~="" and series(37,"indoors",-10)=="" and series(37,"clear",18)=="")
+assert(series(37,"snow",18)=="","warm snowfall launched ice wind")
 SkycoatDB.reduced=true
 assert(series(37,"snow",-10)=="")
 SkycoatDB.reduced=false

@@ -7,14 +7,28 @@ return function(C)
     C.settings = {categories=categories, variables=variables, opened={}}
     SettingsPanel={}
     function SettingsPanel:IsShown() return C.settings.current~=nil end
+    function SettingsPanel:Close() C.settings.current,C.settings.visible=nil,nil end
     function SettingsPanel:GetCurrentCategory() return C.settings.current end
+    function CreateSettingsListSectionHeaderInitializer(name)
+        return {heading=name}
+    end
+    function CreateSettingsButtonInitializer(_, text, onClick)
+        assert(type(text)=="string" and #text>0 and type(onClick)=="function")
+        return {button=text, onClick=onClick}
+    end
 
     local function category(name, parent)
         assert(type(name)=="string" and #name>0)
-        local result = {name=name, parent=parent, id=#categories+1, controls={}}
+        local layout = {rows={}}
+        function layout:GetInitializers() return self.rows end
+        function layout:AddInitializer(row)
+            self.rows[#self.rows+1]=row
+            return row
+        end
+        local result = {name=name, parent=parent, id=#categories+1, controls={}, layout=layout}
         function result:GetID() return self.id end
         categories[result.id] = result
-        return result
+        return result, layout
     end
     function api.RegisterVerticalLayoutCategory(name)
         return category(name)
@@ -60,7 +74,11 @@ return function(C)
             assert(parent.category==page and type(predicate)=="function")
             self.parentControl,self.enabled=parent,predicate
         end
+        function setting:AddEvaluateStateCVar(variable)
+            self.watch=assert(variables[variable])
+        end
         page.controls[#page.controls+1] = setting
+        page.layout:AddInitializer(setting)
         setting:NotifyUpdate()
         return setting
     end
@@ -81,9 +99,11 @@ return function(C)
     end
     function SettingsPanel:DisplayCategory(page)
         C.settings.visible={}
-        for _,setting in ipairs(page.controls) do
-            C.settings.visible[setting]=true
-            setting:NotifyUpdate()
+        for _,setting in ipairs(page.layout:GetInitializers()) do
+            if not setting.heading then
+                C.settings.visible[setting]=true
+                if not setting.button then setting:NotifyUpdate() end
+            end
         end
     end
     function api.OpenToCategory(id)

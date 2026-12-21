@@ -4,9 +4,29 @@ Skycoat adds prepared weather effects to the WoW Forever UI. Install the `Skycoa
 
 Every login and `/reload` starts with bare frames. Weather builds up from zero when you enter the world. Skycoat keeps your settings, including effect and simulation speeds. Moving between zones or entering an instance preserves the current deposits so they can react to the new climate.
 
-The **Frames** page controls the player, target, minimap, quest tracker, chat, experience bar, action bars and Next! surfaces. Each surface needs artwork registered for its actual layout. Skycoat supports versioned layouts for FlareUI, DaylightUI and Next!. HUD artwork is being produced in issue #5. The optional benchmark includes a separate visible snow sample. [Layout catalog](../docs/effect-architecture.md) · [Artwork matrix](../docs/Skycoat-Wetterpaletten-Matrix.md)
+## Settings
 
-**Weather effects** lets you toggle individual classes and adjust playback cadence. **Subtle** keeps the base layers. **Balanced** is the default and keeps the previous Immersive edge effects. **Immersive** adds [interior snow, frost and runoff](../docs/art/Immersive.md) across the supported stock HUD. Switch with `/skycoat effect balanced` or `/skycoat effect immersive`. A fixed seed keeps coordinated variants repeatable.
+On a new account the two-step guide compares Subtle, Balanced and Immersive, then shows the selected profile at 25%, 100% and 150% simulation speed. Apply saves both choices. Skip keeps your current settings. Use **Repeat setup** or `/skycoat setup` to try it again, including on an existing account. A custom simulation speed can be retained. The preview runs independently from live weather.
+
+| Page | What you can change |
+|---|---|
+| **Skycoat** | Turn weather on or off, choose the effect profile, show the minimap button, adjust both speeds, reduce motion or allow lightning flashes. |
+| **Frames** | Choose where weather appears. Player and target come first, followed by action and experience bars, minimap, quest tracker, chat and Next! windows. The minimap weather switch leaves the settings button alone. |
+| **Weather effects** | Choose snow, frost and icicles, breaks and fragments, rain and meltwater, wind, fog, storms or sand. **Material fractures** controls breakage. Switching off a parent leaves each dependent preference saved. |
+| **Performance** | Limit updates for surface deposits, slow motion, fast motion and lightning. Defaults are 10, 5, 15 and 33 Hz respectively. Each group accepts 1–60 Hz. |
+| **Demos** | Select **Live**, **Manual test** or a preset and choose whether to randomize the demo seed. Manual tests let you set time, weather and intensity. |
+
+To slow snow buildup and melting, lower **Simulation speed**. To slow falling flakes and sliding snow, lower **Effect speed**. Both default to 100%. The **Performance** limits control how often active effects update. For lightning, allow flashes on the main page and enable **Lightning** under **Weather effects**. Reduce motion and 0% effect speed both suppress flashes.
+
+## Profiles and artwork
+
+[Fog and haze](../docs/art/Fog/README.md) follow the upper rims of the player, standard C60 target, minimap, zone label and primary tracker header. Try `/skycoat test day fog heavy`, then `/skycoat weather clear`. The client has no separate fog signal. Humidity is a climate readout. Rain and melting deposits supply visible water.
+
+[Sand and sandstorms](../docs/art/Sand/README.md) use the matching `Skycoat_Palettes` package. Sand rests only on upward-facing ledges and shallow curves. Grains slide down steep rims and fall away from the sides. Strong wind produces denser showers once the ledge is more than half full. Rain darkens and washes away deposits. Reduced motion and zero effect speed hide airborne grains. Typing hides them in that chat window. Try `/skycoat sandstorm` or hold `/skycoat test day sandstorm heavy` for a minute, then use `/skycoat weather rain` and `/skycoat live`.
+
+Each surface needs artwork registered for its actual layout. Skycoat supports versioned layouts for FlareUI, DaylightUI and Next!. HUD artwork is being produced in issue #5. The optional benchmark includes a separate visible snow sample. [Layout catalog](../docs/effect-architecture.md) · [Artwork matrix](../docs/Skycoat-Wetterpaletten-Matrix.md)
+
+**Subtle** keeps the base layers. **Balanced** is the default and keeps the previous Immersive edge effects. **Immersive** adds [interior snow, frost and runoff](../docs/art/Immersive.md) across the supported stock HUD. Switch with `/skycoat effect balanced` or `/skycoat effect immersive`. A fixed seed keeps coordinated variants repeatable.
 
 [Portrait frost](../docs/art/PortraitFrost/README.md) grows inward from the rim of the standard round player and C60 target portraits, even in dry cold. The center and level badge stay clear. **Ice and frost** controls the glass and outer frost together.
 
@@ -42,6 +62,7 @@ German clients receive German notes. Other clients receive English notes. Gazett
 |---|---|
 | `/skycoat help` | Show the command reference. |
 | `/skycoat options` | Open settings. |
+| `/skycoat setup` | Compare profiles and simulation speeds in the two-step guide. |
 | `/skycoat effect <subtle\|balanced\|immersive>` | Set the effect profile. |
 | `/skycoat on` or `/skycoat off` | Toggle all Skycoat effects. |
 | `/skycoat module <frame> <on\|off>` | Toggle `minimap`, `tracker`, `player`, `target`, `actionbar`, `xp`, `chat`, `next`, or `nextbar`. The action bar switch covers bars 1–8 and their end caps, plus the stock micro menu and bags in Immersive. Chat covers the selected tab and visible undocked windows. |
@@ -53,7 +74,7 @@ German clients receive German notes. Other clients receive English notes. Gazett
 | `/skycoat lightning <on\|off>` | Toggle lightning reflections. |
 | `/skycoat test dusk rain heavy` | Start a manual test. Optional intensity defaults to `light`. |
 | `/skycoat time <time>` | Set `morning`, `day`, `dusk`, `night`, or a time such as `06:45`. |
-| `/skycoat weather <weather>` | Set `clear`, `rain`, `snow`, `sandstorm`, `other`, `unknown`, `storm`, `fog`, `frost`, `dew`, or `wind`. |
+| `/skycoat weather <weather>` | Set `clear`, `rain`, `snow`, `sandstorm`, `other`, `unknown`, `storm`, `fog`, `frost`, or `wind`. |
 | `/skycoat intensity <light\|moderate\|heavy>` | Set manual weather intensity. Clear and unknown weather have no intensity. |
 | `/skycoat temperature <cold\|mild\|auto>` | Set simulated air temperature. |
 | `/skycoat humidity <0–100\|auto>` | Set the humidity readout for a manual climate probe. |
@@ -68,6 +89,8 @@ German clients receive German notes. Other clients receive English notes. Gazett
 | `/skycoat live` | Return to your current zone, time, and weather. |
 
 ## Weather changes and testing
+
+When all surfaces sleep, continuous polling stops. On wake, Skycoat first checks the current location and weather. If an event was missed, deposits age in the observed climate without adding precipitation for the uncertain interval. Timestamped changes retain their original history. Without three ordered client references for the current weather type, Skycoat uses Light. Check `/skycoat measure` for the raw value and saved references.
 
 Live weather combines the readable client signal, zone climate and the indoor flag. Forever interface 16001 exposes clear, rain, snow, sandstorm and miscellaneous weather types. The dedicated thunderstorm, fog and wind scenarios are available in previews. Snow and ice persist through a zone change and thaw as the surface warms. Rain dries and settled sand gradually clears indoors. The manual preview has its own state. For a repeatable transition use a matching art package, select `/skycoat seed 1729`, then `/skycoat test night snow heavy`. Let snow accumulate, select `/skycoat weather clear` and `/skycoat temperature mild`. The previous cursor-brush interaction depends on contour hit testing. Prepared brush artwork and interaction profiles are tracked as B01 in the artwork matrix. Use `/skycoat live` to return to the character's weather.
 

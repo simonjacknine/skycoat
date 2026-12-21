@@ -1,0 +1,18 @@
+{
+  "id":"H02",
+  "variant":"V01",
+  "brief":"A soft translucent bank on the exterior crown. Keep the original display and all controls clear. One native loop, no accumulation or fracture.",
+  "anchors":"../IceWind/master.json",
+  "coordinates":"Use the identical track, cell, TOPLEFT and box, in UI units right and down. Same canvas and zero pixel offsets for every frame.",
+  "layers":["H02"],
+  "columns":4,
+  "rows":2,
+  "states":{"clear":"hide at mist=0","in":"opacity follows mist in 32 steps","loop":[0,1,2,3,4,5,6,7],"out":"keep the clock and reduce opacity until clear"},
+  "profiles":{
+    "Player":{"layout":"UI-HUD-UnitFrame-Player-PortraitOn","anchor":"PlayerFrameContainer.FrameTexture","ui":[198,71],"reference":"../PlayerFrame-Winter/master.json","phase":0.4,"seconds":2.4},
+    "Target":{"layout":"UI-HUD-UnitFrame-Target-PortraitOn-C60","anchor":"TargetFrameContainer.FrameTexture","ui":[194,68],"reference":"../TargetFrame-PortraitOn-C60/Winter/master.json","phase":1.8,"seconds":2.6},
+    "Ring":{"layout":"UI-HUD-Minimap-Frame","anchor":"MinimapCompassTexture","ui":[253,253],"reference":"../Minimap-Standardring/Winter/master.json","phase":2.3,"seconds":2.8},
+    "Header":{"layout":"ui-hud-minimap-header-button","anchor":"ZoneTextButton.StateTexture","ui":[152,23],"reference":"../Minimap-Standardring/Winter/master.json","protectBelow":5,"phase":3.4,"seconds":2.3},
+    "Tracker":{"layout":"UI-QuestTracker-Primary-Objective-Header(-C60)","anchor":"ObjectiveTrackerFrame.Header.Background","ui":[300,40],"reference":"../QuestTracker-PrimaryHeader-C60/Weather/master.json","protectBelow":9.6,"phase":4.3,"seconds":2.7}
+  }
+}

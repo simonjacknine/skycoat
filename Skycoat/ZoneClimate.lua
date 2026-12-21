@@ -317,7 +317,7 @@ end
 -- The minimap may show just the parent zone inside a tunnel. Prefer an
 -- explicit subzone, especially when the minimap still shows the previous site.
 local function indoorSite(sub,zone,real)
-    if sub and (sub~=zone or sub~=real) then return sub end
+    if sub and sub~=zone and sub~=real then return sub end
     local mini=label(read(GetMinimapZoneText))
     if mini and mini~=zone and mini~=real then return mini end
     return label(read(GetAreaText)) or mini or sub

@@ -13,6 +13,8 @@ end
 -- Only the measured stock rail is shared. Each window resolves its own
 -- focus, dock selection, guards and size, and owns its playback state.
 palette.addWinds(normal.layers,"Chat")
+-- Wind can sweep the upright trim, but sand only settles on the upper sill.
+palette.addSand(normal.layers,"Rail")
 palette.addRain(normal.layers,"Rail")
 local register=SkycoatWeatherProfiles.RegisterProfile
 -- Reuse every phase and movie. Only the overlay's parent changes when the

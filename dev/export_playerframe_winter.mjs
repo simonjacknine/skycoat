@@ -7,7 +7,9 @@ import {randomStream, raster, writeTGA as save, over, pasteCell} from './atlas.m
 import {particles} from './particles.mjs'
 import {playerFlurries} from './player_flurries.mjs'
 import {rime} from './winter_rime.mjs'
-import {fringe,lowerRim,rimFrost} from './ice_contact.mjs'
+import {connectSnow,fringe,lowerRim,rimFrost} from './ice_contact.mjs'
+import {balanceSnow} from './winter_layers.mjs'
+import {crownContact,seatPocket,snowGrain,snowStep,iceStep} from './unit_snow.mjs'
 
 const art = 'docs/art/PlayerFrame-Winter'
 const out = 'Skycoat_Palettes/Media/PlayerFrame/Winter'
@@ -82,9 +84,12 @@ function fit(id, source) {
     const {size, box} = layers[id]
     const full = raster(size), mask = raster(size)
     const random = randomStream(1491)
+    const pocket=id==='S03'
+    const contact=pocket && JSON.parse(readFileSync(art+'/'+master.crown.contact)).profiles.player.contact
+    const crown=pocket && crownContact('player',contact,contact.variants)
     pixels(full, box, (x, y, i) => {
         if (id !== 'I03Tip' && protectedPixel(x, y)) return
-        const grain = random()
+        const grain = pocket ? snowGrain(x,y) : random()
         const wave = .5 + .25 * sin(x * .68 + y * .3) + .25 * cos(y * .91 - x * .49)
         let threshold = 1
         function deposit(u, v, alpha, start) {
@@ -109,11 +114,9 @@ function fit(id, source) {
             if (t>0 && t<1 && v>0 && v<1 && y<19) {
                 deposit(lerp(...crop,t),lerp(87,264,v),clamp(Math.min(t,1-t)*5),.09+.84*Math.abs(v-.72))
             }
-            for (const [cx,top,length] of [[62,10,9],[66,10,12],[72,11,6],[186,11,7],[192,11,9]]) {
-                const u = (x-cx)/2.9, v=(y-top)/length
-                if (Math.abs(u)<1.55 && v>=0 && v<1)
-                    deposit(624+62*u,690+v*231,clamp((1.55-Math.abs(u))*2),.46+.47*v)
-            }
+            // Only the ice fringe owns the small needles. Keep the matching
+            // snow soft and rounded where it rolls onto the inside bevel.
+            if(y<19 && x>=span[0]) seatPocket(full.bytes,i,y,crown(x),grain)
         } else if (id === 'I01') {
             const side = y > 11 && y < 59 ? Math.abs(x - 194) : 100
             const edge = Math.min(side, rim, level, x > 60 && x < 195 ? rail : 100)
@@ -132,22 +135,20 @@ function fit(id, source) {
         const noise = (grain + wave - 1) * (id.startsWith("I03") ? .025 : .12)
         const growth = clamp(threshold + noise)
         const thaw = clamp(growth + .22 * (wave - .45) + .05)
-        mask.bytes.set([Math.round(235 * growth), Math.round(235 * thaw), 0, a], i)
+        mask.bytes.set([Math.round(235 * growth), Math.round(235 * thaw), pocket?Math.round(grain*255):0, a], i)
     })
+    if(pocket) {
+        balanceSnow(mask)
+        connectSnow(mask)
+    }
     writePNG(id + '.png', full)
     writePNG(id + 'Mask.png', mask)
 }
 
-function stageImage(full, mask, progress, thaw) {
+function stageImage(full, mask, progress, thaw, pocket) {
     const image = raster([full.width, full.height], Buffer.from(full.bytes))
-    const bytes = image.bytes
-    for (let i = 0; i < bytes.length; i += 4) {
-        const threshold = mask.bytes[i + (thaw ? 1 : 0)] / 255
-        const wet = thaw ? 1 - progress : 0
-        bytes[i] *= 1 - .27 * wet
-        bytes[i+1] *= 1 - .13 * wet
-        bytes[i+3] = Math.round(bytes[i+3] * clamp((progress - threshold) * 11) * (1 - .27 * wet))
-    }
+    if(pocket) snowStep(image,mask,progress,thaw)
+    else iceStep(image,mask,progress,thaw,true)
     return image
 }
 
@@ -257,7 +258,7 @@ for (const [id,layer] of Object.entries(layers)) {
         writeTGA(id+'Full',full)
         for (let n=1; n<layer.stages; n++) {
             for (const thaw of [false,true]) {
-                const stage = stageImage(full,mask,n/layer.stages,thaw)
+                const stage = stageImage(full,mask,n/layer.stages,thaw,id==='S03')
                 writeTGA(id+(thaw ? 'Thaw' : 'Grow')+n,stage)
             }
         }

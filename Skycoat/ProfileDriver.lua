@@ -226,6 +226,7 @@ local function visibleRegions(slot)
     for i = 1, player.used do
         local row=player.pool[i]
         if row.shown then count=count+1 end
+        if row.wash and row.wash.shown then count=count+1 end
         if row.flight and row.flight.shown then count=count+1 end
     end
     return count
@@ -317,7 +318,9 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     local motion=rate>0
     local amount, thaw, phaseClock = group.amount, group.isThaw, clock
     if renderer.fracturesOff and group.definition.particle and group.definition.fragments then amount=0 end
-    -- A paused book normally holds its pose. A strike must go dark instead.
+    -- A frozen D01 cell would leave loose grains suspended in mid-air.
+    -- Suppress the draw only, keeping the sampled gust for immediate resume.
+    if id=="sandstorm" and (not motion or renderer.reduced) then amount,thaw=0,false end
     if id=="lightning" and not motion then amount=0 end
     if group.definition.pulse and amount>0 then
         local seconds
@@ -342,6 +345,8 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     local broken=group.broken and not renderer.fracturesOff
     local pose = broken and (thaw and "brokenThaw" or "broken") or thaw
     if broken and group.repair then pose=thaw and -group.repair or group.repair end
+    if id=="sand" and amount>0 then pose=A.sandFinish(state) end
+    if id=="sandstorm" and amount>0 and state.sandWest then pose=thaw and "westGale" or "west" end
     local coverChanged=id=="snow" and group.coverSeed~=state.coverSeed
     local changed = triggered or coverChanged or stageChanged(group, amount, pose)
     -- Pulse edges have their own deadlines. The cadence limits intermediate frames.
@@ -388,6 +393,11 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
     if self.state and self.state~=state then
         -- Live and preview use independent clocks. Retire the previous scene's
         -- pose and paint from the new clock even if motion is paused.
+        -- Suspended units also need fresh contacts if both scenes use the same seed.
+        for _,slot in pairs(slots) do
+            local player=slot.player
+            if player.snowPoses then player.snowPoses.seed,player.coverSeed=nil,nil end
+        end
         for id,group in pairs(active) do
             group.at, group.sampleNow=0, true
             for slot,view in pairs(group.views) do
@@ -398,6 +408,10 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
     end
     local fractureSwitch=self.fracturesOff~=fracturesOff
     local reschedule=self.rate~=rate or self.reduced~=reduced or fractureSwitch
+    -- Do not throttle an explicit show/hide switch behind the fast cadence.
+    if reschedule and active.sandstorm and (self.rate==0 or self.reduced)~=(rate==0 or reduced) then
+        active.sandstorm.at=0
+    end
     self.fracturesOff=fracturesOff
     self.state,self.episode,self.rate,self.reduced=state,state.episode,rate,reduced
     A.setProfileFlightRate(rate)
@@ -410,7 +424,7 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
         -- Only a settled, unscheduled pose can be reused. Binding and option
         -- changes invalidate it even with a paused clock.
         local steady=reuse and group.deadline==huge and group.definition.steady
-        local unchanged=steady and steady(state,group.amount,group.isThaw,group.serial,group.broken)
+        local unchanged=steady and steady(state,group.amount,group.isThaw,group.serial,group.broken,group.thaw)
         if not unchanged and (sampleAll or group.sampleNow or reschedule or now+.000001>=group.deadline) then
             local refresh=sampleAll or group.sampleNow or reschedule and id=="lightning"
             group.deadline=updateGroup(id,group,state,now,clock,rate,refresh,changedWeather)
