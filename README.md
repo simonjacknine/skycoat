@@ -15,9 +15,9 @@ Install the optional sibling `Skycoat_Benchmark/` for measurements. Open `/skybe
 
 Use the public registration API to add artwork or a UI layout. The architecture guide lists layout IDs, reference sizes, supported addon versions, phase definitions and event routing. The legacy contour previews and CPU replays require their original checkout. [Renderer architecture](docs/effect-architecture.md) · [Historical tests](tests/historical/README.md)
 
-### Release builds with Addon Gazette
+### Release builds with Addon Gazette, BigWigs and CurseForge
 
-The [GitHub workflow](.github/workflows/provider-generate.yml) runs on pushes to `main`, tags matching `vX.Y.Z` and manual runs from the Actions tab. It builds `Skycoat.zip` with `Skycoat/` and `Skycoat_Palettes/`. The benchmark remains a separate developer addon. Download the `Skycoat-<version>` artifact and extract the inner game ZIP into `Interface/AddOns`. The workflow has read-only repository access. Publishing a GitHub release is a separate step.
+The [GitHub workflow](.github/workflows/provider-generate.yml) builds `Skycoat.zip` with [BigWigs](.pkgmeta) and verifies both addon folders against the checkout. Download the `Skycoat-<version>` artifact and extract the inner ZIP into `Interface/AddOns`. Pushes to `main` and manual runs only build artifacts. CurseForge uploads are off by default and require a new `vX.Y.Z` tag push. See the [first release and CurseForge setup guide](docs/Release.md) before enabling uploads. The workflow has read-only repository access and creates no GitHub release.
 
 **One-time setup** for maintainers uses Python 3.12, Node.js 24 and the same [Gazette generator](https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md) as CI. Run in a Python virtual environment from this repository.
 
@@ -39,6 +39,6 @@ python tests/gazette_workflow.py
 python tests/run.py
 ```
 
-3. Commit both changelogs, the TOC, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together. Use a matching `vX.Y.Z` tag for the release build. CI regenerates the provider in staging, compares both snapshots, validates both languages and load orders, then verifies the packaged TOC and Lua bytes before upload.
+3. Commit both changelogs, the TOC, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together. CI reproduces the guarded v1 provider in staging with the original generator. The newer Gazette BigWigs integration validates both locales, checks the packaged provider and extracts only the tagged sections for CurseForge.
 
 The [sequence ledger](.gazette/Skycoat.json) preserves the original profile, translations, headlines and IDs 1–6 through 0.19.0. Those imported records take precedence over their Markdown summaries. New releases receive the next ID in publication order. Keep the ledger in Git and never reinitialize it or edit old releases. The generated provider stays in the source tree so direct installs work. Skycoat retains its guarded registration and bounded queue. No Gazette installation is required to play.
