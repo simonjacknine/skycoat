@@ -1,0 +1,65 @@
+"""Offline packaging smoke test with real BigWigs and Gazette checkouts."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+import zipfile
+
+
+ROOT = Path(__file__).resolve().parents[1]
+PACKAGER = os.environ.get("SKYCOAT_PACKAGER_DIR")
+GAZETTE = os.environ.get("SKYCOAT_GAZETTE_ACTION_DIR")
+
+
+@unittest.skipUnless(PACKAGER and GAZETTE, "Set SKYCOAT_PACKAGER_DIR and SKYCOAT_GAZETTE_ACTION_DIR")
+class BigWigsWorkflow(unittest.TestCase):
+    def test_verified_two_folder_archive(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        root = Path(work.name)
+        toc = "Skycoat/Skycoat.toc"
+        game = {path: (ROOT / path).read_bytes() for path in
+                (toc, "Skycoat/GazetteProvider.lua", "Skycoat_Palettes/Skycoat_Palettes.toc")}
+        game["Skycoat/Media/Onboarding/Art.blp"] = b"BLP2\x00\r\n@project-version@\xff"
+        game["Skycoat_Palettes/Media/Snow.tga"] = b"\x00\x01\xff\r\n"
+        extras = {"docs/draft.md": b"", "Skycoat_Benchmark/Test.lua": b"", ".gazette/state.json": b"{}"}
+        for path, data in {**game, **extras, ".pkgmeta": (ROOT / ".pkgmeta").read_bytes()}.items():
+            (root / path).parent.mkdir(parents=True, exist_ok=True)
+            (root / path).write_bytes(data)
+
+        # Isolate the temporary tag, Git config and CI environment from the caller.
+        tag = "v" + re.search(r"^## Version: (\S+)", game[toc].decode(), re.M)[1]
+        env = dict(PATH=os.environ["PATH"], HOME=str(root), GIT_ALLOW_PROTOCOL="file",
+                   GITHUB_ACTIONS="true", GITHUB_EVENT_NAME="push", GITHUB_REF_TYPE="tag",
+                   GITHUB_REF="refs/tags/" + tag, GITHUB_REF_NAME=tag, GITHUB_OUTPUT=str(root / "output"))
+
+        def run(*command):
+            result = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+        run("git", "init", "-q")
+        run("git", "add", ".")
+        run("git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Fixture")
+        run("git", "tag", tag)
+        (root / ".release-notes.md").touch()
+        cli = (sys.executable, Path(GAZETTE).resolve() / "tools/gazette")
+        options = ("--packager", "bigwigs", "--toc", toc, "--name", "Skycoat", "--tag", tag)
+        run(*cli, "validate", *options)
+        run("bash", Path(PACKAGER).resolve() / "release.sh", "-d", "-e", "-l", "-u", "-n", "Skycoat")
+        run(*cli, "verify-zip", ".release/*.zip", *options, "--require-folder", "Skycoat_Palettes",
+            "--locale", "enUS", "--locale", "deDE", "--github-output", "digests")
+
+        archive = ".release/Skycoat.zip"
+        digests = json.loads((root / "digests").read_text().removeprefix("archive-digests="))
+        self.assertEqual(digests, {archive: hashlib.sha256((root / archive).read_bytes()).hexdigest()})
+        with zipfile.ZipFile(root / archive) as package:
+            self.assertEqual({i.filename: package.read(i) for i in package.infolist() if not i.is_dir()}, game)
+
+
+if __name__ == "__main__":
+    unittest.main()
