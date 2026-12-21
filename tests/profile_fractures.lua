@@ -146,6 +146,23 @@ assert(g.Translation.y==zap.fracture.y*.75)
 g.scripts.OnFinished()
 assert(not g.texture.shown and not p.pool[1].shown)
 
+-- A paused shard has no completion callback. Retire its attached rest both
+-- when the mass reaches zero during the pause and when pausing just after.
+for _,pauseFirst in ipairs({true,false}) do
+    p:setClass("icicle",1,4,false)
+    if pauseFirst then
+        p:setClass("icicle",.04,5,true,true,false,nil,true)
+        A.setProfileFlightRate(0)
+        assert(p.pool[1].shown and g.texture.shown)
+        p:setClass("icicle",0,6,true)
+    else
+        p:setClass("icicle",0,5,true,true,false,nil,true)
+        A.setProfileFlightRate(0)
+    end
+    assert(not p.pool[1].shown and not g.texture.shown and not p.pool[1].holding)
+    A.setProfileFlightRate(1)
+end
+
 -- A client-rejected shard must not switch the surviving row to the broken palette.
 local fallback=A.newProfilePlayback()
 assert(fallback:bind(host,host,{width=198,height=71,layers={zap}},198,71))

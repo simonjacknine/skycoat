@@ -177,9 +177,12 @@ function CreateFrame(kind,name,p,template)
     local isSetup=kind=="Frame" and name=="SkycoatOnboarding" and p==UIParent
     local setup=isSetup or (p and p.setup)
     local anonymous=not name and (kind=="Frame" or setup and kind=="Button")
-    assert(isIcon or not template and (isSetup or anonymous))
+    local isList=kind=="Frame" and template=="SettingsListTemplate"
+    local isButton=kind=="Button" and template=="UIPanelButtonTemplate" and p
+    assert(isIcon or not template and (isSetup or anonymous) or not name and (isList or isButton))
     local f=setmetatable({events={},scripts={},parent=p,objectType=kind,template=template,setup=setup,
         textures={},masks={},children={},fontStrings={}},Frame)
+    if isList then C.settings.setupList(f) end
     if isSetup then
         assert(not C.combat and not _G[name])
         _G[name]=f

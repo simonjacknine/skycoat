@@ -189,6 +189,7 @@ end
 
 local function snowPose(s)
     local amount,thaw=frozen(s,s.snow or 0)
+    if s.snowGrowing and s.kind=="snow" then thaw=false end
     if not A.profileClassEnabled("snowlip") then return amount,thaw end
     local broken=s.snowlipStage=="broken"
     local repair

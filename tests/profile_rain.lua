@@ -92,6 +92,8 @@ assert(drop.shown and has(panel,"Rain/PlayerR03"))
 step("clear",3,10)
 local arc=assert(has(panel,"Rain/PlayerArcR03"))
 assert(not drop.shown and has(panel,"Rain/PlayerR03") and arc.alpha>0 and arc.alpha<.2)
+local ledge=has(panel,"Rain/PlayerR03")
+assert(ledge.alpha>0 and ledge.alpha<.5,"the final wet film stayed opaque")
 step("clear",3,90)
 assert(not arc.shown and not has(panel,"Rain/") and not has(panel,"Surface/R03"))
 -- Melt feeds the film and the existing thaw books only.
