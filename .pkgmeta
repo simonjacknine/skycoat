@@ -1,0 +1,32 @@
+package-as: Skycoat
+
+# Install two sibling addons. The second TOC depends on the first.
+move-folders:
+  Skycoat/Skycoat: Skycoat
+  Skycoat/Skycoat_Palettes: Skycoat_Palettes
+
+# No token expansion or line-ending changes in the verified game files.
+plain-copy:
+  - Skycoat
+  - Skycoat/GazetteProvider.lua
+  - Skycoat_Palettes
+
+optional-dependencies:
+  - addon-gazette
+
+manual-changelog:
+  filename: .release-notes.md
+  markup-type: markdown
+
+ignore:
+  - .release-notes.md
+  - .gazette
+  - .github
+  - AGENTS.md
+  - CHANGELOG.md
+  - CHANGELOG.de.md
+  - README.md
+  - Skycoat_Benchmark
+  - dev
+  - docs
+  - tests

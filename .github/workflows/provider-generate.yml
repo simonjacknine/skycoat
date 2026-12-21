@@ -1,4 +1,4 @@
-name: Build Skycoat with Addon Gazette
+name: Build Skycoat with Addon Gazette and BigWigs
 
 on:
   push:
@@ -11,12 +11,20 @@ permissions:
 
 jobs:
   package:
+    if: github.event.deleted != true
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.notes.outputs.version }}
+      archive: ${{ steps.verified.outputs.archive-digests }}
+      relation: ${{ steps.verified.outputs.curseforge-relation }}
+      notes_sha: ${{ steps.check.outputs.notes_sha }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
+          # BigWigs skips a push to main if it also sees a tag on HEAD.
+          fetch-depth: ${{ github.ref_type == 'tag' && '0' || '1' }}
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: '3.12'
@@ -24,8 +32,7 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Stage the game folders and a private copy of the release ledger
-        shell: bash
+      - name: Stage a private copy of the release ledger and provider
         run: |
           set -euo pipefail
           if [[ "$GITHUB_REF_TYPE" == tag && ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -33,14 +40,14 @@ jobs:
             exit 1
           fi
           stage="$RUNNER_TEMP/gazette-build"
-          mkdir "$stage"
-          cp -R Skycoat Skycoat_Palettes "$stage/"
+          mkdir -p "$stage/Skycoat"
+          cp Skycoat/Skycoat.toc "$stage/Skycoat/"
           cp .gazette/Skycoat.json "$stage/Skycoat.json"
-          mv "$stage/Skycoat/GazetteProvider.lua" "$stage/snapshot.lua"
+          cp Skycoat/GazetteProvider.lua "$stage/snapshot.lua"
 
-      # For tags the Action checks GITHUB_REF_NAME against the final TOC.
-      # Main and manual branch builds use the version declared in the TOC.
-      - name: Generate the English and German release history
+      # Keep the v1 generator for Skycoat's guarded provider and older receivers.
+      # The current BigWigs integration validates both v1 and v1.1.
+      - name: Reproduce the English and German release history
         id: notes
         uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
         with:
@@ -55,37 +62,132 @@ jobs:
           previous: ${{ runner.temp }}/gazette-build/snapshot.lua
           history-limit: all
 
-      - name: Check release IDs and restore Skycoat registration guards
+      - name: Require the checked-in provider and release IDs to match
         run: python3 dev/gazette.py check "$RUNNER_TEMP/gazette-build"
-      - name: Check the final English provider against the generated archive
-        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+      - name: Test upload checks with a simulated CurseForge API
+        run: python3 tests/curseforge_workflow.py
+
+      - name: Validate the English provider for BigWigs
+        uses: simonjacknine/addongazette@b569b31f01bc26790e0e7d14327e9489aa2a23f9 # stable 1.5.0
         with:
           mode: validate
-          toc: ${{ runner.temp }}/gazette-build/Skycoat/Skycoat.toc
-          provider: ${{ runner.temp }}/gazette-build/Skycoat/GazetteProvider.lua
+          packager: bigwigs
+          addon-name: Skycoat
+          toc: Skycoat/Skycoat.toc
           previous: ${{ runner.temp }}/gazette-build/original.lua
           locale: enUS
-      - name: Check the final German provider against the generated archive
-        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+      - name: Validate the German provider for BigWigs
+        uses: simonjacknine/addongazette@b569b31f01bc26790e0e7d14327e9489aa2a23f9
         with:
           mode: validate
-          toc: ${{ runner.temp }}/gazette-build/Skycoat/Skycoat.toc
-          provider: ${{ runner.temp }}/gazette-build/Skycoat/GazetteProvider.lua
+          packager: bigwigs
+          addon-name: Skycoat
+          toc: Skycoat/Skycoat.toc
           previous: ${{ runner.temp }}/gazette-build/original.lua
           locale: deDE
 
-      - name: Package Skycoat and its weather palettes
-        working-directory: ${{ runner.temp }}/gazette-build
-        run: zip -qr Skycoat.zip Skycoat Skycoat_Palettes
-      - name: Compare the ZIP with the checked TOC and Lua provider
-        uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
+      - name: Select only this tag's English notes
+        if: github.ref_type == 'tag'
+        id: english
+        uses: simonjacknine/addongazette@b569b31f01bc26790e0e7d14327e9489aa2a23f9
+        with:
+          mode: release-notes
+          changelog: CHANGELOG.md
+      - name: Select only this tag's German notes
+        if: github.ref_type == 'tag'
+        id: german
+        uses: simonjacknine/addongazette@b569b31f01bc26790e0e7d14327e9489aa2a23f9
+        with:
+          mode: release-notes
+          changelog: CHANGELOG.de.md
+      - name: Prepare manual changelog without a commit log fallback
+        env:
+          ENGLISH: ${{ steps.english.outputs.release-notes-path }}
+          GERMAN: ${{ steps.german.outputs.release-notes-path }}
+        run: |
+          set -euo pipefail
+          : > .release-notes.md
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            grep -q '[^[:space:]]' "$ENGLISH"
+            grep -q '[^[:space:]]' "$GERMAN"
+            {
+              printf '## English\n\n'
+              cat "$ENGLISH"
+              printf '\n\n## Deutsch\n\n'
+              cat "$GERMAN"
+            } > .release-notes.md
+          fi
+
+      - name: Build both game folders without publishing
+        uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
+        with:
+          args: -d -e -l -u -n Skycoat
+          pandoc: 'false'
+      - name: Verify the provider, manifests and optional Gazette relation
+        id: verified
+        uses: simonjacknine/addongazette@b569b31f01bc26790e0e7d14327e9489aa2a23f9
         with:
           mode: verify-zip
-          toc: ${{ runner.temp }}/gazette-build/Skycoat/Skycoat.toc
-          archive: ${{ runner.temp }}/gazette-build/Skycoat.zip
+          packager: bigwigs
+          addon-name: Skycoat
+          toc: Skycoat/Skycoat.toc
+          optional-dependency: 'true'
+          required-folders: Skycoat_Palettes
+          archive: .release/Skycoat.zip
+      - name: Check every packaged file and seal the release notes
+        id: check
+        run: |
+          set -euo pipefail
+          python3 dev/curseforge.py verify
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            cp .release-notes.md .release/release-notes.md
+            echo "notes_sha=$(sha256sum .release/release-notes.md | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Skycoat-${{ steps.notes.outputs.version }}
-          path: ${{ runner.temp }}/gazette-build/Skycoat.zip
+          path: |
+            .release/Skycoat.zip
+            .release/release-notes.md
+          include-hidden-files: true
           if-no-files-found: error
           compression-level: 0
+
+  curseforge:
+    needs: package
+    # A branch, manual test, tag move or workflow rerun must never upload a file.
+    if: >-
+      github.repository == 'simonjacknine/skycoat' &&
+      github.event_name == 'push' && github.ref_type == 'tag' &&
+      github.event.created && !github.event.forced && github.run_attempt == '1' &&
+      vars.CURSEFORGE_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /dev/curseforge.py
+            /.gazette/Skycoat.json
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Skycoat-${{ needs.package.outputs.version }}
+          path: .release
+      - name: Check that the tag still points to this build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF" --jq .sha)
+          test "$current" = "$(git rev-parse HEAD)"
+      - name: Publish the verified WoW Forever archive to CurseForge
+        env:
+          CURSEFORGE_ENABLED: ${{ vars.CURSEFORGE_ENABLED }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          CF_API_TOKEN: ${{ secrets.CF_API_TOKEN }}
+          ZIP_SHA256: ${{ fromJSON(needs.package.outputs.archive)['.release/Skycoat.zip'] }}
+          NOTES_SHA256: ${{ needs.package.outputs.notes_sha }}
+          GAZETTE_RELATION: ${{ needs.package.outputs.relation }}
+        run: python3 dev/curseforge.py publish
