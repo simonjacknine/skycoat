@@ -22,7 +22,13 @@ for _,key in ipairs({"player","target","minimap"}) do
                     else
                         assert(r.path:find("Grow3"))
                         v:setClass(id,.5,1,true,false,true,.2,false,nil,{seed=6257})
-                        assert(r.path:find("Thaw3"))
+                        if id=="snow" and key~="minimap" then
+                            assert(r.path:find("Grow3"))
+                            v:setClass(id,.31,1,true,false,true,.2,false,nil,{seed=6257})
+                            assert(r.path:find("Thaw2"))
+                        else
+                            assert(r.path:find("Thaw3"))
+                        end
                     end
                 end
             end

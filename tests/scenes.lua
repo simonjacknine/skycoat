@@ -19,9 +19,10 @@ local function itinerary(seed)
         local chapter=A.demoChapter(t,seed)
         if chapter~=previous then order[#order+1]=chapter; previous=chapter end
         local _,kind=A.demoScene(t,seed)
+        assert(kind~="dew","climate-only placeholder in demo")
         weather[kind]=true
     end
-    for _,kind in ipairs({"clear","indoors","rain","snow","frost","storm","sand","fog","dew","wind"}) do
+    for _,kind in ipairs({"clear","indoors","rain","snow","frost","storm","sand","fog","wind"}) do
         assert(weather[kind],"missing weather in journey: "..kind)
     end
     assert(A.demoChapter(0,seed)==A.demoChapter(A.period.demo,seed))
@@ -41,16 +42,16 @@ print("Daylight curve, seeded weather journey and 48-second thaw verified.")
 C.command("loop")
 local loop=A.runtime.sim
 local function pose()
-    return {loop.rain, loop.wet, loop.wind, loop.mist}
+    return {loop.rain, loop.wet, loop.wind, loop.mist, loop.airWind}
 end
 local first=pose()
 assert(first[1]>.5 and first[2]>.5,"a freshly selected rain loop needs its authored starting pose")
 C.run(2.5,20)
 local middle=pose()
-for i=1,4 do assert(not close(first[i],middle[i]),"loop channel did not follow its weather phase") end
+for i=1,#first do assert(not close(first[i],middle[i]),"loop channel did not follow its weather phase") end
 C.run(2.5,20)
 local ending=pose()
-for i=1,4 do assert(close(first[i],ending[i]),"rain loop does not close, channel "..i) end
+for i=1,#first do assert(close(first[i],ending[i]),"rain loop does not close, channel "..i) end
 local base="Interface\\AddOns\\Skycoat\\Media\\"
 local phases={base.."OverBank1.tga",base.."OverBank2.tga",base.."OverBank3.tga"}
 A.registerWeatherProfile("minimap","clock-fixture",{width=215,height=226,layers={{

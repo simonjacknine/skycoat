@@ -1,13 +1,20 @@
 local addonName, palette = ...
 local root = "Interface\\AddOns\\"..addonName.."\\Media\\Immersive\\"
 
--- Keep interior art independent of the exterior motif draw and its fractures.
+-- Reuse the same slot for the few lips whose silhouette depends on the bank.
 function palette.interior(key)
     local chat=key=="chat"
     local media=root..(chat and "Chat\\" or "HUD\\")
     local layers={}
     for i,spec in ipairs(chat and palette.immersiveChat or palette.immersiveHUD[key]) do
         layers[i]=palette.winterLayer(media,spec.id,spec)
+        if spec.byCover then
+            local variants={}
+            for index,suffix in pairs(spec.byCover) do
+                variants[index]=palette.winterLayer(media,spec.id,spec,suffix)
+            end
+            layers[i].byCover=variants
+        end
     end
     return layers
 end

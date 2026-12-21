@@ -3,6 +3,29 @@ local api = SkycoatWeatherProfiles
 local data = palette.actionWinter
 local media = "Interface\\AddOns\\" .. addonName .. "\\Media\\ActionBar\\"
 
+-- Only horizontal ledges can hold a deposit. Side lanes play the native
+-- falling-grain book and disappear when airborne sand stops.
+local function sandStrip(row,depth)
+    return {depth=depth or row.height,inset=not depth and row.height-row.y or nil,
+        phases=row.phases,thaw=row.thaw,loop=row.loop}
+end
+function palette.addBarSand(layers,name,edges)
+    local column=name=="Head"
+    local flank=palette.sandLayers(column and "Flank" or "ShortFlank")[1]
+    local left,right=sandStrip(flank,edges.left),sandStrip(flank,edges.right)
+    for _,layer in ipairs(palette.sandLayers(name)) do
+        local row={class=layer.class,minEffect=layer.minEffect,top=sandStrip(layer)}
+        if column then
+            if layer.class=="sand" then row.headOnly=true
+            else row.left,row.right=left,right end
+        end
+        layers[#layers+1]=row
+    end
+    if not column then
+        layers[#layers+1]={class=flank.class,minEffect=flank.minEffect,flanks=true,left=left,right=right}
+    end
+end
+
 -- One row per whole surface, never one per slot. The main frame, caps
 -- and all XP spans use the same draw. Extra bars draw independently.
 local function register(spec,alternate)
@@ -48,6 +71,10 @@ local function register(spec,alternate)
     if spec.target then
         local light,storm=palette.addWinds(layers,spec.target=="xp" and "XP" or spec.id)
         palette.addRain(layers,spec.id)
+        for _,row in ipairs(palette.sandLayers(spec.id)) do
+            if spec.target=="xp" then row.point,row.y="BOTTOMLEFT",row.y-row.height end
+            layers[#layers+1]=row
+        end
         if spec.target=="xp" then
             for _,wind in ipairs({light,storm}) do
                 wind.width=spec.width
@@ -62,7 +89,9 @@ local function register(spec,alternate)
     else
         palette.addActionFlanks(layers,media,spec)
         palette.addBarWind(layers,spec.id)
-        palette.addBarRain(layers,alternate and "GridB" or spec.id)
+        local surface=alternate and "GridB" or spec.id
+        palette.addBarRain(layers,surface)
+        palette.addBarSand(layers,surface,spec.flanks)
         if alternate then
             for i=3,7,2 do api.RegisterActionBarPalette(spec.layout,layers,"actionbar"..i,true,palette.buttonWeather) end
         else

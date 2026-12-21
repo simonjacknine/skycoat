@@ -197,43 +197,87 @@ function wetMask(variant,index) {
     })
     return result
 }
-function thaw(source,mask,n) {
+// Keep the deposit's own outline. A wet glint comes first. Only the last
+// four phases dissolve individual grains through the painted island mask.
+function thaw(source,mask,n,freshCut) {
     const result=copy(source)
-    const phase=n/12
+    const damp=(1-n/snow.phases)**2*(freshCut ? .5 : 1)
+    const recession=clamp((snow.islandsBelow-n)/(snow.islandsBelow-1))**2
     pixels(source,(x,y,k)=>{
         if(!source.bytes[k+3]) return
         const groove=mask.bytes[k]/255,base=mask.bytes[k+1]/255
         const edge=max(base,1-(source.bytes[k+source.width*4+3]||0)/255)
-        const damp=clamp((1-phase)*2.8)
         const shine=mask.bytes[k+2]/255*edge*damp
-        const exposure=clamp(phase*1.78+.04-groove*.85)
-        const opacity=phase<.6 ? exposure : 1
-        const wet=clamp(.36+.48*edge+.33*groove)*damp
+        const opacity=clamp(1-recession*(.26+1.12*groove))
+        const wet=(.24+.46*edge+.30*groove)*damp
         for(let c=0;c<3;c++) {
             const v=source.bytes[k+c]
             const tint=[62,144,211][c]
             const darkened=v+(tint-v)*wet*.78
             result.bytes[k+c]=round(darkened+(255-darkened)*shine*.88)
         }
-        result.bytes[k+3]=round(source.bytes[k+3]*opacity*(1-.23*wet))
+        result.bytes[k+3]=round(source.bytes[k+3]*opacity*(1-.15*wet))
         if(result.bytes[k+3]<=1) result.bytes.fill(0,k,k+4)
     })
     return result
 }
+
+// Each P1 break removes the left tip. Weight the advance from the cut
+// towards the outside by missing alpha, so even the narrow V03 tip gets
+// three distinct steps. Retained pixels always stay in place.
+function repair(variant,full,rest,mask) {
+    const rank=new Float64Array(full.width)
+    pixels(full,(x,y,k)=>{rank[x]+=full.bytes[k+3]-rest.bytes[k+3]})
+    const total=rank.reduce((a,b)=>a+b,0)
+    assert(total>0,'empty S04 cut for '+variant)
+    let remaining=total
+    for(let i=0;i<rank.length;i++) {
+        remaining-=rank[i]
+        rank[i]=(remaining+.5*rank[i])/total
+    }
+    const base=safe(rest,snow)
+    let previous=base
+    return [1,2,3].map(step=>{
+        const image=copy(full)
+        pixels(image,(x,y,k)=>{
+            const a=rest.bytes[k+3],delta=full.bytes[k+3]-a
+            if(!delta) return
+            const grain=mask.bytes[k]/255-.5
+            const fill=clamp(.5+3*(step/4-rank[x]+.24*grain))
+            // Exclude the fractional matte carried by the V03 source at
+            // the portrait boundary. Keep every surviving pixel unchanged.
+            image.bytes[k+3]=delta<=1 ? a : round(a+delta*fill)
+        })
+        const mass=safe(image,snow)
+        assert(mass>previous&&mass<total+base,'missing S04 repair step')
+        previous=mass
+        const name='S04'+variant+'P1Repair'+step
+        save(name,image)
+        return name
+    })
+}
 const seen=new Map()
 const snowData=snow.variants.map((variant,index)=>{
     const mask=plane('R05'+variant,snow.size,()=>wetMask(variant,index))
-    function sequence(stem,last) {
+    const bank='S02'+variant
+    const growth=Array.from({length:snow.phases},(_,i)=>readSnow(bank+(i===snow.phases-1?'Full':'Grow'+pad(i+1))))
+    const full=growth.at(-1),rest=readSnow('S04'+variant+'P1Stage12Rest')
+    function sequence(stem,last,cut) {
         const result=[]
         let previous=0
+        if(cut) {
+            // A common repair set is safe only while every released stage
+            // has the exact same cut projected onto its own growth mask.
+            const landing=growth[last-1].bytes
+            pixels(cut,(_,__,k)=>{
+                if(cut.bytes[k+3]!==min(rest.bytes[k+3],landing[k+3])) assert.fail(stem+' cut differs')
+            })
+        }
         for(let n=1;n<last;n++) {
             const name=stem+'Thaw'+pad(n)
-            const source=readSnow(name)
-            if(stem.startsWith('S02')) {
-                const landing=readSnow(stem+'Grow'+pad(n))
-                pixels(source,(_,__,k)=>{source.bytes[k+3]=min(source.bytes[k+3],landing.bytes[k+3])})
-            }
-            const image=thaw(source,mask,n)
+            const source=cut ? copy(growth[n-1]) : growth[n-1]
+            if(cut) pixels(source,(_,__,k)=>{source.bytes[k+3]=min(source.bytes[k+3],cut.bytes[k+3])})
+            const image=thaw(source,mask,n,cut&&n===last-1)
             const weight=safe(image,snow)
             assert(weight>previous,name+' did not recede monotonically')
             previous=weight
@@ -247,8 +291,11 @@ const snowData=snow.variants.map((variant,index)=>{
         }
         return result
     }
-    const after=[9,10,11,12].map(n=>sequence('S04'+variant+'P1Stage'+pad(n),n))
-    return {thaw:sequence('S02'+variant,12),after}
+    const after=[9,10,11,12].map(n=>{
+        const stem='S04'+variant+'P1Stage'+pad(n)
+        return sequence(stem,n,readSnow(stem+'Rest'))
+    })
+    return {thaw:sequence(bank,snow.phases),after,rebuild:repair(variant,full,rest,mask)}
 })
 function luaList(items) {
     return '{'+items.map(v=>Array.isArray(v)?luaList(v):JSON.stringify(v)).join(',')+'}'
@@ -261,7 +308,7 @@ const data=[
     '    glaze={id="'+glaze.id+'",box='+luaList(film.box)+'},',
     '    plate={id="'+plate.id+'",box='+luaList(plate.box)+',book='+luaList(plate.book)+',seconds='+plate.seconds+',fadeSeconds='+plate.fadeSeconds+'},',
     '    snow={',
-    ...snowData.map(({thaw,after})=>'        {thaw='+luaList(thaw)+',after={\n'+after.map(row=>'            '+luaList(row)+',').join('\n')+'\n        }},'),
+    ...snowData.map(({thaw,after,rebuild})=>'        {thaw='+luaList(thaw)+',rebuild='+luaList(rebuild)+',after={\n'+after.map(row=>'            '+luaList(row)+',').join('\n')+'\n        }},'),
     '    },','}',''
 ]
 writeFileSync('Skycoat_Palettes/PlayerFrameSurfaceData.lua',data.join('\n'))

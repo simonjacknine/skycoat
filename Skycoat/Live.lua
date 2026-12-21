@@ -17,14 +17,16 @@ end
 
 -- References are explicitly taken in the live client for this one weather type.
 -- The Forever export supplies neither endpoints nor thresholds for intensity.
+function A.validCalibration(ref)
+    if type(ref)~="table" or not (A.finite(ref[1]) and A.finite(ref[2]) and A.finite(ref[3])) then return false end
+    return (ref[1]<ref[2] and ref[2]<ref[3]) or (ref[1]>ref[2] and ref[2]>ref[3])
+end
 function A.weatherLevel(kind, raw, calibration)
     if kind=="clear" or kind=="unknown" then return nil end
-    local ref=calibration and calibration[kind]
-    if not A.finite(raw) or type(ref)~="table" then return 1 end
-    if not (A.finite(ref[1]) and A.finite(ref[2]) and A.finite(ref[3])) then return 1 end
+    local ref=type(calibration)=="table" and calibration[kind]
+    if not A.finite(raw) or not A.validCalibration(ref) then return 1 end
     local direction=ref[3]>ref[1] and 1 or -1
     local low,mid,high=ref[1]*direction,ref[2]*direction,ref[3]*direction
-    if not (low<mid and mid<high) then return 1 end
     if raw*direction>=mid*.5+high*.5 then return 3 end
     if raw*direction>=low*.5+mid*.5 then return 2 end
     return 1

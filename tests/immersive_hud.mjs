@@ -68,11 +68,42 @@ for(const [key,p] of Object.entries(profiles)) test(key+' inner glass, guarded m
     }
 })
 
+test('Target V02 uses the existing lip slot and preserves the wind gap in every pose',()=>{
+    const p=profiles.target
+    assert.deepEqual(p.contact.byCover,{'2':'V02'})
+    assert.match(lua,/id="TargetLip".*byCover=\{\[2\]="V02"\}/)
+    const [left,top,w,h]=p.box,[width,height]=p.size
+    for(const direction of ['Grow','Thaw']) {
+        let prior=0
+        for(let stage=1;stage<=6;stage++){
+            const id='TargetLip'+(stage===6?'Full':direction+stage)+'V02'
+            const [mass]=probe('target',id,p.size,p.box)
+            assert(mass>prior,id+' did not grow')
+            prior=mass
+            const b=readFileSync(new URL(id+'.tga',media))
+            let l=0,r=0
+            for(let i=0;i<width;i++) for(let j=0;j<height;j++) {
+                const x=left+(i+.5)*w/width,y=top+(j+.5)*h/height
+                if(y<5.4||y>15.4) continue
+                const a=b[21+4*(i+j*width)]
+                if(x>=63.25&&x<=73.5) assert(a<=51,id+' bridges bare metal')
+                if(x<63.25) l+=a
+                if(x>73.5) r+=a
+            }
+            if(stage===6) assert(l>0&&r>0,'both sides of the gap must hold snow')
+        }
+    }
+})
+
 test('Bounded HUD budgets at full strength',()=>{
     const files=readdirSync(media).filter(f=>f.endsWith('.tga'))
-    assert.equal(files.length,96)
-    const active=files.filter(f=>!/(Grow|Thaw)\d/.test(f))
+    const alternate=files.filter(f=>/^TargetLip(Full|Grow[1-5]|Thaw[1-5])V02\.tga$/.test(f))
+    assert.equal(alternate.length,11)
+    assert.equal(files.length-alternate.length,96)
+    const active=files.filter(f=>!/(Grow|Thaw)\d/.test(f)&&!alternate.includes(f))
     assert.equal(active.length,16)
+    assert.equal(readFileSync(new URL('TargetLipFullV02.tga',media)).length,
+        readFileSync(new URL('TargetLipFull.tga',media)).length)
     const bytes=active.reduce((n,f)=>n+readFileSync(new URL(f,media)).length-18,0)
     assert.ok(bytes<=21*1024**2,'active RGBA bytes '+bytes)
 })

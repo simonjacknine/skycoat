@@ -1,0 +1,62 @@
+# Sand und Sandsturm V01
+
+Refs #5 · Testfassung für WoW Forever 16001 · Ingame-Abnahme offen
+
+Die vier Konzepttafeln bestimmen Farbe, Form und Bewegung. Auf der Windseite steigt der helle Sand flach an, auf der Leeseite fällt er steil ab. Die niedrigste Lage setzt sich zuerst in den Vertiefungen auf der Oberseite ab. Im Chat sammelt sich Sand nur auf der oberen Kante hinter den Reitern. An der rechten Kante rieselt er herab. Das Nachrichtenfeld bleibt frei.
+
+## Wo Sand liegen bleibt
+
+Trockener und nasser Sand teilen sich dieselben tragenden Flächen. Die Unterseite bleibt frei. Für runde Rahmen und die Kronen der Greifen und Wyvern begrenzt `reposeDegrees` die lokale Neigung auf 34° zur Waagerechten. Der Wert ist eine gestalterische Näherung für losen Sand. Die Auflage verjüngt sich vor dem Übergang zur steilen Flanke.
+
+Beim Export berechnet [sand_gravity.mjs](../../../dev/sand_gravity.mjs) die Kornbahnen. Auf einer Rundung (`rolls`) gleiten die Körner mit Reibung abwärts. Sobald die Normalkraft null wird, verlassen sie den Rahmen tangential. An den übrigen Kanten folgen sie absteigenden Wegpunkten (`slides`) bis zum letzten Kontakt. Danach nimmt ihre Fallgeschwindigkeit zu. Die Parameter für den visuellen Maßstab sind 375 UI-Einheiten/s² und ein Gleitreibungskoeffizient von 0,36. Im Spiel übernimmt der native FlipBook die Wiedergabe.
+
+## Fünf Ansichten derselben Auflage
+
+Die Werte im [Master](master.json) sind Momentaufnahmen für den Vergleich. Im Spiel entwickeln sich Wind (blow) und Materialmenge (dust) unabhängig voneinander. Eine Böe kann deshalb sowohl vor der ersten Ablagerung als auch am Ende einer trockenen Phase auftreten.
+
+| Schicht | 01 Feinstaub | 02 Sandflug | 03 Schwere Auflage | 04 Böe | 05 Wüstensturm |
+|---|---|---|---|---|---|
+| Masse / Wind | 0,11 / 0,23 | 0,48 / 0,53 | 0,70 / 0,70 | 0,16 / 1 | 1 / 1 |
+| D02 trocken | P1 | P4 | P6 | P2 | P8 |
+| D03 bei Feuchte | P1 | P4 | P6 | P2 | P8 |
+| D01 Sandflug | Light | Medium | dicht, mit Rieseln | Gale | dicht, mit Rieseln |
+| Versatz aller Ebenen in Pixeln | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
+
+- **D02 und D03** verwenden dieselbe Kontur in acht Massenstufen. Zwischen 0 und 8 % Wasserfilm mischt die Klasse `sand` beide Zustände in acht Schritten. Eine zweite, beim Binden reservierte Textur ist nur während der Mischung sichtbar. Die letzte Massenstufe verblasst in 32 Schritten entlang der Quadratwurzel der Restmenge. Bei Masse null sind beide Ebenen unsichtbar. Neu aufgelagerter Sand liegt über älterem Schnee. Erst neuer Schneezuwachs wechselt diese Reihenfolge. Auf nassem Boden, bei Regen, in Innenräumen und bei unbekannter oder sonstiger Wetterlage entsteht kein neuer Bodenstaub.
+- **Windrichtung** Das Vorzeichen von `windX` wählt bei einem Sandsturm die normale Bahn oder `West`. Die Richtung bleibt beim Ausklingen erhalten. Das Vorzeichen stammt aus dem Seed. Nur der Flug entlang der vorbereiteten Bahnen kehrt sich um. Fallbewegung, Rahmen und Schutzflächen bleiben unverändert.
+- **D01** läuft in der Klasse `sandstorm` mit 16 Bildern je Motiv. Die reinen Fallbahnen `Rail`, `Flank` und `ShortFlank` haben 32 Bilder und keine D02- oder D03-Ebene. Die Luftdichte bestimmt Helligkeit und Textur bei den Grenzen ⅓ und ⅔. Bei starkem Wind und höchstens halber Auflage zeigt `Gale` weniger fallende Körner. Über der halben Masse werden die Schauer dichter. Die Bewegung läuft beim Blattwechsel mit derselben Uhr weiter. Bei Windstille bleibt nur die Auflage sichtbar.
+- **Bruch** entfällt bei losem Sand. D01 enthält alle Körner. Im Spiel fallen keine Lua-Berechnungen pro Korn an. Das Entfernen der Auflage folgt dem Wettermodell.
+- **Bedienung** Bei reduzierter Bewegung oder 0 % Effektgeschwindigkeit verschwindet D01 vollständig. So bleiben keine Körner in der Luft stehen. Das Simulationstempo steuert weiterhin die Materialentwicklung. Die aktive Chateingabe blendet den Flug nur in diesem Fenster aus. Am Ziel schützt eine belegte Fußzeile vor den überhängenden Flugbahnen.
+
+## Anker und Referenzen
+
+Die Studio-Referenzen stammen aus Build 71346, die zusätzlichen XP-Aufnahmen aus 71427. Die Spalte Maß nennt die UI-Einheiten des Ankers. Das Feld `box` zählt ab TOPLEFT nach rechts und unten. `size` und `cell` sind Pixelmaße der statischen Ebene und eines Filmbildes. Beide belegen im Spiel dieselbe Box.
+
+| Oberfläche im Master | Layout und Anker | Maß und Schutz |
+|---|---|---|
+| Player | [UI-HUD-UnitFrame-Player-PortraitOn](../PlayerFrame-Winter/master.json) · PlayerFrameContainer.FrameTexture | 198 × 71, Porträt, Stufe, Name, Gesundheit und Ressource frei |
+| Target | [UI-HUD-UnitFrame-Target-PortraitOn-C60](../TargetFrame-PortraitOn-C60/Winter/master.json) · TargetFrameContainer.FrameTexture | 194 × 68, eigene rechte Rundung, Auflage auf Scheitel und Oberkante |
+| Ring, Header | [UI-HUD-Minimap-Frame und ui-hud-minimap-header-button](../Minimap-Standardring/Winter/master.json) · MinimapCompassTexture und ZoneTextButton.StateTexture | 253 × 253 und 152 × 23, Kartenscheibe, Nordmarkierung und Zonenname frei. Keine neuen Button-Effekte |
+| Tracker | [UI-QuestTracker-Primary-Objective-Header und C60](../QuestTracker-PrimaryHeader-C60/Weather/README.md) · ObjectiveTrackerFrame.Header.Background | 300 × 40, Kontakt bei Y 7. Titel, Filter, Schalter und Folgezeilen frei. Keine geratenen Anker an dynamischen Untergruppen |
+| Sill, Rail | [Blizzard-Chat-Docked und Undocked](../ChatFrame1-RightRail/reference.json) · [Oberkante](../ImmersiveChat/master.json) und rechte Rahmentextur | 439 × 32 und 16 × 171, an freie Kanten angepasst. Eigener Eingabefokus bei ChatFrame1 bis 10 |
+| Main, Grid, GridB, ShortFlank | [UI-HUD-ActionBar-Frame-Horizontal und Blizzard-ActionBar-Horizontal](../ActionBar-Winter/master.json) · BorderArt und Zwölferreihen | 572 × 56 und 562 × 45, durchgehende Leisten mit unterschiedlichen Dünen auf den beiden Zusatzreihen und Rieseln an den Flanken |
+| Head, Flank | [Blizzard-ActionBar-Vertical](../ActionBar-Vertikal/master.json) · MultiBarRight und MultiBarLeft | Technischer Entwurf am Raster 45 × 562. Kopf mit beiden Außenstreifen, links/rechts 2 und 4 Einheiten bzw. umgekehrt. Studio-Messung für 4 und 4 + 5 ausstehend |
+| Left, Right, WyvernLeft, WyvernRight | [Gryphon](../ActionBar-Mit-XP/reference.json) und [Wyvern](../ActionBar-Horde-Wyvern/reference.json) · UI-HUD-ActionBar-{Gryphon,Wyvern}-{Left,Right}-C60 | 154 × 95, getrennte Kontaktlinien für die beiden Seiten und Fraktionen |
+| XP, XPLeft, XPRight | [UI-HUD-ExperienceBar-Frame](../XP-Bar-Varianten/master.json) samt -Left und -Right · BarFrameTexture | 1020 × 13 bzw. 510 × 13. Jede Hälfte stammt aus demselben Vollbild. Bei beiden aktiven Zusatzreihen ruht die XP-Auflage |
+
+## Produktion und Prüfung
+
+Die editierbaren Quellen bestehen aus dem [Master](master.json), den Paaren `Full.png` und `Mask.png` je Kontakt und den Windbahnen. Die Maske hält Anlagerungsverzögerung, Rinnen, Schatten und Deckkraft in RGBA. Die vollständige Auflage und alle Abbaustufen teilen sich den Ursprung. Ein normaler Export liest die PNGs. Nur `node dev/export_sand.mjs --fit` berechnet die Ebenen neu und überschreibt Bearbeitungen.
+
+```sh
+node dev/export_sand.mjs
+node --test tests/sand_assets.mjs
+python tests/run.py
+node dev/preview_sand.mjs /tmp/skycoat-sand
+```
+
+Der Export schreibt [SandData.lua](../../../Skycoat_Palettes/SandData.lua) und [420 TGA-Dateien](../../../Skycoat_Palettes/Media/Sand). Die [Bindung](../../../Skycoat_Palettes/Sand.lua) verwendet an 17 tragenden Flächen je acht trockene und acht nasse Stufen sowie vier Flugtexturen je Windrichtung. Drei Seitenprofile verwenden ausschließlich je vier Flugtexturen. Der Offline-Test prüft die Auflageflächen, alle Filmzellen, die Fallrichtung in den Seitenanimationen und den pixelgleichen XP-Zuschnitt. Im isolierten Lua-Test mit ruhigem Vollzustand verursachen die beiden Sandklassen über je drei Sekunden bei 1 und 60 Hz keine neuen Modellabfragen, Texturzuweisungen oder Wiedergabe-Updates. Dieser Test erfasst weder die GPU noch die WoW-CPU-Anzeige.
+
+Für die Vorschau werden ImageMagick, FFmpeg, Noto und Python mit lupa.lua51 benötigt. Der Lua-Treiber setzt die Testzustände mit Seed 6257. Die 24 Sekunden lange Vorschau emuliert die native Uhr und zeigt die fünf Ansichten sowie Windstille bei voller Auflage je vier Sekunden. Der achtsekündige Detailfilm zeigt die rechte Chatkante, einen Greif und die Leistenkante. Vergleich und Film ersetzen das Studiogrün, der zweite Bogen zeigt alle 16 Materialstufen auf dem Original. Die Aufnahmen enthalten keine Karteninhalte, kein Zielporträt und keine Chatnachrichten.
+
+Im Client bei 0,75 und 1,00 mit `/skycoat sandstorm` beginnen. Für die volle Auflage `/skycoat test day sandstorm heavy` bei 100 % Simulation aus leerem Zustand rund eine Minute laufen lassen. Mit `/skycoat weather rain` den nassen Abbau und mit `/skycoat weather clear` das Trocknen prüfen. Zusätzlich Zielauren, Chatlinks, Eingabefokus, Sonderleisten, XP-Wechsel und Innenräume kontrollieren. Mit `/skycoat live` zurückkehren. Die automatische Stärke nutzt die vorhandene Kalibrierung, ohne Kalibrierung gilt Stufe 1.

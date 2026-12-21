@@ -8,6 +8,7 @@ import {particles} from './particles.mjs'
 import {bakePlate,frostedPlate} from './ice_plate.mjs'
 import {connectSnow,fringe,lowerRim,rimFrost} from './ice_contact.mjs'
 import {balanceSnow,winterCompiler,winterBindings} from './winter_layers.mjs'
+import {snowStep,iceStep} from './unit_snow.mjs'
 
 const dir='docs/art/TargetFrame-PortraitOn-C60/Winter/'
 const out='Skycoat_Palettes/Media/Target/PortraitOnC60'
@@ -180,6 +181,9 @@ function exportLoop(id,spec) {
 }
 const motifs=[master,...master.alternatives.map(name=>read(dir+name))]
 for(const [id,spec] of Object.entries(layers)) {
+    if(id==='S02') spec.paintStep=(...args)=>snowStep(...args,true)
+    if(id==='S03') spec.paintStep=snowStep
+    if(id==='I01' || id==='I02' || id==='I03') spec.paintStep=iceStep
     if(spec.loop) exportLoop(id,spec)
     else if(id==='S02') {
         for(const motif of motifs) motif.offset=exportMaterial(id,spec,motif)

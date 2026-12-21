@@ -1,5 +1,7 @@
 local C=dofile("tests/client.lua")
+SkycoatDB={effectSetupComplete=true}
 local A=C.load()
+C.command("options")
 dofile("tests/material_profile_fixture.lua")(A)
 local R,db=A.runtime,SkycoatDB
 local ui=C.settings
@@ -15,12 +17,19 @@ local demos=setting("mode").category
 assert(root.name=="Skycoat" and root.registered and not root.parent)
 assert(modules.parent==root and demos.parent==root and demos~=modules)
 local weather=setting("class_rain").category
-assert(#ui.categories==4 and weather.parent==root and weather~=modules and weather~=demos)
+local performance=setting("hz_material").category
+assert(#ui.categories==5)
+for i,page in ipairs({root,modules,weather,performance,demos}) do
+    assert(ui.categories[i]==page and (i==1 or page.parent==root),page.name)
+end
+assert(performance.name=="Performance")
 on(root,{"enabled","effekt","effectSpeed","simulationSpeed","reduced","blitz","minimapIcon"})
+on(weather,{"fractures","class_snowlip","class_iceplate"})
 on(modules,A.moduleKeys)
 on(demos,{"mode","seedRandom","testTime","testWeather","testLevel"})
 
 displayed("effectSpeed",100)
+assert(setting("effectSpeed").options.right(150)=="150%")
 displayed("simulationSpeed",100)
 local slider=setting("simulationSpeed")
 assert(slider.widget=="slider" and slider.default==100 and slider.options.low==0 and slider.options.high==200 and slider.options.step==1)
@@ -88,6 +97,11 @@ for _,choice in ipairs(setting("testTime").options()) do if choice.value==1177 t
 assert(custom,"the time dropdown must represent the active custom minute")
 ui.select("testWeather","clear"); displayed("testLevel",0)
 assert(R.manual.kind=="clear" and R.manual.level==nil)
+assert(not setting("testLevel").enabled() and setting("testLevel").watch==setting("testWeather"))
+ui.select("testWeather","rain")
+assert(setting("testLevel").enabled())
+ui.select("testLevel",2)
+assert(R.manual.level==2)
 C.command("live"); displayed("mode","live")
 assert(not setting("testLevel").enabled() and not setting("testTime").enabled() and not setting("testWeather").enabled())
 print("Native Kontosteuerung, Rahmenmodule, Moduswahl und Einzeltest sind mit Slash-Befehlen synchron.")

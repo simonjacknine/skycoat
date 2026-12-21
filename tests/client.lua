@@ -65,7 +65,7 @@ local Region={}
 Region.__index=Region
 -- Test-only texture identifiers may use legacy basenames. This stub does not read media files.
 function Region:SetTexture(path)
-    if self.owner==C.minimapButton and path:match("^Interface\\") then
+    if self.owner.setup or self.owner==C.minimapButton and path:match("^Interface\\") then
         self.path=path
     else
         self.path=assert(path:match("Media\\([%w\\]+)%.tga$")):gsub("\\","/")
@@ -79,6 +79,10 @@ function Region:SetAllPoints(target) self.all=target or self.owner end
 function Region:SetPoint(a,target,b,x,y) self.x,self.y,self.point,self.relative=x,y,a,b end
 function Region:SetSize(w,h) self.w,self.h=w,h end
 function Region:SetText(text) self.text=text end
+function Region:SetTextColor(...) self.textColor={...} end
+function Region:SetColorTexture(...) self.color={...} end
+function Region:SetJustifyH(side) self.justifyH=side end
+function Region:SetJustifyV(side) self.justifyV=side end
 function Region:SetAlpha(a) assert(a>=0 and a<=1); self.alpha=a end
 function Region:SetDrawLayer(layer,sublevel) self.drawLayer,self.sublevel=layer,sublevel end
 -- Ordered view for offline renders. Keep allocation order for equal levels.
@@ -99,6 +103,7 @@ function Region:ClearAllPoints() self.all=nil end
 function Region:AddMaskTexture(mask) assert(mask.owner==self.owner); table.insert(self.masks,mask) end
 function Region:Show() self.shown=true end
 function Region:Hide() self.shown=false end
+function Region:SetShown(v) self.shown=v end
 local Frame=setmetatable({},Native)
 Frame.__index=Frame
 function Frame:SetParent(p)
@@ -120,8 +125,15 @@ function Frame:Hide()
     self.visible=false
     if shown and self.scripts.OnHide then self.scripts.OnHide(self) end
 end
-function Frame:Show() self.visible=true end
-function Frame:EnableMouse(v) assert(not v or self==C.minimapButton); self.mouse=v end
+function Frame:Show()
+    local shown=self:IsShown()
+    self.visible=true
+    if not shown and self.scripts.OnShow then self.scripts.OnShow(self) end
+end
+function Frame:SetShown(v) if v then self:Show() else self:Hide() end end
+function Frame:EnableMouse(v) assert(not v or self==C.minimapButton or self.setup); self.mouse=v end
+function Frame:EnableKeyboard(v) assert(self.setup); self.keyboard=v end
+function Frame:SetPropagateKeyboardInput(v) assert(self.setup and not C.combat); self.propagate=v end
 function Frame:EnableMouseWheel(v) assert(not v); self.wheel=v end
 function Frame:SetScale(v) self.scale=v end
 function Frame:SetFrameStrata(v) self.strata=v end
@@ -162,9 +174,16 @@ function Frame:CreateFontString(_,layer,font)
 end
 function CreateFrame(kind,name,p,template)
     local isIcon=kind=="Button" and name=="SkycoatMinimapButton" and p==Minimap and not template
-    assert(isIcon or (kind=="Frame" and name==nil and template==nil))
-    local f=setmetatable({events={},scripts={},parent=p,objectType=kind,template=template,
+    local isSetup=kind=="Frame" and name=="SkycoatOnboarding" and p==UIParent
+    local setup=isSetup or (p and p.setup)
+    local anonymous=not name and (kind=="Frame" or setup and kind=="Button")
+    assert(isIcon or not template and (isSetup or anonymous))
+    local f=setmetatable({events={},scripts={},parent=p,objectType=kind,template=template,setup=setup,
         textures={},masks={},children={},fontStrings={}},Frame)
+    if isSetup then
+        assert(not C.combat and not _G[name])
+        _G[name]=f
+    end
     if isIcon then
         assert(not C.minimapButton)
         C.minimapButton=f
@@ -174,6 +193,9 @@ function CreateFrame(kind,name,p,template)
     table.insert(C.frames,f); return f
 end
 SkycoatMinimapButton=nil
+SkycoatOnboarding=nil
+-- Keep setup previews out of native HUD animation measurements.
+C.setupGroups=dofile("tests/native_flight_fixture.lua")(true)
 GameTooltip={}
 function GameTooltip:SetOwner(owner,anchor) self.owner,self.anchor=owner,anchor end
 function GameTooltip:IsOwned(owner) return self.owner==owner end

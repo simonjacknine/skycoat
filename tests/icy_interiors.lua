@@ -74,6 +74,15 @@ assert(calls>0 and areaReads==calls,"repeated localized area lookup")
 mini="Südtorpass"
 visit(1426,"",-12)
 visit(1426,"Kharanos",20)
+-- Zone APIs can stream separately. A parent name is not a local site.
+local zoneText=GetZoneText
+mini="Eisklamm"
+GetRealZoneText=nil
+visit(1426,"Dun Morogh",-12)
+visit(1426,"Brauerei Donnerbräu",20)
+GetRealZoneText,GetZoneText=zoneText,nil
+visit(1426,"Dun Morogh",-12)
+GetZoneText=zoneText
 mini,area="Dun Morogh","Frostmane Hold"
 visit(1426,"",-12)
 area="Dun Morogh"

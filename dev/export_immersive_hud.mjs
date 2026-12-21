@@ -1,11 +1,12 @@
 // Run from the repository root. --fit reconstructs the paint and growth
 // planes. Without it, edited PNGs are the source of truth for the deposits.
-import {readFileSync,writeFileSync} from 'node:fs'
+import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {over,pixels,randomStream,raster,pasteCell} from './atlas.mjs'
 import {winterCompiler,balanceSnow} from './winter_layers.mjs'
 import {railSnow,cornice} from './rail_snow.mjs'
 import {barRime,connectSnow,fringe} from './ice_contact.mjs'
 import {stamp} from './player_flurries.mjs'
+import {crownContact,snowGrain,lipSteps,iceStep} from './unit_snow.mjs'
 
 const dir='docs/art/ImmersiveHUD/',out='Skycoat_Palettes/Media/Immersive/HUD'
 const json=path=>JSON.parse(readFileSync(path))
@@ -76,12 +77,14 @@ function geometry(key,config) {
     return {...config,key,limits,ring,needles,roots}
 }
 
-function fitPlanes(id,spec) {
+function fitPlanes(id,spec,motif) {
     const {profile:p,size}=spec,full=raster(size),mask=raster(size)
     const ice=spec.class==='ice',random=randomStream(p.seed)
+    const contact=p.contact
+    const crown=contact&&!ice&&crownContact(p.key,contact,motif?[motif.variant]:contact.variants)
     points(full,spec,(x,y,k,_,blocked,border,alpha)=>{
         if(blocked||border) return
-        const grain=random()
+        const grain=contact?snowGrain(x,y):random()
         let delay=1
         function bank(u,d,mass,edge) {
             if(d< -1.6||mass<.01||edge<=0) return
@@ -94,7 +97,9 @@ function fitPlanes(id,spec) {
             } else {
                 const rim=soft((depth-d+1)/1.9)*soft((d+1.6)/1.9)
                 const v=clamp(d/depth)
-                const ridge=clamp(.93-.78*v+.15*sin(.43*u+3*v)+relief)
+                // Continue the shadow of the rim. Only the outer bank carries
+                // a full white highlight at a unit-frame contact.
+                const ridge=clamp((contact ? .64 : .93)-.78*v+.15*sin(.43*u+3*v)+relief)
                 paintSnow(full.bytes,k,u,ridge,rim*edge*clamp(mass/2.5)*(.96-.37*v),grain)
                 if(rim>0) delay=min(delay,.05+.78*v+.05*sin(.21*u))
             }
@@ -104,12 +109,23 @@ function fitPlanes(id,spec) {
             const angle=atan2(x-cx,cy-y)
             // Put the material seam beneath the compass or level badge.
             const u=r*(p.key==='minimap'&&angle<0?angle+2*PI:angle)
-            bank(u,r-hypot(x-cx,y-cy),terrain(angle*180/PI,p.arc,true),1)
+            const radius=contact&&!ice?contact.radius:r
+            const d=radius-hypot(x-cx,y-cy)
+            // Inside of the metal only. The hanging S04 fragment is outside.
+            bank(u,d,terrain(angle*180/PI,p.arc,true),contact&&!ice?soft((d+.65)/1.4):1)
         }
         for(const [l,r,t,crests,sign=1] of p.rails??[]) {
             const d=(y-t)*sign
             if(d>22) continue
-            bank(x+t,d,terrain(x,crests,false),soft(min(x-l,r-x)/3))
+            let mass=terrain(x,crests,false),edge=soft(min(x-l,r-x)/3)
+            if(crown && t===p.rails[0][2]) {
+                const column=crown(x)
+                // V02 has no support across the wind gap. The inner fold
+                // must end with the actual painted bank at every phase.
+                edge*=column.support
+                mass*=.63+.37*soft(column.depth/6)
+            }
+            bank(x+t,d,mass,edge)
         }
         const base=full.bytes[k+3]
         if(ice) for(const needle of p.needles) {
@@ -127,8 +143,8 @@ function fitPlanes(id,spec) {
         const b=full.bytes
         // The entire compass face remains legible even as new buttons arrive.
         // Use the same translucency all around, without button cutouts.
-        const opacity=p.key==='minimap' ? (ice ? .53 : .69) : (ice ? .66 : .95)
-        const glass=ice ? (b[k+3]-base)*.25 : 0
+        const opacity=contact ? (ice ? .48 : .82) : p.key==='minimap' ? (ice ? .53 : .69) : (ice ? .66 : .95)
+        const glass=ice ? (b[k+3]-base)*(contact ? .42 : .25) : 0
         b[k+3]=round((b[k+3]*opacity+glass)*alpha)
         if(b[k+3]) mask.bytes.set([round(242*delay),round(250*clamp(delay+.055)),round(255*grain),b[k+3]],k)
     })
@@ -213,11 +229,21 @@ for(const [key,config] of Object.entries(master.profiles)) {
         {id:prefix+'Streams',class:'meltwater',box:config.runoffBox??config.box,size:config.runoffTile??config.tile,loop:[4,4,16,1.32]}
     ]) {
         const spec={profile,box:config.box,...layer}
+        if(config.contact && !spec.loop) spec.paintStep=layer.class==='snow'?lipSteps(profile,spec.stages):iceStep
         if(spec.loop) exportLoop(spec)
         else exportMaterial(spec.id,spec)
         const [x,y,w,h]=spec.box
         const args=['id="'+spec.id+'"','class="'+spec.class+'"','minEffect=3','x='+x,'y='+(-y),'width='+w,'height='+h]
         if(spec.class==='ice') args.push('glass=true')
+        if(spec.class==='snow' && config.contact?.byCover) {
+            const banks=[]
+            for(const [index,variant] of Object.entries(config.contact.byCover)) {
+                mkdirSync(dir+variant,{recursive:true})
+                exportMaterial(spec.id,{...spec,paintStep:lipSteps(profile,spec.stages,[variant])},{variant})
+                banks.push('['+index+']="'+variant+'"')
+            }
+            args.push('byCover={'+banks.join(',')+'}')
+        }
         if(spec.loop) {
             const [columns,rows,frames,seconds]=spec.loop
             args.push('loop={columns='+columns+',rows='+rows+',frames='+frames+',seconds='+seconds+'}')
