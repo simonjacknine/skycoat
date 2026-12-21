@@ -75,7 +75,8 @@ local function coldAir(s)
     if s.kind=="indoors" then return false end
     local settings=A.profileSettings or SkycoatDB
     if settings and settings.reduced then return false end
-    return s.kind=="snow" or (s.surfaceC and s.surfaceC<=0) or (not s.surfaceC and (s.cold or 0)>.42)
+    if s.surfaceC then return s.surfaceC<=0 end
+    return (s.cold or 0)>.42
 end
 local function gustDelay(s,first)
     local n=A.hash(s.pattern or s.seed,911+(s.iceWindSerial or 0))
@@ -192,8 +193,8 @@ local function snowPose(s)
     local broken=s.snowlipStage=="broken"
     local repair
     if broken and s.snowlipLow then
-        -- Only the final growth pose has the complete backing for the
-        -- three intermediate repair masks of a nine-stage snow bank.
+        -- Four bins from 8/9 postpone the first repair until 11/12.
+        -- Playback also requires the final landing pose of each cover.
         local start=max(8/9,s.snowlipLow)
         if amount>start then
             local step=math.floor(4*(amount-start)/(1-start))
@@ -239,19 +240,42 @@ A.registerProfileClass({id="storm",label="Storm",category="fast",fade=true,sampl
     steady=function(s,amount) return amount==(s.charge or 0) end})
 -- Snow and sand also drive the model's wind channel, but carry their own
 -- particles. Keep the clear-air gusts separate from those material banks.
-local function airWind(s)
-    local wind=s.wind or 0
-    if s.kind=="wind" or s.kind=="storm" then
-        return wind,false
-    elseif s.kind=="rain" then
-        return wind*wind,false
-    end
-    return 0,false
-end
+local airWind=channel("airWind")
 A.registerProfileClass({id="wind",label="Wind",category="fast",fade=true,sample=airWind,
     steady=function(s,amount) return amount==airWind(s) end})
-add("sand","Settled sand","material",function(s) return min(1,max(0,s.dust or 0,s.drift or 0)),false end)
-add("sandstorm","Sandstorm","fast",channel("blow"),true)
+-- The two finishes share a footprint. Cache eight steps around 4% wetness
+-- and the deposit order independently of the ordinary mass thresholds.
+function A.sandFinish(s)
+    local mix=min(8,math.floor(max(0,s.wet or 0,s.thawFilm or 0)*100+.5))
+    return s.sandOnTop and 16+mix or mix
+end
+local function dampSand(s,amount)
+    return amount>0 and ((s.wet or 0)>.04 or (s.thawFilm or 0)>.04)
+end
+A.registerProfileClass({id="sand",label="Settled sand",category="material",
+    sample=function(s)
+        local amount=min(1,max(0,s.dust or 0,s.drift or 0))
+        return amount,dampSand(s,amount)
+    end,
+    steady=function(s,amount,damp,_,_,pose)
+        return amount==max(s.dust or 0,s.drift or 0) and damp==dampSand(s,amount)
+            and (not pose or amount==0 or pose==A.sandFinish(s))
+    end,
+})
+-- Switch from sparse to dense showers when strong wind meets a deep deposit.
+local function bareGust(s,amount)
+    return amount>2/3 and max(s.dust or 0,s.drift or 0)<=.5
+end
+A.registerProfileClass({id="sandstorm",label="Sandstorm",category="fast",fade=true,
+    sample=function(s)
+        local amount=s.blow or 0
+        return amount,bareGust(s,amount)
+    end,
+    steady=function(s,amount,bare,_,_,pose)
+        return amount==(s.blow or 0) and bare==bareGust(s,amount)
+            and (amount==0 or (pose=="west" or pose=="westGale")==not not s.sandWest)
+    end,
+})
 add("fog","Fog","gentle",channel("mist"),true)
 A.registerProfileClass({id="snowlip",label="Breakable snow ledges",category="material",
     advance=advanceSnowLip,sample=snowPose})
@@ -313,17 +337,16 @@ local function holdingTime(s)
     return 6+(A.icicleMaxHold-6)*A.unit(cycle,cycle%65536)
 end
 
-local function growIcicle(s, dt, freeze, warmth)
+local function growIcicle(s, dt, freeze)
     if dt<=0 then return end
-    if not freeze then freeze,warmth=A.profileWeatherPhase(s) end
-    local mass=s.icicle or 0
-    if freeze<=0 then
-        if mass<=0 or warmth<=0 then return end
-        local retained=mass*math.exp(-dt*.12*warmth)
-        if retained<.0005 then retained=0 end
-        s.icicle,s.icicleHold=retained,nil
-        return (mass-retained)*(.095+.078*A.unit(s.seed,505))
+    if not freeze then
+        -- Standalone event playback has no preceding material step.
+        local warmth
+        freeze,warmth=A.profileWeatherPhase(s)
+        if warmth>0 then return A.thawIcicle(s,dt,warmth) end
     end
+    if freeze<=0 then return end
+    local mass=s.icicle or 0
     if mass<1 then
         -- Rime feeds an exposed tip more slowly than direct precipitation.
         -- No rain, snow, ice plate or wet film is manufactured in clear air.

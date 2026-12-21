@@ -2,6 +2,10 @@
 
 ## [Unveröffentlicht]
 
+### Neu
+
+- Vergleiche Wetterprofile und Simulationsgeschwindigkeiten beim ersten Start oder öffne die Einrichtung erneut mit `/skycoat setup`.
+
 ## [0.19.0] - 2026-12-10
 
 ### Neu

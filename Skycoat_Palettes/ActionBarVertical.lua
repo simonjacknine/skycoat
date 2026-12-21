@@ -29,6 +29,7 @@ for _,bar in ipairs(data.bars) do
     palette.addActionFlanks(rows,media,bar)
     palette.addBarWind(rows,"Head",bar)
     palette.addBarRain(rows,"Head",bar)
+    palette.addBarSand(rows,"Head",bar)
     local register=SkycoatWeatherProfiles.RegisterActionBarPalette
     if bar.key=="actionbar4" then
         register(data.layout,rows,nil,true,palette.buttonWeather)

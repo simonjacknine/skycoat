@@ -30,6 +30,7 @@ ProfileSkinSurfaces.lua
 ProfileClasses.lua
 ProfilePlayback.lua
 ProfileDriver.lua
+Onboarding.lua
 Options.lua
 MinimapButton.lua
 Skycoat.lua

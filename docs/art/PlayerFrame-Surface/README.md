@@ -15,6 +15,14 @@ Der native PlayerFrame nutzt das Layout `UI-HUD-UnitFrame-Player-PortraitOn` und
 
 `Water.png` und `Ice.png` verwenden dieselbe 512 × 256 px große Maske `Contact.png` für die Ausdehnung und Reflexe. Die fünf RGBA-Masken `R05Vxx.png` auf der jeweiligen 256 × 128 px großen S02-Leinwand steuern Inseln, Saum und Glanz. R03 und R05 haben keinen eigenen Bruch. Ihr Wasser kann bei erneuter Kälte in die Eisbank übergehen. Die Materialuhr bleibt unabhängig von der Abspielgeschwindigkeit.
 
+### Schneedecke und Restkante am linken Porträtbogen
+
+Jede R05-Stufe übernimmt die Silhouette der entsprechenden Wachstumsstufe. Zuerst ändert sich der Glanz. Unterhalb von Stufe 5 löst die rote Maskenebene zusätzlich die dünnen Stellen auf. Grün gewichtet den feuchten Saum, Blau steuert die Reflexe. Beim Wechsel in der Mitte der Reihe bleibt die Kuppe damit erhalten. Als Beispiel belegt V01 in Wachstumsstufe 6 rund 55,8 % der aufsummierten Alphawerte des Vollbilds. Das nächste Taubild auf Stufe 5 erreicht 45,4 % gegenüber 13,7 % im früheren Export. Vor dem Ausblenden sind in Taustufe 1 noch 2,1 % übrig.
+
+Für S04 kontrolliert der Export pixelweise die Schnittform. Bei jeder der vier Bruchstufen eines Motivs muss die jeweilige Restmaske exakt der Schnittmenge aus Wachstumsbild und Restmaske der Vollauflage entsprechen. Erst dann dürfen die vier Stufen die drei Anschlussbilder dieses Motivs teilen. Nach dem Abriss begrenzt die tatsächliche Restkante alle Taubilder. Bei erneutem Schneefall wächst zunächst die Fläche hinter der freien Kante über die vorhandenen Restbilder der Stufen 9–12. Die drei zusätzlichen Bilder füllen den Spalt vom Ansatz nach außen auf. Die Verteilung berücksichtigt die fehlende Deckung je Bildspalte und die Körnung der zugehörigen R05-Maske.
+
+Der erste Reparaturschritt benötigt eine Schneemenge über 11/12. Wie beim Target zählt der Renderer Viertel des verbleibenden Wegs zur Vollauflage ab dem größeren Wert aus 8/9 und dem Tiefstand nach dem Abriss. Ein Spalt, der bei fast voller Masse entstanden ist, kann sich dadurch über mehrere kleinere Schritte schließen. Die ganze Folge verwendet den vorhandenen S02-Texturplatz. Bruchbahn und FlipBook bleiben unverändert.
+
 ### Freie Außenkante I05
 
 Die 64 × 256 px große Leinwand liegt 189 UI-Einheiten rechts und 10 unter dem Ursprung. `Intact.png`, `Cut.png`, `Crack.png`, `Rest.png` und `Fragment.png` teilen sie. Die Bruchmaske trennt das äußere Stück bei lokalem Drehpunkt (17, 45) px ab. Die ersten vier Zellen des nativen FlipBooks ergänzen den Rest bei Nullversatz pixelgenau zum Rissbild. Dann dreht sich die Scholle nach außen und rutscht mit 21 kleinen Splittern ab. Die [Bahn](path-ui.json) führt über 24 Bilder in einer Sekunde um 15,5 UI-Einheiten nach rechts und 61,5 nach unten. Die letzten 0,21 Sekunden blenden aus. Position, Drehung und Splitter sind im Atlas vorbereitet.
@@ -28,17 +36,17 @@ Vom Repository-Stamm mit Node 20+, ImageMagick 7, FFmpeg, DejaVu Sans und Python
 ```sh
 node dev/export_playerframe_surface.mjs
 python tests/run.py
-node --test tests/particles.mjs
+node --test tests/particles.mjs tests/player_surface.mjs
 python dev/proof_playerframe_snow.py
 node dev/preview_playerframe_winter.mjs /tmp/skycoat-surface 6257 --surface --movie
 python dev/benchmark_playerframe.py /pfad/zum/Skycoat-Partikel-Testbuild.zip
 ```
 
-Der Export verarbeitet die vorhandenen S02- und S04-Texturen als Eingabe. Er schreibt die Bindungsdaten und 159 TGA-Dateien nach `Skycoat_Palettes/Media/PlayerFrame/Surface`. 245 Tauzuordnungen teilen 125 verschiedene R05-Dateien. Die ursprünglichen 245 Tau-TGAs werden nach der Zuordnung beim Laden nicht mehr verwendet und können im Testpaket entfallen. `--fit` beim Export baut die editierbaren PNG-Ebenen aus den hinterlegten Formen neu auf und überschreibt manuelle Änderungen. Der normale Export liest die gespeicherten Ebenen.
+Der Export verarbeitet die vorhandenen S02- und S04-Texturen als Eingabe. Er schreibt die Bindungsdaten und 174 TGA-Dateien nach `Skycoat_Palettes/Media/PlayerFrame/Surface`. 245 Tauzuordnungen teilen 125 verschiedene R05-Dateien. Die 15 neuen S04-Anschlussbilder benötigen zusammen rund 1,88 MiB im unkomprimierten Paket. Die ursprünglichen 245 Tau-TGAs werden nach der Zuordnung beim Laden nicht mehr verwendet und können im Testpaket entfallen. `--fit` beim Export baut die editierbaren PNG-Ebenen aus den hinterlegten Formen neu auf und überschreibt manuelle Änderungen. Der normale Export liest die gespeicherten Ebenen.
 
 Die beiden Clips verwenden kontrollierte, beschleunigte Wetterwerte und die Texturentscheidungen des Lua-Treibers. Der Offline-Player emuliert die native Animationszeit. Das Bild `Overlay.png` behält den grünen Studiohintergrund. Die Clips und Kontaktbögen verwenden außen einen dunklen Hintergrund. Die Vorschau gibt keine Client-FPS wieder.
 
-## Vergleich der Offline-Kosten
+## Historischer Vergleich der Offline-Kosten vor der neuen S04-Reparatur
 
 Referenz ist der Partikel-Testbuild mit SHA-256 `8ab6b61b0e7465b7814f53d51c117864f773969408e5d75025b0de963d2fdf0e`. Lua 5.1, Seed 6257, Effektstufe 3, −12 °C, 600 Schritte Vorlauf und sieben abwechselnde Läufe zu je 12.000 Schritten mit 0,25 s Modellzeit. Gemessen wird die CPU-Zeit für Wettermodell plus Treiber pro Schritt. Tabellenwerte sind die Mediane der Laufmittel bzw. der einzelnen P95-Werte. Die Uhr hat Mikrosekundenauflösung. Manche Ausreißer erhöhen den Mittelwert über das gerundete P95.
 

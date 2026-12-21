@@ -12,10 +12,11 @@ local function check(key,owner,id,height,typing)
     local host,anchor,p,w,h,layout=A.resolveWeatherProfile(key)
     assert(host==owner and anchor==_G[owner:GetName().."RightTexture"] and layout==id,key.." "..id)
     assert(w==16 and h==height and p.width==16 and p.height==171)
-    assert(#p.layers==(typing and 3 or 15)) -- Four independent rail outlets hide together on focus.
+    assert(#p.layers==(typing and 3 or 16)) -- Only the three winter deposits stay on this vertical edge.
     for _,row in ipairs(p.layers) do
         assert(row.point=="TOPLEFT" and row.relativePoint=="TOPLEFT")
         assert(row.x>6 and row.x+row.width<=16 and row.y<0 and (row.height-row.y)*h/171<h-27)
+        assert(row.class~="sand","an upright chat rail cannot collect sand")
         if row.class=="snow" then
             assert(#row.phases==9 and #row.thaw==9 and row.thaw[9]==row.phases[9])
         elseif row.class=="ice" then assert(#row.phases==4)
@@ -187,6 +188,7 @@ local panel=C.chatPanel(ChatFrame10)
 ChatFrame10:SetClipsChildren(true)
 C.run(.3,60)
 assert(panel.parent==UIParent and panel.anchor==ChatFrame10RightTexture,"chat clips its own exterior weather")
+check("chat10",ChatFrame10,floating.."-Typing-Exterior",121,true)
 local liquid=A.newWeatherState(37)
 liquid.kind,liquid.wet,liquid.rain,liquid.surfaceC="rain",1,1,16
 driver:update(liquid,400,400,true,1)

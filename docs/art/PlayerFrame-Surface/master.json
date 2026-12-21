@@ -22,10 +22,11 @@
     },
     "join":"Rest + Fragment = Crack, frames 0 through 3",
     "pathUI":"path-ui.json",
-    "snowColumns":["empty","landing","wet","islands","film","dry"],
+    "snowColumns":["empty","landing","wet","islands","film","dry","broken","new snow","repair","sealed"],
     "snowRows":{
-      "R05":[null,"S02.Grow[n] or S04.Rest","Thaw[n]@R05Vxx","Thaw[n]@R05Vxx",null,null],
-      "R03":[null,null,"Water@Contact","Water@Contact","Water@Contact",null]
+      "R05":[null,"S02.Grow[n] or S04.Rest","S02.Grow[n]@R05Vxx","S02.Grow[n]@R05Vxx",null,null,null,null,null,null],
+      "S04":[null,null,"S02.Grow[n]@R05Vxx clipped by P1.Rest","S02.Grow[n]@R05Vxx clipped by P1.Rest",null,null,"P1.Rest[n]","P1.Rest[n]","P1.Repair[1..3]","S02.Full"],
+      "R03":[null,null,"Water@Contact","Water@Contact","Water@Contact",null,null,null,null,null]
     }
   },
   "film":{"id":"R03V01","class":"rainfilm","box":[-3,-5,204,84],"size":[512,256],"contacts":[12,30,46.4,58.4],"rim":[36,35,31.7],"level":[15,59,14.6],"fracture":false},
@@ -36,7 +37,7 @@
     "outlinePx":[[9,15],[15,12],[23,17],[24,27],[21,34],[25,42],[23,52],[25,60],[20,73],[16,80],[11,74],[10,56],[8,43],[10,29]],
     "seamPx":[[14,10],[13,21],[16,25],[12,37],[16,42],[15,49],[11,52],[15,57],[13,64],[16,70],[14,81]],
     "chips":{"seed":7721,"emitters":[{"brush":"ice","path":[198,23],"at":0.18,"duration":0.18,"life":0.62,"count":21,"radius":[0.24,0.93],"velocity":[12,11],"spread":[15,19],"scatter":[1,4],"gravity":174,"spin":10}]}},
-  "snow":{"id":"R05","variants":["V01","V02","V03","V04","V05"],"class":"snow","box":[0,-12,198,99],"size":[256,128],"source":"../PlayerFrame-S02","phases":12,"contact":"S02 and surviving S04 silhouette only","fracture":"inherited S04"},
+  "snow":{"id":"R05","variants":["V01","V02","V03","V04","V05"],"class":"snow","box":[0,-12,198,99],"size":[256,128],"source":"../PlayerFrame-S02","phases":12,"islandsBelow":5,"contact":"S02 and surviving S04 silhouette only","fracture":"inherited S04"},
   "transitions":[
     ["dry","film","rain or runoff","wet or thawFilm"],
     ["film","glaze","freezing film or compact snow","frozenLoad"],
@@ -49,6 +50,9 @@
     ["repair","intact","complete coverage","no further release before depletion"],
     ["glaze or thaw","film","melt","thawFilm"],
     ["S02 or S04","wet edge","warming","same cover and contact"],
+    ["P1.Rest[n]","P1.Rest[n+1]","new snow","increase the surviving bank around the same cut"],
+    ["P1.Rest","P1.Repair[1..3]","renewed growth","quarters above the low point or 8/9, whichever is higher"],
+    ["P1.Repair","S02.Full","complete coverage","one break per deposit"],
     ["wet edge","islands","continued thaw","remaining snow"],
     ["islands","film","last snow melts","thawFilm"],
     ["film","dry","precipitation and melt stop","remaining liquid"]

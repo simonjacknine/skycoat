@@ -9,7 +9,7 @@ C_Texture.GetAtlasInfo=function(name)
 end
 -- Isolate the deposit from changing precipitation and icicle loads.
 SkycoatDB={player=true,profileClasses={ice=false,icefringe=false,icicle=false,glaze=false,rainfilm=false,icewind=false,
-    snowslide=false,snowdrift=false,snowfall=false,meltwater=false}}
+    snowslide=false,snowdrift=false,snowfall=false,meltwater=false,fog=false}}
 local A=C.load()
 assert(not A.hasWeatherProfile("player",atlas))
 local toc=io.open("Skycoat_Palettes/Skycoat_Palettes.toc")

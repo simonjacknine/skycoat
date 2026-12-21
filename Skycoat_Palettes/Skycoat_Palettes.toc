@@ -8,6 +8,10 @@ PlayerFrameWinterData.lua
 ParticleData.lua
 Particles.lua
 WinterLayers.lua
+FogData.lua
+Fog.lua
+SandData.lua
+Sand.lua
 RainData.lua
 Rain.lua
 ImmersiveHUD.lua

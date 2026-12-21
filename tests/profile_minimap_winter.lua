@@ -18,7 +18,10 @@ for _,row in ipairs(profile.layers) do
     layers[row.class]=(layers[row.class] or 0)+1
     for _,path in ipairs(row.phases) do check(path) end
     if row.thaw then
-        assert(row.thaw[#row.thaw]==row.phases[#row.phases])
+        -- Rain can wet a full dune before any of its sand has washed away.
+        if row.class=="sand" then assert(row.thaw[8]~=row.phases[8])
+        elseif row.class=="sandstorm" then assert(row.thaw[3]~=row.phases[3])
+        else assert(row.thaw[#row.thaw]==row.phases[#row.phases]) end
         for _,path in ipairs(row.thaw) do check(path) end
     end
     if row.fracture then
