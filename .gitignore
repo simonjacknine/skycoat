@@ -5,6 +5,8 @@ __pycache__/
 *.pyc
 
 # Installationspakete und gerenderte Vorschauen
+/.release/
+/.release-notes.md
 /Skycoat*.zip
 /Skycoat*.gif
 /Skycoat*.png
