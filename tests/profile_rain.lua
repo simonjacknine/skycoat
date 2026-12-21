@@ -105,6 +105,8 @@ step("wind",3,10)
 assert(wind.shown and book(wind).playing and not has(panel,"Rain/PlayerR") and not has(panel,"PlayerW02"))
 for _,kind in ipairs({"snow","sand"}) do
     step(kind,3,1)
+    if kind=="snow" then assert(wind.shown and wind.alpha>0 and wind.alpha<.4) end
+    step(kind,3,6)
     assert(s.wind>0 and not wind.shown)
 end
 

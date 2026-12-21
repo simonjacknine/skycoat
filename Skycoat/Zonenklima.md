@@ -1,6 +1,6 @@
 # Zonenklima in WoW Forever
 
-**Dun Morogh bleibt bei −12 °C und Winterquell bei −18 °C. In Eisenschmiede gelten +42 °C.** Vor dem Stadttor bleibt die Luft kalt. Erwärmt sich die Fassung in der Stadt, dampfen mitgebrachter Schnee, Eis und Schmelzwasser. Das heiße Metall glüht anschließend auch an trockenen Stellen. In Kharanos gilt das Klima von Dun Morogh, in Everlook das von Winterquell.
+**Dun Morogh bleibt bei −12 °C und Winterquell bei −18 °C. In Eisenschmiede gelten +42 °C.** Vor dem Stadttor bleibt die Luft kalt. Wärme lässt Schnee und Eis tauen und die Fassung trocknen. Für Dampf und glühendes Metall gibt es keine eigenen Effekte. In Kharanos gilt das Klima von Dun Morogh, in Everlook das von Winterquell.
 
 Mit `/skycoat climate` siehst du am aktuellen Standort die Modelltemperatur und die modellierte relative Luftfeuchte. Die Werte gelten bei Tag und Nacht. Mit `/skycoat climate Stranglethorn`, `/skycoat climate Un'Goro` oder `/skycoat climate Eisenschmiede` kannst du das jeweilige Zonenprofil im Einzeltest aufrufen.
 
@@ -25,7 +25,7 @@ Die Zuordnung erfordert eine passende Zone und einen bekannten Ortsnamen. Skycoa
 
 Die Spalte **Feuchte / Sand** nennt zuerst die relative Luftfeuchte in Prozent. Daneben steht das modellierte Angebot an losem Sand auf einer Skala von 0 bis 100. Bei 0 kann der Untergrund keinen Sand nachliefern. Hohe Werte stehen für reichlich lose Körner, die sich in geschützten Ecken sammeln können.
 
-Im **Schlingendorntal** beträgt die Luftfeuchte **95 %**, im **Krater von Un'Goro** **96 %**. Selbst bei klarem Wetter kann sich Wasser auf der Fassung niederschlagen. **Tanaris** hat **18 %** Luftfeuchte und **96** Punkte Bodensand, **Silithus** **15 %** und **90** Punkte. In den heißen Hallen von **Eisenschmiede** liegen die Werte bei **23 %** und **0**. Über dem **Großen Meer** beträgt die Luftfeuchte **91 %**. Das offene Wasser liefert keinen Bodensand.
+Im **Schlingendorntal** beträgt die Luftfeuchte **95 %**, im **Krater von Un'Goro** **96 %**. Die modellierte Feuchte dient der Klimaanzeige. Sichtbares Wasser entsteht durch Regen oder Schmelze. **Tanaris** hat **18 %** Luftfeuchte und **96** Punkte Bodensand, **Silithus** **15 %** und **90** Punkte. In den heißen Hallen von **Eisenschmiede** liegen die Werte bei **23 %** und **0**. Über dem **Großen Meer** beträgt die Luftfeuchte **91 %**. Das offene Wasser liefert keinen Bodensand.
 
 Der Forever-Client meldet über `C_Weather.GetCurrentWeather()` den Wettertyp und seine Intensität. So kann er einen tatsächlichen Sandsturm melden. Für relative Luftfeuchte und verfügbaren Bodensand enthält der geprüfte API-Export keine Messwerte am Spielerstandort. Beide Größen stammen aus dem Ortsprofil. [Wetterabfrage und Felder in Build 71139](https://github.com/reckhou/WoWBlzCode/blob/1b05ef13b99e97474cab1954e97a94ea20376d6d/Forever/BlizzardInterfaceCode/Interface/AddOns/Blizzard_APIDocumentationGenerated/WeatherScriptDocumentation.lua) · [Wettertypen einschließlich Sandsturm](https://github.com/reckhou/WoWBlzCode/blob/1b05ef13b99e97474cab1954e97a94ea20376d6d/Forever/BlizzardInterfaceCode/Interface/AddOns/Blizzard_APIDocumentationGenerated/WeatherConstantsDocumentation.lua)
 

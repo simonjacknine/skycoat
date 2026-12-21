@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Compare weather profiles and simulation speeds at first login or reopen the guide with `/skycoat setup`.
+
 ## [0.19.0] - 2026-12-10
 
 ### Added

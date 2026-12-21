@@ -4,7 +4,7 @@ local _, A = ...
 local min, max, exp = math.min, math.max, math.exp
 local approach = A.approach
 A.icicleMaxHold=18
-local fractions = {"snow","fall","frost","ice","wet","rain","dust","blow","wind","charge","mist","melt","thawFilm","cold","icicle"}
+local fractions = {"snow","fall","frost","ice","wet","rain","dust","blow","wind","airWind","charge","mist","melt","thawFilm","cold","icicle"}
 local function normalized(n)
     return A.finite(n) and min(1,max(0,n)) or 0
 end
@@ -34,6 +34,19 @@ local function newCoverSeed(s)
     return A.hash(A.hash(s.seed,s.episode+A.moduleSalts.player),1)
 end
 
+-- Solve film' = source - (drain + freeze) * film for the entire interval.
+-- Only the integral of the freezing term can become new glaze, including
+-- during a long sleep with continuous rain on an already frozen surface.
+local function freezeFilm(old,source,drain,freeze,dt)
+    if old==0 and source==0 then return 0,0 end
+    local rate=drain+freeze
+    local target=source/rate
+    local film=target+(old-target)*exp(-rate*dt)
+    local frozen=freeze*max(0,target*dt+(old-film)/rate)
+    if source==0 and film<.00025 then film=0 end
+    return min(1,film),frozen
+end
+
 function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
     s.coldShelter=kind=="indoors" and type(air)=="number" and air<0
     if s.kind~=kind then
@@ -52,13 +65,21 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
     s.rain=approach(s.rain,input.rain,1.3,dt)
     s.blow=approach(s.blow,input.sand,1.12,dt)
     s.wind=approach(s.wind,input.wind,.8,dt)
+    -- W01 eases towards its own forcing. Snow and sand carry their own
+    -- gusts and must never lend their accumulated speed to a new shower.
+    local airTarget=kind=="rain" and input.wind*input.wind
+        or (kind=="wind" or kind=="storm") and input.wind or 0
+    s.airWind=approach(s.airWind,airTarget,1.3,dt)
     s.windX=s.wind*s.windBearing
+    if input.sand>0 then s.sandWest=s.windX<0
+    elseif s.blow==0 then s.sandWest=nil end
     s.charge=approach(s.charge,input.storm,1,dt)
     s.mist=approach(s.mist,input.mist,.6,dt)
 
     local thawRate=.10*warmth
     local retain=exp(-thawRate*dt)
     local thaw
+    local oldSnow=s.snow
     local frozenBefore=s.snow+s.frost+s.ice
     s.snow,thaw=settleSnow(s.snow,input.snow,sticking,thawRate,retain,dt)
     local previous=s.frost+s.ice
@@ -75,15 +96,23 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
         s.coverSeed=newCoverSeed(s)
     end
     thaw=thaw+max(0,previous-(s.frost+s.ice))
+    if warmth>0 and s.icicle>0 then thaw=thaw+A.thawIcicle(s,dt,warmth) end
     s.frost=approach(s.frost,1,.032*freeze,dt)
     if A.advanceProfileEvents then thaw=thaw+(A.advanceProfileEvents(s,dt,freeze,warmth) or 0) end
     local liquid=thaw/dt+.065*input.snow*(1-sticking)
     s.melt=approach(s.melt,min(1,6*liquid),.55,dt)
     -- R04 follows the flow. R03 retains some of that water after runoff ends.
     -- Keep it separate from rain and never feed a fading R04 signal back into ice.
-    s.wet=approach(s.wet,input.rain,input.rain>0 and .3 or freeze>0 and .012 or .14,dt)
-    if s.thawFilm>0 or liquid>0 then
-        local drain=freeze>0 and .012 or .065
+    if freeze>0 then
+        local rainIce,thawIce
+        s.wet,rainIce=freezeFilm(s.wet,.3*input.rain,input.rain>0 and .3 or .012,.20*freeze,dt)
+        s.thawFilm,thawIce=freezeFilm(s.thawFilm,.55*liquid,.012,.20*freeze,dt)
+        s.ice=min(1,s.ice+rainIce+thawIce)
+    else
+        s.wet=approach(s.wet,input.rain,input.rain>0 and .3 or .14,dt)
+    end
+    if freeze==0 and (s.thawFilm>0 or liquid>0) then
+        local drain=.065
         if dt>1 and input.snow==0 and thawRate>0 then
             -- Offscreen catch-up: integrate the decaying source, so a long
             -- absence in warmth cannot leave freshly wet metal on return.
@@ -97,20 +126,24 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
             s.thawFilm=min(1,approach(s.thawFilm,.55*liquid/drain,drain,dt))
         end
     end
-    local water=s.wet+s.thawFilm
-    if freeze>0 and water>0 then
-        local glaze=min(1-s.ice,water*(1-exp(-.12*freeze*dt)))
-        local remaining=1-glaze/water
-        s.ice=s.ice+glaze
-        s.wet,s.thawFilm=s.wet*remaining,s.thawFilm*remaining
-    end
     if s.ice==0 and (s.snow==0 or s.frost==0) then
         s.iceplateStage,s.iceplateLow=nil,nil
     end
-    local ground=ambient and .2*normalized(ambient.sand)*(1-input.rain)^2 or 0
+    -- Only dry, exposed ground supplies loose dust. A real sandstorm can
+    -- still deposit grains on a wet rim as the rain gives way to wind.
+    local ground=ambient and kind~="indoors" and kind~="unknown" and kind~="misc"
+        and input.rain==0 and s.wet==0 and s.thawFilm==0
+        and .2*normalized(ambient.sand) or 0
     local sand=max(input.sand,ground)
     local erosion=kind=="indoors" and .04 or .003+.08*input.rain
-    s.dust=approach(s.dust,sand,s.dust<sand and .04*sand or erosion,dt)
+    local oldDust=s.dust
+    s.dust=approach(oldDust,sand,oldDust<sand and .04*sand or erosion,dt)
+    -- Keep the stacking order through weather changes until material lands.
+    if s.dust==0 or s.snow>oldSnow or (s.snow==0 and input.sand==0 and s.frost+s.ice>previous) then
+        s.sandOnTop=nil
+    elseif s.dust>oldDust and s.snow+s.frost+s.ice>0 then
+        s.sandOnTop=true
+    end
 end
 
 function A.saveWeatherState(s)
@@ -181,6 +214,8 @@ function A.restoreWeatherState(data,seed)
     s.pattern=A.hash(s.seed,s.episode)
     s.windBearing=2*A.unit(s.pattern,603)-1
     for _,field in ipairs(fractions) do s[field]=normalized(data[field]) end
+    if s.dust>0 and data.sandOnTop==true then s.sandOnTop=true end
+    if s.blow>0 then s.sandWest=data.sandWest==true or data.sandWest==nil and s.windBearing<0 end
     s.windX=s.wind*s.windBearing
     s.age=A.finite(data.age) and max(0,data.age) or 0
     s.surfaceC=A.finite(data.surfaceC) and data.surfaceC or nil

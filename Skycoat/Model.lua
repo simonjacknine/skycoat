@@ -56,6 +56,16 @@ local function approach(value, target, rate, dt)
 end
 A.approach=approach
 
+-- Existing tips belong to the surface, even when no palette draws them.
+function A.thawIcicle(s,dt,warmth)
+    local mass=s.icicle or 0
+    if mass<=0 or warmth<=0 or dt<=0 then return 0 end
+    local retained=mass*exp(-dt*.12*warmth)
+    if retained<.0005 then retained=0 end
+    s.icicle,s.icicleHold=retained,nil
+    return (mass-retained)*(.095+.078*A.unit(s.seed,505))
+end
+
 -- Positive drive melts a deposit. Negative drive freezes it. A fading zone
 -- temperature and the weather-only estimate blend across loading screens.
 function A.weatherPhase(celsius,memory,weatherFreeze,weatherWarmth)

@@ -29,6 +29,10 @@ local function rails(name,w,h,x,width,top,bottom,scale)
         end
     end
     palette.addWinds(layers,name,true)
+    if name=="Tracker" then
+        palette.addSand(layers,name)
+        palette.addFog(layers,name)
+    end
     palette.addRain(layers,name)
     return {width=w,height=h,layers=layers}
 end
@@ -62,6 +66,8 @@ for _,spec in ipairs(data.layers) do
     if not row.loop then typing.layers[#typing.layers+1]=row end
 end
 local gust=palette.addSillGust(top.layers)
+palette.addSand(top.layers,"Sill")
+palette.addSand(typing.layers,"Sill",true)
 palette.addRain(top.layers,"Sill")
 gust.y=gust.height+2-top.height
 for id=1,10 do

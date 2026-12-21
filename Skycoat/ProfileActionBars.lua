@@ -78,18 +78,22 @@ local function addFlanks(layers,form,row)
     if form.sides and (row.class=="rainfilm" or row.class=="runoff") then
         return addSides(layers,form,row,l.depth,r.depth)
     end
-    local inset=form.main and not form.sides
+    -- Falling grains start at the shoulder and drop outside the bar.
+    -- Snow slides instead use the small raised lip on the main frame.
+    local grains=row.class=="sandstorm"
+    local inset=form.main and not form.sides and not grains
+    local top=grains and 0 or edge.top
     local x1=inset and 0 or -l.depth
     local x2=inset and form.width-r.depth or form.width
-    local h=form.height-edge.top
+    local h=form.height-top
     local offset=form.drop or 0
-    return addLayer(layers,row,l,"TOPLEFT","TOPLEFT",x1,l.depth,h,edge.top)
-        and addLayer(layers,row,r,"TOPLEFT","TOPLEFT",x2,r.depth,(form.rightHeight or form.height)-edge.top-offset,edge.top+offset)
+    return addLayer(layers,row,l,"TOPLEFT","TOPLEFT",x1,l.depth,h,top)
+        and addLayer(layers,row,r,"TOPLEFT","TOPLEFT",x2,r.depth,(form.rightHeight or form.height)-top-offset,top+offset)
 end
 local function addSurface(layers,form,row)
     if not validStrip(row.top,form.maxInset) or form.sides and row.snowCover then return false end
     if row.headOnly then
-        return form.sides and (row.class=="wind" or row.class=="lightning")
+        return form.sides and (row.class=="wind" or row.class=="lightning" or row.class=="sand")
             and addLayer(layers,row,row.top,"BOTTOMLEFT","TOPLEFT",0,form.width,row.top.depth)
     end
     local left, right = 0, 0

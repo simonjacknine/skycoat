@@ -123,8 +123,16 @@ for _,row in ipairs(profile.layers) do
     for _,path in ipairs(row.phases) do verify(path) end
     for _,path in ipairs(row.thaw or {}) do verify(path) end
     if row.snowCover then
-        for _,stage in ipairs(row.fracture.stages) do
+        local split=assert(A.profileFracture(row))
+        assert(split.rebuild and #split.rebuild==3,"missing anchored snow repair")
+        for _,path in ipairs(split.rebuild) do verify(path) end
+        for _,stage in ipairs(split.stages) do
             for _,path in ipairs(stage.after) do verify(path) end
+            for _,later in ipairs(split.stages) do
+                if later.phase>=stage.phase then
+                    assert(stage.after[later.phase]==later.rest,"the shoulder must grow around the same cut")
+                end
+            end
         end
     elseif row.class=="glaze" and row.fracture then
         layer=row
@@ -140,7 +148,7 @@ for _,row in ipairs(profile.layers) do
 end
 local fileCount=0
 for _ in pairs(files) do fileCount=fileCount+1 end
-assert(fileCount==150,fileCount) -- The nine contour film poses moved out of Surface.
+assert(fileCount==165,fileCount) -- Includes three shared S04 repair poses per motif.
 for _,scale in ipairs({1,.75}) do
     local p=A.newProfilePlayback()
     assert(p:bind(parent,anchor,profile,w*scale,h*scale,nil,3,1))
@@ -174,6 +182,50 @@ for _,scale in ipairs({1,.75}) do
     for _,cover in ipairs(p.snowCovers) do assert(checked[cover]) end
     p:hide()
 end
+
+-- Rebuild the same surviving bank after a real wind release. A rebind at
+-- partial repair must select that state without starting the flight again.
+local player=A.newProfilePlayback()
+assert(player:bind(parent,anchor,profile,w,h))
+local snowState=A.newWeatherState(6257)
+snowState.surfaceC,snowState.coverSeed=-10,45
+assert(A.unit(snowState.coverSeed,706)<.5)
+local sample
+for _,def in ipairs(A.profileClasses) do
+    if def.id=="snow" then sample=def.sample end
+end
+local function snowPose(amount)
+    snowState.snow=amount
+    local old=snowState.snowlipBreaks
+    A.advanceProfileEvents(snowState,0)
+    local _,thaw,_,broken,breakAt,repair=sample(snowState)
+    player:setClass("snow",amount,clock,thaw,snowState.snowlipBreaks~=old,false,.1,broken,breakAt,snowState,repair)
+    return player.activeCover
+end
+local cover=snowPose(.79)
+local split=cover.split
+snowState.kind,snowState.wind="wind",.9
+snowPose(.79)
+assert(snowState.snowlipStage=="broken" and cover.flight.shown)
+cover.flight.group.scripts.OnFinished()
+player:bind(nil)
+assert(player:bind(parent,anchor,profile,w,h))
+assert(snowPose(.79).path==split.stages[2].rest)
+snowState.kind,snowState.surfaceC,snowState.melt="indoors",12,.4
+assert(snowPose(.46).path==split.stages[2].after[6])
+snowState.kind,snowState.surfaceC,snowState.melt="snow",-10,0
+assert(snowPose(.46).path==split.stages[2].after[6])
+assert(snowPose(.84).path==split.stages[3].rest)
+assert(snowPose(11/12).path==split.stages[3].rest)
+assert(snowPose(11/12+1e-6).path==split.rebuild[1])
+assert(snowPose(.93).path==split.rebuild[1])
+assert(snowPose(.95).path==split.rebuild[2])
+player:bind(nil)
+assert(player:bind(parent,anchor,profile,w,h))
+assert(snowPose(.95).path==split.rebuild[2] and not player.activeCover.flight.shown)
+assert(snowPose(.98).path==split.rebuild[3])
+assert(snowPose(1).path==cover.phases[12] and snowState.snowlipStage=="healed")
+player:hide()
 
 for _,hz in ipairs({1,60}) do
     A.setProfileCadenceHz("material",hz)

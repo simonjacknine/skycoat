@@ -9,7 +9,7 @@ palette.immersiveHUD = {
     },
     target = {
         {id="TargetFringe", class="ice", minEffect=3, x=0, y=0, width=191, height=65, glass=true, stages=6},
-        {id="TargetLip", class="snow", minEffect=3, x=0, y=0, width=191, height=65, stages=6},
+        {id="TargetLip", class="snow", minEffect=3, x=0, y=0, width=191, height=65, byCover={[2]="V02"}, stages=6},
         {id="TargetFlakes", class="snowfall", minEffect=3, x=0, y=0, width=191, height=65, loop={columns=4,rows=8,frames=32,seconds=2.4}},
         {id="TargetStreams", class="meltwater", minEffect=3, x=0, y=0, width=191, height=65, loop={columns=4,rows=4,frames=16,seconds=1.32}},
     },

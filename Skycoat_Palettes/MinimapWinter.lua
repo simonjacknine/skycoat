@@ -5,6 +5,8 @@ local media="Interface\\AddOns\\" .. addonName .. "\\Media\\Minimap\\StandardRin
 local coverSalt=271
 local layers=palette.winterLayers(media,data)
 palette.addWinds(layers,"Ring")
+palette.addSand(layers,"Ring")
+palette.addFog(layers,"Ring")
 palette.addRain(layers,"Ring")
 
 -- The rotating pointer and C60 need their own measured artwork.
@@ -16,6 +18,8 @@ SkycoatWeatherProfiles.RegisterProfile("minimap","UI-HUD-Minimap-Frame",{
 local header=palette.winterLayers(media,data,data.headerOrder)
 header[#header+1]=palette.flurry("Header")
 palette.addWinds(header,"Header")
+palette.addSand(header,"Header")
+palette.addFog(header,"Header")
 palette.addRain(header,"Header")
 SkycoatWeatherProfiles.RegisterProfile("minimapHeader","ui-hud-minimap-header-button",{
     width=152,height=23,layers=header,snowCoverSalt=coverSalt,

@@ -1,4 +1,4 @@
-return function()
+return function(setupOnly)
     local groups = {}
     local function animation()
         return {SetOrder=function(self, order) self.order=order end,
@@ -25,6 +25,7 @@ return function()
     local makeFrame = CreateFrame
     function CreateFrame(...)
         local frame = makeFrame(...)
+        if frame.setup~=setupOnly then return frame end
         local make = frame.CreateTexture
         function frame:CreateTexture(...)
             local texture = make(self,...)

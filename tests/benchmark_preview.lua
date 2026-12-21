@@ -37,6 +37,7 @@ assert(not B.running and SkycoatDB.profileRates.fast==9 and controls.SKYCOAT_hz_
 start()
 C.run(10.2,60)
 assert(B.snowVisible())
+Settings.OpenToCategory(controls.SKYCOAT_class_rain.category:GetID())
 C.settings.select("class_rain",false)
 assert(not B.running and SkycoatDB.profileClasses.rain==false and A.runtime.mode=="live")
 assert(B.history[#B.history].title:find("interrupted",1,true))

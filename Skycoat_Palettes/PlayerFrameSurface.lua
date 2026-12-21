@@ -10,8 +10,17 @@ local data = palette.surface
 for index, cover in ipairs(palette.playerSnow) do
     local source = data.snow[index]
     for phase=1,#cover.thaw-1 do cover.thaw[phase]=path(source.thaw[phase]) end
-    for i,stage in ipairs(cover.fracture.stages) do
+    local split=cover.fracture
+    split.rebuild={}
+    for i,name in ipairs(source.rebuild) do split.rebuild[i]=path(name) end
+    for i,stage in ipairs(split.stages) do
         for phase=1,stage.phase-1 do stage.after[phase]=path(source.after[i][phase]) end
+        -- New material can thicken the surviving shoulder before the
+        -- lip seals. All mature poses use the same validated cut.
+        for j=i+1,#split.stages do
+            local later=split.stages[j]
+            stage.after[later.phase]=later.rest
+        end
     end
 end
 

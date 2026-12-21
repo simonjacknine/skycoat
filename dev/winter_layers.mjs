@@ -82,7 +82,8 @@ export function winterCompiler({dir,out,fit,master,points,fitPlanes,brushes,deri
             for(let stage=1;stage<spec.stages;stage++) {
                 const p=stage/spec.stages
                 const image=copy(full)
-                pixels(image,(_,__,k)=>{
+                if(spec.paintStep) spec.paintStep(image,mask,p,thaw)
+                else pixels(image,(_,__,k)=>{
                     if(!full.bytes[k+3]) return
                     const delay=mask.bytes[k+(thaw?1:0)]/255
                     const wet=thaw?(1-p)*(.6+.4*mask.bytes[k+2]/255):0
