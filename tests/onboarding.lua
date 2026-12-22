@@ -259,4 +259,62 @@ assert(updates==1 and R.real==real and R.sim==sim and R.mode=="test" and R.manua
 assert(math.abs(real.age-.3)<1e-6 and math.abs(sim.age-.3)<1e-6)
 C.advance(.2)
 assert(math.abs(sim.age-.6)<1e-6 and math.abs(R.play-1.2)<1e-6 and SkycoatDB.effectSpeed==200)
+
+-- A comparison only makes sense if all three books start on the same tick.
+C,A,ui=login()
+local timer,cold
+C_Timer={After=function(seconds,callback)
+    assert(not timer and seconds>0)
+    timer=callback
+end}
+local function poll()
+    local tick=assert(timer)
+    timer=nil
+    tick()
+end
+local function waiting()
+    for _,g in ipairs(C.setupGroups) do
+        assert(not g.playing and g.texture.alpha==0,"partially loaded comparison")
+    end
+end
+for _,g in ipairs(C.setupGroups) do
+    function g.texture:IsObjectLoaded() return self.path~=cold end
+end
+cold=base.."Preview2Normal.blp"
+click(ui.next)
+waiting()
+poll()
+waiting()
+cold=nil
+poll()
+previews(C,ui,2)
+for _,g in ipairs(C.setupGroups) do assert(g.plays==2 and g.texture.alpha==1) end
+assert(not timer)
+
+cold=base.."Preview3Show.blp"
+click(ui.back)
+waiting()
+click(ui.next)
+poll()
+previews(C,ui,2)
+for _,g in ipairs(C.setupGroups) do assert(g.plays==3) end
+click(ui.back)
+click(ui.motion)
+waiting()
+cold=nil
+poll()
+previews(C,ui,nil,true)
+cold=base.."Preview2Slow.blp"
+click(ui.next)
+waiting()
+for _=1,80 do poll() end
+assert(not timer)
+for _,g in ipairs(C.setupGroups) do assert(not g.playing and not g.texture.path) end
+click(ui.motion)
+waiting()
+click(ui.close)
+cold=nil
+poll()
+hidden(C)
+assert(not timer)
 print("Setup choices, custom rates, interruptions, native previews and material clocks verified.")

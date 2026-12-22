@@ -323,6 +323,15 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     -- Suppress the draw only, keeping the sampled gust for immediate resume.
     if id=="sandstorm" and (not motion or renderer.reduced) then amount,thaw=0,false end
     if id=="lightning" and not motion then amount=0 end
+    if group.definition.pulse or group.definition.burst then
+        local armed=motion and amount>0 and not renderer.reduced
+        if armed and (not group.armed or group.sampleNow) then
+            for slot,view in pairs(group.views) do
+                if not view.hidden then slot.player:primeImpulse(id) end
+            end
+        end
+        group.armed=armed
+    end
     if group.definition.pulse and amount>0 then
         local seconds
         if not changedWeather and group.darkUntil and clock>=group.darkFrom and clock<group.darkUntil then

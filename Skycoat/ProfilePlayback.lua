@@ -1,4 +1,5 @@
 local _, A = ...
+local textures=A.profileTextures
 local readable = A.readableProfileValue
 local Playback = {}
 Playback.__index = Playback
@@ -194,7 +195,7 @@ A.validWeatherLayer = validLayer
 -- animations take part in rate changes. A paused first paint shows cell 1.
 local flights, repeats = {}, {}
 local flightRate = 1
-local paintPhase
+local paintPhase,advanceGust
 
 -- Keep a separate seeded stream for every exposed ledge. Pick only at
 -- transparent book boundaries. Weather opacity never chooses the sheet.
@@ -244,7 +245,24 @@ end
 
 local function prepareRepeat(row, layer, height, scale)
     local loop=layer.loop
-    if not row.repeatGroup then
+    -- Multi-sheet books sample the same native clock on both regions.
+    -- Density changes must preserve phase, water jitter and gust cadence.
+    if row.mix then
+        local mix=row.mix
+        if not mix.clock then
+            mix.clock=mix.owner.frame:CreateAnimationGroup()
+            mix.clock:SetLooping("REPEAT")
+            mix.books={}
+            for i,texture in ipairs({row.texture,mix.texture}) do
+                local book=mix.clock:CreateAnimation("FlipBook")
+                book:SetTarget(texture)
+                book:SetOrder(1)
+                mix.books[i]=book
+            end
+        end
+        mix.savedGroup,mix.savedBook,mix.savedMode=row.repeatGroup,row.book,row.repeatMode
+        row.repeatGroup,row.book,row.repeatMode=mix.clock,mix.books[1],"REPEAT"
+    elseif not row.repeatGroup then
         local group=row.texture:CreateAnimationGroup()
         row.repeatGroup=group
         row.book=group:CreateAnimation("FlipBook")
@@ -257,9 +275,11 @@ local function prepareRepeat(row, layer, height, scale)
         row.repeatGroup:SetLooping(mode)
         if mode=="NONE" then
             row.repeatGroup:SetScript("OnFinished",function()
+                if not repeats[row] then return end
                 repeats[row]=nil
                 row.texture:Hide()
                 row.shown=false
+                row.missedPulse=not row.loop.once
             end)
         elseif row.repeatMode then
             row.repeatGroup:SetScript("OnFinished",nil)
@@ -277,7 +297,7 @@ local function prepareRepeat(row, layer, height, scale)
     elseif loop.gust then
         row.repeatGroup:SetScript("OnLoop",function()
             if repeats[row] and row.shown and flightRate>0 then
-                paintPhase(row,nextGust(row))
+                if row.mix then advanceGust(row) else paintPhase(row,nextGust(row)) end
             end
         end)
     end
@@ -286,6 +306,17 @@ local function prepareRepeat(row, layer, height, scale)
     if loop.fallHeight then duration=duration*height*scale/loop.fallHeight end
     if loop.gust then duration=duration*(.91+.18*A.unit(row.gustSalt,37)) end
     row.book:SetDuration(duration)
+    if row.mix then
+        local back=row.mix.books[2]
+        setGrid(back,loop)
+        back:SetDuration(duration)
+    end
+end
+
+-- A paused first paint has no running FlipBook to crop either target.
+local function setBookWindow(row,right,bottom)
+    row.texture:SetTexCoord(0,right,0,bottom)
+    if row.mix then row.mix.texture:SetTexCoord(0,right,0,bottom) end
 end
 
 local function startRepeat(row)
@@ -293,7 +324,7 @@ local function startRepeat(row)
     repeats[row]=true
     if row.loop.water then waterCycle(row) end
     if flightRate==0 then
-        row.texture:SetTexCoord(0,1/row.loop.columns,0,1/row.loop.rows)
+        setBookWindow(row,1/row.loop.columns,1/row.loop.rows)
         row.firstCell=true
     else
         row.repeatGroup:SetAnimationSpeedMultiplier(flightRate*(row.waterRate or 1))
@@ -310,43 +341,58 @@ local function stopRepeat(row)
         row.rest=nil
     end
     row.firstCell=nil
-    row.texture:SetTexCoord(0,1,0,1)
+    setBookWindow(row,1,1)
 end
 
--- SetTexture accepts a file before its pixels are resident. Stage the next
--- pose on the spare region and keep the last rendered pose until it is ready.
--- One short-lived timer serves all cold loads. Native groups own the fades.
-local loading, blending = {}, {}
-local loadInterval, maxPolls = .025, 80
-local timerPending
-local presentMaterial, releaseFlight
+-- A pending pose can be one sheet, a dry/wet pair, or a fracture
+-- with its detached fragment. Publish only a complete pose.
+local blending = {}
+local presentMaterial, releaseFlight, commitSand
+local materialLoad={}
 
-local function materialReady(row)
+function materialLoad.ready(row)
+    if row.dune then
+        local nextPose=row.dune
+        return nextPose.texture:IsObjectLoaded()
+            and (not nextPose.wet or nextPose.wash.texture:IsObjectLoaded())
+    end
     return row.mix.texture:IsObjectLoaded()
         and (not row.flight or not row.flight.pending or row.flight.texture:IsObjectLoaded())
 end
 
 local function discardLoad(row)
-    loading[row]=nil
+    textures.cancel(row)
+    if row.dune then
+        local nextPose=row.dune
+        nextPose.texture:Hide()
+        nextPose.wash.texture:Hide()
+        nextPose.path,nextPose.wet=nil,nil
+        return
+    end
     row.mix.texture:Hide()
     row.mix.staged=nil
-    if row.flight and row.flight.pending then releaseFlight(row.flight) end
+    if not row.shown then row.mix.target=nil end
+    if row.flight and row.flight.pending then
+        -- A failed split must not publish the rest alone or retry it via follow.
+        row.holding,row.follow,row.selectedSplit=false,nil,nil
+        releaseFlight(row.flight)
+    end
 end
 
-local function pollMaterials()
-    for row,tries in pairs(loading) do
-        if materialReady(row) then
-            loading[row]=nil
-            presentMaterial(row)
-        elseif tries>=maxPolls then
-            -- A bad file must not keep the client awake or blank a good pose.
-            discardLoad(row)
-        else
-            loading[row]=tries+1
-        end
-    end
-    timerPending=next(loading)~=nil
-    if timerPending then C_Timer.After(loadInterval,pollMaterials) end
+materialLoad.expired=discardLoad
+function materialLoad.publish(row)
+    if row.dune then commitSand(row) else presentMaterial(row) end
+end
+
+-- Gusts have transparent first/last cells. Prepare one sheet ahead but
+-- publish only on a native loop boundary. A late sheet costs one repeat.
+local function stageGust(row)
+    local mix=row.mix
+    local asset=nextGust(row)
+    -- After a failed prefetch the previous draw may never have gone live.
+    if asset==row.path then asset=nextGust(row) end
+    mix.retry=nil
+    mix.staged=textures.stage(mix.texture,asset) and asset or nil
 end
 
 local function finishMaterial(row)
@@ -355,7 +401,7 @@ local function finishMaterial(row)
     mix.texture:Hide()
     mix.overlap=nil
     mix.alpha=mix.finish
-    row.texture:SetAlpha(mix.alpha)
+    row.texture:SetAlpha(row.rest and 0 or mix.alpha)
     if mix.alpha==0 then
         row.texture:Hide()
         row.shown=false
@@ -364,12 +410,14 @@ local function finishMaterial(row)
     -- There is never a backlog of obsolete poses to play.
     if mix.target~=(row.shown and row.path or nil) or row.shown and mix.alpha~=(row.opacity or 1) then
         presentMaterial(row)
+    elseif row.shown and row.loop and row.loop.gust then
+        stageGust(row)
     end
 end
 
 local function cancelMaterial(row)
     local mix=row.mix
-    loading[row]=nil
+    textures.cancel(row)
     if blending[row] then
         blending[row]=nil
         mix.group:Stop()
@@ -396,29 +444,28 @@ presentMaterial=function(row)
     local start=row.shown and mix.alpha or 0
     local finish=asset and (row.opacity or 1) or 0
     if not replace then
-        if loading[row] then discardLoad(row) end
+        if row.loadChecks then discardLoad(row) end
         if start==finish then return end
+        -- Moving layers already have a stepped opacity envelope. Only crossfade
+        -- different sheets, never queue fades for each opacity sample.
+        if row.loop then
+            mix.alpha=finish
+            if not row.rest then row.texture:SetAlpha(finish) end
+            return
+        end
     else
         if asset~=mix.staged then
-            loading[row],mix.staged=nil,nil
-            mix.texture:SetAlpha(0)
-            if A.countBenchmark then A.countBenchmark("Profile texture assignments",1) end
-            if mix.texture:SetTexture(asset)==false then return discardLoad(row) end
+            textures.cancel(row)
+            mix.staged=nil
+            if not textures.stage(mix.texture,asset) then return discardLoad(row) end
             mix.staged=asset
-            mix.texture:Show()
-            if not materialReady(row) then
-                loading[row]=1
-                if not timerPending then
-                    timerPending=true
-                    C_Timer.After(loadInterval,pollMaterials)
-                end
-                return
-            end
-        elseif loading[row] then return end
+            if textures.wait(row,materialLoad) then return end
+        elseif row.loadChecks then return end
         -- Swap roles, not files. The ready pixels stay on their own region.
         row.texture,mix.texture=mix.texture,row.texture
         mix.front,mix.back=mix.back,mix.front
         row.path,row.ready,row.shown,mix.staged=asset,true,true,nil
+        if row.loop and not mix.owner.hidden then startRepeat(row) end
     end
     mix.finish=finish
     if split then
@@ -432,7 +479,7 @@ presentMaterial=function(row)
         flight.group:SetAnimationSpeedMultiplier(flightRate)
         flight.group:Play()
         return
-    elseif flightRate==0 or mix.owner.hidden then
+    elseif mix.seconds==0 or flightRate==0 or mix.owner.hidden or (row.loop and start==0) then
         finishMaterial(row)
         return
     end
@@ -452,14 +499,33 @@ presentMaterial=function(row)
 end
 
 local function requestMaterial(row,asset)
+    -- An authored cell can outlast the Lua frame that requested it.
+    -- Let that cell finish loading, then sample the clock again next tick.
+    if asset and row.frameSeconds and row.loadChecks then return end
     row.mix.target=asset
     presentMaterial(row)
 end
 
+advanceGust=function(row)
+    local mix=row.mix
+    if mix.staged and mix.texture:IsObjectLoaded() then
+        requestMaterial(row,mix.staged)
+    elseif mix.staged and not mix.retry then
+        mix.retry=true
+    else
+        stageGust(row)
+    end
+end
+
 local function hide(row)
     if row.wash and row.wash.shown then hide(row.wash) end
-    if row.mix and (row.shown or loading[row]) then cancelMaterial(row) end
-    row.loopPaths = nil
+    if row.mix and (row.shown or row.loadChecks) then
+        cancelMaterial(row)
+    elseif row.loadChecks then
+        if row.dune then discardLoad(row)
+        else textures.cancel(row); row.texture:Hide() end
+    end
+    row.loopPaths,row.missedPulse=nil,nil
     if row.shown then
         if row.loop then stopRepeat(row) end
         row.texture:Hide()
@@ -467,20 +533,63 @@ local function hide(row)
     end
 end
 
-paintPhase=function(row, path)
-    if path ~= row.path then
-        if A.countBenchmark then A.countBenchmark("Profile texture assignments", 1) end
-        row.ready = row.texture:SetTexture(path) ~= false
-        row.path = path
+-- A single sheet has no predecessor and needs no spare region. Only start
+-- the native clock when cell one can be displayed. Time-bound flashes and
+-- one-shot gusts skip a missed trigger instead of playing it late.
+local singleLoad={}
+function singleLoad.ready(row)
+    return row.texture:IsObjectLoaded()
+end
+function singleLoad.expired(row)
+    row.texture:Hide()
+    row.path,row.ready=nil,nil
+end
+function singleLoad.publish(row)
+    row.texture:SetAlpha(row.opacity or 1)
+    row.texture:Show()
+    row.shown=true
+    if row.loop and not row.owner.hidden then startRepeat(row) end
+end
+
+local function assignPhase(row,path)
+    if path~=row.path then
+        row.ready=textures.assign(row.texture,path)
+        row.path=path
     end
-    if not row.ready then
+    return row.ready
+end
+
+-- Trigger windows can be shorter than a cold load. Ask for the sheet
+-- during the quiet lead-in, with no timer or animation until the event.
+function Playback:primeImpulse(class)
+    for _,row in ipairs(self.classes[class]) do
+        if row.guarded and row.loop and row.repeatMode=="NONE" and not row.shown then
+            assignPhase(row,row.phases[1])
+        end
+    end
+end
+
+paintPhase=function(row, path, event)
+    if not assignPhase(row,path) then
         hide(row)
         return false
     end
     if not row.shown then
-        row.texture:Show()
-        row.shown = true
-        if row.loop and not row.owner.hidden then startRepeat(row) end
+        if row.guarded then
+            if row.loadChecks then return true end
+            if event or row.loop and row.repeatMode=="NONE" then
+                if row.missedPulse then return false end
+                if not singleLoad.ready(row) then
+                    if not event and not row.loop.once then row.missedPulse=true end
+                    return false
+                end
+            elseif textures.wait(row,singleLoad) then
+                row.texture:SetAlpha(0)
+                row.texture:Show()
+                return true
+            end
+        end
+        singleLoad.publish(row)
     end
     return true
 end
@@ -489,6 +598,7 @@ end
 -- rest is visible. The native completion callback publishes that pose once.
 local function basePose(row, asset)
     if row.holding then row.follow=asset
+    elseif not asset and row.loop then hide(row)
     elseif row.mix then requestMaterial(row,asset)
     elseif asset then return paintPhase(row,asset)
     else hide(row) end
@@ -540,7 +650,7 @@ function A.setProfileFlightRate(rate)
     for row in pairs(repeats) do
         if row.firstCell then
             row.firstCell=nil
-            row.texture:SetTexCoord(0,1,0,1)
+            setBookWindow(row,1,1)
         end
         applyRate(row.repeatGroup,rate*(row.waterRate or 1))
     end
@@ -564,34 +674,129 @@ local function setDepth(row, class)
         row.level=level
     end
 end
--- Only static winter material and the flat film fed by meltwater need a
--- second region. Both regions keep the same crop, anchor and draw level.
+-- D02 and D03 are cumulative coverage masks. Crossfading two full masks
+-- would briefly thin even the grains that did not change. Publish the entire
+-- dry/wet pair in one callback, with both files resident on their own regions.
+local function sandOpacity(row,alpha)
+    if row.opacity~=alpha then
+        row.texture:SetAlpha(alpha)
+        row.opacity=alpha
+    end
+end
+
+local function swapSand(row,spare,path)
+    row.texture:Hide()
+    row.texture,spare.texture=spare.texture,row.texture
+    row.shown,row.path,row.ready,row.opacity=path~=nil,path,path~=nil,nil
+end
+
+commitSand=function(row)
+    local nextPose=row.dune
+    local wash=row.wash
+    if nextPose.path then
+        swapSand(row,nextPose,nextPose.path)
+        -- Keep the two regions in creation order even across a dry phase.
+        swapSand(wash,nextPose.wash,nextPose.wet)
+        nextPose.path,nextPose.wet=nil,nil
+    end
+    sandOpacity(row,nextPose.alpha)
+    if wash.shown then sandOpacity(wash,nextPose.top) end
+end
+
+local function requestSand(row,index,finish,opacity)
+    local nextPose=row.dune
+    local level=finish>=16 and "freshSand" or "sand"
+    setDepth(row,level)
+    setDepth(row.wash,level)
+    setDepth(nextPose,level)
+    setDepth(nextPose.wash,level)
+    local mix=(finish%16)/8
+    local path=(mix==1 and row.thaw or row.phases)[index]
+    local wet=mix>0 and mix<1 and row.thaw[index] or nil
+    nextPose.top=mix*opacity
+    nextPose.alpha=wet and opacity*(1-mix)/(1-.75*nextPose.top) or opacity
+    if row.loadChecks then
+        if nextPose.path==path and nextPose.wet==wet then return end
+        discardLoad(row)
+    end
+    if not row.shown or row.path~=path or (row.wash.shown and row.wash.path or nil)~=wet then
+        nextPose.path,nextPose.wet=path,wet
+        if not textures.stage(nextPose.texture,path) or (wet and not textures.stage(nextPose.wash.texture,wet)) then
+            return discardLoad(row)
+        end
+        if textures.wait(row,materialLoad) then return end
+    end
+    commitSand(row)
+end
+
+local function prepareSand(self,row,layer,crop)
+    if not row.guarded then return end
+    local spare=row.duneBuffer
+    if not spare then
+        local function plane(original)
+            local texture=self.frame:CreateTexture(nil,"ARTWORK")
+            texture:Hide()
+            texture:SetAllPoints(original)
+            return {texture=texture,original=original}
+        end
+        spare=plane(row.texture)
+        spare.wash=plane(row.wash.texture)
+        row.duneBuffer=spare
+    end
+    row.dune=spare
+    for _,plane in ipairs({spare,spare.wash}) do
+        applyTint(plane,layer.tint)
+        if crop then plane.texture:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
+        else plane.texture:SetTexCoord(0,1,0,1) end
+    end
+end
+
+local function resetSand(row)
+    local spare=row.dune
+    if row.texture~=spare.original then row.texture,spare.texture=spare.texture,row.texture end
+    if row.wash.texture~=spare.wash.original then
+        row.wash.texture,spare.wash.texture=spare.wash.texture,row.wash.texture
+    end
+    row.texture:SetAlpha(1)
+    row.dune,row.path,row.ready,row.opacity=nil,nil,nil,nil
+    row.wash.path,row.wash.ready,row.wash.opacity=nil,nil,nil
+end
+
+-- Both regions keep the same crop, anchor and draw level.
 local materialSeconds={snow=.52,snowlip=.52,ice=.42,glaze=.42,iceplate=.42,
     icefringe=.46,icicle=.4,rainfilm=.32}
 local function prepareMaterial(self,row,layer,crop)
-    local seconds=materialSeconds[layer.class]
-    if not seconds or layer.loop or layer.frameSeconds or not row.texture.IsObjectLoaded
-        or not C_Timer or not C_Timer.After then return end
+    if not row.guarded or row.dune then return end
+    -- The shape of a layer selects buffering. Class names only tune the
+    -- transition, so a new class cannot accidentally bypass residency.
+    local loop=layer.loop
+    local seconds=not loop and not layer.frameSeconds and materialSeconds[layer.class]
+    if not seconds and #layer.phases==1 and row.thaw==row.phases and not row.split
+        and not row.compact and not (readable(layer.byCover) and type(layer.byCover)=="table") then return end
+    if loop and loop.byAmount then seconds=.28 end
     local mix=row.buffer
     if not mix then
         local spare=self.frame:CreateTexture(nil,"ARTWORK")
         spare:Hide()
         spare:SetAllPoints(row.texture)
+        mix={owner=self,original=row.texture,texture=spare}
+        row.buffer=mix
+    end
+    if seconds and not mix.group then
         local group=self.frame:CreateAnimationGroup()
         local front,back=group:CreateAnimation("Alpha"),group:CreateAnimation("Alpha")
         front:SetTarget(row.texture)
-        back:SetTarget(spare)
+        back:SetTarget(mix.texture)
         front:SetOrder(1)
         back:SetOrder(1)
-        mix={owner=self,original=row.texture,texture=spare,group=group,front=front,back=back}
-        row.buffer=mix
+        mix.group,mix.front,mix.back=group,front,back
         group:SetScript("OnFinished",function()
             if blending[row] then finishMaterial(row) end
         end)
     end
     row.mix=mix
     mix.dense=layer.class=="snow" or layer.class=="snowlip" or layer.class=="icicle" or layer.class=="icefringe"
-    mix.seconds=seconds
+    mix.seconds=seconds or 0
     mix.alpha=0
     setDepth(mix,layer.class)
     applyTint(mix,layer.tint)
@@ -603,10 +808,16 @@ end
 -- Repeat animations in a reused pool slot always target the original region.
 local function resetMaterial(row)
     local mix=row.mix
+    if row.loop then
+        row.repeatGroup,row.book,row.repeatMode=mix.savedGroup,mix.savedBook,mix.savedMode
+        mix.texture:SetTexCoord(0,1,0,1)
+        row.texture:SetTexCoord(0,1,0,1)
+    end
     if row.texture~=mix.original then
         row.texture,mix.texture=mix.texture,row.texture
         mix.front,mix.back=mix.back,mix.front
     end
+    mix.target,mix.staged,mix.retry=nil,nil,nil
     row.texture:SetAlpha(1)
     row.mix,row.path,row.ready,row.opacity=nil,nil,nil,nil
 end
@@ -631,6 +842,7 @@ local function prepareFlight(frame, row, layer, sx, sy, fall)
         row[slot] = flight
     end
     row.flight = flight
+    flight.guarded=row.guarded
     setDepth(flight,layer.class)
     applyTint(flight,layer.tint)
     flight.texture:ClearAllPoints()
@@ -664,7 +876,7 @@ local function blanket(self,mass)
     for _,row in ipairs(self.underSnow) do
         row.underlay=1-row.attenuation*mass
         local opacity=row.underlay*(row.coverage or 1)
-        if (row.shown or loading[row]) and (row.opacity or 1)~=opacity then
+        if (row.shown or row.loadChecks) and (row.opacity or 1)~=opacity then
             row.opacity=opacity
             if row.mix then presentMaterial(row) else row.texture:SetAlpha(opacity) end
         end
@@ -828,12 +1040,13 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
             local row = self.pool[i]
             stopFlight(row.flight)
             hide(row)
-            if row.mix then resetMaterial(row) end
+            if row.dune then resetSand(row) end
             if row.loop and (row.loop.gust or row.loop.water) then
                 row.repeatGroup:SetScript("OnLoop",nil)
                 row.gustSeed,row.gustIndex,row.gustDraw=nil,nil,nil
                 row.waterSeed,row.waterDraw,row.waterRate,row.rest=nil,nil,nil,nil
             end
+            if row.mix then resetMaterial(row) end
             row.phases, row.thaw, row.compact, row.regular = nil, nil, nil, nil
             row.contact,row.byCover=nil,nil
         end
@@ -880,7 +1093,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 texture:ClearAllPoints()
                 texture:SetPoint(layer.point, self.frame, layer.relativePoint, layer.x * sx, layer.y * sy)
                 texture:SetSize(layer.width * sx, layer.height * sy)
-                prepareMaterial(self,row,layer,crop)
+                row.guarded=textures.supported(texture)
                 -- A profile without separate thaw art recedes through the same painted phases.
                 row.phases, row.thaw = layer.phases, layer.phases
                 if not readable(layer.thaw) then row.thaw = nil
@@ -899,6 +1112,9 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     if crop then extra:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
                     else extra:SetTexCoord(0,1,0,1) end
                     applyTint(row.wash,layer.tint)
+                    if not layer.frameSeconds and not layer.loop and not layer.fall then
+                        prepareSand(self,row,layer,crop)
+                    end
                 end
                 local compact=layer.compact
                 if readable(compact) and type(compact)=="table" and layer.class=="icefringe"
@@ -919,6 +1135,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                         row.stageSplits[layer.phases[stage.phase]] = stage
                     end
                 end
+                prepareMaterial(self,row,layer,crop)
                 local flight=split or layer.fall
                 row.underlay,row.attenuation,row.coverage=nil,nil,nil
                 if not flight and not layer.glass and (layer.class=="ice" or layer.class=="glaze") then
@@ -1047,15 +1264,22 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             if row.canFall and row.shown and (not split or selected) then
                 local flight=row.flight
                 stopFlight(flight)
-                if loading[row] then cancelMaterial(row) end
-                if paintPhase(flight,selected and selected.texture or flight.asset)
-                    and (not selected or row.mix or paintPhase(row,selected.rest)) then
+                if row.loadChecks then cancelMaterial(row) end
+                local asset=selected and selected.texture or flight.asset
+                local paired=selected and row.mix
+                local accepted
+                if paired then
+                    accepted=textures.stage(flight.texture,asset)
+                    flight.shown,flight.path,flight.ready=accepted,asset,accepted
+                else
+                    accepted=paintPhase(flight,asset,true)
+                end
+                if accepted and (not selected or paired or paintPhase(row,selected.rest)) then
                     row.holding = selected ~= nil
                     row.selectedSplit = selected
                     flights[flight]=true
-                    if selected and row.mix then
+                    if paired then
                         flight.pending=true
-                        flight.texture:SetAlpha(0)
                         row.follow=row.path
                         requestMaterial(row,selected.rest)
                     else
@@ -1112,7 +1336,7 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
     for _, row in ipairs(layers) do
         local alpha=(fade or row.loop) and opacity or coverage
         local useThaw=isThaw
-        if finish then
+        if finish and not row.dune then
             local depthKey=finish>=16 and "freshSand" or "sand"
             setDepth(row,depthKey)
             alpha=opacity
@@ -1133,8 +1357,8 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             row.coverage=coverage
             alpha=coverage*(row.underlay or 1)
         end
-        if alpha~=(row.opacity or 1) then
-            if not row.rest and not row.mix then row.texture:SetAlpha(alpha) end
+        if not row.dune and alpha~=(row.opacity or 1) then
+            if not row.rest and not row.mix and not row.loadChecks then row.texture:SetAlpha(alpha) end
             row.opacity=alpha
         end
         local paths = row.phases
@@ -1179,11 +1403,15 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
         elseif not paths then
             basePose(row,nil)
         elseif row.loop and row.loop.gust then
-            if not row.shown then paintPhase(row,nextGust(row)) end
+            if row.mix then requestMaterial(row,row.mix.target or nextGust(row))
+            elseif not row.shown then paintPhase(row,nextGust(row)) end
         elseif row.frameSeconds and #paths > 1 then
             local clock = A.finite(motionClock) and motionClock or 0
             local index = loopFrame(row, paths, clock, tickSeconds)
-            if paintPhase(row, paths[index]) then
+            if row.mix then
+                requestMaterial(row,paths[index])
+                moving=true
+            elseif paintPhase(row, paths[index]) then
                 moving = true
             else
                 -- A missing frame makes this loop incomplete. Retry only on a fresh binding.
@@ -1208,7 +1436,8 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
                     self.snowPoses[row.contact]=asset
                 end
             end
-            basePose(row,asset)
+            if row.dune then requestSand(row,index,finish,opacity)
+            else basePose(row,asset) end
         end
     end
     return moving, lower, upper
