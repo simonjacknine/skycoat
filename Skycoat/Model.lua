@@ -3,9 +3,7 @@ local exp, max, min = math.exp, math.max, math.min
 A.moduleKeys={"minimap","tracker","player","target","actionbar","xp","next","nextbar"}
 A.moduleSalts={minimap=593,tracker=943,player=1493,target=2251,actionbar=3491,next=4253,nextbar=4937,xp=5741}
 -- The eight numbered bars share one settings switch.
-A.edgeKeys={unpack(A.moduleKeys)}
 A.edgeSettings={minimapHeader="minimap",nextpicker="next"}
-A.edgeKeys[#A.edgeKeys+1]="nextpicker"
 A.moduleSalts.nextpicker=8521
 A.minimapControls={"minimapTracking","minimapCalendar","minimapAddons"}
 for _,key in ipairs(A.minimapControls) do A.edgeSettings[key]="minimap" end
@@ -13,7 +11,6 @@ A.actionBarNames={actionbar="MainActionBar"}
 function A.moduleSettingKey(key) return A.edgeSettings[key] or key end
 for i,name in ipairs({"MultiBarBottomLeft","MultiBarBottomRight","MultiBarRight","MultiBarLeft","MultiBar5","MultiBar6","MultiBar7"}) do
     local key="actionbar"..(i+1)
-    A.edgeKeys[#A.edgeKeys+1]=key
     A.actionBarNames[key]=name
     A.edgeSettings[key]="actionbar"
     A.moduleSalts[key]=6203+307*i
@@ -23,7 +20,6 @@ A.actionCaps={actioncapleft="LeftEndCap",actioncapright="RightEndCap"}
 A.actionUtilities={actionmenu="MicroMenu",actionbags="BagsBar"}
 for key in pairs(A.actionUtilities) do A.edgeSettings[key]="actionbar" end
 for i,key in ipairs({"actioncapleft","actioncapright"}) do
-    A.edgeKeys[#A.edgeKeys+1]=key
     A.edgeSettings[key]="actionbar"
     A.moduleSalts[key]=8849+331*i
 end
