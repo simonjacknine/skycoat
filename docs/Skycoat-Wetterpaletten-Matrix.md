@@ -16,6 +16,7 @@ Für den Renderer aus [Issue #7](https://github.com/simonjacknine/skycoat/issues
 
 ## 1. UI-Matrix: Welche Elemente welche Paletten brauchen
 
+Für die erste Veröffentlichung sind das native WoW-Forever-HUD und optional [Next!](effect-architecture.md#next-und-questtargets) vorgesehen.
 **P** = passgenaue Auflage für dieses Formprofil; **S** = gemeinsames vorbereitetes Set mit elementbezogenem Anker; **K** = nur außen an freigegebener Kante / hinter dem Inhalt; **–** = absichtlich nicht anwenden. **P/S** = passgenaue Kontaktfläche plus gemeinsames Bewegungsset. Rechte und linke Konturen nur teilen, wenn die Referenzen das bestätigen.
 
 | Welle | Element bzw. Geometrieprofil | Schnee / Eis | Regen / Schmelze | Nebel / Dunst | Wind / Sand | Blitz | Anker und Schutzflächen |
@@ -33,9 +34,8 @@ Für den Renderer aus [Issue #7](https://github.com/simonjacknine/skycoat/issues
 | 3 | Next! Target Picker, optional | P/S | P/S | – | P/S | P | Feste Kopfkante 268 × 31. Titel, Kampfhinweis, Tasten, Suchfeld und Zielzeilen schützen. |
 | 3 | Next! Master Button, optional | P/S, außen | P/S, außen | – | S, außen | P, Rand | Symbol, Picker-Pfeil und Klickfläche nicht überdecken. |
 | 3 | Next! Objective Bar, optional | P/S | P/S | – | P/S | P | Tatsächliche Button-Anordnung, Enden und Zwischenräume; horizontal und vertikal prüfen. Schutzbereiche in der Vorlage definieren; keine dynamischen Sperrflächen vermessen. |
-| 3 | DaylightUI und FlareUI, vorhandene Adapter | Nach Profil | Nach Profil | Nach Profil | Nach Profil | Nach Profil | Je Adapter tatsächlich ersetzte/angebundene Module einzeln erfassen. Native Assets nur bei nachweislich identischer Kontur wiederverwenden. Fehlende Profile bleiben ohne Auflage. |
 
-Für die Oberkante hinter den Reitern und die rechte Außenkante der zehn nativen Chatfenster ist [Winter V01](art/ChatFrame1-RightRail/Winter/README.md) als Testfassung eingebunden. Die Ingame-Freigabe steht aus. Unbekannte UI-Skins werden nicht approximiert. Weitere native Frames wie Taschen, Gruppen-/Raidframes, Menü, Karte und Tooltips sind **nicht** Teil dieses Produktionslaufs; sie können später eigene Karten erhalten.
+Für die Oberkante hinter den Reitern und die rechte Außenkante der zehn nativen Chatfenster ist [Winter V01](art/ChatFrame1-RightRail/Winter/README.md) als Testfassung eingebunden. Die Ingame-Freigabe steht aus. Bei unbekannter Geometrie bleibt die Fläche frei. Weitere native Frames wie Taschen, Gruppen-/Raidframes, Menü, Karte und Tooltips sind **nicht** Teil dieses Produktionslaufs; sie können später eigene Karten erhalten.
 
 ---
 
@@ -180,7 +180,7 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 ### Welle 3 · Erweiterungen und Freigabe
 - [x] [Next! Tracker und Picker](effect-architecture.md#next-und-questtargets) mit dem Quellstand 1.9.17 und den vorhandenen Kantenpaletten offline prüfen.
 - [ ] Für [#25](https://github.com/simonjacknine/skycoat/issues/25) Studio-Aufnahmen ergänzen. Position, Eingabe, Kampf, UI-Skalen sowie Reload im Client abnehmen.
-- [ ] Next! Master Button und Objective Bar vermessen und belegen; danach nur tatsächlich unterstützte DaylightUI-/FlareUI-Geometrien.
+- [ ] Next! Master Button und Objective Bar in Forever UI Studio vermessen und die Auflagen im Spiel prüfen.
 - [ ] Erweiterte Variantenbudgets erst nach Sichtprüfung erreichen. Varianten nach Silhouette, Ablagerungsrichtung und Material unterscheiden, nicht nur nach Helligkeit.
 - [ ] Lesbarkeit auf hellem und dunklem Grund, Ansichten bei mehreren Skalen, keine Alpha-Säume und saubere Loops prüfen. Texturen bei inaktiver Phase nicht neu setzen, Partikelbewegung unabhängig vom Zeichenintervall halten.
 - [ ] Jede Linie im Inventar hat: Profil-ID · Effekt-ID · Varianten geplant/abgenommen · Phasen komplett · Übergänge geprüft · Client-Test · Status. Statusfolge: **offen → Referenz verifiziert → produziert → im Client geprüft → freigegeben**.

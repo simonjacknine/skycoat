@@ -73,3 +73,26 @@ C.event("PLAYER_ENTERING_WORLD")
 C.run(.3,60)
 assert(A.profileRenderer:isBound("player") and A.profileRenderer:isBound("minimap"),
     "entering a peaceful instance after combat must restore artwork without another combat cycle")
+
+-- Blizzard can load the unit frames and action bars independently. Keep each
+-- notification scoped to its own family, including both caps and utility bars.
+local function checkLoad(addon,keys)
+    local expected={}
+    for _,key in ipairs(keys) do
+        expected[key]=true
+        A.registerWeatherProfile(key,"layout-test",{})
+    end
+    local changed=A.weatherProfileChanged
+    A.weatherProfileChanged=function(key)
+        assert(expected[key],addon.." unexpectedly refreshed "..key)
+        expected[key]=nil
+    end
+    C.event("ADDON_LOADED",addon)
+    A.weatherProfileChanged=changed
+    assert(not next(expected),addon.." missed "..tostring(next(expected)))
+end
+checkLoad("Blizzard_UnitFrame",{"player","target"})
+checkLoad("Blizzard_ActionBar",{"xp","actionbar","actionbar2","actionbar3","actionbar4",
+    "actionbar5","actionbar6","actionbar7","actionbar8","actioncapleft","actioncapright","actionmenu","actionbags"})
+checkLoad("Blizzard_StatusTrackingBar",{"xp"})
+checkLoad("Unrelated",{})

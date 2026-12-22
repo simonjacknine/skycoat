@@ -21,6 +21,9 @@ for _,key in ipairs({"next","nextbar","nextpicker"}) do
     assert(not A.weatherTargets[key] and not A.hasWeatherProfile(key))
 end
 assert(metadata==0 and calls.QuestTargets==1)
+for name in pairs(calls) do
+    assert(name=="QuestTargets","unexpected external UI probe: "..name)
+end
 
 local when=SkycoatWeatherProfiles.WhenAddonLoaded
 local seen={}
@@ -44,34 +47,11 @@ when("Loading",record("post"))
 assert(table.concat(seen,",")=="ready,late,nested,palette,post")
 assert(calls.Loading==1 and not calls.LOADING and calls.Missing==1)
 
--- The same gate also covers older ownership adapters. Removing an adapter
--- before its dependency loads must release its subscription.
-local subscribed,removed=0,0
-local function legacy(id)
-    A.registerUIAdapter({id=id,keys={"player"},addons={"FutureA","FutureB"},inspect=function() end,
-        subscribe=function()
-            subscribed=subscribed+1
-            return function() removed=removed+1 end
-        end})
-end
-legacy("discard")
-A.unregisterUIAdapter("discard")
-legacy("keep")
-assert(not A.hasUnmappedWeatherAdapter("player"))
+-- Loading unrelated addons or Next! during combat must not displace
+-- the native HUD or trigger a layout probe during lockdown.
 C.combat=true
 C.event("PLAYER_REGEN_DISABLED")
-C.event("ADDON_LOADED","FutureB")
-assert(not A.profileRenderer:isBound("player"),"ownership changed during lockdown")
-assert(A.profileRenderer:isBound("minimap"),"unrelated surfaces must keep playing")
-C.event("ADDON_LOADED","FutureA")
-assert(subscribed==1 and A.hasUnmappedWeatherAdapter("player"))
-A.unregisterUIAdapter("keep")
-assert(removed==1 and not A.hasUnmappedWeatherAdapter("player"))
-C.combat=false
-C.event("PLAYER_REGEN_ENABLED")
-C.run(.5)
-assert(A.profileRenderer:isBound("player"))
-
+C.event("ADDON_LOADED","Unrelated")
 -- Late registration must retain a provider that already owns this key.
 local override=function() end
 A.registerWeatherTarget("nextpicker",override)
@@ -85,9 +65,13 @@ assert(builtin and A.weatherTargets.nextpicker==builtin)
 for _,key in ipairs({"next","nextbar","nextpicker"}) do
     assert(A.builtinWeatherTargetActive(key))
 end
+C.run(.5)
+assert(metadata==0 and A.profileRenderer:isBound("player") and A.profileRenderer:isBound("minimap"))
+C.combat=false
+C.event("PLAYER_REGEN_ENABLED")
 C.run(1)
 assert(calls.QuestTargets==1 and metadata>0 and A.profileRenderer:isBound("player"))
 local before=metadata
 C.run(3)
 assert(metadata==before,"playback polled an addon")
-print("Optional addon load order, stock HUD, shared callbacks and adapter ownership passed.")
+print("Only Next! is probed. Load order, native HUD and shared callbacks passed.")

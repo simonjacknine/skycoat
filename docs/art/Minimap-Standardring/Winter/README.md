@@ -10,7 +10,7 @@ Der [Adapter](../../../../Skycoat/ProfileMinimap.lua) bindet das Profil `minimap
 
 Der Kompass beginnt in der Aufnahme bei (1692,3 / 879,3) px. Seine 253 × 253 UI-Einheiten umfassen transparenten Rand. Die Bildmitte der Kartenscheibe liegt bei (1920 / 1107) px. In 15°-Schritten außerhalb des Nordpfeils gemessen beginnt das sichtbare Metall etwa bei Radius 171–173 px und endet bei 187–188 px. Der Kontakt für die Auflagen liegt bei Radius 103,8 UI-Einheiten. Diese Näherung am grünen JPEG ersetzt keine genaue native Alpha-Messung.
 
-Die Scheibe mit Radius 99 und die Nordmarke zwischen (110 / 7) und (143 / 34) bleiben frei. Die neuen Auflagen sparen zusätzlich einen Filterrand aus. Buttons beeinflussen weder die Kontur noch die Profilwahl. Alle Wetterebenen ignorieren Maus und Mausrad. Die Karte selbst ist in der Studioaufnahme leer. Für die MP4 bleibt diese Fläche dunkel, das Overlay enthält das Originalgrün. Drehende Karte, C60 und Skins haben eigene Layout-IDs.
+Die Scheibe mit Radius 99 und die Nordmarke zwischen (110 / 7) und (143 / 34) bleiben frei. Die neuen Auflagen sparen zusätzlich einen Filterrand aus. Buttons beeinflussen weder die Kontur noch die Profilwahl. Alle Wetterebenen ignorieren Maus und Mausrad. Die Karte selbst ist in der Studioaufnahme leer. Für die MP4 bleibt diese Fläche dunkel, das Overlay enthält das Originalgrün. Für die drehende Karte und ausdrücklich als C60 ausgewiesene Ringvarianten gelten eigene Layout-IDs.
 
 ### Obere Gebietsleiste
 

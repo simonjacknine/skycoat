@@ -18,23 +18,21 @@ Die Übersicht unterscheidet **gemessene Ansichten**, **technische Entwürfe** a
 | Questtracker | [C60-Kopf „All Objectives“](QuestTracker-PrimaryHeader-C60/README.md), allein und mit einer Zielzeile | Standardkopf ohne C60, sofern vorhanden. Leer, eingeklappt und mit mehreren Quests als Kontrollansichten für Anker und Freiraum. |
 | Chat | [Rechte Außenkante von ChatFrame1](ChatFrame1-RightRail/README.md) | Angedockt und abgedockt, jeweils mit und ohne Eingabefokus. Unterkante, Tabs und Eingabe sichtbar lassen. Größenänderung und transparenten Hintergrund mitprüfen. |
 
-## Zusätzliche Oberflächen
+## Next! · optionale Oberflächen
 
 | UI | Fehlende eigenständige Studio-Referenzen |
 | --- | --- |
 | Next! / QuestTargets · Hauptfenster | Einzelner Kompass und unterer Metallrand des Questfensters mit sichtbarem Inhalt. |
 | Next! / QuestTargets · Target Picker | Fester Kopf 268 × 31 mit und ohne Suche, persönliche Liste, Kampfhinweis und Gamepad. [Quellmaße und Clientprüfung](../effect-architecture.md#next-und-questtargets) |
 | Next! / QuestTargets · Zielleiste | Waagerechte und senkrechte Anordnung, jeweils ohne und mit sichtbarer Grundplatte. Zwischenräume, Füllung und Rand erfassen. |
-| UI-Adapter · FlareUI 7.2.7 | Spieler- und Zielring, 244er Bronzeminimap, 250er Trackertitel mit und ohne C60, dünne XP-Leiste und Aktionsleisten mit Einzelfassungen in beiden Richtungen. |
-| UI-Adapter · DaylightUI 2.6.3 | Spieler- und Zielporträtband, freier Minimapring, Tracker mit Linie bzw. Kasten sowie waagerechte und senkrechte Leisten mit Panel bzw. Square70. |
 
-Für die optionalen Oberflächen jeweils die installierte Version festhalten. Nur tatsächlich verfügbare Formen aufnehmen. Eine Freigabe für eine Standardform lässt sich nicht auf anders geformte Skins übertragen.
+Für jede Aufnahme die installierte Next!-Version, UI-Skala und Fenstergröße festhalten.
 
 ## Nächste Aufnahmen
 
 1. **Leiste 4, dann 4 + 5 senkrecht.** Mit gleicher Skalierung vergleichen, welche Kanten zwischen den Leisten sichtbar bleiben.
 2. **XP und Horde im vollständigen HUD.** Leisten 2 und 3 einzeln und gemeinsam umschalten. Den Abstand zur rechten Wyvern mit eingeblendetem Menü prüfen.
 3. **Zielornamente und drehende Minimap.** Die äußere Silhouette und die freie Fläche über den Bedienelementen sind hier entscheidend.
-4. **Chat, Questtracker und Next!** Die Bedienzustände je Fenster getrennt erfassen. Weitere Leistenraster und die genutzten Skins ergänzen.
+4. **Chat, Questtracker und Next!** Die Bedienzustände je Fenster getrennt erfassen. Weitere Leistenraster ergänzen.
 
 Pro Ansicht die unveränderte native Aufnahme, das Messbild und den zugehörigen Studio-JSON-Export zusammen ablegen. Möglichst 3840 × 2160, 100 % Vorschau und einen einfarbigen Hintergrund verwenden. Für den Ausschnitt im Original `captureRange` verwenden, sofern vorhanden. Die ungerundete Position bei simulierten Auflösungen ist `previewOriginPx + previewPx × simulation.fitScale`. Bei nativer Ansicht und 100 % Zoom genügt `previewOriginPx + previewPx`. Erst am Ende die Außenkanten runden. Für genaue Alphakonturen zusätzlich zwei deckungsgleiche, verlustfreie Aufnahmen auf Schwarz und Weiß anfertigen. Die spätere Prüfung im Spiel bei UI-Skala 0,75 und 1,00 separat dokumentieren.
