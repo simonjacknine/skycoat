@@ -21,6 +21,33 @@ Die Zuordnung erfordert eine passende Zone und einen bekannten Ortsnamen. Skycoa
 
 [Ortsliste mit AreaTable-IDs](ClimateCatalog.lua) · [Gebietszuordnung in Forever](https://github.com/arithmandar/LibBabble-SubZone-3.0/blob/6306fdfc2b800339709f84ce1b9dc1c8de08b6b8/Data/LocalizedNameIndexes_ClassicForever.lua) · [Test der Ortswechsel](../tests/icy_interiors.lua)
 
+## Native Wetterstärke
+
+Skycoat liest `C_Weather.GetCurrentWeather()` beim Wetterwechsel, bei Ortswechseln und im aktiven Betrieb alle vier Sekunden. Der [Forever-Export](https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_APIDocumentationGenerated/WeatherScriptDocumentation.lua#L12-L43) nennt eine Zahl für `intensity`. Der Bereich 0 bis 1 ist eine Arbeitsannahme von Skycoat. Bei Regen, Schnee und Sandsturm liefert 0,283 direkt 28,3 % der Modellstärke. Die Bezeichnung folgt den drei Dichtestufen. Bis einschließlich ⅓ gilt „Light“, bis einschließlich ⅔ „Moderate“, darüber „Heavy“. Bei 0 endet die Zufuhr und bestehende Beläge entwickeln sich weiter.
+
+Ohne lesbaren, endlichen Wert im Bereich 0 bis 1 nutzt Skycoat bei aktivem Niederschlag vorläufig 32 %. Klar, Sonstiges und unbekannte Wettertypen führen keinen Niederschlag zu. Vollständige manuelle Messreihen haben pro Wettertyp Vorrang und können auch eine absteigende Skala abbilden. `/skycoat measure auto` umgeht sie, `/skycoat measure manual` aktiviert sie wieder. Beide Befehle erhalten die drei Werte. `/skycoat status` zeigt die Herkunft der Stärke, den Rohwert und die wirksame Zufuhr einschließlich des Innenraumschutzes.
+
+## Ortsnebel
+
+Der Ortsnebel ist eine gestalterische Vorgabe. Die Werte beschreiben das Zielsignal der vorhandenen H02-Palette. Diese wird auf unterstützten Spieler- und Zielrahmen, Minimap-Ring, Zonenleiste und Questtracker-Kopf verwendet.
+
+| Außenbereich | Nebel | Dungeon | Nebel |
+| --- | ---: | --- | ---: |
+| Dämmerwald | 75 % | Scharlachrotes Kloster · nur Friedhof | 50 % |
+| Tirisfal | 50 % | Ruinen von Lordaeron | 50 % |
+| Sümpfe des Elends | 28 % | Versunkener Tempel | 24 % |
+| Düstermarschen | 25 % | Tiefschwarze Grotte | 18 % |
+| Krater von Un'Goro | 18 % | Burg Schattenfang | 16 % |
+| Dunkelküste | 14 % | Höhlen des Wehklagens | 14 % |
+
+Der stärkere Wert aus Ortsnebel und Wetterdunst bestimmt die Zielstärke. Der bestehende Verlauf blendet sie beim Betreten und Verlassen weich ein und aus. Die aufgeführten Dungeonbereiche behalten ihren Nebel auch bei `IsIndoors()`. Normale Innenräume und eisige Pässe unterdrücken den Außennebel. Der Nebel erzeugt weder Wasserfilm noch Wind oder Niederschlag. Über `/skycoat climate` ist der Ortswert als „Local fog“ sichtbar.
+
+**Unterstadt** hat keinen eigenen Ortsnebel. Die 50 % der Ruinen von Lordaeron gelten in der Instanz 2999. Vor dem Eingang gilt das jeweils erkannte Außen- oder Stadtprofil.
+
+**Scharlachrotes Kloster** hat für alle vier Flügel dieselbe Karte 189. Nur ein erkannter Friedhof erhält Nebel. Bibliothek, Waffenkammer, Kathedrale und ein unbekannter Flügel bleiben frei von Ortsnebel. Der Wechsel zwischen Flügeln aktualisiert das Profil auch bei unveränderter Karten-ID. Mit `/skycoat climate Scharlachrotes Kloster - Friedhof` lässt sich der Effekt mit dem allgemeinen Profil `/skycoat climate Scharlachrotes Kloster` vergleichen.
+
+Skycoat prüft in dieser Instanz zuerst eine zugängliche Spielerposition auf Karte 189. Der Friedhof liegt beim [Eingang](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/areatrigger_teleport.sql) bei rund 1689 / 1053 und reicht bis hinter Thalnos bei rund 1820 / 1416. Fehlt die Position, folgen die optionale [Dungeonkennung](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/lfg_dungeon_template.sql) aus `GetInstanceInfo()` und eindeutige deutsche oder englische Ortsnamen. Die Vergleichsdaten stammen aus der klassischen Klostergeometrie in AzerothCore. Welche Signale der Forever-Client tatsächlich liefert, muss im Spiel geprüft werden. [Tests der Flügelerkennung](../tests/monastery_fog.lua)
+
 ## Luftfeuchte und Bodensand
 
 Die Spalte **Feuchte / Sand** nennt zuerst die relative Luftfeuchte in Prozent. Daneben steht das modellierte Angebot an losem Sand auf einer Skala von 0 bis 100. Bei 0 kann der Untergrund keinen Sand nachliefern. Hohe Werte stehen für reichlich lose Körner, die sich in geschützten Ecken sammeln können.
@@ -85,7 +112,7 @@ Bei Schlachtfeldern kann der Client sowohl eine UI-Karte als auch eine physische
 
 ## Dungeons und Schlachtzüge
 
-Die folgenden Nummern sind die physischen Karten-IDs aus `GetInstanceInfo()`. Das Addon unterscheidet den Eingang in der Außenwelt vom Aufenthalt in der Instanz. Bibliothek, Waffenkammer und andere Flügel auf derselben physischen Karte teilen ihr Profil.
+Die folgenden Nummern sind die physischen Karten-IDs aus `GetInstanceInfo()`. Das Addon unterscheidet den Eingang in der Außenwelt vom Aufenthalt in der Instanz. Flügel derselben Karte teilen grundsätzlich das Klima. Der [Ortsnebel](#ortsnebel) im Friedhof des Scharlachroten Klosters ist eine Ausnahme.
 
 ### Die neun neuen Forever-Dungeons
 
