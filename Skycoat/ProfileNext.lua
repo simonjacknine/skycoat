@@ -1,15 +1,16 @@
 local _, A = ...
 local available, readable = A.availableWeatherRegion, A.readableProfileValue
-local versions = {["1.9.1"]=true, ["1.9.2"]=true, ["1.9.3"]=true, ["1.9.3-hotfix"]=true, ["1.9.4"]=true}
+local versions = {["1.9.3-hotfix"]=true}
+for patch=1,17 do versions["1.9."..patch]=true end
 local function supported()
     local metadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
     local version = metadata and metadata("QuestTargets", "Version")
-    return readable(version) and type(version)=="string" and (versions[version] or version=="1.9.7"
+    return readable(version) and type(version)=="string" and (versions[version]
         or version:match("^1%.9%.7%-preview%.%d%d%d%d%d%d%d%d%-%d%d%d%d%d%d%-%d%d%dZ$"))
 end
 
 local buttons = {"QuestTargetsMaster","QuestTargetsItemTree","QuestTargetsRareScannerMark","QuestTargetsMyTargets"}
-local creationKeys = {QuestTargetsFrame="next"}
+local creationKeys = {QuestTargetsFrame="next", QuestTargetsTargetPicker="nextpicker"}
 for _, name in ipairs(buttons) do creationKeys[name] = "nextbar" end
 local observedMaster,observedBorder
 local borderCheckPending=false
@@ -60,10 +61,18 @@ end
 local function observer(key)
     local current = {}
     local function changed(region)
-        if current[region] ~= nil and A.builtinWeatherTargetActive(key) then A.weatherProfileChanged(key) end
+        if current[region] == nil or not A.builtinWeatherTargetActive(key) then return end
+        -- A UIParent sibling cannot inherit a hide. Suppress stale pixels
+        -- immediately, even when the layout budget is exhausted.
+        if key~="nextbar" and A.profileRenderer:isBound(key) then
+            A.profileRenderer:checkVisibility(key)
+        end
+        A.weatherProfileChanged(key)
     end
     local function faded(region)
         if current[region] == nil or not A.builtinWeatherTargetActive(key) then return end
+        -- A detached overlay does not inherit the tracker's ancestor alpha.
+        if key~="nextbar" then A.profileRenderer:syncBarAlpha(key) end
         local ok, visible = pcall(painted,region)
         visible = ok and visible
         if current[region] ~= visible then
@@ -155,9 +164,36 @@ local function window(_,layouts)
     local bw,bh=slice.BottomEdge:GetSize()
     return "QuestTargets-Window-Metal-Bottom",slice,slice.BottomEdge,bw,bh
 end
-A.registerBuiltinWeatherTarget("next",window)
 
--- QuestTargets 1.9.1–1.9.4 and 1.9.7 Master.lua: a row or column of equal compass
+-- The secure picker changes its list height for search, pagination and
+-- gamepad hints. Only its fixed top rule is a measured weather surface.
+local watchPicker,beginPicker=observer("nextpicker")
+local function picker(_,_,prepare)
+    if not beginPicker() then return end
+    local panel=QuestTargetsTargetPicker
+    if not watchPicker(panel,ownerMethods) or not rawequal(panel:GetParent(),UIParent)
+        or panel:GetFrameStrata()~="DIALOG" or not available(panel.title) or not available(panel.combatHint) then return end
+    local header=panel.title:GetParent()
+    if not watchPicker(header,placement) or not rawequal(header:GetParent(),panel)
+        or not rawequal(header,panel.combatHint:GetParent()) then return end
+    local w,h=panel:GetSize()
+    if not (near(w,268,.6) and A.finite(h) and h>=59.5 and h<=316.5) then return end
+    local dormant=prepare and not (A.edgeVisible(panel) and A.edgeVisible(header))
+    if dormant and near(panel:GetNumPoints(),0,0) then
+        -- Before the first secure launch Next! has no screen position.
+        -- Validate the local attachment to prepare for an opening in combat.
+        local hw,hh=header:GetSize()
+        if not near(hw,268,.6) or not near(hh,31,.6)
+            or not near(header:GetEffectiveScale(),panel:GetEffectiveScale())
+            or not A.profileArtwork.anchored(header,"TOPLEFT",panel,"TOPLEFT",0,0) then return end
+    else
+        local x,y=panel:GetRect()
+        if not A.finite(x) or not A.finite(y) or not rectMatches(header,panel,x,y+h-31,268,31) then return end
+    end
+    return "QuestTargets-Picker-Header-268x31",panel,header,268,31,nil,nil,dormant
+end
+
+-- QuestTargets Master.lua: a row or column of equal compass
 -- buttons. The plate is a separate BACKGROUND-strata frame. The master picker
 -- arrow sits two levels above its compass, the lock at HIGH and picker/editor
 -- at DIALOG. Those controls and TOOLTIP keep their native draw/input priority.
@@ -376,4 +412,13 @@ local function bar(_,layouts)
     -- offsets to subsequent members can extend beyond its bounds.
     return id,first,first,d,d
 end
-A.registerBuiltinWeatherTarget("nextbar",bar)
+
+A.whenAddonLoaded("QuestTargets",function()
+    A.profileVisibilityChecks.nextpicker=function(panel,header)
+        return rawequal(panel,QuestTargetsTargetPicker) and available(panel.title)
+            and rawequal(header,panel.title:GetParent())
+    end
+    A.registerBuiltinWeatherTarget("next",window)
+    A.registerBuiltinWeatherTarget("nextpicker",picker)
+    A.registerBuiltinWeatherTarget("nextbar",bar)
+end)

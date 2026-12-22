@@ -28,7 +28,7 @@ for _,f in ipairs(C.frames) do if f.events.PLAYER_LOGIN then driver=f end end
 local function run() C.run(.3) end
 local function bound() return A.profileRenderer:boundLayout("next") end
 local id="QuestTargets-Window-Metal-282x354"
-local profile={width=282,height=354,layers={{class="snow",point="BOTTOM",relativePoint="BOTTOM",x=0,y=-1,
+local profile={width=282,height=354,detached=true,layers={{class="snow",point="BOTTOM",relativePoint="BOTTOM",x=0,y=-1,
     width=12,height=2,phases={"Interface\\AddOns\\Skycoat\\Media\\OverBank1.tga"}}}}
 A.registerWeatherProfile("next",id,profile)
 installed=true
@@ -59,7 +59,18 @@ run()
 assert(bound()==id,"newly created QuestTargetsFrame should wake the renderer")
 local overlay
 for _,f in ipairs(C.frames) do if f.anchor==slice then overlay=f end end
-assert(overlay and overlay.parent==slice and overlay.mouse==false and overlay.wheel==false)
+assert(overlay and overlay.parent==UIParent and overlay.mouse==false and overlay.wheel==false)
+window:SetAlpha(.4)
+assert(overlay.alpha==.4,"detached overlay missed a partial tracker fade")
+window:SetAlpha(1)
+-- A native drag keeps the same anchor and requires no layout reads.
+local function move(region)
+    region.x,region.y=region.x+80,region.y-30
+    for _,child in ipairs(region.children) do move(child) end
+    for _,child in ipairs(region.regions) do move(child) end
+end
+move(window)
+assert(overlay.anchor==slice and A.resolveWeatherProfile("next")==slice)
 C.command("test night snow heavy")
 run()
 local oldReads=reads
@@ -98,7 +109,7 @@ run()
 assert(bound()==id)
 local replacement,newSlice=dofile("tests/next_window_fixture.lua")(component)
 run()
-assert(bound()==id and overlay.parent==newSlice and overlay.anchor==newSlice and replacement~=window)
+assert(bound()==id and overlay.parent==UIParent and overlay.anchor==newSlice and replacement~=window)
 A.registerWeatherProfile("next",id,nil)
 run()
 assert(not bound() and not driver.scripts.OnUpdate,"absent artwork restores idle behavior")

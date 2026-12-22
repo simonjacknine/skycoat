@@ -101,6 +101,7 @@ end
 local function setVisible(slot,visible)
     if visible then
         if not slot.suspended then return false end
+        if slot.player.detached then slot.player:syncBarAlpha() end
         subscribe(slot)
     else
         if slot.suspended then return false end
@@ -123,7 +124,7 @@ end
 
 function renderer:syncBarAlpha(key,bar)
     local slot=slots[key]
-    if slot and slot.parent==bar and slot.player.detached then slot.player:syncBarAlpha() end
+    if slot and (not bar or slot.parent==bar) and slot.player.detached then slot.player:syncBarAlpha() end
 end
 
 local function sameBlockedLayers(a,b)
