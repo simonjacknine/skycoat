@@ -197,8 +197,7 @@ export function grains(id,s,strength,time,tracks,motif) {
     return featherMotion(tile,1,1)
 }
 
-export function wind(id,s,strength,time,west=false) {
-    if(west) time=(1-time)%1
+export function wind(id,s,strength,time) {
     const tile=raster(s.cell),[width,height]=s.cell,[,,w,h]=s.box
     const sx=width/w,sy=height/h
     const dab=brush(id,s,tile,false)

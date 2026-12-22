@@ -21,14 +21,13 @@ function palette.sandLayers(name, still)
     local air = palette.winterLayer(media,name.."D01",spec)
     -- Rails and flanks only carry grains released from the adjacent bank.
     -- Horizontal D01 gusts can still pass over a completely bare ledge.
-    if spec.stages==0 then air.loop.support="sand" end
+    if spec.stages==0 then
+        air.loop.support="sand"
+    else
+        air.loop.reverseWest=true
+    end
     -- On a light deposit the gale carries thinner airborne streaks.
     air.thaw = {air.phases[1],air.phases[2],root.."D01Gale.tga"}
-    if spec.stages>0 and not air.loop.west then
-        local west=root.."D01West"
-        local light,medium=west.."Light.tga",west.."Medium.tga"
-        air.loop.west={phases={light,medium,west..".tga"},thaw={light,medium,west.."Gale.tga"}}
-    end
     layers[#layers+1] = air
     if spec.spill then
         -- Wind never pauses with the spill. Keep the same Studio anchor

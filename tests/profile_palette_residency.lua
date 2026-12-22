@@ -109,7 +109,8 @@ local function exercise(case,delayed)
     end
     local loop=layer.loop
     local pulse=loop and (loop.once or id=="lightning")
-    local state={seed=6257}
+    -- Begin cold D01 loads facing west and warm ones facing east.
+    local state={seed=6257,sandWest=id=="sandstorm" and delayed}
     local label=case.id.." "..id.." "..file(layer.phases[1])
     if loop then
         local scripts=row.repeatGroup.scripts
@@ -176,6 +177,23 @@ local function exercise(case,delayed)
         local assigned,polled=writes,checks
         draw(amount,thaw,index)
         assert(writes==assigned and checks==polled and not pending,label.." reloaded a steady pose")
+        if id=="sandstorm" then
+            -- A wind change at any density must leave both texture slots
+            -- alone. Supported streams and spills keep falling down.
+            local group,path=row.repeatGroup,row.path
+            local starts,plays=group.starts,group.plays
+            local horizontal=not loop.support
+            assert(group:IsReverse()==(horizontal and delayed),label.." initial direction")
+            for turn,west in ipairs({not delayed,delayed}) do
+                state.sandWest=west
+                draw(amount,thaw,index)
+                assert(group.playing and group:IsReverse()==(horizontal and west),label.." direction")
+                assert(group.starts==starts and group.plays==plays+(horizontal and turn or 0),
+                    label.." unexpected playback count on turn")
+                assert(row.path==path and writes==assigned and checks==polled and not pending,
+                    label.." reloaded on turn")
+            end
+        end
     end
     local function bank(paths,thaw)
         for k=1,#paths do
@@ -220,11 +238,6 @@ local function exercise(case,delayed)
             end
         end
         if layer.thaw then bank(layer.thaw,true) end
-        if loop and loop.west then
-            state.sandWest=true
-            bank(loop.west.phases,false)
-            bank(loop.west.thaw,true)
-        end
         if loop and loop.byAmount and id~="sandstorm" then
             -- Material can still change while playback is paused. Both
             -- regions must stay cropped to one cell after a sheet swap.

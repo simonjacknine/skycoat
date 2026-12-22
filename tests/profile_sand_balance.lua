@@ -1,4 +1,4 @@
-local _,A=dofile("tests/player_winter_fixture.lua")(6257)
+local _,A,groups=dofile("tests/player_winter_fixture.lua")(6257)
 local parent,anchor,profile,w,h=A.resolveWeatherProfile("player")
 local p=A.newProfilePlayback("player")
 assert(p:bind(parent,anchor,profile,w,h,nil,3))
@@ -55,21 +55,21 @@ s.dust=0
 draw()
 assert(not bank.shown and not bank.wash.shown)
 
+local air=p.classes.sandstorm[1]
 local seen={}
 for seed=1,36 do
     s=A.newWeatherState(seed)
     advance("sand",30,60)
     p:setClass("sandstorm",s.blow,0,false,false,true,nil,nil,nil,s)
-    local file=p.classes.sandstorm[1].path
-    assert((file:find("West",1,true)~=nil)==(s.windX<0))
-    seen[file]=true
+    local west=air.repeatGroup:IsReverse()
+    assert(west==(s.windX<0) and air.path==air.phases[3])
+    seen[west]=true
     advance("clear",30,.2)
     s=A.restoreWeatherState(A.saveWeatherState(s),6257)
     p:setClass("sandstorm",s.blow,0,false,false,true,nil,nil,nil,s)
-    assert(file==p.classes.sandstorm[1].path,"gust reversed while fading")
+    assert(air.repeatGroup:IsReverse()==west and air.path==air.phases[3],"gust reversed while fading")
 end
-local first=next(seen)
-assert(first and next(seen,first))
+assert(seen[true] and seen[false])
 for _,kind in ipairs({"unknown","misc"}) do
     s=A.newWeatherState(6257)
     A.advanceWeather(s,720,kind,3,1,60,true,38,{sand=.96})
@@ -90,3 +90,29 @@ end
 s.dust=0
 driver:update(s,150,150,true,1)
 assert(driver:visibleRegionCount("player")==0)
+
+-- A turn alone must invalidate a settled weather sample even though both
+-- directions now use the same path. Speed 0 hides airborne sand entirely.
+s.kind,s.blow,s.sandWest="sand",1,true
+driver:update(s,151,151,true,1)
+local gale
+for _,g in ipairs(groups) do
+    if g.playing and g.texture.path=="Sand/PlayerD01Gale" then gale=g end
+end
+assert(gale and gale:IsReverse() and gale.offset)
+local starts=gale.starts
+s.sandWest=false
+driver:update(s,152,152,true,1)
+assert(not gale:IsReverse() and gale.starts==starts and not gale.offset)
+s.sandWest=true
+driver:update(s,153,153,true,1)
+assert(gale:IsReverse() and gale.starts==starts and not gale.offset)
+driver:update(s,154,154,true,0)
+assert(not gale.playing and not gale.texture.shown)
+driver:update(s,155,155,true,1.5)
+assert(gale:IsReverse() and gale.starts==starts+1 and gale.offset)
+A.setProfileClassEnabled("sandstorm",false)
+assert(not gale.playing and not gale.texture.shown)
+A.setProfileClassEnabled("sandstorm",true)
+driver:update(s,156,156,true,1)
+assert(gale:IsReverse() and gale.starts==starts+2 and gale.offset)
