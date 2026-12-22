@@ -43,9 +43,11 @@ assert(#history==4 and not C.settings.current, "ending combat must not repeat a 
 C=login(db)
 assert(#C.settings.opened==0 and SkycoatDB.effekt==3)
 for i=1,3 do
-    C=login({effekt=i,enabled=false,wischen=true,tracker=false})
+    C=login({effekt=i,enabled=false,wischen=i==1,tracker=false})
     assert(#C.settings.opened==0 and not SkycoatOnboarding and SkycoatDB.effekt==i and SkycoatDB.effectSetupComplete)
     assert(not SkycoatDB.enabled and not SkycoatDB.tracker)
+    assert(SkycoatDB.wischen==nil and not C.settings.variables.SKYCOAT_wischen,
+        "retired account flag was preserved or registered")
     C.command("effekt"); assert(C.settings.current.registered and C.settings.variables.SKYCOAT_effekt.displayed==i)
 end
 

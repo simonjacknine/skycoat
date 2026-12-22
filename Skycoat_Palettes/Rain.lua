@@ -3,13 +3,9 @@ local media="Interface\\AddOns\\"..addonName.."\\Media\\Rain\\"
 
 -- Resolve paths once at registration. Reuse the four nested film poses in
 -- reverse as the surface dries. All motion belongs to native flipbooks.
-function palette.addRain(layers,name)
-    -- Replace a legacy full-contour film in its original slot. An additional
-    -- arc can drain independently of the flat ledges on a mixed frame.
-    local filmIndex
-    for i,layer in ipairs(layers) do
-        if layer.class=="rainfilm" then filmIndex=i; break end
-    end
+-- A flat film can sit below frost while its runoff stays above other layers.
+-- Insert only the first film here. Curved lanes retain their own draw order.
+function palette.addRain(layers,name,filmIndex)
     for _,spec in ipairs(palette.rainData[name]) do
         local row
         if spec.loop then
@@ -26,7 +22,7 @@ function palette.addRain(layers,name)
                 x=spec.x,y=spec.y,width=spec.width,height=spec.height,phases=phases}
         end
         if spec.class=="rainfilm" and filmIndex then
-            layers[filmIndex]=row
+            table.insert(layers,filmIndex,row)
             filmIndex=nil
         else
             layers[#layers+1]=row

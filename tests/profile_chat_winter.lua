@@ -24,6 +24,9 @@ local function check(key,owner,id,height,typing)
         else
             assert(not typing and row.loop and not row.frameSeconds and not row.fall)
             if row.class=="snowslide" then assert(row.loop.byAmount and #row.phases==3) end
+            if row.class=="snowdrift" then
+                assert(#row.phases==3 and row.phases[1]:find("Gusts\\ChatW02",1,true))
+            end
         end
     end
     return p
@@ -208,7 +211,7 @@ C.focus(ChatFrame10,false)
 C.run(.3,60)
 assert(panel.parent==ChatFrame10)
 driver:update(liquid,401,401,true,1)
-assert(painted(ChatFrame10,"RailR01") and painted(ChatFrame10,"RailR03"))
+assert(painted(ChatFrame10,"Rain/RailR01") and painted(ChatFrame10,"Rain/RailR03"))
 assert(painted(ChatFrame10,"Rain/RailR04") and not painted(ChatFrame10,"Rain/RailW02"))
 liquid.kind,liquid.charge="storm",1
 driver:update(liquid,402,402,true,1)

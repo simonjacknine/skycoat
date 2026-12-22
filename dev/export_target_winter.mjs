@@ -128,10 +128,8 @@ function fitPlanes(id,spec,motif) {
                 const corner=max(1-abs(x-6)/21,1-abs(x-131)/22,.73-abs(x-174)/27,0)
                 over(full.bytes,k,...rimFrost(x,y,distance,corner,grain))
             } else {
-                const frozen=id==='I02'
                 const a=clamp(1.3-distance/(1.94+.5*wave))
-                if(frozen) over(full.bytes,k,66+122*glint,137+90*glint,200+49*glint,a*.75)
-                else over(full.bytes,k,27,105,159,a*(.35+.37*glint))
+                over(full.bytes,k,66+122*glint,137+90*glint,200+49*glint,a*.75)
                 over(full.bytes,k,221,248,255,clamp(1-abs(distance-.92-.24*wave)*3.1)*glint*.93)
             }
             threshold=.04+.19*distance+.28*(1-glint)
@@ -154,26 +152,10 @@ function exportLoop(id,spec,variant) {
     if(spec.sources) emitters=spec.sources.map(([x,at])=>({
         brush:'water',path:[x,bottom(x)],at,count:1,radius:[.93,1.31],slide:.28,life:1.28,gravity:82
     }))
-    const draw=emitters && particles({...spec,emitters},brushes,period)
-    const random=randomStream(spec.seed)
-    const stream=Array.from({length:94},(_,i)=>[random(),-10+random()*31,i<8?13+random()*26:2+6*random(),random()])
+    const draw=particles({...spec,emitters},brushes,period)
     for(let n=0;n<frames;n++) {
         const cell=raster(spec.size)
-        if(draw) draw(cell,n*period/frames)
-        else {
-            // Cold powder rides the rail toward the higher portrait crown.
-            assert.equal(id,'W02')
-            for(const [start,y0,length,light] of stream) {
-                const p=(n/frames+start)%1
-                const x=w*p,y=26+y0-16*p+2.8*sin(10*p+4*light)
-                for(let i=max(1,floor(x-length));i<min(w-1,x+length);i++) {
-                    for(let j=max(1,floor(y-6));j<min(h-1,y+6);j++) {
-                        const u=(i-x)/length,v=(j-y+.075*(i-x))/(length>12?1.9:.62)
-                        over(cell.bytes,4*(j*w+i),211,235,255,(length>12?.24:.68)*clamp(1-u*u-v*v)*light*clamp(7*min(p,1-p)))
-                    }
-                }
-            }
-        }
+        draw(cell,n*period/frames)
         points(cell,spec,(x,y,k,r,blocked,border)=>{
             if(blocked || border) cell.bytes.fill(0,k,k+4)
         })

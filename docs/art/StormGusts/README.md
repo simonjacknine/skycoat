@@ -70,8 +70,8 @@ python tests/run.py
 node dev/preview_storm_gusts.mjs ../dist/wind-review
 ```
 
-The local Studio contact sheet and seven-second comparison isolate the old
-and new W02 textures on the same captured UI. The movie uses a dark backing,
+The Studio contact sheet and seven-second movie show settled snow on the left
+and the same UI with W02 gusts on the right. The movie uses a dark backing,
 full drift opacity and a fixed tour of A/B/C for comparison. The client
 chooses the order and rate per ledge. The recording and previews stay out
 of the addon ZIP.

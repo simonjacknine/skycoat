@@ -2,21 +2,18 @@ local _, A = ...
 local exp, max, min = math.exp, math.max, math.min
 A.moduleKeys={"minimap","tracker","player","target","actionbar","xp","next","nextbar"}
 A.moduleSalts={minimap=593,tracker=943,player=1493,target=2251,actionbar=3491,next=4253,nextbar=4937,xp=5741}
-A.optionalModules={next=true,nextbar=true}
 -- The eight numbered bars share one settings switch.
 A.edgeKeys={unpack(A.moduleKeys)}
 A.edgeSettings={minimapHeader="minimap"}
 A.minimapControls={"minimapTracking","minimapCalendar","minimapAddons"}
 for _,key in ipairs(A.minimapControls) do A.edgeSettings[key]="minimap" end
 A.actionBarNames={actionbar="MainActionBar"}
-A.lazyRunoff={next=true,nextbar=true,xp=true}
 function A.moduleSettingKey(key) return A.edgeSettings[key] or key end
 for i,name in ipairs({"MultiBarBottomLeft","MultiBarBottomRight","MultiBarRight","MultiBarLeft","MultiBar5","MultiBar6","MultiBar7"}) do
     local key="actionbar"..(i+1)
     A.edgeKeys[#A.edgeKeys+1]=key
     A.actionBarNames[key]=name
     A.edgeSettings[key]="actionbar"
-    A.lazyRunoff[key]=true
     A.moduleSalts[key]=6203+307*i
 end
 A.actionCaps={actioncapleft="LeftEndCap",actioncapright="RightEndCap"}
@@ -26,11 +23,9 @@ for key in pairs(A.actionUtilities) do A.edgeSettings[key]="actionbar" end
 for i,key in ipairs({"actioncapleft","actioncapright"}) do
     A.edgeKeys[#A.edgeKeys+1]=key
     A.edgeSettings[key]="actionbar"
-    A.lazyRunoff[key]=true
     A.moduleSalts[key]=8849+331*i
 end
--- Chat windows are palette-only targets. They share one switch and never
--- allocate the contour model, runoff or brush state associated with edgeKeys.
+-- All chat windows share one settings switch.
 A.moduleKeys[#A.moduleKeys+1]="chat"
 A.chatWindowKeys={"chat"}
 for index=2,10 do
@@ -137,11 +132,10 @@ local targets={}
 local function weatherTargets(minute,day,kind,level,gain,power)
     if targets.minute~=minute or targets.day~=day then
         targets.minute,targets.day=minute,day
-        targets.dawn,targets.sun=nil,nil
+        targets.sun=nil
     end
     if not targets.sun then
-        local dawn,noon,dusk=A.light(minute,day)
-        targets.dawn,targets.sun=dawn,.33*dawn+noon+.17*dusk
+        targets.sun=A.sun(minute,day)
     end
     -- Live readings are already continuous. Authored scenes keep their
     -- discrete level and animated gain, including a zero gain at rest.

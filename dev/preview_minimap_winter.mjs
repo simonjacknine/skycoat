@@ -38,11 +38,11 @@ for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
 const frames=(early,id=seed)=>capture(fps,id,early,true,'minimap').map(frame=>frame.split('|')[1])
 const snow=frames(false),thaw=frames(true)
 const at=t=>Math.round(t*fps)
-for(const [time,key] of [[7.5,'S02Full'],[7.93,'I04Fall'],[11.12,'I05V01Motion'],[12.25,'I05V01RestFull'],[18,'I05V01Repair'],[22,'R05Thaw'],[26,'R03Thaw']]) {
+for(const [time,key] of [[7.5,'S02Full'],[7.93,'I04Fall'],[11.12,'I05V01Motion'],[12.25,'I05V01RestFull'],[18,'I05V01Repair'],[22,'R05Thaw'],[26,'Rain/RingR03'],[26,'Rain/HeaderR032'],[27,'Rain/HeaderR031']]) {
     assert(snow[at(time)].includes(key),key)
 }
 assert(!snow.at(-1) && !thaw[at(20.8)])
-for(const [time,key] of [[2.3,'HeaderS02Grow'],[7.5,'HeaderS02Full'],[7.5,'HeaderI03Full'],[8.9,'W02'],[13,'HeaderR04'],[22,'HeaderR05Thaw']]){
+for(const [time,key] of [[2.3,'HeaderS02Grow'],[7.5,'HeaderS02Full'],[7.5,'HeaderI03Full'],[8.9,'Gusts/RingW02'],[8.9,'Gusts/HeaderW02'],[13,'HeaderR04'],[22,'HeaderR05Thaw']]){
     assert(snow[at(time)].includes(key),key)
 }
 assert(!snow[at(10.65)].includes('W02') && !snow[at(13)].includes('W02'))

@@ -78,7 +78,6 @@ end
 local function close(a,b,tolerance)
     return A.finite(a) and A.finite(b) and abs(a-b)<=tolerance
 end
-A.nearGeometryValue = close
 local function matchesUV(left,right,top,bottom,w,h,x1,x2,y1,y2)
     local du,dv=abs(x2-x1)*.25/w,abs(y2-y1)*.25/h
     return abs(left-x1)<=du and abs(right-x2)<=du and abs(top-y1)<=dv and abs(bottom-y2)<=dv

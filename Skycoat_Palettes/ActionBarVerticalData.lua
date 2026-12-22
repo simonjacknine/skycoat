@@ -10,6 +10,5 @@ palette.actionVertical = {
         {id="I01",class="ice",height=14,stages=4},
         {id="S02",class="snow",height=14,thaw="R05",stages=9},
         {id="S01",class="snowfall",height=40,headBook={columns=8,rows=4,frames=32,seconds=2.4},sideBook={columns=16,rows=2,frames=32,seconds=2.4}},
-        {id="W02",class="snowdrift",height=28,minEffect=2,headBook={columns=8,rows=4,frames=32,seconds=1.8},sideBook={columns=16,rows=2,frames=32,seconds=1.8}},
     },
 }

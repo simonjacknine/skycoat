@@ -85,17 +85,7 @@ function motion(id,spec,layer) {
     const [cols,rows,frames]=book
     const sheet=raster([cols*cell[0],rows*cell[1]])
     const e={...emitter,duration:layer.seconds}
-    let emitters=[e]
-    if(!head) {
-        const center=spec.box[0]+spec.depth/2
-        // Lift loose powder only from the prepared pockets. Ordinary
-        // snowfall travels the full column independently of accumulation.
-        if(layer.id==='W02') {
-            emitters=spec.banks.map(([y],i)=>({...e,path:[center,y],
-                count:Math.floor((e.count+i)/spec.banks.length)}))
-        } else if(e.path) e.path=[center,e.path[1]]
-    }
-    const draw=particles({box:spec.box,seed:spec.seed,emitters},brushes,layer.seconds)
+    const draw=particles({box:spec.box,seed:spec.seed,emitters:[e]},brushes,layer.seconds)
     for(let i=0;i<frames;i++) {
         const tile=raster(cell)
         draw(tile,layer.seconds*i/frames)

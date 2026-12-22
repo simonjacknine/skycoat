@@ -4,6 +4,13 @@ local host=TargetFrame.TargetFrameContainer
 local parent,anchor,profile,w,h,id=A.resolveWeatherProfile("target")
 assert(profile and id=="UI-HUD-UnitFrame-Target-PortraitOn-C60","missing normal C60 target palette")
 assert(parent==host and anchor==host.FrameTexture and w==194 and h==68)
+assert(profile.layers[1].phases[1]:find("Rain\\TargetR03",1,true))
+for i,layer in ipairs(profile.layers) do
+    if layer.class=="snowdrift" then
+        assert(layer.phases[1]:find("Gusts\\TargetW02",1,true))
+        assert(profile.layers[i+1].class=="meltwater","powder must stay behind meltwater")
+    end
+end
 local function files(t)
     for _,v in pairs(t) do
         if type(v)=="string" and v:match("%.tga$") then

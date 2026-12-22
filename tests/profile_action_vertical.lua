@@ -45,6 +45,12 @@ for _,scale in ipairs({.75,1,1.5}) do
             if class=="snowdrift" and tier==1 then assert(not rows)
             else
                 assert(#rows==3,"one continuous head and two sides per weather layer")
+                if class=="snowdrift" then
+                    for i,row in ipairs(rows) do
+                        local strip=i==1 and "Head" or "Flank"
+                        assert(#row.phases==3 and row.phases[1]:find("Gusts\\"..strip.."W02",1,true))
+                    end
+                end
                 local head,l,r=rows[1].texture,rows[2].texture,rows[3].texture
                 assert(head.point=="BOTTOMLEFT" and head.relative=="TOPLEFT" and head.y==0)
                 assert(head.x==-left and head.w==45*scale+left+right)

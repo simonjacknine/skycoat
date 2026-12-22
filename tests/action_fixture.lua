@@ -116,16 +116,5 @@ return function(C)
         end
         return f
     end
-    -- Direct component tests can draw this measured contour without registering
-    -- it with the live weather router. Rebind explicitly after a fixture move.
-    function f.contour(A,edge)
-        edge=edge or A.newOverhang("actionbar")
-        edge:bind(assert(A.resolveEdges("actionbar")))
-        assert(edge.active)
-        return edge
-    end
-    function f.contours(A)
-        return {tracker=A.runtime.edges.tracker,target=A.runtime.edges.target,actionbar=f.contour(A)}
-    end
     return f.layout()
 end

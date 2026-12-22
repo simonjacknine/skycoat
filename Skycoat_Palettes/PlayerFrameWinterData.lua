@@ -6,7 +6,6 @@ palette.winter = {
     I03={class="icefringe", x=30, y=-54, width=170, height=32, stages=7},
     S03={class="snow", x=-3, y=5, width=204, height=84, stages=7},
     S01={class="snowfall", x=-13, y=28, width=224, height=40, loop={columns=4,rows=16,frames=64,seconds=2.4}},
-    W01={class="snowdrift", x=-13, y=21, width=224, height=112, minEffect=2, loop={columns=4,rows=8,frames=32,seconds=1.52}},
     R04={class="meltwater", x=30, y=-54, width=170, height=48, loop={columns=4,rows=8,frames=32,seconds=2.4}},
     I03Tip={class="icicle", x=-8, y=0, width=16, height=32, minEffect=2, stages=10},
     sockets={{44,63.5}, {85,56}, {187,56}},

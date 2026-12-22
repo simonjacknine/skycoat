@@ -9,13 +9,13 @@
   "pixelsPerUI":1.8,
   "coordinates":"TOPLEFT, x right and y down. UI boxes in atlas units. Motion in local master pixels.",
   "protected":{"portrait":[36,35,27.5],"level":[15,59,12.5],"name":[82,16,183,26],"health":[73,33,191,44],"resource":[73,49,191,55.5]},
-  "drawOrder":["S02/R05","R03","I02","I05.rest","I05.fragment","I01","I03","S03","S01","W01","R04","S04Arc","S04Rail","I04Chips","I03Tip/I04"],
+  "drawOrder":["S02/R05","R03","I02","I05.rest","I05.fragment","I01","I03","S03","S01","W02","R04","S04Arc","S04Rail","I04Chips","I03Tip/I04"],
   "stateGrid":{
     "offsetPx":[0,0],
     "visibility":"null is hidden, named planes are visible at the shared offset. Only Fragment moves.",
     "columns":["dry","rain","freezing","intact","crack","slide","rest","repair","thaw","residual"],
     "rows":{
-      "R03":[null,"Water@Contact","Water@Contact",null,null,null,null,"Water@Contact","Water@Contact","Water@Contact"],
+      "R03":[null,"Rain/Player","Rain/Player",null,null,null,null,"Rain/Player","Rain/Player","Rain/Player"],
       "I02":[null,null,"Ice@Contact","Ice","Ice","Ice","Ice","Ice@Contact","Ice@Contact",null],
       "I05.base":[null,null,"Intact@exposed","Intact","Rest","Rest","Rest","Rest+Intact@Cut","Rest@exposed",null],
       "I05.fragment":[null,null,null,null,"Fragment","Fragment@pathPx",null,null,null,null]
@@ -26,11 +26,12 @@
     "snowRows":{
       "R05":[null,"S02.Grow[n] or S04.Rest","S02.Grow[n]@R05Vxx","S02.Grow[n]@R05Vxx",null,null,null,null,null,null],
       "S04":[null,null,"S02.Grow[n]@R05Vxx clipped by P1.Rest","S02.Grow[n]@R05Vxx clipped by P1.Rest",null,null,"P1.Rest[n]","P1.Rest[n]","P1.Repair[1..3]","S02.Full"],
-      "R03":[null,null,"Water@Contact","Water@Contact","Water@Contact",null,null,null,null,null]
+      "R03":[null,null,"Rain/Player","Rain/Player","Rain/Player",null,null,null,null,null]
     }
   },
-  "film":{"id":"R03V01","class":"rainfilm","box":[-3,-5,204,84],"size":[512,256],"contacts":[12,30,46.4,58.4],"rim":[36,35,31.7],"level":[15,59,14.6],"fracture":false},
-  "glaze":{"id":"I02V01","class":"glaze","base":"film","stages":5,"fracture":"I05V01"},
+  "rain":{"master":"../Rain/master.json","track":"Player"},
+  "contact":{"box":[-3,-5,204,84],"size":[512,256],"contacts":[12,30,46.4,58.4],"rim":[36,35,31.7],"level":[15,59,14.6],"fracture":false},
+  "glaze":{"id":"I02V01","class":"glaze","base":"contact","stages":5,"fracture":"I05V01"},
   "plate":{"id":"I05V01","control":"iceplate","box":[189,10,32,128],"size":[64,256],"contact":"right outer rail x=195, y=18..49. Fall outside right edge.",
     "pathPx":[[0,0,0,0],[3,0,0,0],[7,2,7,-2],[11,7,23,-6],[15,14,48,-11],[19,23,82,-17],[23,31,123,-21]],
     "pathFields":["frame","dx","dy","degrees"],"pivotPx":[17,45],"book":[8,4,24],"seconds":1.0,"fadeSeconds":0.21,

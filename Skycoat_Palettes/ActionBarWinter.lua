@@ -89,8 +89,10 @@ local function register(spec,alternate)
             immersive=spec.target=="xp" and palette.xpInterior(spec) or palette.capInterior(spec),
         })
     else
+        -- A grid carries the storm above the flakes, below the flank slides.
+        local gustIndex=spec.id=="Grid" and #layers+1 or nil
         palette.addActionFlanks(layers,media,spec)
-        palette.addBarWind(layers,spec.id)
+        palette.addBarWind(layers,spec.id,nil,gustIndex)
         local surface=alternate and "GridB" or spec.id
         palette.addBarRain(layers,surface)
         palette.addBarSand(layers,surface,spec.flanks)

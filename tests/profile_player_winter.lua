@@ -31,6 +31,22 @@ for i,family in ipairs(profile.variants) do
     for _,path in ipairs(tip.phases) do verify(path) end
     for _,path in ipairs(tip.thaw) do verify(path) end
 end
+-- Replacing winter sheets must preserve their stacking relative to other
+-- materials, including during simultaneous snow, thaw and precipitation.
+local film,gust
+for i,row in ipairs(profile.layers) do
+    if row.class=="rainfilm" and not row.loop then
+        assert(not film and row.phases[1]:find("Rain\\PlayerR03",1,true))
+        film=i
+    elseif row.class=="snowdrift" then
+        assert(not gust and #row.phases==3)
+        for _,path in ipairs(row.phases) do assert(path:find("Gusts\\PlayerW02",1,true)) end
+        gust=i
+    end
+end
+assert(film and profile.layers[film-1].snowCover and profile.layers[film+1].class=="glaze")
+assert(gust and profile.layers[gust-1].class=="snowfall" and profile.layers[gust+1].class=="meltwater")
+
 local byClass={}
 for _,layer in ipairs(profile.layers) do
     if not layer.snowCover then

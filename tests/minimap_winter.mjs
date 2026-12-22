@@ -112,25 +112,47 @@ test('the header accumulates on both edges while clearing the entire zone label'
         if(file==='HeaderI03Full.tga') assert(lower)
     }
 })
-test('a snow gust travels beyond the ring on both sides',()=>{
-    assert(files.includes('W02.tga'))
-    const {size:[w,h],box:[x,,width],loop:[cols,,frames]}=layers.W02
-    const a=texture('W02')
-    let left=0,right=0
-    const poses=new Set()
-    for(let frame=0;frame<frames;frame++){
-        const start=frame%cols*w+Math.floor(frame/cols)*h*a.width
-        let moment=0
-        for(let j=0;j<h;j++) for(let i=0;i<w;i++){
-            const alpha=a.bytes[4*(start+j*a.width+i)+3]
-            const u=x+(i+.5)*width/w
-            if(u<0) left+=alpha
-            if(u>253) right+=alpha
-            moment+=i*alpha
+test('all four shared rainfilm poses clear the entire zone label',()=>{
+    const [l,t,r,b]=master.header.protectedUI
+    const {box:[x,y,w,h],cell:[cw,ch]}=json('docs/art/Rain/master.json').Header.find(row=>row.effects.includes('R03'))
+    for(let n=1;n<=4;n++) {
+        const image=texture('HeaderR03'+n,'Skycoat_Palettes/Media/Rain/')
+        assert.deepEqual([image.width,image.height],[cw,ch])
+        for(let j=0;j<ch;j++) for(let i=0;i<cw;i++) {
+            if(!image.bytes[4*(j*cw+i)+3]) continue
+            const u=x+(i+.5)*w/cw,v=y+(j+.5)*h/ch
+            assert(u<l || u>r || v<t || v>b,'water on the zone name')
         }
-        poses.add(moment)
     }
-    assert(left && right && poses.size===frames)
+})
+test('every shared powder gust travels past both outer shoulders of the ring',()=>{
+    const {variants,tracks,book:[cols,rows,frames]}=json('docs/art/StormGusts/master.json')
+    const {cell:[w,h],box:[x,,width]}={...json('docs/art/IceWind/master.json').tracks.Ring,...tracks.Ring}
+    const [cx]=master.ring.center
+    for(const variant of Object.keys(variants)){
+        const a=texture('RingW02'+variant,'Skycoat_Palettes/Media/Gusts/')
+        assert.deepEqual([a.width,a.height],[w*cols,h*rows])
+        let left=0,right=0
+        const poses=new Set()
+        for(let frame=0;frame<frames;frame++){
+            const start=frame%cols*w+Math.floor(frame/cols)*h*a.width
+            let moment=0
+            for(let j=0;j<h;j++) for(let i=0;i<w;i++){
+                const alpha=a.bytes[4*(start+j*a.width+i)+3]
+                const u=x+(i+.5)*width/w
+                if(u<cx-master.ring.contact) left+=alpha
+                if(u>cx+master.ring.contact) right+=alpha
+                moment+=i*alpha
+            }
+            // The first and last cells are transparent between gusts.
+            if(frame===0 || frame===frames-1) assert.equal(moment,0)
+            else {
+                assert(moment>0)
+                poses.add(moment)
+            }
+        }
+        assert(left && right && poses.size===frames-2,variant)
+    }
 })
 test('the shared icicle and its entire release stay below the round map',()=>{
     const [x,y]=master.tip.socket

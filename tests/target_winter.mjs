@@ -56,7 +56,7 @@ test('Target C60 art and every FlipBook cell clear the portrait, level, name and
     }
     const files=readdirSync(media).filter(f=>f.endsWith('.tga'))
     assert.deepEqual(motifs.map(m=>m.variant),['V01','V02','V03','V04'])
-    assert.equal(files.length,103+3*33+13)
+    assert.equal(files.length,93+3*33+13)
     for(const file of files) {
         const name=file.slice(0,-4),id=name.slice(0,3)
         if(id==='S04' && name.endsWith('Motion')) {
@@ -75,6 +75,14 @@ test('Target C60 art and every FlipBook cell clear the portrait, level, name and
         const motion=name===plate.id+'Motion'
         const bounds=checkCells(texture(name),spec.box,spec.size,motion?plate.book:spec.loop)
         if(motion) assert(bounds.at(-1).maxX<0 && bounds.at(-1).minY>bounds[0].minY+25)
+    }
+})
+
+test('the shared rainfilm stages clear the portrait, level, name and bars',()=>{
+    const {Target}=JSON.parse(readFileSync('docs/art/Rain/master.json'))
+    const {box,cell}=Target.find(r=>r.effects.includes('R03')&&!r.flow)
+    for(let phase=1;phase<=4;phase++){
+        checkCells(readTexture('TargetR03'+phase,'Skycoat_Palettes/Media/Rain/'),box,cell)
     }
 })
 
