@@ -41,7 +41,7 @@ for _,layer in ipairs(profile.layers) do
 end
 local count=0
 for _ in pairs(checked) do count=count+1 end
-local sand=8+8+4 -- Dry and damp banks, three airborne densities and the bare gust.
+local sand=8+8+4+6 -- Dry and damp banks, four wind sheets and six independent spills.
 assert(count==82+3*23+14+11+11+8+sand+1,count) -- Winter, shared weather, rim flows, drip, guided tracks, H02.
 assert(byClass.fog.loop.frames==8)
 assert(byClass.rain.loop and byClass.storm.loop and byClass.runoff.loop)

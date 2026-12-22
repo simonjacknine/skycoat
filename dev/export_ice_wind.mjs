@@ -1,3 +1,4 @@
+import {featherMotion} from './motion_edges.mjs'
 // W01 is an occasional cold-air gust, independent of W02 blowing snow.
 // Fit an arc-length path offline, then write one non-looping book per contour.
 import {lane,allowed,zones} from './wind_paths.mjs'
@@ -80,7 +81,7 @@ for(const [id,spec] of Object.entries(tracks)) {
         painted++
     })
     assert(painted>0,id)
-    save(id,book)
+    save(id,featherMotion(book,columns,rows,'air'))
     lua.push('    '+id+'={class="icewind",x='+x+',y='+(-y)+',width='+w+',height='+h+
         ',loop={columns='+columns+',rows='+rows+',frames='+frames+',seconds='+spec.seconds+',once=true}},')
 }

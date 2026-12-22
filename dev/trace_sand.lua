@@ -33,7 +33,29 @@ local anim,order={},{}
 for _,group in ipairs(groups) do anim[group.texture]=group end
 for _,key in ipairs(keys) do order[key]=C.drawOrder(assert(panels[key],key)) end
 
-local function pose(key,tex,t)
+-- A native wrap can change speed, sheet and opacity. Spend only the time
+-- left after the boundary at the new speed, including silent side passes.
+local function advance(g,tick)
+    local b=g.FlipBook
+    assert(g.playing and g.looping=="REPEAT" and g.scripts.OnLoop)
+    assert(b.duration>0 and g.rate>0)
+    if g.last~=g.plays then g.last,g.tick,g.elapsed=g.plays,tick,0 end
+    local dt=(tick-g.tick)/fps
+    g.tick=tick
+    while dt>0 do
+        local remaining=(b.duration-g.elapsed)/g.rate
+        if dt<remaining then
+            g.elapsed=g.elapsed+dt*g.rate
+            break
+        end
+        dt=dt-remaining
+        g.elapsed=0
+        g.scripts.OnLoop(g)
+        assert(g.playing and g.plays==g.last and g.rate>0)
+    end
+end
+
+local function pose(key,tex)
     local x,y=tex.x,-tex.y
     if tex.relative=="TOPRIGHT" then x=x+tex.owner.w else assert(tex.relative=="TOPLEFT") end
     if tex.point=="BOTTOMLEFT" then y=y-tex.h
@@ -42,16 +64,16 @@ local function pose(key,tex,t)
     local g=anim[tex]
     local cell,cols,rows=0,1,1
     if g then
-        assert(g.playing and g.looping=="REPEAT" and not g.scripts.OnLoop)
-        if g.last~=g.plays then g.last,g.started=g.plays,t end
         local b=g.FlipBook
-        cell=math.floor((t-g.started)*(g.rate or 1)*b.frames/b.duration)%b.frames
+        cell=math.floor(g.elapsed*b.frames/b.duration)
+        assert(cell>=0 and cell<b.frames)
         cols,rows=b.columns,b.rows
     end
     return table.concat({key,tex.path,x,y,tex.w,tex.h,tex.alpha or 1,cell,cols,rows,
         tex.r or 1,tex.g or 1,tex.b or 1},",")
 end
 
+local sideLanes={actionbar2=2,actionbar3=2,actionbar4=2,actionbar5=2,chat=1}
 local frames={}
 local s=A.newWeatherState(seed)
 s.surfaceC=28
@@ -63,6 +85,7 @@ for _,sample in ipairs(samples) do
     s.sandWest=sample[5]
     s.kind=s.blow>0 and "sand" or "clear"
     A.profileRenderer:update(s,5+t,t,true,1)
+    local supported=s.blow>0 and A.sandSlideReady(s)
     local poses={}
     for _,key in ipairs(keys) do
         -- No vertical Studio capture exists. Check both live column profiles
@@ -72,17 +95,15 @@ for _,sample in ipairs(samples) do
         for _,tex in ipairs(order[key]) do
             -- The wet proof isolates the sand layer from other water effects.
             if tex.shown and (tex.path:match("^Sand/") or tex.path:match("^Fog/")) then
+                if anim[tex] then advance(anim[tex],tick) end
                 if tex.path:match("Flank") or tex.path:match("^Sand/Rail") then
                     assert(s.blow>0 and anim[tex] and anim[tex].playing,tex.path)
                     sides=sides+1
                 end
-                if not column then poses[#poses+1]=pose(key,tex,t) end
+                if not column then poses[#poses+1]=pose(key,tex) end
             end
         end
-        if s.blow>0 then
-            if column or key=="actionbar2" or key=="actionbar3" then assert(sides==2,key)
-            elseif key=="chat" then assert(sides==1,key) end
-        end
+        assert(sides==(supported and sideLanes[key] or 0),key)
     end
     frames[#frames+1]=table.concat(poses,";")
     -- Independent wet/dry proof samples cross the material interval.

@@ -1,3 +1,4 @@
+import {featherMotion} from './motion_edges.mjs'
 // Rebuild the editable paintings with --fit. Plain export preserves manual edits.
 import {readFileSync,writeFileSync} from 'node:fs'
 import {raster,randomStream,over,pixels,pasteCell} from './atlas.mjs'
@@ -115,7 +116,7 @@ function motionSheet({id,cell,book:[columns,rows,frames],seconds,box,emitter}) {
         draw(tile,i*seconds/frames)
         pasteCell(atlas,tile,columns,i)
     }
-    save(id,atlas)
+    save(id,featherMotion(atlas,columns,rows,emitter?'particle':'fall'))
 }
 
 const rows=master.layers.map(spec=>{

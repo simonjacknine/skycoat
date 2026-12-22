@@ -15,25 +15,34 @@ function A.finite(v)
     return (not issecretvalue or not issecretvalue(v)) and type(v)=="number" and v>-infinity and v<infinity
 end
 
--- References are explicitly taken in the live client for this one weather type.
--- The Forever export supplies neither endpoints nor thresholds for intensity.
+-- Existing per-type references can also describe descending raw scales.
 function A.validCalibration(ref)
     if type(ref)~="table" or not (A.finite(ref[1]) and A.finite(ref[2]) and A.finite(ref[3])) then return false end
     return (ref[1]<ref[2] and ref[2]<ref[3]) or (ref[1]>ref[2] and ref[2]>ref[3])
 end
 function A.weatherLevel(kind, raw, calibration)
     if kind=="clear" or kind=="unknown" then return nil end
+    if kind=="misc" then return 1 end
     local ref=type(calibration)=="table" and calibration[kind]
-    if not A.finite(raw) or not A.validCalibration(ref) then return 1 end
+    if not A.finite(raw) then return 1,"fallback" end
+    -- Forever exposes a number but does not document endpoints. Accept
+    -- normalized readings immediately. Thirds only label the signal, in
+    -- the same order as the three density cells. Never learn a range from
+    -- a single storm or reinterpret an outlier as maximum precipitation.
+    if not A.validCalibration(ref) or ref.auto then
+        if raw<0 or raw>1 then return 1,"fallback" end
+        if raw==0 then return nil,"native" end
+        return math.ceil(3*raw),"native"
+    end
     local direction=ref[3]>ref[1] and 1 or -1
     local low,mid,high=ref[1]*direction,ref[2]*direction,ref[3]*direction
-    if raw*direction>=mid*.5+high*.5 then return 3 end
-    if raw*direction>=low*.5+mid*.5 then return 2 end
-    return 1
+    if raw*direction>=mid*.5+high*.5 then return 3,"manual" end
+    if raw*direction>=low*.5+mid*.5 then return 2,"manual" end
+    return 1,"manual"
 end
 
 function A.measure(calibration, kind, level, raw)
-    if not A.finite(raw) or kind=="clear" or kind=="unknown" then return false end
+    if not A.finite(raw) or kind=="clear" or kind=="unknown" or kind=="misc" then return false end
     local ref=calibration[kind]
     if type(ref)~="table" then ref={} end
     for i=1,3 do if i~=level and ref[i]==raw then return false end end
@@ -41,7 +50,7 @@ function A.measure(calibration, kind, level, raw)
     if level==1 then low=raw elseif level==2 then mid=raw else high=raw end
     if A.finite(low) and A.finite(mid) and A.finite(high)
         and not ((low<mid and mid<high) or (low>mid and mid>high)) then return false end
-    ref[level]=raw
+    ref[level],ref.auto=raw,nil
     calibration[kind]=ref
     return true
 end
@@ -59,7 +68,10 @@ function A.readWeather(calibration)
     if not ok then return "unknown" end
     if id and Enum and Enum.WeatherType then
         for key,kind in pairs(names) do
-            if Enum.WeatherType[key]==id then return kind,A.weatherLevel(kind,raw,calibration),id,raw end
+            if Enum.WeatherType[key]==id then
+                local level,source=A.weatherLevel(kind,raw,calibration)
+                return kind,level,id,raw,source
+            end
         end
     end
     return "unknown",nil,id,raw

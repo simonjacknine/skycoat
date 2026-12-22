@@ -153,6 +153,29 @@ local function applyTint(row,tint)
     row.tinted=tint~=nil
 end
 
+local function validBanks(layer)
+    local banks=layer.motionVariants
+    if not readable(banks) then return false end
+    if banks==nil or banks==false then return true end
+    local loop=layer.loop
+    if not loop or loop.once or loop.gust or layer.class=="lightning" or type(banks)~="table" then return false end
+    local count
+    local function check(paths)
+        if not paths then return true end
+        for _,asset in ipairs(paths) do
+            local bank=banks[asset]
+            if not validSequence(bank) or bank[1]~=asset or #bank<3 or count and #bank~=count then return false end
+            count=#bank
+            for i=2,count do
+                for j=1,i-1 do if bank[i]==bank[j] then return false end end
+            end
+        end
+        return true
+    end
+    return check(layer.phases) and check(layer.thaw) and
+        (not loop.west or check(loop.west.phases) and check(loop.west.thaw))
+end
+
 local function validLayer(layer)
     return readable(layer) and type(layer) == "table" and readable(layer.class) and type(layer.class) == "string" and layer.class ~= ""
         and readable(layer.point) and points[layer.point] and readable(layer.relativePoint) and points[layer.relativePoint]
@@ -167,8 +190,9 @@ local function validLayer(layer)
         and readable(layer.fall) and (layer.fall==nil or validFall(layer.fall) and layer.frameSeconds==nil) and validSequence(layer.phases)
         and readable(layer.loop) and (layer.loop==nil or validGrid(layer.loop)
             and positive(layer.loop.seconds) and readable(layer.loop.byAmount)
-            and readable(layer.loop.support) and (layer.loop.support==nil
-                or layer.loop.support=="sand" and layer.class=="sandstorm" and layer.loop.byAmount==true)
+            and readable(layer.loop.support) and readable(layer.loop.gust)
+            and (layer.loop.support==nil or layer.loop.support=="sand" and layer.class=="sandstorm"
+                and (layer.loop.byAmount==true or layer.loop.gust==true))
             and readable(layer.loop.fallHeight) and (layer.loop.fallHeight==nil
                 or layer.class=="snowfall" and positive(layer.loop.fallHeight))
             and readable(layer.loop.once) and (layer.loop.once==nil or layer.loop.once==true and layer.loop.byAmount==nil)
@@ -177,8 +201,10 @@ local function validLayer(layer)
                 and layer.loop.once==nil)
             and readable(layer.loop.pulse) and (layer.loop.pulse==nil or layer.loop.pulse==true
                 and layer.loop.water and layer.class=="runoff" and layer.loop.byAmount==nil)
-            and readable(layer.loop.gust)
-            and (layer.loop.gust==true and layer.class=="snowdrift" and #layer.phases>=3
+            and (layer.loop.gust==true and (layer.class=="snowdrift" or layer.loop.support=="sand"
+                    or readable(layer.motion) and type(layer.motion)=="table" and readable(layer.motion.mode)
+                    and layer.motion.mode=="intermittent")
+                    and #layer.phases>=3
                     and layer.loop.once==nil and layer.loop.byAmount==nil
                 or layer.loop.gust==nil and (layer.loop.byAmount==true or layer.loop.byAmount==nil and #layer.phases==1))
             and layer.frameSeconds==nil
@@ -191,6 +217,7 @@ local function validLayer(layer)
             -- Both sets share the exact same native grid and playback clock.
             and readable(layer.thaw) and (layer.thaw==nil or layer.class=="sandstorm"
                 and layer.loop.byAmount==true and validSequence(layer.thaw) and #layer.thaw==#layer.phases))
+        and motion.valid(layer) and validBanks(layer)
 end
 A.validWeatherLayer = validLayer
 
@@ -383,7 +410,7 @@ local function finishMaterial(row)
     if mix.target~=(row.shown and row.path or nil) or row.shown and mix.alpha~=(row.opacity or 1) then
         presentMaterial(row)
     elseif row.shown and row.loop and row.loop.gust and not row.motion.leading then
-        row.motion.index=row.motion.pending
+        motion.publish(row.motion)
         stageGust(row)
     end
 end
@@ -418,6 +445,7 @@ presentMaterial=function(row)
     local finish=asset and (row.opacity or 1) or 0
     if not replace then
         if row.loadChecks then discardLoad(row) end
+        if asset then motion.present(row.motion,asset) end
         if start==finish then mix.event=nil; return end
         -- Moving layers already have a stepped opacity envelope. Only crossfade
         -- different sheets, never queue fades for each opacity sample.
@@ -438,6 +466,7 @@ presentMaterial=function(row)
         row.texture,mix.texture=mix.texture,row.texture
         mix.front,mix.back=mix.back,mix.front
         row.path,row.ready,row.shown,mix.staged=asset,true,true,nil
+        motion.present(row.motion,asset)
         if row.loop and not mix.owner.hidden then startRepeat(row) end
     end
     mix.finish,mix.event=finish,nil
@@ -504,10 +533,14 @@ advanceLoop=function(row)
     row.repeatGroup:SetAnimationSpeedMultiplier(flightRate*m.rate)
     row.opacity=m.strength*m.gain
     if row.loop.gust then
-        -- W02 has transparent end cells and a prefetched next motif.
-        if leading then
+        -- Gusts and spills have transparent end cells and a prefetched next motif.
+        if leading and m.rest then
+            -- The supporting bank may still be loading. Keep the first
+            -- motif reserved until its first actually visible pass.
+            m.leading=true
+        elseif leading then
             -- The initial sheet has not had a visible pass yet.
-            m.index=m.pending
+            motion.publish(m)
             if row.mix then stageGust(row) end
         elseif not m.rest then
             if not row.mix then
@@ -520,8 +553,17 @@ advanceLoop=function(row)
         end
         if row.mix then row.mix.alpha=row.opacity end
         row.texture:SetAlpha(row.opacity)
+    elseif m.variants and row.mix then
+        local path=motion.asset(m,m.paths and m.paths[m.band] or m.bank[1])
+        if not m.rest and not row.loadChecks and not blending[row] then
+            path=motion.nextVariant(m)
+        end
+        requestMaterial(row,path,true)
     elseif m.support and row.mix then
         requestMaterial(row,m.paths and m.paths[m.band] or row.path,true)
+    elseif row.mix and row.opacity~=old then
+        -- A single authored book can still have a native opacity envelope.
+        requestMaterial(row,row.mix.target or row.path,true)
     elseif row.opacity~=old then
         if row.envelope and m.burst then
             stopEnvelope(row)
@@ -536,7 +578,10 @@ advanceLoop=function(row)
 end
 
 local function hide(row)
-    if row.motion then row.motion.active=nil end
+    if row.motion then
+        row.motion.active=nil
+        row.motion.pending=nil
+    end
     if row.wash and row.wash.shown then hide(row.wash) end
     if row.mix and (row.shown or row.loadChecks) then
         cancelMaterial(row)
@@ -791,9 +836,11 @@ local function prepareMaterial(self,row,layer,crop)
     -- transition, so a new class cannot accidentally bypass residency.
     local loop=layer.loop
     local seconds=not loop and not layer.frameSeconds and materialSeconds[layer.class]
+    if layer.motionVariants then seconds=.2 end
+    if loop and loop.byAmount then seconds=.28 end
+    if layer.motion and layer.motion.blendSeconds~=nil then seconds=layer.motion.blendSeconds end
     if not seconds and #layer.phases==1 and row.thaw==row.phases and not row.split
         and not row.compact and not (readable(layer.byCover) and type(layer.byCover)=="table") then return end
-    if loop and loop.byAmount then seconds=.28 end
     local mix=row.buffer
     if not mix then
         local spare=self.frame:CreateTexture(nil,"ARTWORK")
@@ -1260,7 +1307,7 @@ local function loopFrame(row, paths, clock, tickSeconds)
 end
 
 -- A clock deadline is useful only while an active strip has another frame to show.
-local function paintRows(self, layers, amount, motionClock, isThaw, triggered, fade, tickSeconds, broken, breakAmount, repair, tail, finish, west)
+local function paintRows(self, layers, amount, motionClock, isThaw, triggered, fade, tickSeconds, broken, breakAmount, repair, tail, finish, west, state)
     if layers[1] and layers[1].loop and layers[1].loop.once then
         for _,row in ipairs(layers) do
             if amount<=0 then hide(row)
@@ -1382,7 +1429,7 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             row.coverage=coverage
             alpha=coverage*(row.underlay or 1)
         end
-        if row.loop and row.motion then alpha=motion.sample(row,alpha) end
+        if row.loop and row.motion then alpha=motion.sample(row,alpha,state) end
         if not row.dune and alpha~=(row.opacity or 1) then
             if not row.mix and not row.loadChecks and not row.fading then row.texture:SetAlpha(alpha) end
             row.opacity=alpha
@@ -1452,6 +1499,7 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             lower = math.max(lower, (index - 1) / count)
             upper = math.min(upper, index / count)
             local asset=row.motion and row.motion.support and motion.sheet(row.motion,paths,index) or paths[index]
+            if row.mix and row.motion and row.motion.variants then asset=motion.asset(row.motion,asset) end
             if row.contact and self.snowPoses and row.phases and row.thaw and (paths==row.phases or paths==row.thaw) then
                 -- A temperature turn (or a neighbour crossing its threshold)
                 -- cannot change this row's silhouette within the same bin.
@@ -1511,13 +1559,6 @@ function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, bro
     -- Switching its artwork to dry must not cause a jump in opacity.
     local tail=class=="rainfilm" and .25 or thaw and materialSeconds[class] and .125
     if state then self.motionSeed=state.seed or 1 end
-    if class=="sandstorm" then
-        self.sandSource=nil
-        if state and (state.dust or state.drift) then self.sandSource=A.sandSlideReady(state) end
-    elseif class=="snowslide" then
-        self.snowSource=nil
-        if state and state.snow then self.snowSource=A.snowSlideReady(state) end
-    end
     if class=="snow" and self.underSnow then
         local paths=layers[1].phases
         if thaw then paths=layers[1].thaw end
@@ -1527,7 +1568,7 @@ function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, bro
     if not self.snowCovers or class~="snow" then
         local finish=class=="sand" and (state and A.sandFinish(state) or (thaw and 8 or 0))
         local west=class=="sandstorm" and state and state.sandWest
-        return paintRows(self,layers,amount,clock,thaw,fracture,fade,tick,broken,breakAmount,repair,tail,finish,west)
+        return paintRows(self,layers,amount,clock,thaw,fracture,fade,tick,broken,breakAmount,repair,tail,finish,west,state)
     end
     if not positive(amount) then
         if self.activeCover then

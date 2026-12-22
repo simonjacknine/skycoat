@@ -22,7 +22,7 @@ function palette.sandLayers(name, still)
     -- Rails and flanks only carry grains released from the adjacent bank.
     -- Horizontal D01 gusts can still pass over a completely bare ledge.
     if spec.stages==0 then air.loop.support="sand" end
-    -- The second bank favours wind with fewer falling grains on a light deposit.
+    -- On a light deposit the gale carries thinner airborne streaks.
     air.thaw = {air.phases[1],air.phases[2],root.."D01Gale.tga"}
     if spec.stages>0 and not air.loop.west then
         local west=root.."D01West"
@@ -30,6 +30,14 @@ function palette.sandLayers(name, still)
         air.loop.west={phases={light,medium,west..".tga"},thaw={light,medium,west.."Gale.tga"}}
     end
     layers[#layers+1] = air
+    if spec.spill then
+        -- Wind never pauses with the spill. Keep the same Studio anchor
+        -- and let ProfileMotion choose the next release at a clear seam.
+        local stem=root.."D01Spill"
+        layers[#layers+1]={class="sandstorm",point=air.point,relativePoint=air.relativePoint,
+            x=air.x,y=air.y,width=air.width,height=air.height,loop=spec.spill,
+            phases={stem.."A.tga",stem.."B.tga",stem.."C.tga",stem.."D.tga",stem.."E.tga",stem.."F.tga"}}
+    end
     return layers
 end
 

@@ -67,41 +67,51 @@ export function gravityPaths(s) {
     return tracks
 }
 
-// Stagger release times into short showers. The same grains stay in phase
-// across intensity changes. Smaller showers still move on the light sheet.
-export function shed(s,tracks,strength,time,dab) {
-    const rnd=randomStream(s.seed+1747)
+// Separate releases for each contact. On two-track surfaces the third
+// motif divides a smaller shower between the two supports.
+export function shed(s,tracks,strength,time,dab,motif) {
+    const rnd=randomStream(s.seed+1747+(motif||0)*7919)
     const period=s.seconds
     const exposure=period/(s.frames||16)
-    const density=[.23,.52,1,.41][strength]
+    const density=[.18,.45,1,.32][strength]
     const gain=[.58,.82,1,.78][strength]
     const pixel=max(s.box[2]/s.cell[0],s.box[3]/s.cell[1])
-    for(const track of tracks) {
+    const paired=tracks.length===2&&motif===2
+    for(const [index,track] of tracks.entries()) {
+        if(!s.motionOnly&&!paired&&index!==motif) continue
         const {duration,radius,at,releaseTime}=track
-        const pulses=max(3,ceil(1.65*period/duration))
-        const offset=rnd()
+        // A release fits between two transparent cells. The longer vertical
+        // side sheets still use their original continuous density bands.
+        const pulses=s.motionOnly?ceil(period/duration):1
+        const spacing=period/pulses
+        const room=period-duration-exposure
+        if(!s.motionOnly&&room<=0) throw Error('Spill needs a clear seam')
+        const window=s.motionOnly?.36*spacing:min(.22*period,room*(paired?.22:.5))
+        // Limit the supply per second, even for wide rims or long drops.
+        const count=ceil(spacing*(16+9*min(radius,1.8))*(paired?.42:1))
+        const start=s.motionOnly?rnd()*spacing:room*(paired?(index===0?.25:.75):.5)
         for(let i=0;i<pulses;i++) {
-            const onset=(i+offset+.22*rnd())/pulses
-            const length=.32+.32*rnd()
+            const onset=i*spacing+start
+            const length=window*(.72+.28*rnd())
             const drift=rnd()-.5
-            const count=ceil(12+radius*16+duration*19)
             for(let j=0;j<count;j++) {
-                const launch=onset+(rnd()+rnd()-1)*length/pulses
+                const launch=onset+(rnd()+rnd()-1)*length
                 const spread=(rnd()+rnd()-1)*radius*1.35
                 const kick=radius*(rnd()-.5)*13
                 const size=max(.43,pixel*.45)*(.76+.64*rnd())
                 const light=rnd(),brightness=(.46+.47*light)*gain
                 if(rnd()>density) continue
-                const age=((time-launch+2)%1)*period
-                if(age>=duration) continue
+                const dt=time*period-launch
+                const age=s.motionOnly?(dt+2*period)%period:dt
+                if(age<0||age>=duration) continue
                 const [x,y,vx,vy]=at(age)
                 const u=age/duration,free=max(0,age-releaseTime)
                 const lateral=spread+radius*drift*u+kick*free
                 const speed=hypot(vx,vy)
-                const streak=min(1.7*pixel,speed*exposure*.045)
-                const alpha=brightness*min(1,u*10,(1-u)*5)
+                const streak=min(1.25*pixel,speed*exposure*.035)
+                const alpha=brightness*min(1,u*10,(1-u)*3)
                 const tx=vx/speed,ty=vy/speed
-                if(j%3===0) dab(x+lateral,y,tx,ty,3*size+streak,2.7*size,alpha*.097,.55)
+                if(j%3===0) dab(x+lateral,y,tx,ty,3*size+streak,2.7*size,alpha*.06,.55)
                 dab(x+lateral,y,tx,ty,size+streak,size,alpha,.49+.5*light)
             }
         }

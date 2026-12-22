@@ -4,12 +4,14 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {readTexture} from './helpers/winter.mjs'
 import {zones} from '../dev/wind_paths.mjs'
 import {master as action} from '../dev/action_studio.mjs'
-import {gravityPaths} from '../dev/sand_gravity.mjs'
+import {gravityPaths,shed} from '../dev/sand_gravity.mjs'
 
 const dir='Skycoat_Palettes/Media/Sand/'
 const master=JSON.parse(readFileSync('docs/art/Sand/master.json'))
 const sheets=['D01Light','D01Medium','D01Gale','D01']
 const sides=['Rail','Flank','ShortFlank']
+const ledges=['Player','Target','Ring','Header','Tracker','Left','Right','WyvernLeft','WyvernRight']
+const spills=['D01SpillA','D01SpillB','D01SpillC','D01SpillD','D01SpillE','D01SpillF']
 const names=['Player','Target','Ring','Header','Tracker','Sill','Main','Grid','GridB','Head',
     'Left','Right','WyvernLeft','WyvernRight','XP','XPLeft','XPRight']
 const directions=[...sheets,...sheets.map(s=>s.replace('D01','D01West'))]
@@ -19,6 +21,7 @@ const read=name=>readTexture(name,dir)
 
 test('D01–D03 include all native surfaces and only the expected production TGAs',()=>{
     const expected=names.flatMap(id=>suffixes.map(end=>id+end+'.tga'))
+    for(const id of ledges) expected.push(...spills.map(end=>id+end+'.tga'))
     for(const id of sides) {
         assert(master.profiles[id].motionOnly)
         expected.push(...sheets.map(end=>id+end+'.tga'))
@@ -91,11 +94,14 @@ test('every dune grows on its fixed footprint, washing darkens and erodes the sa
     }
 })
 
-test('D01 has moving, nonempty cells on one clock, with transparent gutters and protected contents',()=>{
+test('D01 wind stays continuous, independent releases have clear seams and protected contents',()=>{
     for(const [id,s] of Object.entries(master.profiles)) {
         const blocked=guards(id,s,s.cell,true),[cw,ch]=s.cell
+        // The space below a circular rim is crossed only by detached grains.
+        // A combined wind + spill sheet here defeats even a perfect Lua pause.
+        const below=s.arc&&(s.arc[1]+s.arc[2]+2-s.box[1])*ch/s.box[3]
         const seen=new Set()
-        const banks=s.motionOnly?sheets:directions
+        const banks=s.motionOnly?sheets:ledges.includes(id)?[...directions,...spills]:directions
         for(const suffix of banks) {
             const {bytes,width,height}=read(id+suffix)
             const cols=width/cw
@@ -103,13 +109,19 @@ test('D01 has moving, nonempty cells on one clock, with transparent gutters and 
             assert.equal(cols*(height/ch),frames)
             assert(Number.isInteger(cols)&&Number.isInteger(height/ch))
             const loads=Array(frames).fill(0)
+            let detached=false
             for(let y=0;y<height;y++) for(let x=0;x<width;x++) {
                 const a=bytes[4*(y*width+x)+3]
                 if(!a) continue
+                if(s.arc&&y%ch+.5>below) detached=true
                 if(blocked[(y%ch)*cw+x%cw]) assert.fail(id+suffix+' spills at '+[x,y])
                 loads[Math.floor(y/ch)*cols+Math.floor(x/cw)]+=a
             }
-            assert(loads.every(n=>n>0)&&new Set(loads).size>=8,id+suffix)
+            if(s.arc) assert.equal(detached,spills.includes(suffix),id+suffix+' below rim')
+            if(spills.includes(suffix)) {
+                assert.equal(loads[0]+loads.at(-1),0,id+suffix+' must switch on empty frames')
+                assert(loads.filter(n=>n>0).length>=4,id+suffix+' empty release')
+            } else assert(loads.every(n=>n>0)&&new Set(loads).size>=8,id+suffix)
             seen.add(loads.join())
         }
         assert.equal(seen.size,banks.length,id)
@@ -134,6 +146,37 @@ test('grains travel downhill, detach above the equator and accelerate in free fa
                 const [cx,cy,r]=s.arc
                 assert(y<cy && Math.abs(Math.hypot(x-cx,y-cy)-r)<1e-6,id)
                 assert((x-cx)*vx>0 && Math.hypot(last[0]-cx,last[1]-cy)>r,id)
+            }
+        }
+    }
+})
+
+test('sand spills in small bursts with a shared pause across all tracks of one surface',()=>{
+    for(const [id,s] of Object.entries(master.profiles)) {
+        const frames=s.frames||master.frames
+        const tracks=gravityPaths(s)
+        // Count grains before rasterization, independent of tint, clipping and
+        // the additional soft halo. Each live grain samples its trajectory once.
+        const counts=tracks.map(()=>new Uint16Array(frames))
+        let frame
+        const lanes=tracks.map((t,i)=>({...t,at(age){
+            counts[i][frame]++
+            return t.at(age)
+        }}))
+        const cases=s.motionOnly?[[0,12],[1,26],[2,48],[3,20]]:spills.map((_,i)=>[i<3?2:1,48,i%3])
+        for(const [strength,limit,motif] of cases) {
+            for(const row of counts) row.fill(0)
+            for(frame=0;frame<frames;frame++) shed(s,lanes,strength,frame/frames,()=>{},motif)
+            for(const [i,row] of counts.entries()) {
+                const label=id+' lane '+i+' '+(s.motionOnly?'strength '+strength:spills[motif])
+                if(!s.motionOnly&&motif<tracks.length&&motif!==i) {
+                    assert(!row.some(Boolean),label+' used another release path')
+                    continue
+                }
+                // Mean occupancy divided by travel time gives grains per second.
+                const rate=row.reduce((a,b)=>a+b)/frames/tracks[i].duration
+                assert(rate>0 && rate<=limit,label+' emits '+rate+' grains/s')
+                if(!s.motionOnly) assert(row[0]===0&&row.at(-1)===0,label+' never pauses')
             }
         }
     }

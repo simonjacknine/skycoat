@@ -65,6 +65,22 @@ local function file(path)
 end
 
 local classes={}
+local verified={}
+local function verifyBank(layer)
+    assert(layer.motion and layer.motion.mode,"missing motion policy: "..layer.class)
+    if not layer.motionVariants then return end
+    for path,bank in pairs(layer.motionVariants) do
+        if not verified[path] then
+            verified[path]=true
+            assert(bank[1]==path)
+            for i=2,#bank do
+                local f=assert(io.open(bank[i]:gsub("^Interface\\AddOns\\",""):gsub("\\","/"),"rb"))
+                assert(f:read(4)=="BLP2",bank[i])
+                f:close()
+            end
+        end
+    end
+end
 local function exercise(case,delayed)
     local layer=case.layer
     local id=layer.class
@@ -221,6 +237,20 @@ local function exercise(case,delayed)
             A.setProfileFlightRate(1)
         end
     end
+    if layer.motionVariants then
+        local clock=row.repeatGroup
+        assert(row.mix and clock.playing,label)
+        local changed=false
+        for i=1,8 do
+            local previous,visible=row.path,row.texture.alpha>0
+            clock.scripts.OnLoop()
+            settle(visible and previous)
+            assert(row.motion.rest or row.texture.alpha>0,label.." missing after quiet pass")
+            if not row.motion.rest and previous~=row.path then changed=true end
+            assert(row.shown and row.texture:IsObjectLoaded() and clock.playing,label)
+        end
+        assert(changed,label.." did not play alternate sheets")
+    end
     view:bind(nil)
     poll()
     for _,texture in ipairs(view.frame.textures) do assert(not texture.shown,label.." survived unbind") end
@@ -234,6 +264,7 @@ local function count(t)
 end
 assert(targets.player and targets.actionbar and targets.minimap and targets.chat,"missing palette registrations")
 for _,case in ipairs(cases) do
+    verifyBank(case.layer)
     exercise(case,true)
     exercise(case,false)
 end

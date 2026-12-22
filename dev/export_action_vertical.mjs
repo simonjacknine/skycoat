@@ -1,3 +1,4 @@
+import {featherMotion} from './motion_edges.mjs'
 // V01 fit against Forever's default right-hand grid. --fit reconstructs
 // editable planes. Normal exports preserve edits to the PNG masters.
 import assert from 'node:assert/strict'
@@ -100,7 +101,7 @@ function motion(id,spec,layer) {
         draw(tile,layer.seconds*i/frames)
         pasteCell(sheet,tile,cols,i)
     }
-    save(id,sheet)
+    save(id,featherMotion(sheet,cols,rows))
 }
 
 const [four,five]=master.bars

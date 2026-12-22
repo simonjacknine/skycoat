@@ -1,3 +1,4 @@
+import {featherMotion} from './motion_edges.mjs'
 // W02. Bake several crossing plumes into one native FlipBook per visible
 // ledge. Each front is [birth, death, start distance, end distance] in 0..1.
 import assert from 'node:assert/strict'
@@ -120,7 +121,7 @@ for(const [id,overrides] of Object.entries(master.tracks)) {
             mass+=book.bytes[k+3]
         })
         assert(mass>0,name)
-        save(name,book)
+        save(name,featherMotion(book,columns,rows,'air'))
         names.push('"'+name+'"')
     }
     lua.push('    '+id+'={x='+x+',y='+(-y)+',width='+w+',height='+h+',sheets={'+names.join(',')+

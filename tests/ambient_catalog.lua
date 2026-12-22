@@ -110,7 +110,11 @@ for id, degrees in pairs(c.instances) do
     valid(profile, id)
     assert(source == "instance" and temp == degrees)
     for name, namedID in pairs(c.instanceNames) do
-        if namedID == id then assert(profile == c.ambientByName[name], name) end
+        if namedID == id then
+            local wing = c.instanceWings[id]
+            local expected = wing and wing.labels[name] and wing.profile or profile
+            assert(expected == c.ambientByName[name], name)
+        end
     end
 end
 instanceID, instanceName, current, kind = nil, nil, 1459, "pvp"

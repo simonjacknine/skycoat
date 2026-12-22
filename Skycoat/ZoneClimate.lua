@@ -225,7 +225,7 @@ local function instanceInfo()
         if ok and public(value) and type(value)=="boolean" then inside,gate=value,label(kind) end
     end
     if type(GetInstanceInfo)~="function" then return inside end
-    local ok,name,kind,_,_,_,_,_,id=pcall(GetInstanceInfo)
+    local ok,name,kind,_,_,_,_,_,id,_,dungeon=pcall(GetInstanceInfo)
     if not ok then return inside end
     kind=label(kind)
     if kind then
@@ -233,7 +233,30 @@ local function instanceInfo()
         if inside~=nil and (inside~=isInstanceType or (gate and gate~=kind)) then return inside,nil,nil,true end
         inside=isInstanceType
     end
-    return inside,label(name),locationID(id)
+    return inside,label(name),locationID(id),nil,locationID(dungeon)
+end
+
+-- Resolve only maps with a scoped profile. Cache the resulting wing, never
+-- the raw player coordinates. Some clients withhold positions in instances.
+local function instanceWing(c,id,instance,dungeon)
+    local map=id or (c.instanceNames or empty)[instance]
+    local wing=(c.instanceWings or empty)[map]
+    if not wing then return end
+    if id and type(UnitPosition)=="function" then
+        local ok,x,y,_,world=pcall(UnitPosition,"player")
+        if ok and locationID(world)==id and A.finite(x) and A.finite(y) and (x~=0 or y~=0) then
+            return wing.contains(x,y) and wing or nil
+        end
+    end
+    if wing.lfg[dungeon]~=nil then return wing.lfg[dungeon] and wing or nil end
+    local site=label(read(GetSubZoneText))
+    if not site or site==instance then site=label(read(GetMinimapZoneText)) end
+    -- A specific current site wins over stale wing text during a portal change.
+    if site and site~=instance and (c.instanceNames or empty)[site]~=map then
+        return wing.labels[site] and wing or nil
+    end
+    if wing.labels[site] or wing.labels[instance] or wing.labels[label(read(GetZoneText))]
+        or wing.labels[label(read(GetRealZoneText))] then return wing end
 end
 
 local function instanceByName(c,name,allowZoneAlias)
@@ -335,7 +358,7 @@ function A.readZoneClimate(canContinue,indoors)
     local c=A.climateCatalog or empty
     local api=public(C_Map) and type(C_Map)=="table" and
         not (issecrettable and issecrettable(C_Map)) and not (canaccesstable and not canaccesstable(C_Map)) and C_Map or empty
-    local inside,instance,id,conflict=instanceInfo()
+    local inside,instance,id,conflict,dungeon=instanceInfo()
     local instanceTemp=inside and degrees(c.instances,id)
     local physicalTemp=inside~=nil and (instanceTemp or degrees(c.worldMaps,id))
     local current,zone,real,sub,site
@@ -349,8 +372,9 @@ function A.readZoneClimate(canContinue,indoors)
         site=indoorSite(inside and label(read(GetSubZoneText)) or sub,zone,real)
     end
     if not instance and id and (physicalTemp or inside and not conflict) then instance=label(read(GetRealZoneText,id)) end
+    local wing=inside and not conflict and instanceWing(c,id,instance or real or zone,dungeon)
     local same=last.catalog==c and last.api==api and last.getMap==api.GetMapInfo and last.getArea==api.GetAreaInfo
-        and last.inside==inside and last.id==id and last.instance==instance and last.conflict==conflict
+        and last.wing==wing and last.inside==inside and last.id==id and last.instance==instance and last.conflict==conflict
         and last.map==current and last.zone==zone and last.real==real and last.sub==sub
         and last.indoors==indoors and last.site==site
     if same and not (aliases and aliases.stage) then
@@ -373,6 +397,9 @@ function A.readZoneClimate(canContinue,indoors)
         temp,place,source,profile,pending=insideProfile(c,api,instance,id,current,zone,real,canContinue)
     else
         temp,place,source,profile,pending,anchor,leaf=resolveOutdoor(c,api,current,zone,real,sub,canContinue)
+    end
+    if wing and temp then
+        place,profile=wing.name,wing.profile
     end
     -- Require both an authoritative freezing zone and a matching local site.
     -- A city, a heated landmark or a different instance always wins.
@@ -399,7 +426,7 @@ function A.readZoneClimate(canContinue,indoors)
         return nil,nil,nil,nil,true
     end
     last.catalog,last.api,last.getMap,last.getArea=c,api,api.GetMapInfo,api.GetAreaInfo
-    last.inside,last.id,last.instance,last.conflict=inside,id,instance,conflict
+    last.wing,last.inside,last.id,last.instance,last.conflict=wing,inside,id,instance,conflict
     last.map,last.zone,last.real,last.sub=current,zone,real,sub
     last.indoors,last.site=indoors,site
     last.temp,last.place,last.source,last.profile=temp,place,source,profile

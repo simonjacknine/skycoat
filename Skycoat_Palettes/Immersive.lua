@@ -54,7 +54,7 @@ palette.buttonWeather={
 -- Each native utility strip follows its first button. The artwork extends
 -- to the last button only while both ends match the Studio measurement.
 local function utility(key,id,first,span,height)
-    SkycoatWeatherProfiles.RegisterProfile(key,"Camelot-"..id,{
+    palette.RegisterProfile(key,"Camelot-"..id,{
         width=first,height=height,layers={},buttonFaces=true,
         immersive=palette.addRain(strip(id,span,height,4,8),id),
     })

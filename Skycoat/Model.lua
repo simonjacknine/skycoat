@@ -48,6 +48,7 @@ end
 function A.unit(seed, salt) return A.hash(seed,salt)/modulus end
 
 local strength = { .32, .62, 1 }
+function A.levelPower(level) return strength[level] or 0 end
 local function approach(value, target, rate, dt)
     if value==target then return target end
     local v=target+(value-target)*exp(-rate*dt)
@@ -133,7 +134,7 @@ end
 -- The read loop supplies realm minutes and weather once for every material.
 -- Reuse this small input snapshot across fixed simulation steps and previews.
 local targets={}
-local function weatherTargets(minute,day,kind,level,gain)
+local function weatherTargets(minute,day,kind,level,gain,power)
     if targets.minute~=minute or targets.day~=day then
         targets.minute,targets.day=minute,day
         targets.dawn,targets.sun=nil,nil
@@ -142,10 +143,11 @@ local function weatherTargets(minute,day,kind,level,gain)
         local dawn,noon,dusk=A.light(minute,day)
         targets.dawn,targets.sun=dawn,.33*dawn+noon+.17*dusk
     end
-    if targets.kind~=kind or targets.level~=level or targets.gain~=gain then
-        local power=(strength[level] or 0)*(gain or 1)
-        targets.kind,targets.level,targets.gain=kind,level,gain
-        targets.power=power
+    -- Live readings are already continuous. Authored scenes keep their
+    -- discrete level and animated gain, including a zero gain at rest.
+    power=power or A.levelPower(level)*(gain or 1)
+    if targets.kind~=kind or targets.power~=power then
+        targets.kind,targets.power=kind,power
         targets.rain=(kind=="rain" or kind=="storm") and power or 0
         targets.snow=kind=="snow" and power or 0
         targets.sand=kind=="sand" and min(1,max(0,power)) or 0
