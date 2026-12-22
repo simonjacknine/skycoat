@@ -27,7 +27,7 @@ Alle Ebenen liegen in einer einzigen Textur mit 4 × 16 Zellen zu je 512 × 64 P
 | I03 | `icefringe` | Sieben Stufen, 17 Spitzen wachsen in Gruppen am Porträtbogen und an der Unterkante. Die Kontaktlinie verbindet den äußeren Ring mit der Leiste und lässt die Mitte frei. Bei trockener Kälte bildet dichter Reif die vollständige Eiskante. Gefrorene Nässe und Schnee können den Aufbau beschleunigen. |
 | S03 | `snow` | Sieben Stufen für Ecken, Seitensäume, leichte Überhänge und kleine gefrorene Spitzen |
 | S01 | `snowfall` | 64 native Bilder in 2,40 s für Pulverschnee, seitlich driftende Flocken und nahe Kristalle |
-| W01 | `snowdrift` | 32 native Bilder in 1,52 s ab Effektstufe 2. Die Verwehung setzt kalten Schnee voraus. Bei starkem Schneefall bleibt sie schwach, bei Wind oder Sturm kann sie volle Stärke erreichen. |
+| [W02](../StormGusts/README.md) | `snowdrift` | Drei Böen mit je 32 Bildern und 1,93 s Grunddauer ab Effektstufe 2. Die Verwehung setzt kalten Schnee voraus. Bei starkem Schneefall bleibt sie schwach, bei Wind oder Sturm kann sie volle Stärke erreichen. |
 | R04 | `meltwater` | 32 native Bilder in 2,40 s mit acht zeitlich versetzten Tropfenbahnen |
 | I03Tip / I04 | `icicle` | Ab Effektstufe 2 wächst eine weitere Spitze in zehn Stufen an einem von drei Ansätzen. Der Seed legt den Ansatz fest. |
 
@@ -42,7 +42,7 @@ Die Restkante entspricht pixelgenau `I03TipGrow1`. Bei anhaltendem Frost wächst
 ## Quellen, Export und Prüfung
 
 - [material.png](material.png) ist die transparente Materialvorlage aus ImageGen. Die gleichnamigen Ebenenpaare je Belag bestehen aus RGBA-Motiv und Maske mit rotem Wachstumskanal und grünem Taukanal. Das [Manifest](master.json) enthält Zeichenreihenfolge, Kontaktlinien, Schutzflächen, Varianten, Bewegungsdaten und Zustandsraster. Die Atlaszellen der Bewegungsfolgen werden mit festen Seeds vorab erzeugt.
-- Der normale Export liest die bearbeiteten Ebenen, schreibt 59 TGA-Dateien in `Skycoat_Palettes/Media/PlayerFrame/Winter` und erzeugt `PlayerFrameWinterData.lua`. Nur mit `--fit` werden die bearbeitbaren Motiv- und Maskendateien aus dem Material neu aufgebaut und überschrieben. Der Export kontrolliert die Deckung der Stufen, alle geschützten Pixelzentren, alle drei Flugbahnen und die exakte Zusammensetzung des Bruchs vor hellem und dunklem Grund.
+- Der normale Export liest die bearbeiteten Ebenen, schreibt 58 TGA-Dateien in `Skycoat_Palettes/Media/PlayerFrame/Winter` und erzeugt `PlayerFrameWinterData.lua`. Nur mit `--fit` werden die bearbeitbaren Motiv- und Maskendateien aus dem Material neu aufgebaut und überschrieben. Der Export kontrolliert die Deckung der Stufen, alle geschützten Pixelzentren, alle drei Flugbahnen und die exakte Zusammensetzung des Bruchs vor hellem und dunklem Grund.
 - Die TOC lädt zuerst die fünf S02-Konturen, danach die Winterdaten und die gemeinsame Registrierung. `Skycoat` und `Skycoat_Palettes` zusammen aktualisieren. Nur die beiden Addon-Ordner gehören ins Spiel.
 - Werkzeuge für die Offline-Prüfung sind Node.js 20+, ImageMagick 7, Python mit `lupa.lua51`, DejaVu Sans und für die MP4 FFmpeg mit libx264. Alle Befehle im Repository-Stamm ausführen.
 

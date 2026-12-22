@@ -56,8 +56,8 @@ function A.registerUIAdapter(definition, inspect)
     end
     assert(type(definition.id) == "string" and not byID[definition.id], "invalid or duplicate UI adapter ID")
     assert(type(definition.inspect) == "function", "UI adapter needs an inspector")
-    local provider = {id = definition.id, inspect = definition.inspect, subscribe = definition.subscribe,
-        detect = definition.detect, keySet = {}, addonSet = {}}
+    local provider = {id = definition.id, subscribe = definition.subscribe,
+        keySet = {}, addonSet = {}}
     if provider.subscribe then
         provider.signal = function(key)
             if not readable(key) then return end
@@ -87,12 +87,12 @@ function A.registerUIAdapter(definition, inspect)
         byAddon[addon] = providers
         if addonLoaded(name) then active = true end
     end
-    if active then activate(provider) else provider.nextLoadCheck=GetTime()+30 end
+    if active then activate(provider) end
     notify(provider)
 end
 
 local function remove(index, key, provider)
-    -- Subscribers/inspectors may unregister synchronously. Leave a traversal's
+    -- Subscribers may unregister synchronously. Leave a traversal's
     -- existing array intact and publish the remaining members to later calls.
     local providers = index[key]
     local remaining = {loadKeys = providers.loadKeys}
@@ -125,24 +125,3 @@ function A.hasUnmappedWeatherAdapter(key, knownOwners)
     end
     return false
 end
-
-function A.uiAdapterKeys(keys)
-    if keys then for key in pairs(keys) do keys[key] = nil end else keys = {} end
-    for key, providers in pairs(byKey) do
-        for _, provider in ipairs(providers) do
-            if provider.active then keys[key] = true; break end
-        end
-    end
-    return keys
-end
-
-function A.uiAdapterActionKeys(keys)
-    for _, key in ipairs(A.edgeKeys) do
-        if A.actionBarNames[key] then keys[#keys + 1] = key end
-    end
-    return keys
-end
-
--- The standalone historical renderer can request this registry when it loads
--- this chunk. The packaged addon only uses the ownership and signal APIs above.
-return byKey, byID, addonLoaded, activate

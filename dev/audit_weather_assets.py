@@ -1,0 +1,117 @@
+"""Audit shipped profiles, onboarding and the optional benchmark using Lua 5.1.
+
+Run from the repository root with Python and lupa.lua51. Missing or unregistered
+media fail the check. The audit never deletes files.
+"""
+import argparse
+import csv
+from collections import defaultdict
+from hashlib import sha256
+from pathlib import Path
+
+from lupa.lua51 import LuaRuntime
+
+ADDONS = ("Skycoat", "Skycoat_Palettes", "Skycoat_Benchmark")
+
+# Load the actual TOCs. Final registrations matter because layering a newer
+# palette can replace paths that were constructed earlier in the load order.
+INVENTORY = r"""
+local C=dofile("tests/client.lua")
+local A=C.load()
+local found,seen={},{}
+local function collect(value)
+    if type(value)=="string" then
+        local file=value:match("^Interface\\AddOns\\(Skycoat[%w_]*\\Media\\.+)")
+        if file then found[file:gsub("\\","/")]=true end
+    elseif type(value)=="table" and not seen[value] then
+        seen[value]=true
+        for _,child in pairs(value) do collect(child) end
+    end
+end
+
+-- Visit both onboarding pages, including every preview speed and tier.
+local ui=assert(A.onboarding)
+local function click(b) b:GetScript("OnClick")(b,"LeftButton") end
+collect(ui.brand.path)
+for _,skin in ipairs(ui.skins) do collect(skin.texture.path) end
+for _,card in ipairs(ui.cards) do
+    collect(card.image.path)
+    click(card)
+    click(ui.next)
+    for _,speed in ipairs(ui.cards) do collect(speed.image.path) end
+    click(ui.back)
+end
+click(ui.close)
+
+-- Capture compiled bar strips and the optional banks used for fitted buttons.
+local api=SkycoatWeatherProfiles
+local register,bars=api.RegisterProfile,api.RegisterActionBarPalette
+local final,bank={}
+local function record(key,layout,profile)
+    register(key,layout,profile)
+    final[key]=final[key] or {}
+    final[key][layout]=profile and {profile,bank} or nil
+end
+api.RegisterProfile,A.registerWeatherProfile=record,record
+function api.RegisterActionBarPalette(layout,strips,key,fit,buttons)
+    bank=buttons
+    local ok=bars(layout,strips,key,fit,buttons)
+    bank=nil
+    return assert(ok,layout)
+end
+C.loadAddon("Skycoat_Palettes")
+local B=C.loadAddon("Skycoat_Benchmark")
+B.mountSnowProfile()
+for key,layouts in pairs(final) do
+    for layout,rows in pairs(layouts) do
+        assert(A.weatherTargets[key] and A.hasWeatherProfile(key,layout),key.."/"..layout)
+        collect(rows)
+    end
+end
+return found
+"""
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--csv", type=Path, help="write the unregistered media inventory")
+    args = parser.parse_args()
+    refs = set(LuaRuntime().execute(INVENTORY).keys())
+    files, problems = set(), []
+    for addon in ADDONS:
+        folder = Path(addon)
+        toc = (folder / f"{addon}.toc").read_text(encoding="utf-8-sig")
+        listed = {folder / s.strip().replace("\\", "/") for s in toc.splitlines()
+                  if s.strip().endswith(".lua") and not s.lstrip().startswith("#")}
+        sources = set(folder.rglob("*.lua"))
+        problems.extend(f"Missing Lua file: {p}" for p in sorted(listed - sources))
+        problems.extend(f"Not in TOC: {p}" for p in sorted(sources - listed))
+        media = {p.as_posix() for p in (folder / "Media").rglob("*") if p.is_file()}
+        files.update(media)
+        print(f"{addon}: {len(sources & listed)}/{len(sources)} Lua files in TOC, "
+              f"{len(media & refs)}/{len(media)} media paths referenced")
+    problems.extend(f"Missing media: {path}" for path in sorted(refs - files))
+    unused = sorted(files - refs)
+    rows = [(p, Path(p).stat().st_size) for p in unused]
+    print(f"Unregistered: {len(rows)} files, {sum(size for _, size in rows):,} bytes")
+    if unused:
+        problems.extend(f"Unregistered media: {path}" for path in unused)
+    if args.csv:
+        with args.csv.open("w", newline="", encoding="utf-8-sig") as out:
+            writer = csv.writer(out, delimiter=";")
+            writer.writerow(("Path", "Bytes"))
+            writer.writerows(rows)
+
+    groups = defaultdict(list)
+    for path in sorted(files & refs):
+        groups[sha256(Path(path).read_bytes()).digest()].append(path)
+    duplicates = [group for group in groups.values() if len(group) > 1]
+    print(f"Identical referenced media in {len(duplicates)} groups")
+    for group in duplicates:
+        print(" = ".join(group))
+    if problems:
+        raise SystemExit("\n".join(problems))
+
+
+if __name__ == "__main__":
+    main()

@@ -21,7 +21,6 @@ const brushes = JSON.parse(readFileSync('dev/particle_brushes.json'))
 const emitters = JSON.parse(readFileSync(art + '/particles.json'))
 const clamp = x => Math.max(0, Math.min(1, x))
 const lerp = (a, b, t) => a + (b - a) * t
-const pi = Math.PI
 const { sin, cos, exp, hypot } = Math
 
 function readPNG(file, size) {
@@ -152,36 +151,9 @@ function stageImage(full, mask, progress, thaw, pocket) {
     return image
 }
 
-// A soft, oriented particle. Positions and velocities are baked offline.
-function streak(image, x, y, radius, length, angle, alpha) {
-    const extent = Math.ceil(2 * radius + length)
-    const dx = cos(angle), dy = sin(angle)
-    for (let py = Math.max(0, Math.floor(y - extent)); py < Math.min(y + extent, image.height); py++) {
-        for (let px = Math.max(0, Math.floor(x - extent)); px < Math.min(x + extent, image.width); px++) {
-            const u = (px - x) * dx + (py - y) * dy
-            const v = (px - x) * dy - (py - y) * dx
-            const a = alpha * exp(-((u / length)**2 + (v / radius)**2))
-            over(image.bytes, (py * image.width + px) * 4, 223, 242, 255, a)
-        }
-    }
-}
-
 function motionCell(layer, t, draw) {
     const image = raster(layer.size)
-    if (draw) {
-        draw(image,t*layer.loop[3])
-    } else {
-        // W01 uses long, oscillating wind streaks.
-        const random = randomStream(layer.seed)
-        for (let i=0; i<102; i++) {
-            const p = (random()+t)%1
-            const wave = 2*pi*(p+random())
-            const size = .42+random()**3*1.1
-            const y = random()*125-15*(p-.5)+4*cos(wave)
-            const strength = clamp(8*Math.min(p,1-p))
-            streak(image,p*image.width,y,size,size*(3+random()*7),-.21+.12*sin(wave),strength*.54)
-        }
-    }
+    draw(image,t*layer.loop[3])
     pixels(image, layer.box, (x, y, i) => {
         const ix=i/4%image.width, iy=Math.floor(i/4/image.width)
         // Transparent gutter for bilinear filtering between native cells.
@@ -244,7 +216,7 @@ for (const [id,layer] of Object.entries(layers)) {
         const [columns,rows,frames,period] = layer.loop
         const recipe = emitters.sheets[id]
         const draw = id==='S01' ? playerFlurries(layer,recipe,brushes.flake)
-            : recipe && particles({...layer,emitters:recipe},brushes,period)
+            : particles({...layer,emitters:recipe},brushes,period)
         const atlas = raster([layer.size[0]*columns,layer.size[1]*rows])
         for (let frame=0; frame<frames; frame++) {
             pasteCell(atlas,motionCell(layer,frame/frames,draw),columns,frame)

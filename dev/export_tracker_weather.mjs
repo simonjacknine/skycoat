@@ -73,15 +73,9 @@ function fitPlanes(id,spec) {
             delay=.04+.69*ridge+.15*(1-bank)+.065*grain+.05*sin(.32*x)
         } else {
             const dist=abs(y+.28*cos(.4*x)+.15*sin(1.47*x))
-            if(spec.class==='ice') {
-                const shade=rimFrost(x,y,dist*1.25,joint,grain)
-                shade[3]*=end
-                over(full.bytes,k,...shade)
-            } else {
-                const shine=clamp(1.3-abs(y+.42+.29*cos(.5*x))*2)
-                over(full.bytes,k,41+187*shine,94+144*shine,150+105*shine,
-                    end*clamp(1.46-dist)*joint*(.42+.45*grain))
-            }
+            const shade=rimFrost(x,y,dist*1.25,joint,grain)
+            shade[3]*=end
+            over(full.bytes,k,...shade)
             delay=.035+.28*dist+.25*(1-joint)
         }
         if(full.bytes[k+3]) mask.bytes.set([235*clamp(delay),235*clamp(delay+.09*grain),255*grain,full.bytes[k+3]],k)

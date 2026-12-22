@@ -1,6 +1,13 @@
 local C,A,groups=dofile("tests/player_winter_fixture.lua")(6257,true)
 local parent,compass,profile,w,h=A.resolveWeatherProfile("minimap")
 assert(parent==MinimapBackdrop and compass==MinimapCompassTexture and w==253 and h==253)
+assert(profile.layers[1].phases[1]:find("Rain\\RingR03",1,true))
+for i,layer in ipairs(profile.layers) do
+    if layer.class=="snowdrift" then
+        assert(layer.phases[1]:find("Gusts\\RingW02",1,true))
+        assert(profile.layers[i+1].class=="meltwater","powder must stay behind meltwater")
+    end
+end
 local driver=A.profileRenderer
 assert(driver:isBound("minimap") or driver:bind("minimap",true))
 local layers,files={},{}
@@ -38,6 +45,7 @@ end
 assert(layers.snow==5 and layers.snowfall and layers.snowslide==2,"missing snow layers")
 assert(layers.rainfilm and layers.meltwater and layers.ice and layers.glaze==2 and layers.icefringe and layers.icicle)
 local _,_,header=A.resolveWeatherProfile("minimapHeader")
+assert(header.layers[1].phases[1]:find("Rain\\HeaderR03",1,true))
 for _,row in ipairs(header.layers) do
     for _,path in ipairs(row.phases) do check(path) end
     for _,path in ipairs(row.thaw or {}) do check(path) end

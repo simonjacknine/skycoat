@@ -14,10 +14,11 @@ end
 
 -- Only the normal native frame has a measured contour. The other sheets
 -- and boss ornaments resolve to independent IDs in ProfileTarget.lua.
-palette.addWinds(layers,"Target")
+-- Place blowing snow just below the final meltwater layer.
+palette.addWinds(layers,"Target",false,#layers)
 palette.addSand(layers,"Target")
 palette.addFog(layers,"Target")
-palette.addRain(layers,"Target")
+palette.addRain(layers,"Target",1)
 -- Deposits stay on the rim. Only the falling grains reach the aura row.
 foot.runoff="hide"
 foot.sandstorm="hide"

@@ -6,7 +6,7 @@ Diese Anleitung gilt für Arbeiten an Wetterpaletten und ihrer Einbindung. **Ein
 
 - **[#5](https://github.com/simonjacknine/skycoat/issues/5)** ist das Arbeitsticket für Referenzen, Grafiken, Registrierung und Abnahme. Bestehende Arbeit prüfen. Pro Iteration Profil-ID, Effekt-ID aus der Matrix, Varianten und Phasen festhalten. Branch/PR mit `Refs #5` verlinken; nicht automatisch schließen.
 - **[#7](https://github.com/simonjacknine/skycoat/issues/7)** beschreibt den Renderer. Einen nachgewiesenen Renderer- oder Adapterblocker dort mit Repro und tatsächlichem Codebezug dokumentieren, statt für ein einzelnes Asset die Architektur zu umgehen.
-- Kein neuer Produktionsumfang ohne Freigabe. Hitze und tropische Feuchtigkeitsperlen entfallen; Regen und Schmelzwasser bleiben. Minimap-Buttons weder in Vorlagen maskieren noch zur Laufzeit als Hindernisse behandeln, Klickbarkeit erhalten. Standalone-Licht und Wischen sind nicht Teil dieser Produktionswelle.
+- Kein neuer Produktionsumfang ohne Freigabe. Hitze und tropische Feuchtigkeitsperlen entfallen; Regen und Schmelzwasser bleiben. Minimap-Buttons weder in Vorlagen maskieren noch zur Laufzeit als Hindernisse behandeln, Klickbarkeit erhalten. Standalone-Licht bleibt außerhalb dieser Produktionswelle. Wetterauflagen bleiben dauerhaft passiv. Keine Mausgesten, Trefferabfragen oder simulierten Eingaben zum Abtragen von Belägen einbauen.
 
 ## 2. User: Originalreferenz aufnehmen
 
