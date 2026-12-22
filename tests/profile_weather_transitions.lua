@@ -1,6 +1,6 @@
 local C=dofile("tests/client.lua")
 local A={}
-for _,name in ipairs({"Live","Scene","Model","ProfileGeometry","ProfileBindings","ProfileClasses","ProfilePlayback","ProfileDriver"}) do
+for _,name in ipairs({"Live","Scene","Model","ProfileGeometry","ProfileBindings","ProfileClasses","ProfileTextures","ProfilePlayback","ProfileDriver"}) do
     assert(loadfile("Skycoat/"..name..".lua"))("Skycoat",A)
 end
 SkycoatDB={effekt=1,blitz=true}
