@@ -8,16 +8,13 @@
   "grid":{"slot":45,"count":12,"padding":2,"pairGap":5,"screenMargin":5},
   "coordinates":"UI from TOPLEFT, positive Y down. Protect [0,0,45,562] and all y >= 562. Left and right end at the head. No phase offsets.",
   "planes":["Full RGBA","Mask RGBA (growth delay, thaw delay, wetness, coverage)"],
-  "states":{"clear":"hidden","grow":"S02 Grow1..8, Full","hold":"retain mass in cold","thaw":"same Full, R05 Thaw8..1, hidden","frost":"I01 Grow1..3, Full, Thaw3..1","motion":"cyclic, gated by snowfall and drifting powder respectively","fracture":false},
+  "states":{"clear":"hidden","grow":"S02 Grow1..8, Full","hold":"retain mass in cold","thaw":"same Full, R05 Thaw8..1, hidden","frost":"I01 Grow1..3, Full, Thaw3..1","motion":"snowfall, with independent drifting powder from Gusts","fracture":false},
   "layers":[
     {"id":"I01","class":"ice","stages":4,"height":14},
     {"id":"S02","class":"snow","stages":9,"height":14,"thaw":"R05"},
     {"id":"S01","class":"snowfall","height":40,"seconds":2.4,
       "head":{"book":[8,4,32],"cell":[128,64],"emitter":{"brush":"flurry","count":12}},
-      "side":{"book":[16,2,32],"cell":[8,512],"emitter":{"brush":"flurry","count":18,"side":true,"opacity":0.65}}},
-    {"id":"W02","class":"snowdrift","minEffect":2,"height":28,"seconds":1.8,
-      "head":{"book":[8,4,32],"cell":[128,64],"emitter":{"brush":"powder","count":76,"path":[11,-8],"scatter":[21,4],"velocity":[29,-18],"spread":[11,8],"gravity":24,"life":0.96,"radius":[0.35,1.12],"opacity":0.86}},
-      "side":{"book":[16,2,32],"cell":[8,512],"emitter":{"brush":"powder","count":44,"path":[0,0],"scatter":[0.33,4],"velocity":[0,10],"spread":[0.2,5],"gravity":77,"life":0.96,"radius":[0.54,1.14],"opacity":0.86}}}
+      "side":{"book":[16,2,32],"cell":[8,512],"emitter":{"brush":"flurry","count":18,"side":true,"opacity":0.65}}}
   ],
   "bankFields":["center along edge in UI","radius in UI","peak fraction"],
   "bars":[

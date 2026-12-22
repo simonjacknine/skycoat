@@ -27,12 +27,12 @@ Der bestehende Renderer wählt mit `snowCoverSalt=2261` einmal je Ablagerung aus
 
 | Schicht | Phasen und Steuerung |
 |---|---|
-| S01, W02, S04Slide | Fallende Flocken, verwehter Pulverschnee und abrutschende Körner links am Leistenende und rechts am Bogen. Je 32 Zellen im nativen FlipBook. |
+| S01, W02, S04Slide | Fallende Flocken, verwehter Pulverschnee und abrutschende Körner links am Leistenende und rechts am Bogen. Je 32 Zellen im nativen FlipBook. Die drei [W02-Böen](../../StormGusts/master.json) liegen direkt unter den Schmelzwassertropfen. |
 | S02, S03, R05 | Neun Stufen auf der oberen Leiste und am Bogen, fünf für die Ecken. Eigene Taumasken auf derselben Leinwand. Die Decke hält bei trockener Kälte. |
 | S04 | Ab 75 % Auflage kann eine anschließende Böe bei Wind oder Sturm Schnee lösen. Stufen 7–9 haben pro Motiv eine eigene Riss- und Restkante. Der einmalige FlipBook-Clip umfasst 16 Zellen in 0,84 s. Die ersten drei liegen bei Nullversatz. |
 | I01, I02, I05 | Je fünf Stufen Reif und Glasur. Bei einsetzendem Tauen kann sich die linke Scholle lösen. Vier Risszellen bei Nullversatz, dann Flug und Splitter. Die [Bahn](I05-path-ui.json) umfasst 24 Zellen in 1 s bis (−13,125 / −36,25). |
 | I03, I04 | 16 Spitzen in sieben Wachstumsstufen. Bei belegter Unterkante übernimmt I03Compact dieselbe Stufe. Der [einzelne lange Zapfen](../../PlayerFrame-Winter/master.json) hängt bei (22 / 53,5) und übernimmt zehn Stufen, Rest und 16 Fallzellen in 0,65 s. Kleine Eissplitter haben eine eigene 32-Zellen-Folge. |
-| R03, R04 | Fünf Stufen Wasserfilm. Ein FlipBook mit 32 Zellen führt Wasser an acht vorbereiteten Stellen ab. |
+| R03, R04 | Die [Regenpalette](../../Rain/master.json) liefert vier Stufen Wasserfilm an der waagerechten Leiste und elf Ablaufbahnen für Porträt und Seiten. Ein zusätzliches Schmelzwasser-FlipBook mit 32 Zellen führt Wasser an acht vorbereiteten Stellen ab. |
 
 Der Seed und die gemeinsame Ablagerung bleiben bei einem Zielwechsel erhalten. Ein bereits ausgelöster Bruch hinterlässt die zugehörige Restkante. Für S04 und I05 gibt es jeweils drei Reparaturbilder bei erneutem Aufbau sowie einen getrennten Weg bis zum vollständigen Abtauen. Ein neuer Bruch derselben Auflage wird beim Wechsel des Ziels oder Wetters nicht nachgeholt.
 

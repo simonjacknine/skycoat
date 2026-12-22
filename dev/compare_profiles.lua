@@ -19,7 +19,7 @@ function native:GetNumChildren() return #(self.children or {}) end
 function native:GetNumRegions() return #(self.regions or {}) end
 
 SkycoatDB = {enabled=true, effectSetupComplete=true, seed=1729, seedRandom=false, effekt=3,
-    effectSpeed=100, simulationSpeed=100, wischen=false, reduced=false,
+    effectSpeed=100, simulationSpeed=100, reduced=false,
     minimap=false, player=false, target=false, xp=false, actionbar=false, chat=false,
     tracker=not prepared, next=false, nextbar=false}
 local timer

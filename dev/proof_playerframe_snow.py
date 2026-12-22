@@ -1,24 +1,66 @@
-"""Verify the shipped snow palettes. Optionally render private proofs on the native reference.
+"""Verify PlayerFrame S02/S04 and the registered R05 thaw and repair sequences. Optionally render private proofs on the native reference.
 Usage: python dev/proof_playerframe_snow.py [original-screenshot.jpg output-directory]
-Requires Pillow. Run at the repository root.
+Requires Pillow and lupa.lua51. Run at the repository root.
 """
 import json
 import sys
 from pathlib import Path
+from lupa.lua51 import LuaRuntime
 from PIL import Image, ImageChops, ImageDraw
 
 ART = Path("docs/art/PlayerFrame-S02")
-MEDIA = Path("Skycoat_Palettes/Media/PlayerFrame")
 RATIO = 198 * 1.8 / 256
 
 
-def texture(stem):
-    with Image.open(MEDIA / f"PlayerFrame{stem}.tga") as source:
+def snow_layers():
+    # Resolve shared R05 remnants and the transition to each real S04 rest
+    # through the same tables as the addon. File names alone are ambiguous.
+    return LuaRuntime().execute("""
+        local palette={}
+        for _, name in ipairs({"PlayerFrameSnow","PlayerFrameSurfaceData","PlayerFrameSurface"}) do
+            assert(loadfile("Skycoat_Palettes/"..name..".lua"))("Skycoat_Palettes",palette)
+        end
+        return palette.playerSnow
+    """)
+
+
+def texture(path):
+    path = path.replace("\\", "/")
+    assert path.startswith("Interface/AddOns/Skycoat_Palettes/Media/PlayerFrame/"), path
+    with Image.open(path.removeprefix("Interface/AddOns/")) as source:
         return source.convert("RGBA")
+
+
+def sequence(paths):
+    return [texture(paths[i]) for i in range(1, len(paths)+1)]
+
+
+def exported_color(pixel):
+    # Match Tga() in export_playerframe_snow.ps1. The source PNGs retain
+    # their painted colors, while the shipped banks use diffuse winter light.
+    r, g, b, a = pixel
+    light = .32*r + .55*g + .13*b
+    cold = min(1, max(0, (light - 60) / 130))
+    return (round(r + (light*.965 - r)*cold),
+            round(g + (min(255, light + 6) - g)*cold),
+            round(b + (min(255, max(b, light + 22)) - b)*cold), a)
+
+
+def export_pose(path):
+    with Image.open(path) as source:
+        pose = source.convert("RGBA")
+    pixels = pose.get_flattened_data() if hasattr(pose, "get_flattened_data") else pose.getdata()
+    pose.putdata([exported_color(pixel) for pixel in pixels])
+    return pose
 
 
 def mass(image):
     return sum(i * n for i, n in enumerate(image.getchannel("A").histogram()))
+
+
+def check_growth(tag, series):
+    weights = list(map(mass, series))
+    assert weights[0] > 0 and all(a < b for a, b in zip(weights, weights[1:])), (tag, weights)
 
 
 def overlay(photo, cover, fragment=None, offset=(0, 0)):
@@ -31,10 +73,15 @@ def overlay(photo, cover, fragment=None, offset=(0, 0)):
     return canvas
 
 
-def check(master_path, photo):
+def check(master_path, layer, photo):
     spec = json.loads(master_path.read_text(encoding="utf-8-sig"))
     tag = spec["variant"]
-    full = texture(f"S02{tag}Full")
+    grow, thaw = sequence(layer.phases), sequence(layer.thaw)
+    assert len(grow) == spec["growth"]["count"] and len(thaw) == spec["thaw"]["count"]
+    assert layer.phases[len(grow)].endswith(f"PlayerFrameS02{tag}Full.tga")
+    full = grow[-1]
+    assert layer.thaw[len(thaw)] == layer.phases[len(grow)]
+    states = master_path.parent / "states"
     # From the crown across the joint to the far ledge, one connected body
     # of opaque snow must span the full template. A clear seam fails here.
     mask = full.getchannel("A").point(lambda a: 255 if a >= 80 else 0)
@@ -42,18 +89,23 @@ def check(master_path, photo):
     ImageDraw.floodfill(mask, (45, crown[1]), 128)
     for x in range(45, 242):
         assert mask.crop((x, 0, x+1, mask.height)).histogram()[128], (tag, x, "disconnected cover")
-    grow, thaw = [[texture(f"S02{tag}{state}{i:02}") for i in range(1, 12)] + [full]
-                  for state in ("Grow", "Thaw")]
-    for series in (grow, thaw):
-        weights = list(map(mass, series))
-        assert weights[0] > 0 and all(a < b for a, b in zip(weights, weights[1:])), (tag, weights)
+    check_growth(tag, grow)
+    check_growth(tag, thaw)
     motion = spec["breaks"][0]["motion"]
     size = motion["cellPx"]
     offset = tuple(motion["canvasOffsetPx"])
     clip = []
-    for phase in spec["breaks"][0]["eligibleGrowthPhases"]:
-        stem = f"S04{tag}P1Stage{phase:02}"
-        crack, rest, atlas = [texture(stem + state) for state in ("Crack", "Rest", "Motion")]
+    stages = layer.fracture.stages
+    phases = spec["breaks"][0]["eligibleGrowthPhases"]
+    assert len(stages) == len(phases)
+    example = stages[phases.index(10)+1]
+    for index, phase in enumerate(phases, 1):
+        stage = stages[index]
+        assert stage.phase == phase
+        crack, rest, atlas = map(texture, (stage.cracked, stage.rest, stage.texture))
+        for name, image in (("crack", crack), ("rest", rest)):
+            pose = export_pose(states / f"P1-{phase:02}-{name}.png")
+            assert pose.tobytes() == image.tobytes(), (tag, phase, name)
         assert crack.getchannel("A").tobytes() == grow[phase-1].getchannel("A").tobytes()
         assert crack.tobytes() != grow[phase-1].tobytes()
         for frame in range(motion["frames"]):
@@ -82,17 +134,24 @@ def check(master_path, photo):
                 fade = min(1, remaining / motion["fadeSeconds"])
                 tile.putalpha(tile.getchannel("A").point(lambda a: round(a * fade)))
                 clip.append(overlay(photo, rest, tile, offset))
-        after = [texture(stem + f"Thaw{i:02}") for i in range(1, phase)]
+        after = sequence(stage.after)
+        assert len(after) == len(grow) and stage.after[phase] == stage.rest
         assert all(ImageChops.subtract(im.getchannel("A"), rest.getchannel("A")).getbbox() is None
-                   for im in after)
-    states = master_path.parent / "states"
-    rebuild = [Image.open(states / f"P1-10-rebuild-{i:02}.png").convert("RGBA") for i in range(5)]
-    assert rebuild[0].tobytes() == texture(f"S04{tag}P1Stage10Thaw06").tobytes()
-    assert rebuild[-1].tobytes() == full.tobytes()
-    assert sorted(map(mass, rebuild)) == list(map(mass, rebuild))
+                   for im in after[:phase-1])
+        check_growth((tag, phase), after)
+
+    # The painted PNG study and R05 share the same finished cover. Compare
+    # intermediate repair poses with their respective starting remnants.
+    study = [export_pose(states / f"P1-10-rebuild-{i:02}.png") for i in range(5)]
+    assert study[-1].tobytes() == full.tobytes()
+    assert ImageChops.subtract(study[0].getchannel("A"), texture(example.rest).getchannel("A")).getbbox() is None
+    check_growth(tag, study)
+    repair = [texture(stages[len(stages)].rest), *sequence(layer.fracture.rebuild), full]
+    assert len(repair) == len(study)
+    check_growth(tag, repair)
     if photo:
-        previews = [overlay(photo, im) for im in
-                    (grow[2], grow[7], full, texture(f"S04{tag}P1Stage10Crack"), rebuild[0], rebuild[2])]
+        poses = grow[2], grow[7], full, texture(example.cracked), texture(example.after[6]), repair[2]
+        previews = [overlay(photo, im) for im in poses]
         return previews, clip
     return [], []
 
@@ -100,7 +159,9 @@ def check(master_path, photo):
 def main():
     photo = Image.open(sys.argv[1]) if len(sys.argv) > 2 else None
     masters = [ART / "master.json", *sorted(ART.glob("V??/master.json"))]
-    rows = [check(path, photo) for path in masters]
+    layers = snow_layers()
+    assert len(layers) == len(masters)
+    rows = [check(path, layers[index], photo) for index, path in enumerate(masters, 1)]
     if photo:
         out = Path(sys.argv[2])
         out.mkdir(parents=True, exist_ok=True)

@@ -109,7 +109,7 @@ local function loop(key,asset)
     error("missing native FlipBook for "..asset)
 end
 local flakes=loop("actionbar2","GridS01")
-local gust=loop("actionbar2","GridW02")
+local gust=loop("actionbar2","Gusts/GridW02")
 local spray=loop("actioncapright","RightS04Slide")
 assert(not displayed("actionbar","MainS02") and not panels.xp and not driver:isBound("xp"))
 assert(displayed("actioncapleft","LeftS02FullV03") and displayed("actioncapright","RightS02FullV03"))
@@ -121,7 +121,7 @@ assert(rightFlakes.playing)
 MainStatusTrackingBarContainer.visible=false
 A.weatherProfileChanged("xp")
 C.run(.3,30)
-assert(displayed("actionbar3","GridS02FullV04") and loop("actionbar3","GridW02").playing)
+assert(displayed("actionbar3","GridS02FullV04") and loop("actionbar3","Gusts/GridW02").playing)
 assert(displayed("actionbar","MainS02FullV03") and loop("actionbar","MainS01").playing)
 MainStatusTrackingBarContainer.visible=true
 A.weatherProfileChanged("xp")

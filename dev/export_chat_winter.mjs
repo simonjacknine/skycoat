@@ -70,11 +70,7 @@ function fitPlanes(id,spec) {
         const end=clamp(min(y-top,top+height-y)/3)
         const extent=max(.01,(depth+.21+.39*wave+.48*(grain-.5))*end)
         const ridge=clamp(abs(dx)/extent)
-        if(spec.class==='rainfilm') {
-            const shine=clamp(1.3-abs(dx+.8+wave*.35)*2)
-            const wet=end*clamp(extent+.72-abs(dx))*(.44+.25*wave+.15*grain)
-            over(full.bytes,k,42+184*shine,99+144*shine,145+110*shine,wet)
-        } else if(ice) {
+        if(ice) {
             const reach=1.15+.38*depth+.41*wave+.19*cos(.72*y+dx*3)
             const strength=weight*end*clamp(reach-abs(dx)+.2*grain)
             const sheen=clamp(.24+.54*cos(2.2*dx+.15*sin(y))+.17*grain)

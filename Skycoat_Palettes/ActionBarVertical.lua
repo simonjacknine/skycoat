@@ -27,8 +27,9 @@ for _,bar in ipairs(data.bars) do
             right=strip(bar.id.."Right",layer,bar.right,layer.sideBook),
         }
     end
+    local gustIndex=#rows+1
     palette.addActionFlanks(rows,media,bar)
-    palette.addBarWind(rows,"Head",bar)
+    palette.addBarWind(rows,"Head",bar,gustIndex)
     palette.addBarRain(rows,"Head",bar)
     palette.addBarSand(rows,"Head",bar)
     local register=palette.RegisterActionBarPalette

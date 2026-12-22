@@ -6,7 +6,7 @@
 
 **Auftrag:** Für jede freigegebene UI-Form eine reproduzierbare Auswahl passender, transparenter Effektbilder erstellen. Die Original-UI bleibt unverändert. Dieses Dokument ist der Produktionsplan, keine Aussage über bereits vorhandene oder im Client freigegebene Assets.
 
-**Aktiver Umfang nach [Renderer #7](https://github.com/simonjacknine/skycoat/issues/7):** Regen, Schnee, kältebedingtes Eis, Sturm, Sand und Sandsturm, Nebel sowie Gewitter/Blitze. Wärme bleibt ein Auslöser fürs Tauen und Trocknen, hat aber keine eigene Effektpalette. Keine durch tropische Luftfeuchtigkeit erzeugten Perlen. Standalone-Licht (L01/L02) und interaktives Wischen (B01) bleiben offene Entscheidungen außerhalb dieser Produktionswelle; Blitz L03 bleibt aktiv. Die fertigen Paletten stehen noch aus.
+**Aktiver Umfang nach [Renderer #7](https://github.com/simonjacknine/skycoat/issues/7):** Regen, Schnee, kältebedingtes Eis, Sturm, Sand und Sandsturm, Nebel sowie Gewitter/Blitze. Wärme bleibt ein Auslöser fürs Tauen und Trocknen, hat aber keine eigene Effektpalette. Keine durch tropische Luftfeuchtigkeit erzeugten Perlen. Standalone-Licht (L01/L02) bleibt außerhalb dieser Produktionswelle. Blitz L03 bleibt aktiv. Die Wetterauflagen bleiben dauerhaft passiv. Nur Wetter, Materialzustand und physikalische Ablösung verändern den Belag. Die fertigen Paletten stehen noch aus.
 
 **Reihenfolge:** Original in Forever UI Studio erfassen → Schutz- und Ankerkarte freigeben → Familie gestalten → Phasen aus derselben Variante ableiten → transparent exportieren → Übergang in der UI abnehmen. Ohne verifiziertes Forever-Profil wird für dieses Element kein passgenaues Asset produziert.
 
@@ -190,4 +190,4 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [ ] **Prüfung:** transparente Kanten, korrekte Anker, stabile Variante, Übergänge mit Vorgänger/Nachfolger, Ingame-Abnahme bei drei Skalen
 - [ ] **Status / Belege:** `offen` · Prüflink · Freigabe
 
-**Codebezug:** [Module und Action-Bar-Ziele](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/Model.lua), [vorhandene Paletten-Gruppen](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/WeatherPalettes.lua), [Zeichenklassen](https://github.com/simonjacknine/skycoat/blob/skycoat/effect-architecture-pilot/Skycoat/RenderCadence.lua). Den Stand der implementierten Profilbindungen dokumentiert die [Effektarchitektur](effect-architecture.md).
+Die [Zielschlüssel](../Skycoat/Model.lua), die [Ladereihenfolge der Paletten](../Skycoat_Palettes/Skycoat_Palettes.toc) und die [Zeichenklassen](../Skycoat/ProfileClasses.lua) bilden den aktuellen Codebezug. Die [Effektarchitektur](effect-architecture.md) dokumentiert die Profilbindungen.

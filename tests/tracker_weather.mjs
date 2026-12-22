@@ -32,7 +32,7 @@ test('shipped tracker layers stay on the rails throughout growth, thaw and every
         const [x,y,w,h]=spec.box
         assert.equal(x,left)
         assert.equal(x+w,right)
-        const contacts=spec.bottom?[bottom]:['ice','rainfilm'].includes(spec.class)?[top,bottom]:[top]
+        const contacts=spec.bottom?[bottom]:spec.class==='ice'?[top,bottom]:[top]
         function check(id) {
             names.add(id+'.tga')
             const {width,height,bytes}=readTexture(id,media)
@@ -70,4 +70,26 @@ test('shipped tracker layers stay on the rails throughout growth, thaw and every
         }
     }
     assert.deepEqual(names,new Set(readdirSync(media)))
+})
+
+test('the shared water film touches both tracker rails without covering the title',()=>{
+    const [film]=JSON.parse(readFileSync('docs/art/Rain/master.json')).Ledge
+    const [x,y,w,h]=film.box
+    assert.deepEqual([x,w],[0,right-left])
+    let previous=0
+    for(let i=1;i<=4;i++) {
+        const {width,height,bytes}=readTexture('LedgeR03'+i,'Skycoat_Palettes/Media/Rain/')
+        assert.deepEqual([width,height],film.cell)
+        let mass=0,attached=false
+        for(let j=0;j<height;j++) for(let k=0;k<width;k++) {
+            const alpha=bytes[4*(j*width+k)+3]
+            if(!alpha) continue
+            const d=y+(j+.5)*h/height
+            assert(top+d<master.clearBand[0] && bottom+d>master.clearBand[1] && bottom+d<master.stop)
+            if(Math.abs(d)<.55) attached=true
+            mass+=alpha
+        }
+        assert(attached && mass>previous)
+        previous=mass
+    }
 })

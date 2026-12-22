@@ -4,20 +4,26 @@ local function path(name)
     return media .. name .. ".tga"
 end
 
--- Extend the five existing covers in place. The exporter maps identical S04
--- remnants to a shared file. Fully grown and just-released poses stay intact.
+-- R05 owns the thaw and repair banks. Multiple fractures can share the
+-- same wet pose, so use the explicit paths from the surface exporter.
+local function paths(names)
+    local result={}
+    for i,name in ipairs(names) do result[i]=path(name) end
+    return result
+end
+
 local data = palette.surface
 for index, cover in ipairs(palette.playerSnow) do
     local source = data.snow[index]
-    for phase=1,#cover.thaw-1 do cover.thaw[phase]=path(source.thaw[phase]) end
+    cover.thaw=paths(source.thaw)
+    cover.thaw[#cover.phases]=cover.phases[#cover.phases]
     local split=cover.fracture
-    split.rebuild={}
-    for i,name in ipairs(source.rebuild) do split.rebuild[i]=path(name) end
+    split.rebuild=paths(source.rebuild)
     for i,stage in ipairs(split.stages) do
-        for phase=1,stage.phase-1 do stage.after[phase]=path(source.after[i][phase]) end
-        -- New material can thicken the surviving shoulder before the
-        -- lip seals. All mature poses use the same validated cut.
-        for j=i+1,#split.stages do
+        stage.after=paths(source.after[i])
+        -- At and above the release phase use the dry remnant for each
+        -- mature phase, keeping the cut until the repair sequence starts.
+        for j=i,#split.stages do
             local later=split.stages[j]
             stage.after[later.phase]=later.rest
         end
@@ -25,7 +31,6 @@ for index, cover in ipairs(palette.playerSnow) do
 end
 
 function palette.attachSurface(layers)
-    layers[#layers+1]=palette.surfaceLayer(path,data.film,"rainfilm")
     layers[#layers+1]=palette.surfaceLayer(path,data.glaze,"glaze")
     layers[#layers+1]=palette.icePlate(path,data.plate)
 end
