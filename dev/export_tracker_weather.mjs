@@ -1,3 +1,4 @@
+import {featherMotion} from './motion_edges.mjs'
 // One local contact strip per exposed rail. The tracker anchor never grows
 // with its quest list. --fit rebuilds the two editable planes per material.
 import assert from 'node:assert/strict'
@@ -97,7 +98,7 @@ function movie(spec) {
         draw(cell,spec.seconds*i/32)
         pasteCell(sheet,cell,2,i)
     }
-    save('Rail'+spec.id,sheet)
+    save('Rail'+spec.id,featherMotion(sheet,2,16,spec.class==='meltwater'?'fall':'particle'))
 }
 const rows=master.layers.map(spec=>{
     const [x,y,w,h]=spec.box

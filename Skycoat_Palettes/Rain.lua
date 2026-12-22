@@ -22,7 +22,7 @@ function palette.addRain(layers,name)
         else
             local phases={}
             for i=1,4 do phases[i]=media..spec.id..i..".tga" end
-            row={point="TOPLEFT",relativePoint="TOPLEFT",class=spec.class,minEffect=spec.minEffect,
+            row={point="TOPLEFT",relativePoint="TOPLEFT",class=spec.class,minEffect=spec.minEffect,motion=spec.motion,
                 x=spec.x,y=spec.y,width=spec.width,height=spec.height,phases=phases}
         end
         if spec.class=="rainfilm" and filmIndex then
@@ -38,7 +38,8 @@ end
 -- Adapt to the same exposed ledges as the winter strips. The bar adapter
 -- owns grid fitting, partial rows and visibility when XP covers the edge.
 local function strip(row,depth)
-    return {depth=depth or row.height,phases=row.phases,loop=row.loop}
+    return {depth=depth or row.height,phases=row.phases,loop=row.loop,
+        motion=row.motion,motionVariants=row.motionVariants}
 end
 function palette.addBarRain(layers,name,bar)
     local top=palette.addRain({},name)

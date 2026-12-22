@@ -9,7 +9,7 @@ local function gust(name)
     local spec=palette.stormGusts[name]
     local paths={}
     for i,id in ipairs(spec.sheets) do paths[i]=media.."Gusts\\"..id..".tga" end
-    return {class="snowdrift",minEffect=2,point="TOPLEFT",relativePoint="TOPLEFT",
+    return {class="snowdrift",minEffect=2,point="TOPLEFT",relativePoint="TOPLEFT",motion=spec.motion,
         x=spec.x,y=spec.y,width=spec.width,height=spec.height,loop=spec.loop,phases=paths}
 end
 
@@ -40,7 +40,7 @@ end
 function palette.addBarWind(layers,name,bar)
     local function strip(row,depth)
         return {depth=depth or row.height,inset=not depth and row.height-row.y or nil,
-            phases=row.phases,loop=row.loop}
+            phases=row.phases,loop=row.loop,motion=row.motion,motionVariants=row.motionVariants}
     end
     local function wind(make)
         local top=make(name)

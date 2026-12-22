@@ -172,6 +172,38 @@ for _,name in ipairs({"Player","Ring","Grid","Main"}) do
     for _,texture in ipairs(view.frame.textures) do assert(not texture.shown) end
 end
 
+-- Neither a late deposit nor a pending contact may replay the previous spill.
+do
+    local view=A.newProfilePlayback("player")
+    assert(view:bind(host,host,{width=198,height=71,layers=palette.sandLayers("Player")},198,71))
+    local bank,air,spill=unpack(view.pool)
+    local state={dust=1,seed=6257}
+    cold(bank.phases[8],true)
+    view:setClass("sand",1,0,false,false,false,nil,nil,nil,state)
+    view:setClass("sandstorm",1,0,false,false,true,nil,nil,nil,state)
+    local wrap=spill.repeatGroup.scripts.OnLoop
+    local first=spill.path
+    wrap()
+    assert(air.texture.alpha>0 and spill.motion.leading and spill.texture.alpha==0)
+    cold(bank.phases[8],false)
+    poll()
+    wrap()
+    loaded(spill,first)
+    assert(spill.texture.alpha>0 and not spill.motion.leading)
+    local nextFile=assert(spill.mix.staged)
+    assert(nextFile~=first)
+    cold(nextFile,true)
+    wrap() -- normal pause
+    wrap() -- new file is still cold
+    assert(spill.motion.rest and spill.texture.alpha==0 and spill.path==first)
+    cold(nextFile,false)
+    wrap()
+    wrap()
+    loaded(spill,nextFile)
+    assert(spill.texture.alpha>0 and not pending)
+    view:bind(nil)
+end
+
 -- A changing layout may put a conventional loop in a former D01 slot.
 local view=A.newProfilePlayback("reuse")
 local wind=palette.sandLayers("Player")[2]

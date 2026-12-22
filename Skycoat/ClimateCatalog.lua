@@ -1,7 +1,7 @@
 local _, A = ...
 
 -- WoW Forever 1.60.1.71139. IDs describe client geography. Temperature,
--- relative humidity and available loose sand are model values. See Zonenklima.md.
+-- relative humidity, loose sand and local fog are model values. See Zonenklima.md.
 local c = {
     maps = {}, areaByMap = {}, names = {}, zoneNames = {},
     cityMaps = {}, cityNames = {}, cityOutdoors = {},
@@ -14,11 +14,15 @@ A.climateCatalog = c
 
 -- Rows use whole percentages. API consumers receive shared, read-only
 -- fractions. Sand is the availability of loose grains, independent of heat.
+-- Local fog is optional. Only selected dungeons allow it indoors.
 local profiles = {}
-local function ambient(humidity, sand)
-    local key = humidity.."/"..sand
+local function ambient(humidity, sand, fog, indoorFog)
+    local key = humidity.."/"..sand.."/"..(fog or "")..(indoorFog and "/indoors" or "")
     if not profiles[key] then
-        profiles[key] = {humidity = humidity / 100, sand = sand / 100}
+        profiles[key] = {
+            humidity = humidity / 100, sand = sand / 100,
+            fog = fog and fog / 100, indoorFog = indoorFog,
+        }
     end
     return profiles[key]
 end
@@ -49,17 +53,17 @@ zone(1411, 14, 34, ambient(32, 26), "Durotar")
 zone(1412, 215, 19, ambient(59, 0), "Mulgore")
 zone(1413, 17, 30, ambient(38, 10), "The Barrens", "Das Brachland", "Brachland")
 zone(1438, 141, 15, ambient(82, 0), "Teldrassil")
-zone(1439, 148, 11, ambient(84, 0), "Darkshore", "Dunkelküste")
+zone(1439, 148, 11, ambient(84, 0, 14), "Darkshore", "Dunkelküste")
 zone(1440, 331, 17, ambient(83, 0), "Ashenvale", "Eschental")
 zone(1441, 400, 33, ambient(26, 34), "Thousand Needles", "Tausend Nadeln")
 zone(1442, 406, 9, ambient(61, 0), "Stonetalon Mountains", "Steinkrallengebirge")
 zone(1443, 405, 24, ambient(39, 14), "Desolace")
 zone(1444, 357, 23, ambient(87, 0), "Feralas")
-zone(1445, 15, 28, ambient(94, 0), "Dustwallow Marsh", "Marschen von Dustwallow", "Düstermarschen")
+zone(1445, 15, 28, ambient(94, 0, 25), "Dustwallow Marsh", "Marschen von Dustwallow", "Düstermarschen")
 zone(1446, 440, 38, ambient(18, 96), "Tanaris")
 zone(1447, 16, 20, ambient(74, 0), "Azshara")
 zone(1448, 361, 8, ambient(76, 0), "Felwood", "Teufelswald")
-zone(1449, 490, 34, ambient(96, 0), "Un'Goro Crater", "Un'Goro-Krater", "Krater von Un'Goro", "Un'Goro", "Ungoro")
+zone(1449, 490, 34, ambient(96, 0, 18), "Un'Goro Crater", "Un'Goro-Krater", "Krater von Un'Goro", "Un'Goro", "Ungoro")
 zone(1450, 493, 13, ambient(82, 0), "Moonglade", "Mondlichtung")
 zone(1451, 1377, 36, ambient(15, 90), "Silithus")
 zone(1452, 618, -18, ambient(64, 0), "Winterspring", "Winterquell")
@@ -71,7 +75,7 @@ zone(1416, 36, -4, ambient(62, 0), "Alterac Mountains", "Alteracgebirge")
 zone(1417, 45, 14, ambient(60, 0), "Arathi Highlands", "Arathihochland")
 zone(1418, 3, 35, ambient(24, 45), "Badlands", "Ödland")
 zone(1419, 4, 31, ambient(28, 11), "Blasted Lands", "Verwüstete Lande")
-zone(1420, 85, 9, ambient(83, 0), "Tirisfal Glades", "Tirisfal")
+zone(1420, 85, 9, ambient(83, 0, 50), "Tirisfal Glades", "Tirisfal")
 zone(1421, 130, 10, ambient(81, 0), "Silverpine Forest", "Silberwald")
 zone(1422, 28, 12, ambient(64, 0), "Western Plaguelands", "Westliche Pestländer")
 zone(1423, 139, 8, ambient(59, 0), "Eastern Plaguelands", "Östliche Pestländer")
@@ -82,11 +86,11 @@ zone(1427, 51, 41, ambient(22, 0), "Searing Gorge", "Sengende Schlucht")
 zone(1428, 46, 46, ambient(19, 0), "Burning Steppes", "Brennende Steppe")
 zone(1429, 12, 18, ambient(72, 0), "Elwynn Forest", "Wald von Elwynn")
 zone(1430, 41, 5, ambient(57, 0), "Deadwind Pass", "Gebirgspass der Totenwinde")
-zone(1431, 10, 10, ambient(86, 0), "Duskwood", "Dämmerwald")
+zone(1431, 10, 10, ambient(86, 0, 75), "Duskwood", "Dämmerwald")
 zone(1432, 38, 9, ambient(71, 0), "Loch Modan")
 zone(1433, 44, 21, ambient(59, 0), "Redridge Mountains", "Rotkammgebirge")
 zone(1434, 33, 32, ambient(95, 0), "Stranglethorn Vale", "Schlingendorntal", "Stranglethorn")
-zone(1435, 8, 27, ambient(96, 0), "Swamp of Sorrows", "Sümpfe des Elends")
+zone(1435, 8, 27, ambient(96, 0, 28), "Swamp of Sorrows", "Sümpfe des Elends")
 zone(1436, 40, 23, ambient(49, 2), "Westfall")
 zone(1437, 11, 16, ambient(93, 0), "Wetlands", "Sumpfland")
 zone(2548, 16591, 20, ambient(78, 0), "Riverglades", "The Riverglades", "Flusslande", "Die Flusslande")
@@ -149,19 +153,42 @@ local function instance(id, temp, profile, ...)
 end
 
 -- Dungeons and raids from the original continents
-instance(33, 9, ambient(79, 0), "Shadowfang Keep", "Burg Shadowfang", "Burg Schattenfang")
+instance(33, 9, ambient(79, 0, 16, true), "Shadowfang Keep", "Burg Shadowfang", "Burg Schattenfang")
 instance(34, 15, ambient(77, 0), "Stormwind Stockade", "The Stockade",
     "Verlies von Stormwind", "Verlies von Sturmwind", "Das Verlies")
 instance(36, 13, ambient(84, 0), "Deadmines", "The Deadmines", "Todesminen", "Die Todesminen")
-instance(43, 24, ambient(93, 0), "Wailing Caverns", "Höhlen des Wehklagens")
+instance(43, 24, ambient(93, 0, 14, true), "Wailing Caverns", "Höhlen des Wehklagens")
 instance(47, 26, ambient(65, 0), "Razorfen Kraul", "Kral von Razorfen", "Kral der Klingenhauer")
-instance(48, 12, ambient(95, 0), "Blackfathom Deeps", "Blackfathom-Tiefe", "Tiefschwarze Grotte")
+instance(48, 12, ambient(95, 0, 18, true), "Blackfathom Deeps", "Blackfathom-Tiefe", "Tiefschwarze Grotte")
 instance(70, 18, ambient(36, 18), "Uldaman")
 instance(90, 24, ambient(51, 0), "Gnomeregan")
-instance(109, 21, ambient(97, 0), "Sunken Temple", "The Temple of Atal'Hakkar", "Temple of Atal'Hakkar",
+instance(109, 21, ambient(97, 0, 24, true), "Sunken Temple", "The Temple of Atal'Hakkar", "Temple of Atal'Hakkar",
     "Versunkener Tempel", "Der Tempel von Atal'Hakkar")
 instance(129, 16, ambient(68, 0), "Razorfen Downs", "Hügel von Razorfen", "Hügel der Klingenhauer")
 instance(189, 14, ambient(61, 0), "Scarlet Monastery", "Scharlachrotes Kloster", "Das Scharlachrote Kloster")
+
+-- All four wings share 189. Keep the unqualified monastery clear, including
+-- when the client cannot provide any more specific location information.
+local graveyard = {
+    name = "Scarlet Monastery - Graveyard", profile = ambient(61, 0, 50, true),
+    lfg = {[18]=true, [163]=false, [164]=false, [165]=false},
+    labels = {
+        ["Graveyard"]=true, ["Friedhof"]=true,
+        ["Scarlet Monastery - Graveyard"]=true, ["Scharlachrotes Kloster - Friedhof"]=true,
+        ["Scarlet Monastery: Graveyard"]=true, ["Scharlachrotes Kloster: Friedhof"]=true,
+        ["Scarlet Monastery (Graveyard)"]=true, ["Scharlachrotes Kloster (Friedhof)"]=true,
+    },
+    -- On map 189 only the graveyard is in this cluster. Accept either
+    -- world-axis convention. See Zonenklima.md for the reference points.
+    contains = function(x, y)
+        if x<y then x,y=y,x end
+        return x>=1600 and x<=2000 and y>=950 and y<=1500
+    end,
+}
+c.instanceWings = {[189]=graveyard}
+addNames(c.instances[189], graveyard.profile, c.instanceNames, 189,
+    graveyard.name, "Scharlachrotes Kloster - Friedhof")
+
 instance(209, 39, ambient(17, 92), "Zul'Farrak")
 instance(229, 39, ambient(27, 0), "Blackrock Spire", "Upper Blackrock Spire", "Lower Blackrock Spire",
     "Blackrockspitze", "Schwarzfelsspitze", "Obere Schwarzfelsspitze", "Untere Schwarzfelsspitze")
@@ -181,7 +208,7 @@ instance(533, -9, ambient(54, 0), "Naxxramas")
 
 -- All nine dungeons announced for Forever
 instance(3065, 25, ambient(54, 0), "The Hall of Thanes", "Hall of Thanes", "Halle der Thanen", "Die Halle der Thanen")
-instance(2999, 8, ambient(84, 0), "Ruins of Lordaeron", "Ruinen von Lordaeron")
+instance(2999, 8, ambient(84, 0, 50, true), "Ruins of Lordaeron", "Ruinen von Lordaeron")
 instance(2998, 17, ambient(82, 0), "Excavation Site: Wetlands", "Ausgrabungsstätte: Sumpfland", "Ausgrabungsstätte")
 instance(2959, 17, ambient(58, 0), "City of Dalaran", "Stadt Dalaran", "Dalaran")
 instance(2970, 23, ambient(98, 0), "The Drowned City", "Drowned City", "Die Versunkene Stadt", "Versunkene Stadt")

@@ -17,6 +17,6 @@ local function emitter(id)
     local spec = palette.particles[id]
     return {class=spec.class, point="TOPLEFT", relativePoint="TOPLEFT",
         x=spec.x, y=spec.y, width=spec.width, height=spec.height, minEffect=spec.minEffect,
-        phases={root .. id .. ".tga"}, loop=spec.loop}
+        phases={root .. id .. ".tga"}, loop=spec.loop, motion=spec.motion, motionVariants=spec.motionVariants}
 end
 palette.emitter = emitter

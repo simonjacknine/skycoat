@@ -45,6 +45,7 @@ local function validStrip(strip, maxInset)
 end
 local function addLayer(layers, row, strip, point, relative, x, w, h, top)
     local layer = {class=row.class, phases=strip.phases, thaw=strip.thaw, frameSeconds=strip.frameSeconds,
+        motion=strip.motion or row.motion, motionVariants=strip.motionVariants,
         point=point, relativePoint=relative, x=x, y=-(top or strip.inset or 0), width=w, height=h,
         fracture=strip.fracture, loop=strip.loop, minEffect=row.minEffect, snowCover=row.snowCover}
     if not A.validWeatherLayer(layer) then return false end

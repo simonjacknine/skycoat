@@ -1,3 +1,5 @@
+import {featherMotion} from './motion_edges.mjs'
+import {release} from './motion_art.mjs'
 // Only the exporter evaluates release paths. Each density adds events to
 // the same timeline; the visible clump keeps its position across a change.
 import assert from 'node:assert/strict'
@@ -32,7 +34,7 @@ function atlas(id,spec,brushes,save) {
         }
         pasteCell(sheet,tile,cols,i)
     }
-    save(id,sheet)
+    save(id,featherMotion(sheet,cols,rows))
 }
 
 function book([cols,rows,n],seconds,density) {
@@ -52,7 +54,7 @@ export function exportActionMovie(id,movie,brushes,save) {
     return book(movie.book,movie.seconds,slide)
 }
 
-export function exportFlanks(id,bar,brushes,save) {
+export function exportFlanks(id,bar,brushes,save,variant) {
     const track=master.tracks[id]
     if(!track) return
     const {height,top,left,right,seed,phase}=track
@@ -78,8 +80,9 @@ export function exportFlanks(id,bar,brushes,save) {
                 emitters.push({...master.clump,at:at+.58,
                     path:[x(.23),center,x(.65),center+5,x(.3),center+15,x(.49),center+21]})
             }
-            atlas(id+side+'S04Slide'+suffix,{...sheet,box:[0,0,depth,height-top],top,fadeY:track.fadeY,
-                seconds:period,seed:seed+1009*i,emitters},brushes,save)
+            const spec={...sheet,box:[0,0,depth,height-top],top,fadeY:track.fadeY,
+                seconds:period,seed:seed+1009*i,emitters}
+            atlas(id+side+'S04Slide'+suffix,variant?release(spec,variant,period):spec,brushes,save)
         })
     }
     return '{left='+left+',right='+right+',loop='+book(sheet.book,period,true)+'}'

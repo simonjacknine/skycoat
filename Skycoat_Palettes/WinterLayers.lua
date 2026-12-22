@@ -12,7 +12,8 @@ function palette.addActionFlanks(rows,media,bar)
     if not edges then return end
     local function strip(side,depth)
         local root=media..bar.id..side.."S04Slide"
-        return {depth=depth,phases=loopPaths(root,edges.loop),loop=edges.loop}
+        return {depth=depth,phases=loopPaths(root,edges.loop),loop=edges.loop,
+            motion=edges.motion,motionVariants=edges.motionVariants}
     end
     rows[#rows+1]={class="snowslide",minEffect=2,flanks=true,
         left=strip("Left",edges.left),right=strip("Right",edges.right)}
@@ -21,6 +22,7 @@ end
 function palette.winterLayer(media,id,spec,suffix)
     suffix=(suffix or "")..".tga"
     local row = {class=spec.class, glass=spec.glass, point="TOPLEFT", relativePoint="TOPLEFT",
+        motion=spec.motion, motionVariants=spec.motionVariants,
         x=spec.x, y=spec.y, width=spec.width, height=spec.height, minEffect=spec.minEffect}
     local root = media .. id
     if spec.loop then
@@ -62,7 +64,7 @@ end
 
 function palette.surfaceLayer(path,spec,class,full)
     local box=spec.box
-    local row={class=class,point="TOPLEFT",relativePoint="TOPLEFT",
+    local row={class=class,point="TOPLEFT",relativePoint="TOPLEFT",motion=spec.motion,
         x=box[1],y=-box[2],width=box[3],height=box[4],phases={},thaw={}}
     for i=1,4 do
         row.phases[i]=i==4 and full or path(spec.id.."Grow"..i)

@@ -39,7 +39,7 @@ local function modelTimeLeft()
     return modelSteps<((debugprofilestop or GetTimePreciseSec) and 80 or 2) and timeLeft()
 end
 local function integrate(input,dt)
-    A.advanceWeather(R.real,input.minute,input.kind,input.level,1,dt,input.day,input.thermal or "unlocated",input.ambient)
+    A.advanceWeather(R.real,input.minute,input.kind,input.level,1,dt,input.day,input.thermal or "unlocated",input.ambient,input.power)
 end
 local function drainPending(now)
     if not A.liveWorkPending() then return end
@@ -60,10 +60,13 @@ local function queueLive(input,steps,dt)
     local entry=freeEntry
     if entry then freeEntry=entry.next else entry={profile={}} end
     entry.next=nil
-    entry.steps,entry.dt,entry.kind,entry.level=steps,dt,input.kind,input.level
+    entry.steps,entry.dt,entry.kind,entry.level,entry.power=steps,dt,input.kind,input.level,input.power
     entry.minute,entry.day,entry.thermal=input.minute,input.day,input.thermal
     local ambient=input.ambient
-    if ambient then entry.profile.humidity,entry.profile.sand=ambient.humidity,ambient.sand end
+    if ambient then
+        entry.profile.humidity,entry.profile.sand=ambient.humidity,ambient.sand
+        entry.profile.fog,entry.profile.indoorFog=ambient.fog,ambient.indoorFog
+    end
     entry.ambient=ambient and entry.profile or nil
     if last then last.next=entry else first=entry end
     last=entry
@@ -163,7 +166,7 @@ local function readClimate(now,canContinue,wake,changed)
         l.place,l.climateSource=place,source
         if l.indoors and source~="shelter" then thermal=math.max(20,thermal or 0) end
     end
-    if l.indoors then ambient=nil end
+    if l.indoors and not (ambient and ambient.indoorFog) then ambient=nil end
     if wake then
         -- No event timestamp for this gap. Age deposits in the observed
         -- climate without replaying either precipitation across a missed change.
@@ -194,14 +197,15 @@ local function readLive(now,canContinue,timestamped)
     if wake then flushLiveRemainder(now) else advanceReal(now) end
     local l=R.live
     local minute,day=A.readTime()
-    local kind,level,id,raw=A.readWeather(db.calibration)
-    l.clientKind,l.clientLevel=kind,level
+    local kind,level,id,raw,source=A.readWeather(db.calibration)
+    l.clientKind,l.clientLevel,l.source=kind,level,source
+    local power=source=="native" and raw or source and A.levelPower(level) or 0
     l.indoors=A.readIndoors(l.indoors)
-    if l.indoors then kind,level="indoors",nil end
-    local changed=kind~=l.kind or level~=l.level
+    if l.indoors then kind,level,power="indoors",nil,0 end
+    local changed=kind~=l.kind or level~=l.level or power~=l.power
     if changed or minute~=l.minute or day~=l.day then flushLiveRemainder(now) end
     l.minute,l.day=minute,day
-    l.kind,l.level,l.id,l.raw=kind,level,id,raw
+    l.kind,l.level,l.id,l.raw,l.power=kind,level,id,raw,power
     readClimate(now,canContinue or timeLeft,wake,changed)
     R.nextRead=now+4
 end
@@ -770,7 +774,8 @@ end
 local function ambientText(profile)
     if not profile then return "" end
     local sand=(profile.sand or 0)>=.5 and " · sandy ground" or ""
-    return (" · Humidity %d%%"):format(math.floor(profile.humidity*100+.5))..sand
+    local fog=profile.fog and (" · Local fog %d%%"):format(math.floor(profile.fog*100+.5)) or ""
+    return (" · Humidity %d%%"):format(math.floor(profile.humidity*100+.5))..sand..fog
 end
 local function describeClimate()
     local l=R.live
@@ -804,7 +809,7 @@ local function manual(m,k,n,thermal,copyWeather,place,base,humidity)
     R.mode="test"
     t.minute,t.kind,t.level,t.thermal,t.place=m,k,n,thermal,place
     t.zoneAmbient,t.humidityOverride=base,humidity
-    t.ambient=humidity and {humidity=humidity,sand=base and base.sand or 0} or base
+    t.ambient=humidity and {humidity=humidity,sand=base and base.sand or 0,fog=base and base.fog} or base
     if R.simulationRate>0 or not R.sim.kind then A.advanceWeather(R.sim,m,k,n,1,0,nil,thermal,t.ambient) end
     refresh()
     say("Manual test · "..timeText(m).." · "..label(k,n).." · Simulated air "..airText(thermal,place)..ambientText(t.ambient))
@@ -849,15 +854,15 @@ local function measurements()
     local l=R.live
     local ref=type(db.calibration)=="table" and db.calibration[l.clientKind]
     say("Client · "..label(l.clientKind,l.clientLevel).." · Type "..tostring(l.id or "–").." · Raw intensity "..tostring(l.raw or "–"))
-    if hasLevel(l.clientKind) then
+    if not l.source then return end
+    if type(ref)=="table" then
         say(("Measured references for %s · Light %s · Moderate %s · Heavy %s"):format(A.weatherNames[l.clientKind],
             referenceText(ref,1),referenceText(ref,2),referenceText(ref,3)))
-        if not A.validCalibration(ref) then
-            say("Light is used until three ordered references are available. Record each with /skycoat measure light, moderate or heavy.")
-        elseif not A.finite(l.raw) then
-            say("Light is used while the client intensity is unavailable.")
-        end
     end
+    local source=l.source=="native" and "Automatic (native 0–1)"
+        or l.source=="manual" and "Measured references (/skycoat measure auto to switch)"
+        or (l.raw and "Light is used because the reading is outside 0–1." or "Light is used while the client intensity is unavailable.")
+    say(("%s · Live precipitation %.1f%%"):format(source,l.power*100)..(l.indoors and " · sheltered" or ""))
 end
 local function status()
     local now=GetTime()
@@ -932,7 +937,7 @@ local function help()
     say("/skycoat simulation <0-200> · Material development. /skycoat speed <0-300> · Effect motion.")
     say("/skycoat module <minimap|tracker|player|target|actionbar|xp|chat|next|nextbar> <on|off>")
     if benchmark then say("/skybench · Open benchmark controls and results.") end
-    say("/skycoat seed <number|fixed|random> · measure [light|moderate|heavy] · Capture a live weather reference.")
+    say("/skycoat seed <number|fixed|random> · measure [auto|manual|light|moderate|heavy] · Live intensity.")
 end
 
 local commandAliases={
@@ -1070,13 +1075,20 @@ local function command(input)
         if n then db.seed=n end
         if R.mode~="live" then activate(R.mode) end
         say(db.seedRandom and "A new seed is chosen each time a demo starts." or ("Fixed seed "..db.seed.."."))
-    elseif cmd=="messen" and (not arg or (levels[arg] and #words==2)) then
+    elseif cmd=="messen" and (not arg or (#words==2 and (levels[arg] or arg=="auto" or arg=="manual"))) then
         if arg then interruptBenchmarkPreview() end
         readLive(GetTime())
         if arg then
-            if R.mode~="live" then say("Switch to /skycoat live before capturing a weather reference."); return end
+            if R.mode~="live" then say("Switch to /skycoat live before changing weather references."); return end
+            if not R.live.source then say("Wait for rain, snow or a sandstorm."); return end
             if type(db.calibration)~="table" then db.calibration={} end
-            if not A.measure(db.calibration,R.live.clientKind,levels[arg],R.live.raw) then
+            local ref=db.calibration[R.live.clientKind]
+            if arg=="auto" or arg=="manual" then
+                if arg=="manual" and not A.validCalibration(ref) then
+                    say("Manual mode needs three ordered references for this weather type."); return
+                end
+                if type(ref)=="table" then ref.auto=arg=="auto" or nil end
+            elseif not A.measure(db.calibration,R.live.clientKind,levels[arg],R.live.raw) then
                 say("Could not save the measurement. Raw intensity must be readable and references must be strictly ordered."); return
             end
             readLive(GetTime()); refresh()

@@ -80,7 +80,9 @@ German clients receive German notes. Other clients receive English notes. Gazett
 | `/skycoat humidity <0–100\|auto>` | Set the humidity readout for a manual climate probe. |
 | `/skycoat climate [zone name]` | Show the live climate or try a zone such as `Ironforge`. English and German place names are accepted. |
 | `/skycoat status` | Show the mode, climate, frames, and live readings. The numbers after **Action Bars** identify the bars currently carrying weather. |
-| `/skycoat measure [light\|moderate\|heavy]` | Show calibration values or record a weather reference in Live mode. |
+| `/skycoat measure` | Show the current raw reading, source and effective live precipitation. |
+| `/skycoat measure auto` · `/skycoat measure manual` | Use native readings or restore saved references for the current weather type. |
+| `/skycoat measure <light\|moderate\|heavy>` | Optionally record a reference in Live mode. Three ordered references enable a manual override. |
 | `/skycoat seed <number\|fixed\|random>` | Set demo repeatability. A seed change restarts the running demo. |
 | `/skybench` | Open the optional Skycoat Benchmark companion. Its controls and results share one window. All benchmark commands below require the companion. |
 | `/skycoat benchmark [seconds]` | Measure Skycoat callback time and client frame intervals. Defaults to 30 seconds. Accepts whole numbers from 5 to 120. |
@@ -90,10 +92,16 @@ German clients receive German notes. Other clients receive English notes. Gazett
 
 ## Weather changes and testing
 
-When all surfaces sleep, continuous polling stops. On wake, Skycoat first checks the current location and weather. If an event was missed, deposits age in the observed climate without adding precipitation for the uncertain interval. Timestamped changes retain their original history. Without three ordered client references for the current weather type, Skycoat uses Light. Check `/skycoat measure` for the raw value and saved references.
+Skycoat uses the first readable rain, snow or sandstorm intensity automatically. The Forever API specifies a number without documenting its range. Skycoat treats values from 0 to 1 as continuous strength. A reading of 0.283 gives 28.3% input and zero stops new precipitation. The three labels describe equal thirds of this range. They do not change the live signal. Missing, protected, non-finite or out-of-range readings fall back to Light (32%) for an active type. Clear, miscellaneous and unknown types supply no precipitation.
+
+Existing complete, ordered references retain their previous three levels (32%, 62%, 100%). Use `/skycoat measure auto` during that weather type to bypass them without losing the values. Incomplete references leave automatic mode active. Manual test scenes still use the three preset levels. The effect tier controls artwork coverage independently.
+
+When all surfaces sleep, continuous polling stops. On wake, Skycoat first checks the current location and weather. If an event was missed, deposits age in the observed climate without adding precipitation for the uncertain interval. Timestamped changes retain their original history.
 
 Live weather combines the readable client signal, zone climate and the indoor flag. Forever interface 16001 exposes clear, rain, snow, sandstorm and miscellaneous weather types. The dedicated thunderstorm, fog and wind scenarios are available in previews. Snow and ice persist through a zone change and thaw as the surface warms. Rain dries and settled sand gradually clears indoors. The manual preview has its own state. For a repeatable transition use a matching art package, select `/skycoat seed 1729`, then `/skycoat test night snow heavy`. Let snow accumulate, select `/skycoat weather clear` and `/skycoat temperature mild`. The previous cursor-brush interaction depends on contour hit testing. Prepared brush artwork and interaction profiles are tracked as B01 in the artwork matrix. Use `/skycoat live` to return to the character's weather.
 
 In [mapped frozen caves and passes](Zonenklima.md#eisige-höhlen-und-pässe), including Coldridge Pass in Dun Morogh, shelter stops incoming weather while the air stays below freezing. Snow and ice stop melting on entry. Check `/skycoat climate` for the local name and `Frozen shelter`. Other interiors retain their usual warmth.
+
+Selected [zones and dungeons](Zonenklima.md#ortsnebel) supply a local fog level even when the sky is clear. Only the listed dungeon areas retain fog indoors. In Scarlet Monastery this requires a confirmed Graveyard wing. The Ruins of Lordaeron dungeon has its own fog profile, separate from Undercity. The stronger of local fog and weather haze drives the same mist layer. Check `/skycoat climate` for the local value.
 
 Install `Skycoat_Benchmark` alongside the core and run `/skybench` to measure a prepared snow strip or the current scene. The performance report covers two UI scales and explains which measurements require the game client. [Measurements and in-game procedure](../docs/performance-0.19.0.md)

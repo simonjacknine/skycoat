@@ -10,7 +10,7 @@ palette.addFog(layers,"Ring")
 palette.addRain(layers,"Ring")
 
 -- The rotating pointer and C60 need their own measured artwork.
-SkycoatWeatherProfiles.RegisterProfile("minimap","UI-HUD-Minimap-Frame",{
+palette.RegisterProfile("minimap","UI-HUD-Minimap-Frame",{
     width=253,height=253,layers=layers,snowCoverSalt=coverSalt,
     immersive=palette.interior("minimap"),
 })
@@ -21,7 +21,7 @@ palette.addWinds(header,"Header")
 palette.addSand(header,"Header")
 palette.addFog(header,"Header")
 palette.addRain(header,"Header")
-SkycoatWeatherProfiles.RegisterProfile("minimapHeader","ui-hud-minimap-header-button",{
+palette.RegisterProfile("minimapHeader","ui-hud-minimap-header-button",{
     width=152,height=23,layers=header,snowCoverSalt=coverSalt,
 })
 
@@ -33,7 +33,7 @@ local function button(name,suffix,h)
     local rows={layer("I01","ice"),layer("I03","icefringe"),layer("S02","snow"),palette.flurry(name)}
     palette.addWinds(rows,"Button")
     palette.addRain(rows,name)
-    SkycoatWeatherProfiles.RegisterProfile("minimap"..name,"ui-hud-minimap-"..suffix,{width=23,height=h,layers=rows})
+    palette.RegisterProfile("minimap"..name,"ui-hud-minimap-"..suffix,{width=23,height=h,layers=rows})
 end
 button("Tracking","tracking-button",23)
 button("Calendar","calendar-button",23)
