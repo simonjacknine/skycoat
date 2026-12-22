@@ -117,27 +117,51 @@ end
 
 -- Poses are precomputed. The three previews never run a second weather model.
 local function stopPreviews()
+    A.profileTextures.cancel(ui)
+    ui.previewLevel=nil
     for i,group in ipairs(ui.groups) do
         group:Stop()
         ui.cards[i].image:SetTexture(nil)
     end
 end
 
+-- Treat each page as a single comparison. A slow sheet must never give
+-- another card a head start, especially when comparing simulation rates.
+local previews={expired=stopPreviews}
+function previews.ready(view)
+    for _,card in ipairs(view.cards) do
+        if not card.image:IsObjectLoaded() then return false end
+    end
+    return true
+end
+function previews.publish(view)
+    for i,group in ipairs(view.groups) do
+        view.cards[i].image:SetAlpha(1)
+        if not draft.still then group:Play() end
+    end
+end
+
 local function playPreviews()
+    local textures=A.profileTextures
+    textures.cancel(ui)
     local first=draft.step==1
+    local level=first and 0 or draft.level
     local cell=draft.still and (first and 21 or 43) or 0
     local u,v=cell%8/8,math.floor(cell/8)/8
+    symbol(ui.motion.icon,draft.still and 2 or 1)
     for i,group in ipairs(ui.groups) do
         local image=ui.cards[i].image
-        local name=first and (i.."Show") or (draft.level..sheets[i])
         group:Stop()
-        image:SetTexture(media.."Preview"..name..".blp")
+        image:SetAlpha(0)
+        if ui.previewLevel~=level then
+            local name=first and (i.."Show") or (level..sheets[i])
+            if image:SetTexture(media.."Preview"..name..".blp")==false then return stopPreviews() end
+        end
         image:SetTexCoord(u,u+.125,v,v+.125)
     end
-    symbol(ui.motion.icon,draft.still and 2 or 1)
-    if not draft.still then
-        for _,group in ipairs(ui.groups) do group:Play() end
-    end
+    ui.previewLevel=level
+    if textures.supported(ui.cards[1].image) and textures.wait(ui,previews) then return end
+    previews.publish(ui)
 end
 
 local function selected()

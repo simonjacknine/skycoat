@@ -12,6 +12,12 @@ local function run(seed,key)
     local g=row.repeatGroup
     assert(row.loop.gust and #row.phases==3 and g.scripts.OnLoop,"missing native storm selector")
     local loop=g.scripts.OnLoop
+    if row.motion.leading then
+        local initial=row.path
+        assert(row.texture.alpha==0)
+        loop(g)
+        assert(row.path==initial and row.texture.alpha>0)
+    end
     local path=row.path
     local writes=0
     local count=A.countBenchmark
@@ -20,31 +26,41 @@ local function run(seed,key)
     end
     for i=1,1200 do draw(i%2==0 and 1 or .36) end
     assert(writes==0 and row.path==path and g.plays==1,"weather opacity restarted a gust")
+    local rate=g.rate
     A.setProfileFlightRate(0)
     loop(g)
     assert(row.path==path and writes==0,"paused gust advanced")
     A.setProfileFlightRate(2)
-    assert(g.rate==2 and g.plays==2,"resume should play the current loop")
+    assert(g.rate==rate*2 and g.plays==2,"resume should play the current loop")
     local seq={path}
     local seen={}
     for i=1,48 do
+        local before=writes
         loop(g)
-        assert(row.path~=seq[i] and writes==i and g.plays==2,"loop repeated or restarted")
+        assert(g.plays==2 and g.rate==row.motion.rate*2)
+        if row.motion.rest then
+            assert(row.texture.alpha==0 and row.path==seq[i] and writes==before)
+        else
+            assert(row.path~=seq[i] and writes==before+1,"gust repeated or failed to advance")
+        end
         seq[i+1]=row.path
         seen[row.path]=true
     end
     for _,file in ipairs(row.phases) do assert(seen[file]) end
+    assert(writes>0 and writes<48)
+    local total=writes
+    rate=g.rate/2
     p.frame:Hide()
     path=row.path
     loop(g)
     A.setProfileFlightRate(1)
-    assert(row.path==path and writes==48 and not g.playing,"hidden gust still active")
+    assert(row.path==path and writes==total and not g.playing,"hidden gust still active")
     p.frame:Show()
     p.frame.scripts.OnShow()
-    assert(g.playing and g.rate==1 and row.path==path and writes==48)
+    assert(g.playing and g.rate==rate and row.path==path and writes==total)
     draw(0)
     loop(g)
-    assert(not row.shown and not g.playing and writes==48)
+    assert(not row.shown and not g.playing and writes==total)
     draw(.4)
     assert(row.shown and g.playing)
     p:bind(nil)

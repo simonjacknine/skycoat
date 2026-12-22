@@ -7,7 +7,12 @@ local function check(count,range)
         local tex=g.texture
         if tex.path and tex.path:match("^Fog/") then
             if tex.shown then
-                assert(g.playing and g.looping=="REPEAT" and g.FlipBook.frames==8 and not g.scripts.OnLoop)
+                assert(g.playing and g.looping=="REPEAT" and g.FlipBook.frames==8)
+                assert(g.scripts.OnLoop and not g.scripts.OnUpdate)
+                local rate,starts,alpha=g.rate,g.plays,tex.alpha
+                g.scripts.OnLoop(g)
+                assert(g.rate>0 and g.rate~=rate and g.plays==starts and tex.alpha==alpha,
+                    "fog must vary its cadence without interrupting the veil")
                 assert(not paths[tex.path])
                 paths[tex.path]=true
                 if range then assert(tex.alpha>0 and tex.alpha<1) end

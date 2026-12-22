@@ -48,7 +48,10 @@ assert(s.blow>0 and bank.shown and not air.shown and book.plays==0,"a paused sto
 C.command("motion normal")
 C.run(3)
 assert(s.kind=="sand" and air.shown and air.path=="Air1" and air.alpha<.4)
-assert(book.playing and book.looping=="REPEAT" and not book.scripts.OnUpdate)
+assert(book.playing and book.looping=="REPEAT" and book.scripts.OnLoop and not book.scripts.OnUpdate)
+local initialRate,film=book.rate,bank.path
+book.scripts.OnLoop(book)
+assert(book.rate>0 and book.rate~=initialRate and bank.path==film and book.plays==1)
 assert(air.sublevel>bank.sublevel,"the airborne grains must sweep across the deposit")
 C.run(10)
 assert(air.path=="Air2" and air.alpha>.5 and air.alpha<.7)
@@ -75,7 +78,14 @@ C.run(1)
 assert(not book.playing and not air.shown and bank.shown)
 C.command("motion normal")
 C.run(1)
-assert(air.shown and book.playing and book.rate==2)
+assert(air.shown and book.playing and book.rate>0)
+-- D01 is hidden while paused. Measure the newly active gust, then check
+-- that speed changes scale it in place instead of rerolling its cadence.
+local doubleRate,resumeStarts=book.rate,book.plays
+C.command("speed 100")
+assert(book.rate*2==doubleRate and book.plays==resumeStarts)
+C.command("speed 200")
+assert(book.rate==doubleRate and book.plays==resumeStarts)
 A.setProfileClassEnabled("sand",false)
 assert(not bank.shown and air.shown)
 A.setProfileClassEnabled("sand",true)
