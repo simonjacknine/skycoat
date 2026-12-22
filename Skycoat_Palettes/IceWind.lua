@@ -13,31 +13,25 @@ local function gust(name)
         x=spec.x,y=spec.y,width=spec.width,height=spec.height,loop=spec.loop,phases=paths}
 end
 
--- Some of the original winter masters include a full-canvas drift. Replace
--- it in draw order before registration. Never subscribe both storm layers.
-local function setGust(rows,row)
-    for i,old in ipairs(rows) do
-        if old.class=="snowdrift" then rows[i]=row; return end
-    end
-    rows[#rows+1]=row
-end
-
-function palette.addWinds(layers,name,first)
+-- Layouts can place wind-blown snow beneath foreground layers. The index
+-- refers to the original stack, before adding a leading breeze.
+function palette.addWinds(layers,name,first,gustIndex)
     local light,storm=breeze(name),gust(name)
+    if gustIndex then table.insert(layers,gustIndex,storm) end
     if first then table.insert(layers,1,light) else layers[#layers+1]=light end
-    setGust(layers,storm)
+    if not gustIndex then layers[#layers+1]=storm end
     return light,storm
 end
 
-function palette.addSillGust(layers)
+function palette.addSillGust(layers,gustIndex)
     local row=gust("Sill")
-    setGust(layers,row)
+    table.insert(layers,gustIndex or #layers+1,row)
     return row
 end
 
 -- Fit both winds to exposed ledges, including partial rows. Existing bar
 -- fitting owns padding, safe insets and the height of each column.
-function palette.addBarWind(layers,name,bar)
+function palette.addBarWind(layers,name,bar,gustIndex)
     local function strip(row,depth)
         return {depth=depth or row.height,inset=not depth and row.height-row.y or nil,
             phases=row.phases,loop=row.loop,motion=row.motion,motionVariants=row.motionVariants}
@@ -53,5 +47,5 @@ function palette.addBarWind(layers,name,bar)
         return row
     end
     layers[#layers+1]=wind(breeze)
-    setGust(layers,wind(gust))
+    table.insert(layers,gustIndex or #layers+1,wind(gust))
 end

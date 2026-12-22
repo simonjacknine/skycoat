@@ -8,16 +8,16 @@ Refs #5 · Arbeitsmuster für die [rechte Außenkante](../reference.json). Das [
 
 Auf `ChatFrame1RightTexture` von 16 × 171 Einheiten wachsen kleine, ungleich verteilte Schneepolster entlang der rechten Hintergrundkante. Bezug ist die obere linke Ecke der Textur. Die Hintergrundkante liegt bei X = 12. Alle Schichten einschließlich der Partikel bleiben zwischen X = 7 und 15,5 und zwischen Y = 9 und 126 nach unten. Der Überhang nach außen bleibt innerhalb des Ankers. Neben der 8 Einheiten breiten Scrollleiste bleibt Luft. Unten sind selbst bei 120 Einheiten Fensterhöhe mehr als 31 Einheiten für Scrollknopf und Griff frei. Texte, Links, Tabs, Überlauf, Filter, Sprachschaltflächen und Eingabe einschließlich Caret bleiben geschützt.
 
-| Reihenfolge | Auslöser und Ablauf | Eingabefokus |
+| Motiv | Auslöser und Ablauf | Eingabefokus |
 | --- | --- | --- |
 | I01 · `ice` | Kälte baut Reif in vier Stufen auf. Drei Taubilder führen vom Vollbild zurück zur freien Kante. | bleibt |
 | I03 · `icefringe` | Vier Gruppen kurzer Eisspitzen wachsen auch in trockener Kälte in sieben Stufen. | bleibt |
-| R03 · `rainfilm` | Der Wasserfilm entsteht und trocknet in vier Stufen. | bleibt |
-| R01, R04 · `rain`, `meltwater` | Regen und Schmelzwasser nutzen je 32 vorbereitete Bilder. | aus |
+| R03 · `rainfilm` | Der Wasserfilm der [Regenpalette](../../Rain/README.md) läuft in 16 Bildern an der Kante ab. | aus |
+| R01, R04 · `rain`, `meltwater` | Regen nutzt acht Bilder aus der Regenpalette, Schmelzwasser 32 aus der Winterpalette. | aus |
 | W01 · `icewind` | Eine einzelne Böe läuft nur bei kalter Luft über die Kante. | aus |
 | S02 · `snow` und R05 | Neun Stufen folgen der Schneemenge. Kälte hält den Belag. Tauen führt über acht nasse Restbilder zu null. | bleibt |
 | S01 · `snowfall` | Kleine Flocken bei Schneefall | aus |
-| W02 · `snowdrift` | Wind bewegt Pulver vom Belag ab Stufe 2 | aus |
+| W02 · `snowdrift` | Wind bewegt Pulver ab Stufe 2 mit der [Böenpalette](../../StormGusts/README.md) `Chat`. | aus |
 | S04 · `snowslide` | Ab Stufe 2 rutscht loser Schnee aus den Polstern, löst sich und zerstreut sich. Drei Dichten folgen dem vorhandenen Material und der Wetteranregung. | aus |
 
 Die Bewegung verbraucht keinen haftenden Schnee. Kein struktureller Bruch, keine Eiszapfen über dem Griff. Bewegungspfade und Zerstreuung werden vorab gebacken. Alle Bilder einer Schicht behalten denselben Ursprung und Versatz. Beim Fokuswechsel bleibt die Wettersimulation erhalten.
@@ -26,7 +26,7 @@ Die Bewegung verbraucht keinen haftenden Schnee. Kein struktureller Bruch, keine
 
 [master.json](master.json) enthält Zeichenreihenfolge, Ebenen, Phasen, Pfade und Emissionszeiten. `banksYUpDownInOut` beschreibt je Polster den Ansatz in Y, die Ausdehnung nach oben und unten sowie die Tiefe nach innen und außen in UI-Einheiten. [Reif](RailI01.png) und [Schnee](RailS02.png) mit [Reifmaske](RailI01Mask.png) und [Schneemaske](RailS02Mask.png) haben je 32 × 512 Pixel. Rot und Grün steuern das Freilegen beim Aufbau und Tauen, Blau die Nässe und Alpha die Deckung. Das Vollbild ist für beide Richtungen identisch.
 
-`node dev/export_chat_winter.mjs` exportiert die bearbeiteten Master nach `Skycoat_Palettes/Media/Chat` und schreibt `ChatWinterData.lua`. Nur `--fit` berechnet die acht PNG-Ebenen aus den Polstermaßen und dem [Wintermaterial](../../PlayerFrame-Winter/material.png) neu. Die [Registrierung](../../../../Skycoat_Palettes/ChatWinter.lua) teilt 51 Texturen und die Eiswindpalette zwischen den Fenstern. Die Zustände für Andocken, Eingabefokus und Animation bleiben unabhängig.
+`node dev/export_chat_winter.mjs` exportiert die bearbeiteten Master nach `Skycoat_Palettes/Media/Chat` und schreibt `ChatWinterData.lua`. Nur `--fit` berechnet die sechs PNG-Ebenen aus den Polstermaßen und dem [Wintermaterial](../../PlayerFrame-Winter/material.png) neu. Die [Registrierung](../../../../Skycoat_Palettes/ChatWinter.lua) teilt 42 Wintertexturen sowie die Regen-, Eiswind- und Böenpaletten zwischen den Fenstern. Die Zustände für Andocken, Eingabefokus und Animation bleiben unabhängig.
 
 Bei transparentem Hintergrund und Rand bleibt die geprüfte Kante sichtbar. Wird der Rand einzeln entfernt oder ist der Tab unsichtbar, ruht das Profil. Wenn Blizzard untergeordnete Grafiken auf das Textfenster beschränkt, verwendet das Profil `-Exterior` ein eigenes Overlay an derselben Kante. Die Steuerung folgt weiterhin dem Chatfenster.
 

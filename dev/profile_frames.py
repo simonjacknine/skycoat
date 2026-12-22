@@ -10,23 +10,30 @@ from zipfile import ZipFile
 from lupa.lua51 import LuaRuntime
 
 ROOT = Path(__file__).resolve().parents[1]
-SCENES = ("clear", "snow", "brush")
+SCENES = ("clear", "snow", "rain", "sand")
 REPLAY_SETUP = """
 local dofileOriginal=dofile
 function dofile(path)
     if path:sub(1,6)=="tests/" then path=fixture..path:sub(6) end
     return dofileOriginal(path)
 end
-local C=dofile(fixture.."/client.lua")
-dofile(fixture.."/unit_fixture.lua")(C)
-dofile(fixture.."/action_fixture.lua")(C)
-local native=getmetatable(UIParent)
-function native:GetNumChildren() return self.children and #self.children or 0 end
-function native:GetNumRegions() return self.regions and #self.regions or 0 end
-SkycoatDB={effectSetupComplete=true,seed=1729,effekt=3,wischen=scene=="brush",calibration={snow={.1,.5,.9}}}
-local kind=({clear=0,snow=2,brush=2,rain=1,sand=3})[scene]
-C.weather={type=kind,intensity=kind==0 and 0 or .9}
-C.hour,C.minute,C.day=19,30,false
+local C
+local kind=assert(({clear=0,snow=2,rain=1,sand=3})[scene])
+local function setup(client)
+    C=client
+    dofile("tests/tracker_fixture.lua")(C,8268353)
+    local units=dofile("tests/unit_fixture.lua")(C)
+    dofile("tests/target_frame_fixture.lua")(units,8036209)
+    local atlas=C_Texture.GetAtlasInfo
+    function C_Texture.GetAtlasInfo(name)
+        if name:lower()=="ui-hud-unitframe-player-portraiton" then return {width=198,height=71} end
+        return atlas(name)
+    end
+    SkycoatDB.player,SkycoatDB.target,SkycoatDB.tracker=true,true,true
+    SkycoatDB.effectSetupComplete,SkycoatDB.effekt=true,3
+    C.weather={type=kind,intensity=kind==0 and 0 or .9}
+    C.hour,C.minute,C.day=19,30,false
+end
 local activeTimer
 local function cancel(t) if activeTimer==t then activeTimer=nil end end
 local timer={Cancel=cancel}
@@ -37,25 +44,11 @@ C_Timer={NewTimer=function(delay,callback)
 end}
 function GetTimePreciseSec() return sampleTime() end
 function debugprofilestop() return sampleTime()*1000 end
-local foci={}
-function GetMouseFoci() return foci end
-local ax,ay=ObjectiveTrackerFrame.Header:GetCenter()
-function GetCursorPosition() return ax+100*math.sin(C.clock*4.5),ay+ObjectiveTrackerFrame.Header.h/2-2 end
-local A=C.load()
+-- The fixture installs native animation mocks and loads both shipped TOCs.
+local _,A=dofile("tests/action_winter_fixture.lua")(1729,true,true,setup)
 local driver
-for _,frame in ipairs(C.frames) do if frame.events.PLAYER_LOGIN then driver=frame end end
--- WoW keeps vertex offsets in the texture. Avoid timing a mock table per vertex.
-local region=getmetatable(A.runtime.surfaces.tracker.frame:CreateTexture())
-function region:SetVertexOffset(vertex,x,y)
-    local offsets=self.offsets
-    if not offsets then offsets={}; self.offsets=offsets end
-    offsets[2*vertex-1],offsets[2*vertex]=x,y
-end
-function region:SetTexCoord(a,b,c,d)
-    local uv=self.uv
-    if not uv then uv={}; self.uv=uv end
-    uv[1],uv[2],uv[3],uv[4]=a,b,c,d
-end
+for _,frame in ipairs(C.frames) do if frame.events.WEATHER_CHANGED then driver=frame end end
+assert(driver,"missing weather driver")
 local dt=1/120
 local function step()
     C.clock=C.clock+dt
@@ -68,7 +61,15 @@ end
 REPLAY_WARMUP = """
 for i=1,warmupFrames or 1200 do step() end
 local R=A.runtime
-assert(R.edges.player.active and R.edges.target.active and R.edges.actionbar.active and R.surfaces.tracker.active)
+local function checkScene()
+    for _,key in ipairs({"player","target","actionbar","tracker"}) do
+        assert(A.profileRenderer:isBound(key),"profile missing: "..key)
+    end
+    local channel=({snow="fall",rain="rain",sand="blow"})[scene]
+    if channel then
+        assert(R.real[channel]>0 and A.profileRenderer:visibleRegionCount()>0,scene)
+    end
+end
 """
 REPLAY = REPLAY_SETUP + REPLAY_WARMUP + """
 local samples={}
@@ -90,7 +91,7 @@ if allocations then
     collectgarbage("collect")
     retained=collectgarbage("count")-before
 end
-assert(scene=="clear" or R.real.fall>0)
+checkScene()
 table.sort(samples)
 return total/frames,samples[math.ceil(.95*frames)],samples[frames],rate,updates,retained
 """
@@ -129,7 +130,7 @@ def main():
                 root = Path(tmp) / str(i)
                 with ZipFile(path) as archive:
                     for name in archive.namelist():
-                        if name.startswith("Skycoat/") and not name.endswith("/"):
+                        if name.startswith(("Skycoat/", "Skycoat_Palettes/")) and name.endswith((".lua", ".toc")):
                             dest = (root / name).resolve()
                             if root not in dest.parents:
                                 raise ValueError(name)

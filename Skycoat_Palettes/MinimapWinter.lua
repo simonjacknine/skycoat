@@ -4,10 +4,11 @@ local media="Interface\\AddOns\\" .. addonName .. "\\Media\\Minimap\\StandardRin
 -- Both anchors use the same draw for the lifetime of a deposit.
 local coverSalt=271
 local layers=palette.winterLayers(media,data)
-palette.addWinds(layers,"Ring")
+-- Place blowing snow just below the final meltwater layer.
+palette.addWinds(layers,"Ring",false,#layers)
 palette.addSand(layers,"Ring")
 palette.addFog(layers,"Ring")
-palette.addRain(layers,"Ring")
+palette.addRain(layers,"Ring",1)
 
 -- The rotating pointer and C60 need their own measured artwork.
 palette.RegisterProfile("minimap","UI-HUD-Minimap-Frame",{
@@ -20,7 +21,7 @@ header[#header+1]=palette.flurry("Header")
 palette.addWinds(header,"Header")
 palette.addSand(header,"Header")
 palette.addFog(header,"Header")
-palette.addRain(header,"Header")
+palette.addRain(header,"Header",1)
 palette.RegisterProfile("minimapHeader","ui-hud-minimap-header-button",{
     width=152,height=23,layers=header,snowCoverSalt=coverSalt,
 })

@@ -8,18 +8,8 @@ A.levelNames = { "Light", "Moderate", "Heavy" }
 -- Saved tier IDs are stable. Palettes own coverage, never the material clock.
 A.effectProfiles = { "Subtle", "Balanced", "Immersive" }
 
--- A slot owns mass and brush history. Its latched shape chooses a location
--- along the available ledge each time new material starts to accumulate.
-function A.depositLane(shape,salt,index,count)
-    -- Neighbouring model sites come from the same linear random stream.
-    -- Mix the upper bits into the salt before distributing those neighbours.
-    local offset=math.floor(shape/8192)%65521
-    return 1+(index-1+math.floor(A.unit(shape,salt+389+offset)*count))%count
-end
 A.period = { loop=5, schmelze=48 }
-A.slots = 10
-A.edgeSeam = .75
-A.iceFallDepth = 66
+A.slots = 10 -- Number of deposit sites in saved states from the contour model.
 
 local function smooth(x)
     x = math.max(0, math.min(1, x))
@@ -141,8 +131,7 @@ function A.sandScene(t)
     return midday(1446,"sand",3)
 end
 
--- One surface carries its deposits through the entire journey. The second
--- storm leaves time for an optional real mouse stroke before the rain.
+-- One surface carries its deposits through both storms and into the rain.
 A.period.material=128
 function A.materialScene(t)
     local x=t%A.period.material

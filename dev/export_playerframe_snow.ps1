@@ -176,9 +176,7 @@ foreach($folder in $folders){
     $growthMask=Open-Mask $master.growth $false
     $thawMask=Open-Mask $master.thaw $true
     $growth=@{}
-    $thaw=@{}
     $runtimeGrowing=[Collections.Generic.List[string]]::new()
-    $runtimeThaw=[Collections.Generic.List[string]]::new()
 
     function Write-Phase([Drawing.Bitmap]$Bitmap,[string]$Name) {
         [SnowMasterExport]::Tga($Bitmap,(Join-Path $media "PlayerFrame$Name.tga"))
@@ -194,13 +192,6 @@ foreach($folder in $folders){
         Write-Phase $growth[$i] $name
         $runtimeGrowing.Add($name)
     }
-    for($i=1;$i -le $master.thaw.count;$i++){
-        $thaw[$i]=[SnowMasterExport]::Pose($material,$thawMask,$i/$master.thaw.count,$true)
-        $name=if($i -eq $master.thaw.count){$prefix+'Full'}else{$prefix+('Thaw{0:00}' -f $i)}
-        if($i -lt $master.thaw.count){ Write-Phase $thaw[$i] $name }
-        $runtimeThaw.Add($name)
-    }
-
     $branches=@($master.breaks | Where-Object enabled)
     if($branches.Count -gt 1){throw 'This palette exporter supports one active preview branch per profile.'}
     $states=Join-Path $folder 'states'
@@ -226,7 +217,12 @@ foreach($folder in $folders){
             }
             $rebuild=$master.rebuildPreview
             if($rebuild.branch -eq $branch.id -and $rebuild.breakPhase -eq $stage){
-                $restSource=[SnowMasterExport]::ThawRest($images[1],$thaw[[int]$rebuild.exampleVisibleRestThawPhase])
+                # This one pose belongs to the master PNG contact sheet only.
+                # export_playerframe_surface.mjs supplies all in-game R05 phases.
+                $amount=$rebuild.exampleVisibleRestThawPhase/$master.thaw.count
+                $preview=[SnowMasterExport]::Pose($material,$thawMask,$amount,$true)
+                $restSource=[SnowMasterExport]::ThawRest($images[1],$preview)
+                $preview.Dispose()
                 for($i=0;$i -le $rebuild.steps;$i++){
                     $snapshot=[SnowMasterExport]::Rebuild($restSource,$material,$growthMask,$i/$rebuild.steps)
                     $snapshot.Save((Join-Path $states ($sourceStem+('-rebuild-{0:00}.png' -f $i))),[Drawing.Imaging.ImageFormat]::Png)
@@ -241,25 +237,12 @@ foreach($folder in $folders){
             Write-Phase $images[0] ($stem+'Crack')
             Write-Phase $images[1] ($stem+'Rest')
             Write-Phase $atlas ($stem+'Motion')
-            $after=[Collections.Generic.List[string]]::new()
-            for($i=1;$i -le $master.thaw.count;$i++){
-                $name=$stem+'Rest'
-                if($i -lt $stage){
-                    $pose=[SnowMasterExport]::ThawRest($images[1],$thaw[$i])
-                    $name=$stem+('Thaw{0:00}' -f $i)
-                    Write-Phase $pose $name
-                    $pose.Dispose()
-                }
-                $after.Add($name)
-            }
-            $afterLua=TextureList $after
             $stageLua.Add(@"
             {
                 phase = $stage,
                 cracked = texture("$($stem)Crack"),
                 texture = texture("$($stem)Motion"),
                 rest = texture("$($stem)Rest"),
-                after = {$afterLua},
             },
 "@)
             $atlas.Dispose()
@@ -282,7 +265,6 @@ $stages
 "@
     }
     $growthLua=TextureList $runtimeGrowing
-    $thawLua=TextureList $runtimeThaw
     $snowCover=if($master.snowCover){'true'}else{'nil'}
     $layers.Add(@"
 {
@@ -295,12 +277,10 @@ $stages
     width = $($master.canvas.widthUI),
     height = $($master.canvas.heightUI),
     phases = {$growthLua},
-    thaw = {$thawLua},
 $fracture
 },
 "@)
     foreach($bitmap in $growth.Values){$bitmap.Dispose()}
-    foreach($bitmap in $thaw.Values){$bitmap.Dispose()}
     $material.Dispose()
     $growthMask.Dispose()
     $thawMask.Dispose()

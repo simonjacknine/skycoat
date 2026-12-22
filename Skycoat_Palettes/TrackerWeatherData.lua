@@ -3,13 +3,10 @@ local _, palette = ...
 palette.trackerWeather = {
     width=300,height=40,top=7,bottom=34.25,
     layers={
-        {id="RailR03",class="rainfilm",x=12,y=2.5,width=269,height=5,stages=4},
         {id="RailI01",class="ice",x=12,y=2.5,width=269,height=5,stages=4},
         {id="RailI03",class="icefringe",x=12,y=2.4,width=269,height=15,bottom=true,stages=7},
         {id="RailS02",class="snow",x=12,y=12,width=269,height=14.4,stages=9,thaw="RailR05"},
         {id="RailS01",class="snowfall",x=12,y=25,width=269,height=26,loop={columns=2,rows=16,frames=32,seconds=2.4}},
-        {id="RailW02",class="snowdrift",x=12,y=14,width=269,height=15,minEffect=2,loop={columns=2,rows=16,frames=32,seconds=1.94}},
-        {id="RailR01",class="rain",x=12,y=16,width=269,height=18,loop={columns=2,rows=16,frames=32,seconds=1.32}},
         {id="RailR04",class="meltwater",x=12,y=0,width=269,height=12,bottom=true,loop={columns=2,rows=16,frames=32,seconds=2.34}},
     },
 }

@@ -8,12 +8,12 @@ Der native PlayerFrame nutzt das Layout `UI-HUD-UnitFrame-Player-PortraitOn` und
 
 | Effekt | Klasse und Variante | Verhalten |
 | --- | --- | --- |
-| R03 | `rainfilm` V01 | Wasser läuft an beiden Ringen und vier Leisten zusammen. Regen und Tauwasser speisen getrennte Mengen. Sichtbar ist die größere. Fünf Stufen und vier eigene Trockenbilder. Eine trockene Fläche bleibt bei hoher Luftfeuchtigkeit trocken. |
-| I02 | `glaze` V01 | Eis nutzt die Kontaktmaske des Films. Frost auf Schnee oder gefrierendes Wasser lassen die Schicht wachsen. Trockener Reif allein bleibt I01. Fünf Stufen und vier eigene Taubilder. |
+| [R03](../Rain/README.md) | `rainfilm` | Die gemeinsame Regenpalette liefert vier Filmstufen für die Leisten und eigene Ablaufbahnen am Porträtring. Regen und Tauwasser speisen getrennte Mengen. Sichtbar ist die größere. |
+| I02 | `glaze` V01 | Eis nutzt die Kontaktmaske der Rahmenkanten. Frost auf Schnee oder gefrierendes Wasser lassen die Schicht wachsen. Trockener Reif allein bleibt I01. Fünf Stufen und vier eigene Taubilder. |
 | I05 | `glaze` mit Schalter `iceplate` V01 | Die Platte ist rechts außen befestigt. Ab 75 % Last wird sie bruchbereit, die erste Erwärmung löst sie. Ohne I05 folgt die intakte Platte der normalen Taureihe. |
 | R05 | `snow` V01–V05 | Alle fünf S02-Motive behalten ihre Landeposition. Die erste warme Probe innerhalb derselben Stufe behält das sichtbare Motiv. Elf abnehmende Stufen pro Motiv bilden einen nassen Rand und einzelne Inseln. Für S04 begrenzt die jeweilige Restmaske der Bruchstufen 9–12 die Taufolge. Am Ende ist nur noch R03 sichtbar. |
 
-`Water.png` und `Ice.png` verwenden dieselbe 512 × 256 px große Maske `Contact.png` für die Ausdehnung und Reflexe. Die fünf RGBA-Masken `R05Vxx.png` auf der jeweiligen 256 × 128 px großen S02-Leinwand steuern Inseln, Saum und Glanz. R03 und R05 haben keinen eigenen Bruch. Ihr Wasser kann bei erneuter Kälte in die Eisbank übergehen. Die Materialuhr bleibt unabhängig von der Abspielgeschwindigkeit.
+`Contact.png` (512 × 256 px) bestimmt die Ausdehnung und Reflexe von `Ice.png`. Der Export nutzt `Water.png` als Farbvorlage für tauendes Eis. Die fünf RGBA-Masken `R05Vxx.png` auf der jeweiligen 256 × 128 px großen S02-Leinwand steuern Inseln, Saum und Glanz. R03 und R05 haben keinen eigenen Bruch. Ihr Wasser kann bei erneuter Kälte in die Eisbank übergehen. Die Materialuhr bleibt unabhängig von der Abspielgeschwindigkeit.
 
 ### Schneedecke und Restkante am linken Porträtbogen
 
@@ -42,7 +42,7 @@ node dev/preview_playerframe_winter.mjs /tmp/skycoat-surface 6257 --surface --mo
 python dev/benchmark_playerframe.py /pfad/zum/Skycoat-Partikel-Testbuild.zip
 ```
 
-Der Export verarbeitet die vorhandenen S02- und S04-Texturen als Eingabe. Er schreibt die Bindungsdaten und 174 TGA-Dateien nach `Skycoat_Palettes/Media/PlayerFrame/Surface`. 245 Tauzuordnungen teilen 125 verschiedene R05-Dateien. Die 15 neuen S04-Anschlussbilder benötigen zusammen rund 1,88 MiB im unkomprimierten Paket. Die ursprünglichen 245 Tau-TGAs werden nach der Zuordnung beim Laden nicht mehr verwendet und können im Testpaket entfallen. `--fit` beim Export baut die editierbaren PNG-Ebenen aus den hinterlegten Formen neu auf und überschreibt manuelle Änderungen. Der normale Export liest die gespeicherten Ebenen.
+Der Export verarbeitet die vorhandenen S02- und S04-Texturen als Eingabe. Er schreibt die Bindungsdaten und 165 TGA-Dateien nach `Skycoat_Palettes/Media/PlayerFrame/Surface`. 245 Tauzuordnungen teilen 125 verschiedene R05-Dateien. Die 15 neuen S04-Anschlussbilder benötigen zusammen rund 1,88 MiB im unkomprimierten Paket. Die Lua-Registrierung bindet diese R05-Dateien direkt ein. `--fit` beim Export baut die editierbaren PNG-Ebenen aus den hinterlegten Formen neu auf und überschreibt manuelle Änderungen. Der normale Export liest die gespeicherten Ebenen.
 
 Die beiden Clips verwenden kontrollierte, beschleunigte Wetterwerte und die Texturentscheidungen des Lua-Treibers. Der Offline-Player emuliert die native Animationszeit. Das Bild `Overlay.png` behält den grünen Studiohintergrund. Die Clips und Kontaktbögen verwenden außen einen dunklen Hintergrund. Die Vorschau gibt keine Client-FPS wieder.
 

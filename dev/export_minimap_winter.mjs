@@ -102,14 +102,9 @@ function fitPlanes(id,spec,motif) {
                 headerIce(x,y,pigment)
             } else {
                 const d=min(abs(y-1),abs(y-22),x,152-x)
-                const wet=id==='HeaderR03'
                 const lip=d/(1.65+.37*wave+.62*grain)
                 const light=clamp(.65+.25*wave+.38*(grain-.5))
-                const alpha=clamp(1.25-lip)*(.32+.45*grain)
-                if(wet) {
-                    over(full.bytes,k,36,117,166,alpha)
-                    over(full.bytes,k,222,247,255,clamp(1-abs(lip-.36)*5)*light*.88)
-                } else over(full.bytes,k,...rimFrost(x,y,d,clamp((abs(x-76)-20)/35),grain))
+                over(full.bytes,k,...rimFrost(x,y,d,clamp((abs(x-76)-20)/35),grain))
                 threshold=.025+.64*lip+.12*(1-light)
             }
         } else if(arcs[id]) {
@@ -137,17 +132,14 @@ function fitPlanes(id,spec,motif) {
             over(full.bytes,k,...rimFrost(x,y,d,bank,grain))
             threshold=.055+.16*d+.22*(1-bank)+.14*(1-grain)
         } else {
-            // Frozen and liquid films use exactly the same sockets and edges.
             const d=(distance+1.22)/max(.6,1.94+.42*wave)
             const opacity=clamp((1.13-abs(d))*3.5)
             if(!opacity) return
             const glint=clamp(.48+.48*sin(.33*x+.29*y)+.33*cos(.81*x-.72*y))
             const highlight=clamp(1-abs(d-.54)*3.1)
             const pool=clamp(.61+.23*wave+.12*cos(frequency))
-            const ice=id==='I02'
             const lit=clamp(.5+.18*sin(1.38*x-.84*y)+.15*cos(1.5*frequency)+.15*wave)
-            if(ice) over(full.bytes,k,53+114*lit,113+103*lit,183+62*lit,opacity*(.42+.47*pool))
-            else over(full.bytes,k,18,80+65*lit,146+68*lit,opacity*(.18+.48*pool))
+            over(full.bytes,k,53+114*lit,113+103*lit,183+62*lit,opacity*(.42+.47*pool))
             over(full.bytes,k,214,247,255,opacity*highlight*(.18+.77*glint))
             over(full.bytes,k,169,223,252,opacity*clamp(1-abs(d+.65)*4)*.43*glint)
             threshold=.04+.37*abs(d)+.5*(1-pool)+.06*grain
@@ -163,42 +155,7 @@ function fitPlanes(id,spec,motif) {
     if(id==='S03') connectSnow(mask)
     return {full,mask}
 }
-// A gust is one native sheet. Short powder trails ride on longer curved
-// wisps with staggered starts. Phase wraps only at zero opacity.
-function gust(spec,period) {
-    const random=randomStream(spec.seed)
-    const trails=[]
-    for(const [y,offset,intensity] of spec.lanes) {
-        for(let i=0;i<34;i++) {
-            const cloud=i<5
-            trails.push({y:y+(random()-.5)*(cloud?14:53),start:offset+random()*(cloud?.12:.87),
-                length:cloud?28+random()*54:1+5*random()**3,
-                width:cloud?1.8+random()*6:.76+random()**2,
-                opacity:cloud?.25*intensity:.42+random()*.46})
-        }
-    }
-    return (cell,time)=>{
-        const [left,top,w,h]=spec.box
-        const sx=w/cell.width,sy=h/cell.height
-        for(const trail of trails) {
-            const p=(time/period+trail.start)%1
-            const x=p*w
-            const y=trail.y-top-.39*(x+left-cx)+5*sin(9*p+trail.start)
-            const alpha=trail.opacity*clamp(5*min(p,1-p))
-            const {length,width}=trail
-            for(let i=max(1,floor((x-length*2)/sx));i<min(cell.width-1,(x+length*2)/sx);i++) {
-                const dx=(i+.5)*sx-x
-                const line=y-dx*.39+dx*.13*cos(8*p+dx*.04)
-                for(let j=max(1,floor((line-2*width)/sy));j<min(cell.height-1,(line+2*width)/sy);j++){
-                    const dy=(j+.5)*sy-line
-                    over(cell.bytes,4*(i+j*cell.width),221,240,255,alpha*Math.exp(-((dx/length)**2+(dy/width)**2)))
-                }
-            }
-        }
-    }
-}
 function motion(spec,period) {
-    if(spec.lanes) return gust(spec,period)
     const onBar=headerLayers.has(spec)
     const emitters=spec.emitters || spec.sources.map(([x,at])=>({
         brush:'water',path:[x,onBar?22:baseY(x)],at,slide:.3,life:onBar?1.1:1.55,
@@ -216,13 +173,6 @@ function exportLoop(id,spec) {
         draw(cell,i*period/frames)
         points(cell,spec,(x,y,k,r,blocked,border)=>{
             if(blocked || border) cell.bytes.fill(0,k,k+4)
-            else if(spec.lanes) {
-                const [left,top,width,height]=spec.box
-                const edge=min(x-left,left+width-x,y-top,top+height-y)
-                const [l,t,right,b]=zones.north
-                const north=hypot(max(0,l-x,x-right),max(0,t-y,y-b))
-                cell.bytes[k+3]*=clamp(min(edge/24,(north-3.5)/12,(r-ring.contact)/8))
-            }
         })
         safe(cell,spec)
         pasteCell(atlas,cell,columns,i)

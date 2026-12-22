@@ -609,7 +609,8 @@ local function initialize()
     for _,key in ipairs({"reduced","blitz","seedRandom"}) do if type(db[key])~="boolean" then db[key]=false end end
     if not A.finite(db.seed) or db.seed<1 or db.seed>2147483646 then db.seed=1729 end
     if type(db.calibration)~="table" then db.calibration={} end
-    db.snowfallBackend=nil -- Retire the renderer preference from earlier saved settings.
+    -- Drop obsolete account preferences without touching the player's profile.
+    db.snowfallBackend,db.wischen=nil,nil
     -- Deposits, fracture timers and queued weather belong to this UI session.
     R.real=A.newWeatherState(newSeed())
     for _,key in ipairs(A.moduleKeys) do
@@ -1105,7 +1106,7 @@ function A.runOptionCommand(input)
 end
 SlashCmdList.SKYCOAT=A.runOptionCommand
 
--- The optional companion is loaded after Skycoat. A release ships only the core folder.
+-- The optional benchmark companion is separate from the two release addons.
 function Skycoat_RegisterBenchmark(controller)
     benchmark=controller
     return A,wrapDriver,benchmarkContext,say,function(overrides,scene)

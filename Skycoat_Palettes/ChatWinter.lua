@@ -3,19 +3,35 @@ local data=palette.chatWinter
 local media="Interface\\AddOns\\" .. addonName .. "\\Media\\Chat\\"
 local normal={width=data.width,height=data.height,layers={},chatExterior=true}
 local typing={width=data.width,height=data.height,layers={},chatExterior=true}
-for _,spec in ipairs(data.layers) do
-    local row=palette.winterLayer(media,spec.id,spec)
-    if spec.class~="rain" then normal.layers[#normal.layers+1]=row end
-    -- Keep the same deposits on focus. No particle subscribers while typing.
-    if not spec.loop and spec.class~="rainfilm" then typing.layers[#typing.layers+1]=row end
+
+-- Chat and the upright QuestTargets strip share a contact surface.
+-- Insert the film beneath the droplets and the gust beneath the slides.
+function palette.addUprightRail(layers,name,typingLayers)
+    local quest=name=="NextV"
+    local filmIndex,gustIndex
+    for _,spec in ipairs(data.layers) do
+        if spec.class=="meltwater" then filmIndex=#layers+1 end
+        if spec.class=="snowslide" then gustIndex=#layers+1 end
+        local row
+        if quest and spec.class=="snowfall" then
+            row=palette.flurry(name)
+        else
+            row=palette.winterLayer(media,spec.id,spec)
+            if quest then row.x,row.y,row.height=-4,-26,218 end
+        end
+        layers[#layers+1]=row
+        if typingLayers and not row.loop then typingLayers[#typingLayers+1]=row end
+    end
+    palette.addWinds(layers,name,quest,gustIndex)
+    if quest then
+        filmIndex=filmIndex+1 -- The compass breeze is drawn first.
+    else
+        palette.addSand(layers,"Rail")
+    end
+    palette.addRain(layers,quest and name or "Rail",filmIndex)
 end
 
--- Only the measured stock rail is shared. Each window resolves its own
--- focus, dock selection, guards and size, and owns its playback state.
-palette.addWinds(normal.layers,"Chat")
--- Wind can sweep the upright trim, but sand only settles on the upper sill.
-palette.addSand(normal.layers,"Rail")
-palette.addRain(normal.layers,"Rail")
+palette.addUprightRail(normal.layers,"Chat",typing.layers)
 local register=palette.RegisterProfile
 -- Reuse every phase and movie. Only the overlay's parent changes when the
 -- scrolling frame clips its children to the message area.

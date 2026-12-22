@@ -29,17 +29,17 @@ Beim ersten Schnee wählt der Seed eines der fünf mit `snowCover` markierten Mo
 
 Die Varianten V01–V05 enthalten jeweils ein eigenes Materialbild, editierbare Masken, zwölf Aufbau- und zwölf Taustufen, vier stufenbezogene Bruchzustände sowie Wiederaufbau-Referenzbilder. Alle fünf Varianten haben eine mögliche Bruchstelle an der links abfallenden Außenkante des Porträts. Die Namensleiste trägt die Auflage über ihre gesamte Länge.
 
-Mit `python dev/proof_playerframe_snow.py` (Pillow) lassen sich alle fünf Exporte prüfen. Mit den zusätzlichen Argumenten Original-Screenshot und Ausgabeverzeichnis entstehen der Kontaktbogen und eine einmalige Bewegungsvorschau auf der Referenz. Für einen reproduzierbaren Spieltest zuerst `/skycoat seed 1729`, dann `/skycoat test night snow heavy` verwenden. Die Ingame-Abnahme der neuen Varianten und die aktuelle CPU-Messung sind offen.
+Mit `python dev/proof_playerframe_snow.py` (Pillow und `lupa.lua51`) lassen sich alle fünf Exporte einschließlich der tatsächlich registrierten R05-Taufolgen prüfen. Mit den zusätzlichen Argumenten Original-Screenshot und Ausgabeverzeichnis entstehen der Kontaktbogen und eine einmalige Bewegungsvorschau auf der Referenz. Für einen reproduzierbaren Spieltest zuerst `/skycoat seed 1729`, dann `/skycoat test night snow heavy` verwenden. Die Ingame-Abnahme der neuen Varianten und die aktuelle CPU-Messung sind offen.
 
 ## Bildquellen V01 bis V05
 
 Jeder Variantenordner enthält das hochauflösende, transparente KI-Original als `imagegen-source.png` und die eingepasste Fassung unter dem in `master.json` angegebenen Materialnamen. Der Abschnitt `sourceFit` in der jeweiligen `master.json` enthält den vollständigen ImageGen-Prompt, den Quellausschnitt und die Platzierung in Masterpixeln. V01 verwendet das gewählte KI-Original. V02 bis V05 sind vier mit diesem Bild als Stilreferenz generierte Motive.
 
-Zur erneuten Einpassung im Repository `python dev/fit_playerframe_snow.py` mit Pillow ausführen. Dieser Offline-Schritt schreibt die fünf Materialbilder und ihre Wachstums- und Taumasken neu. Anschließend erzeugt `powershell -NoProfile -File dev/export_playerframe_snow.ps1` daraus die Spieltexturen, Bruchbilder und Bewegungsatlanten. Der Seed wählt im Spiel weiterhin unter den vorbereiteten Decken.
+Zur erneuten Einpassung im Repository `python dev/fit_playerframe_snow.py` mit Pillow ausführen. Dieser Offline-Schritt schreibt die fünf Materialbilder und ihre Wachstums- und Taumasken neu. Danach die beiden Exporte in der unten angegebenen Reihenfolge ausführen. Der Seed wählt im Spiel weiterhin unter den vorbereiteten Decken.
 
 ## Normaler Verlauf
 
-Das [Materialbild](PlayerFrame-S02-V01-Full.png), die [Wachstumsmaske](growth-mask.png) und die [Taumaske](thaw-mask.png) teilen Leinwand und Ursprung. Dunklere Maskenbereiche kommen in der jeweiligen Reihenfolge zuerst. Der Export erzeugt je zwölf Wachstums- und Taustufen. Bei Masse null blendet Skycoat die Auflage aus. Das Vollbild ist für Wachstum und Tauen identisch.
+Das [Materialbild](PlayerFrame-S02-V01-Full.png), die [Wachstumsmaske](growth-mask.png) und die [Taumaske](thaw-mask.png) teilen Leinwand und Ursprung. Die Taumaske dient der Wiederaufbaustudie im Master. Im Spiel liefern S02 und [R05](../PlayerFrame-Surface/README.md) je zwölf Wachstums- und Taustufen. Bei Masse null blendet Skycoat die Auflage aus. Das Vollbild ist für Wachstum und Tauen identisch.
 
 Die Auflage ist vor dem Abriss eine einzelne durchgehende Textur. Nummer und Lage einer möglichen Bruchstelle sind Daten der Variante. Die Rissgrafik gehört zum gewählten Übergang.
 
@@ -53,7 +53,10 @@ Bei Wind oder Sturm mit mindestens 0,4 Windstärke kann eine reife Decke brechen
 
 ## Export und Abnahme
 
-`powershell -NoProfile -File dev/export_playerframe_snow.ps1` erzeugt die Masken, die TGA-Spieltexturen und die aus dem Master abgeleitete Lua-Registrierung. Die Originalaufnahme steht unten als Referenz bereit. Prüfvorschauen mit Spielbild bleiben lokal.
+1. `powershell -NoProfile -File dev/export_playerframe_snow.ps1` erzeugt die Wachstumsphasen, Rissbilder, Restkanten, Bewegungsatlanten und die zugehörigen Lua-Daten.
+2. `node dev/export_playerframe_surface.mjs` leitet aus Wachstum und Restkanten die R05-Tauphasen und den Wiederaufbau ab.
+
+Die Originalaufnahme steht unten als Referenz bereit. Prüfvorschauen mit Spielbild bleiben lokal.
 
 Mit `/skycoat test night snow heavy` und `/skycoat temperature cold` die Auflage wachsen lassen. Für einen Durchlauf ohne Bruch zu `/skycoat weather clear` und `/skycoat temperature mild` wechseln. In einem separaten Durchlauf in einer der späten Wachstumsstufen `/skycoat weather wind` setzen. Vor dem Auslösen muss die Auflage geschlossen sein. Danach Rissbild, Ablösepunkt, Abrutsch und Rest beim Tauen prüfen. `/skycoat live` beendet die Vorschau.
 
@@ -61,7 +64,7 @@ Mit `/skycoat test night snow heavy` und `/skycoat temperature cold` die Auflage
 
 Das Raster in `master.json` ordnet den Ebenen Auflage, Riss, Rest und Fragment ihre sichtbaren Zustände, Versätze und Steuergrößen zu. Die stufengenauen RGBA-Ebenen liegen unter [states](states). Die Bewegungsatlanten sind separate Exporte daraus.
 
-Die Wiederaufbauvorschau startet mit genau der sichtbaren Resttextur von P1 nach Bruch in Stufe 10 und anschließendem Tauen bis Reststufe 6. Aus diesem Bild wächst die Auflage in vier Zwischenschritten zur vollen Materialtextur zurück. Die frei wählbare Fortsetzung aus einem tatsächlich sichtbaren Rest braucht noch eine Wiedergabe im Client. Sie ist als Renderer-Übergang in [#12](https://github.com/simonjacknine/skycoat/issues/12) erfasst.
+Die PNG-Studie zeigt P1 nach dem Bruch in Stufe 10 und dem Tauen bis Reststufe 6. Im Spiel schließen drei R05-Anschlussbilder den Spalt nach dem Wiederaufbau der Restkante. Die Sichtprüfung im Client steht aus.
 
 ## Original-Screenshots
 
