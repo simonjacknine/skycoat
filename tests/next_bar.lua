@@ -1,5 +1,6 @@
 local C=dofile("tests/client.lua")
 SkycoatDB={effectSetupComplete=true}
+function IsAddOnLoaded(name) return name=="QuestTargets" end
 local A=C.load()
 assert(A.weatherTargets.nextbar,"Next! must bind the actual targeting bar")
 C_AddOns={GetAddOnMetadata=function() return "1.9.4" end}

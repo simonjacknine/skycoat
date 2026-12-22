@@ -44,7 +44,9 @@ The [vertical winter draft](../docs/art/ActionBar-Vertikal/README.md) covers the
 
 From **Balanced** upwards, loose snow slides down the gryphons, wyverns and sides of supported action bars. On each wyvern it follows the neck and the outer wing. The amount of settled snow and the current snowfall, wind or meltwater determine how often clumps fall and scatter. In still, dry cold the snow stays put. Turn off **Loose snow on edges** to hide just these particles.
 
-The [quest tracker](../docs/art/QuestTracker-PrimaryHeader-C60/Weather/README.md) follows the two rails of **All Objectives** whether the quest list is open or closed. Frost and short icicles can form in dry cold. Snow, rain, meltwater and gusts follow the current weather. The optional Next! window and objective bar use their own settings.
+The [quest tracker](../docs/art/QuestTracker-PrimaryHeader-C60/Weather/README.md) follows the two rails of **All Objectives** whether the quest list is open or closed. Frost and short icicles can form in dry cold. Snow, rain, meltwater and gusts follow the current weather. The optional Next! integration has separate controls.
+
+With **Next! Tracker & Picker** enabled, weather follows the metal bottom edge of the Target Tracker and the top rule of the Target Picker. A transparent tracker stays clear. The picker leaves targets, search and close controls free. Use `/skycoat module next off` to disable both windows and the objective bar. Use `/skycoat module nextbar on` to restore the bar alone. The stock quest tracker keeps its own switch. See the [tested Next! layouts and remaining client checks](../docs/effect-architecture.md#next-und-questtargets).
 
 The [chat weather palette](../docs/art/ChatFrame1-RightRail/Winter/README.md) follows the upper and right edges of the selected Blizzard chat tab and visible floating windows. Each edge can work independently. The upper edge sits behind the clickable tabs. While you type, motion pauses and existing deposits stay in place. Use `/skycoat module chat on` or `/skycoat module chat off` for all ten windows. Check the active chat layout with `/skycoat status`.
 

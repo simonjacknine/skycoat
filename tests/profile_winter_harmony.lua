@@ -76,6 +76,7 @@ local function checkPack(key,id,layers)
     assert(found==(id:find("Typing") and 0 or 1),key.." "..id.." S01")
 end
 SkycoatWeatherProfiles={
+    WhenAddonLoaded=function(_,start) start() end,
     RegisterParticleClass=function() end,
     RegisterProfile=function(key,id,p) checkPack(key,id,p.layers) end,
     RegisterActionBarPalette=function(id,rows) checkPack("bar",id,rows) end,

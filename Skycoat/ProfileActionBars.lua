@@ -330,34 +330,6 @@ local function observe(binding, region, methods)
     return true
 end
 
--- The contour adapters inspect all the buttons. Their module-level ownership
--- signals suffice here, even when the suite keeps a visible Blizzard holder.
-local init = {"Init", "Refresh"}
-local build = {"Build"}
-local function claimed(binding)
-    local flare = checked(FlareUI)
-    if flare then
-        local module = checked(flare.ActionBars)
-        A.watchWeatherMethods(binding.key, module, init, binding.invalidate)
-        local db = checked(flare.db)
-        local profile = db and checked(db.profile)
-        local bars = profile and checked(profile.actionbars)
-        if bars and checked(bars.enabled) then return true end
-        -- Refresh installs permanent range and cooldown hooks on first use.
-        -- The module remembers them even if the preference later changes.
-        if module and (checked(module.RangeHooked) or checked(module.CooldownHooked)) then return true end
-    end
-    local day = checked(DaylightUI)
-    if day then
-        local module = checked(day:GetModule("ActionBars"))
-        local ns = module and checked(module.ns)
-        local bars = ns and checked(ns.Bars)
-        A.watchWeatherMethods(binding.key, bars, build, binding.invalidate)
-        if bars and checked(bars.built) or checked(_G[binding.dayHolder]) then return true end
-    end
-    return false
-end
-
 -- Mainline/MainActionBar.xml centers the stretched stock border asymmetrically
 -- around the grid, with offsets (-6,+6) and (+4,-5) in the texture's units.
 -- EditModeSetScale scales this texture independently of its parent.
@@ -406,7 +378,6 @@ local function resolve(binding, layouts, prepare)
     binding.watching = A.builtinWeatherTargetActive(key) and nativeArtwork(binding, layouts)
     for region in pairs(binding.observed) do binding.observed[region] = nil end
     if not binding.watching then return end
-    if claimed(binding) then return end
     local bar = _G[A.actionBarNames[key]]
     if not observe(binding, bar) then return end
     -- InCombat bars are hidden precisely when the layout is safe to bind.
@@ -461,7 +432,7 @@ end
 for key in pairs(A.actionBarNames) do
     local main = key == "actionbar"
     local index = main and 1 or tonumber(key:match("%d+$"))
-    local binding = {key=key, main=main, observed={}, dayHolder="DaylightUIBar"..index,
+    local binding = {key=key, main=main, observed={},
         template=main and "MainBarActionBarButtonTemplate" or "MultiBar"..(index-1).."ButtonTemplate"}
     binding.invalidate = function()
         if A.weatherProfileChanged and binding.watching and A.builtinWeatherTargetActive(key) then A.weatherProfileChanged(key) end

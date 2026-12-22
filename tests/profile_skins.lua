@@ -1,6 +1,6 @@
 local C = dofile("tests/client.lua")
 local A = {}
-for _, name in ipairs({"Live", "ProfileGeometry", "ProfileBindings", "ProfileSkins"}) do
+for _, name in ipairs({"Live", "Model", "ProfileGeometry", "AddonModules", "ProfileBindings", "ProfileSkins"}) do
     assert(loadfile("Skycoat/"..name..".lua"))("Skycoat", A)
 end
 local keys = {"player", "minimap"}
@@ -8,7 +8,7 @@ local native = {player=C.native(UIParent,"Frame",100,500,40,40), minimap=Minimap
 PlayerFrame = native.player
 local changes, stockReads = {}, {}
 A.weatherProfileChanged = function(key) changes[key] = (changes[key] or 0) + 1 end
-A.hasUnmappedWeatherAdapter = function(_, mapped) assert(mapped.FlareUI and mapped.DaylightUI); return false end
+A.hasUnmappedWeatherAdapter = function(_, mapped) assert(mapped == A.profileSkinAdapters); return false end
 A.inspectUI = function() error("a profile resolver invoked the contour inspector") end
 for _, key in ipairs(keys) do
     A.registerBuiltinWeatherTarget(key, function(k)
@@ -78,8 +78,40 @@ FlareUI_UnitFramesAPI = {
     end,
     GetFrame=function() return FlareUI_UF_Player end,
 }
-DaylightUI = {GetModule=function(_, k) return modules[k] end, Style={GetShell=function(f) return shells[f] end}}
+local probes, events = {}, {}
+DaylightUI = {GetModule=function(_, k) probes[k] = true; return modules[k] end,
+    Style={GetShell=function(f) return shells[f] end}}
+A.onUIAdapterChanged = function(affected) events[#events+1] = affected end
+local function loaded(name)
+    local n = #events
+    A.addonModuleLoaded(name)
+    A.addonModuleLoaded(name)
+    assert(#events == n+1, name.." must invalidate its surfaces exactly once")
+    return events[#events]
+end
+
+-- Globals alone cannot activate an absent addon or any DaylightUI submodule.
 for _,key in ipairs(keys) do assert(A.resolveWeatherProfile(key) == native[key]) end
+assert(not next(hooks) and not next(probes) and not next(A.profileSkinAdapters))
+local all = loaded("DaylightUI")
+assert(all.player and all.target and all.minimap and all.tracker and all.xp and all.actionbar8 and not all.chat)
+for _,key in ipairs(keys) do assert(A.resolveWeatherProfile(key) == native[key]) end
+assert(not next(probes) and not next(hooks))
+local units = loaded("DaylightUI_UnitFrames")
+assert(units.player and units.target and not units.minimap and not units.xp)
+for _,key in ipairs(keys) do assert(A.resolveWeatherProfile(key) == native[key]) end
+assert(probes.UnitFrames and not probes.InfoPanel and not next(hooks))
+local info = loaded("DaylightUI_InfoPanel")
+assert(info.minimap and not info.player and not info.tracker)
+local quests = loaded("DaylightUI_Quests")
+assert(quests.tracker and not quests.minimap and not quests.xp)
+local bars = loaded("DaylightUI_ActionBars")
+assert(bars.actionbar and bars.actionbar8 and bars.actioncapleft and bars.actioncapright
+    and bars.actionmenu and bars.actionbags and bars.xp and not bars.minimap and not bars.player)
+local flare = loaded("FlareUI")
+assert(flare.player and flare.target and flare.minimap and flare.tracker and flare.xp and not flare.next)
+for _,key in ipairs(keys) do assert(A.resolveWeatherProfile(key) == native[key]) end
+assert(probes.InfoPanel and hooks[A] and A.profileSkinAdapters.DaylightUI and A.profileSkinAdapters.FlareUI)
 
 local mm = FlareUI.Minimap
 mm.initialized, mm.IsSquare = true, function() return true end

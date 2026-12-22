@@ -119,6 +119,7 @@ local function check(key,id,layers)
     assert(count==(id:find("Typing") and 0 or 1),key.." "..id.." W02")
 end
 SkycoatWeatherProfiles={
+    WhenAddonLoaded=function(_,start) start() end,
     RegisterParticleClass=function() end,
     RegisterProfile=function(key,id,p) check(key,id,p.layers) end,
     RegisterActionBarPalette=function(id,rows) check("bar",id,rows) end,

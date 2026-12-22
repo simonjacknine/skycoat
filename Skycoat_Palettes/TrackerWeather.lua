@@ -84,28 +84,17 @@ for id=1,10 do
     end
 end
 
--- QuestTargets exposes only the verified metal edge below the quest text.
-local window=rails("NextWindow",256,100,0,256,94,94,.55)
-register("next","QuestTargets-Window-Metal-Bottom",window)
-
--- The bare compasses have gaps. Keep their deposits on the circular faces,
--- and reserve the continuous strips for an actual backing plate.
-local face={width=60,height=60,layers={}}
-palette.addWinds(face.layers,"Compass")
-face.layers[#face.layers+1]=palette.flurry("Compass")
-local filmIndex=#face.layers+1
-for _,id in ipairs({"I01","I03","S02","R04"}) do
-    local row=palette.winterLayer(media.."Minimap\\StandardRing\\",id,palette.minimapWinter.layers[id])
-    local s=60/242
-    row.x,row.y=(row.x-5.5)*s,(row.y+5.5)*s
-    row.width,row.height=row.width*s,row.height*s
-    face.layers[#face.layers+1]=row
+-- Optional surfaces reuse the straight rails and free-standing sill banks.
+palette.trackerRails=rails
+function palette.fitSill(x,width)
+    local layers={}
+    for i,source in ipairs(top.layers) do
+        local row={}
+        for k,v in pairs(source) do row[k]=v end
+        local scale=width/source.width
+        row.x,row.width=x,width
+        row.y,row.height=(source.y+top.height-3)*scale,source.height*scale
+        layers[i]=row
+    end
+    return layers
 end
-palette.addRain(face.layers,"Compass",filmIndex)
-register("nextbar","QuestTargets-Compass",face)
-local horizontal=rails("NextH",270,60,24,222,1,59,.86)
-local vertical={width=60,height=270,layers={}}
-palette.addUprightRail(vertical.layers,"NextV")
-horizontal.compass,vertical.compass=face,face
-register("nextbar","QuestTargets-Wind-H",horizontal)
-register("nextbar","QuestTargets-Wind-V",vertical)
