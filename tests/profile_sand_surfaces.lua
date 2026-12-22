@@ -10,7 +10,7 @@ local function checkSpill(view,name)
     local a,b=wind.texture,spill.texture
     assert(a.x==b.x and a.y==b.y and a.w==b.w and a.h==b.h,name)
     assert(spill.loop.gust and spill.loop.support=="sand" and not spill.loop.byAmount)
-    assert(not spill.loop.west and spill.thaw==spill.phases and #spill.phases==6)
+    assert(not spill.loop.reverseWest and spill.thaw==spill.phases and #spill.phases==6)
     assert(spill.book.frames==16 and spill.repeatGroup~=wind.repeatGroup)
     assert(spill.repeatGroup.scripts.OnLoop and not spill.repeatGroup.scripts.OnUpdate)
     for i,letter in ipairs({"A","B","C","D","E","F"}) do artwork(spill.phases[i],name.."D01Spill"..letter..".tga") end
@@ -23,7 +23,8 @@ local function checkSpill(view,name)
     local path,starts=spill.path,spill.repeatGroup.plays
     s.sandWest=true
     view:setClass("sandstorm",1,0,true,false,true,nil,nil,nil,s)
-    assert(wind.path==wind.loop.west.thaw[3] and spill.path==path and spill.repeatGroup.plays==starts)
+    assert(wind.path==wind.thaw[3] and wind.repeatGroup:IsReverse())
+    assert(spill.path==path and spill.repeatGroup.plays==starts and not spill.repeatGroup:IsReverse())
 end
 -- Exercise the shipped palettes through the native resolvers and playback.
 -- Every density shares its anchor and clock with the other two movies.
@@ -36,7 +37,7 @@ local function inspect(key,anchor,names)
         assert(not view.frame.mouse and not view.frame.wheel)
         local sand,air=view.classes.sand,view.classes.sandstorm
         local ledges=names[#names]=="Rail" and #names-1 or #names
-        local spills=names[#names]~="Rail"
+        local spills=names[1]~="Sill" and names[1]~="Rail"
         assert((sand and #sand or 0)==ledges and #air==#names+(spills and 1 or 0),key)
         for i,bank in ipairs(sand or {}) do
             local b,t=bank.texture,air[i].texture
@@ -68,6 +69,10 @@ local function inspect(key,anchor,names)
             assert(not view:setClass("sandstorm",1,4,true,false,true))
             assert(wind.path==wind.thaw[3] and wind.path~=wind.phases[3] and book.plays==plays+1)
             artwork(wind.path,name)
+            if not spills then
+                view:setClass("sandstorm",1,4,true,false,true,nil,nil,nil,{sandWest=true})
+                assert(wind.path==wind.thaw[3] and book:IsReverse()==(name=="Sill"),key.." "..name)
+            end
             view:clearClass("sandstorm")
             assert(not wind.shown and not book.playing)
             if ledges>0 then assert(sand[1].shown) end
@@ -163,4 +168,17 @@ C.command("test day rain heavy")
 C.run(8,30)
 assert(visible(chat,"SillD03") and not visible(chat,"RailD01") and not visible(floating,"RailD01"))
 noRailDeposit()
+
+-- Next! fits the same sill to its picker header without a falling rail.
+function GetAddOnMetadata(name,key)
+    if name=="QuestTargets" and key=="Version" then return "1.9.17" end
+end
+local picker=C.native(UIParent,"Frame",500,670,268,60)
+picker.strata="DIALOG"
+local rule=C.native(picker,"Frame",500,684.5,268,31)
+picker.title=C.native(rule,"FontString",445,684.5,138,20)
+picker.combatHint=C.native(rule,"FontString",490,684.5,226,20)
+QuestTargetsTargetPicker=picker
+C.event("ADDON_LOADED","QuestTargets")
+assert(inspect("nextpicker",rule,{"Sill"})=="QuestTargets-Picker-Header-268x31")
 print("Sand settles on ledges, washes off in rain and falls from the chat sill only when unfocused.")

@@ -12,14 +12,19 @@ return function(setupOnly, materials)
             SetFlipBookFrames=function(self,v) self.frames=v end}
     end
     local function newGroup(texture)
-        local group = {texture=texture, plays=0, scripts={}}
+        local group = {texture=texture, plays=0, starts=0, scripts={}}
         function group:CreateAnimation(kind) self[kind]=animation(); return self[kind] end
         function group:SetLooping(mode) self.looping=mode end
         function group:SetScript(k, f) self.scripts[k]=f end
         function group:SetAnimationSpeedMultiplier(v) self.rate=v end
-        function group:Play() self.plays=self.plays+1; self.playing=true end
-        function group:Stop() self.playing=false end
-        function group:Pause() self.playing=false end
+        function group:IsReverse() return self.reverse==true end
+        function group:Play(reverse,offset)
+            if not self.playing and not self.paused then self.starts=self.starts+1 end
+            self.reverse,self.offset,self.playRate=reverse==true,offset,self.rate
+            self.plays,self.playing,self.paused=self.plays+1,true,false
+        end
+        function group:Stop() self.playing,self.paused=false,false end
+        function group:Pause() self.playing,self.paused=false,true end
         groups[#groups+1]=group
         return group
     end

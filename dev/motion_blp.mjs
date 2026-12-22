@@ -3,7 +3,10 @@
 import {readFileSync} from 'node:fs'
 
 export function readMotionBLP(file){
-    const src=readFileSync(file)
+    return decodeMotionBLP(readFileSync(file),file)
+}
+
+export function decodeMotionBLP(src,file="buffer"){
     const width=src.readUInt32LE(12),height=src.readUInt32LE(16)
     let offset=src.readUInt32LE(20)
     if(src.toString('ascii',0,4)!=='BLP2'||src.readUInt32LE(4)!==1||

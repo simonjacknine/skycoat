@@ -10,6 +10,14 @@ end
 local paired={class="sandstorm",point="TOP",relativePoint="TOP",x=0,y=0,width=160,height=20,
     phases=strip("Air",3),thaw=strip("Gale",3),loop={columns=2,rows=4,frames=8,seconds=1.5,byAmount=true}}
 assert(A.validWeatherLayer(paired))
+paired.loop.reverseWest=true
+assert(A.validWeatherLayer(paired))
+paired.loop.support="sand"
+assert(not A.validWeatherLayer(paired),"falling grains must not reverse")
+paired.loop.support=nil
+paired.loop.reverseWest="true"
+assert(not A.validWeatherLayer(paired))
+paired.loop.reverseWest=nil
 paired.class="wind"
 assert(not A.validWeatherLayer(paired))
 paired.class,paired.thaw="sandstorm",strip("Gale",2)
@@ -180,14 +188,13 @@ C.event("ZONE_CHANGED_NEW_AREA")
 C.run(4)
 s=A.runtime.real
 local gust
-local direction=s.windX<0 and "West" or ""
 for _,g in ipairs(groups) do
-    if g.texture.shown and g.texture.path=="Sand/PlayerD01"..direction.."Gale" then gust=g end
+    if g.texture.shown and g.texture.path=="Sand/PlayerD01Gale" then gust=g end
 end
-assert(gust and gust.playing and s.dust<.5 and s.blow>2/3)
+assert(gust and gust.playing and gust:IsReverse()==(s.windX<0) and s.dust<.5 and s.blow>2/3)
 local starts=gust.plays
 C.run(56)
-assert(gust.playing and gust.plays==starts and s.dust>.8 and gust.texture.path=="Sand/PlayerD01"..direction)
+assert(gust.playing and gust.plays==starts and s.dust>.8 and gust.texture.path=="Sand/PlayerD01")
 deposit=s.dust
 indoors=true
 C.event("ZONE_CHANGED_INDOORS")
