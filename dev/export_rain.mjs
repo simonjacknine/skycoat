@@ -1,13 +1,16 @@
+import {featherMotion} from './motion_edges.mjs'
 // Offline Skycoat water plates. All coordinates in the master are UI units,
 // including the release points. The runtime sees only paths and native books.
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {saveMotion} from './motion_art.mjs'
 import {strike} from './rain_lightning.mjs'
 import {raster,over,pasteCell,randomStream,writeTGA} from './atlas.mjs'
 
 const source='docs/art/Rain/master.json'
 const profiles=JSON.parse(readFileSync(source))
 const out='Skycoat_Palettes/Media/Rain'
-const selected=process.argv[2]
+const alternate=process.argv[2]==='--motion' && process.argv[3]
+const selected=!alternate && process.argv[2]
 if(selected && !Object.hasOwn(profiles,selected)) throw Error('Unknown surface '+selected)
 mkdirSync(out,{recursive:true})
 const clamp=n=>Math.max(0,Math.min(1,n))
@@ -133,11 +136,14 @@ function rivulets({line,bead},paths,rand,t,solo){
 // A rain streak approaches from the upper right. Its tip, impact and
 // rebound have a common contact point. Never draw a crown on a wall.
 function impacts({line,bead},edge,rand,t,wind,spec,density,stream){
-    const count=Math.max(2,Math.round(spec.hits*density))
+    // Keep two phases on small buttons without making a light shower as
+    // strong as a medium one when both round to the minimum hit count.
+    const hits=spec.hits*density, count=Math.max(2,Math.round(hits))
+    const weight=Math.min(1,hits/2)
     const fall=spec.fall
     for(let i=0;i<count;i++){
         const [x,y,,dy]=edge.point((i+rand())/count)
-        const phase=rand(),strength=(.64+.35*rand())
+        const phase=rand(),strength=(.64+.35*rand())*weight
         const age=(t+1-(wind ? .07+phase*.75 : phase))%1
         const lean=wind?1.27+.38*rand():.21+.11*rand()
         const hit=.39+.09*rand(),travel=fall*(.8+.2*rand())
@@ -177,16 +183,19 @@ function impacts({line,bead},edge,rand,t,wind,spec,density,stream){
     }
 }
 
-function drainage({line,bead},drops,rand,t,wall,track){
+function drainage({line,bead},drops,rand,t,wall,track,take){
+    // A smaller bead gathers for less time. Keep the same outlet, wall,
+    // free-fall acceleration and footprint inside the original gutter.
+    const scale=take===1?1:[0,0,.84,.93,.76,.89,.97][take]
     for(const [x,y,length,shift=0,slide=0,size=1.38] of track===undefined?drops:[drops[track]]){
         const p=track===undefined?(t+rand())%1:t
         const life=clamp(p*6)*clamp((.92-p)*6)
         const flow=wall || slide
-        const q=flow?p:clamp((p-.39)/.56)
+        const q=flow?p:clamp((p-.39+.27*(1-scale))/.56)
         const f=flow?p*(.55+.45*p):q*q
         const sway=Math.sin(f*Math.PI*2)*Math.min(.63,length*.04)
         const u=x+shift*f+sway,v=y+length*f
-        const r=size*(.46+.76*clamp(p*2.35))
+        const r=size*scale*(.46+.76*clamp(p*2.35))
         if(flow){
             // A transient, tapering wake follows the bead. Nothing stays at
             // the start of the path even on a short, nearly vertical rim.
@@ -274,11 +283,14 @@ function cropTrack(tiles,box){
     const [left,top,span,depth]=box
     return {
         box:[left+x*span/w,top+y*depth/h,width*span/w,height*depth/h],
-        tiles:tiles.map(({bytes})=>{
+        crop:frames=>frames.map(({bytes})=>{
             const tile=raster([width,height])
-            for(let j=0;j<height;j++){
-                const src=4*((j+y)*w+x)
-                bytes.copy(tile.bytes,4*j*width,src,src+4*width)
+            // A shifted droplet can graze V01's transparent guard. Never
+            // let bilinear sampling pick it up from a neighbouring cell.
+            const guard=alternate?1:0
+            for(let j=guard;j<height-guard;j++){
+                const src=4*((j+y)*w+x+guard)
+                bytes.copy(tile.bytes,4*(j*width+guard),src,src+4*(width-2*guard))
             }
             return tile
         })
@@ -286,6 +298,8 @@ function cropTrack(tiles,box){
 }
 
 function render(name,spec,id,index){
+    const takes={rain:3,storm:3,runoff:6,wind:3}
+    if(alternate && types[id]!==alternate) return
     const [w,h]=spec.cell
     const frames=spec.frames||16
     const cols=spec.columns||Math.min(frames,Math.max(1,Math.min(2048/w,2**Math.round(Math.log2(Math.sqrt(frames*h/w))))))
@@ -307,12 +321,13 @@ function render(name,spec,id,index){
     const stationary=id==='R03' && !paths
     if(stationary && (spec.wall || spec.rails.some(points=>points.some((v,i)=>i%2 && v!==points[1]))))
         throw Error(name+' needs a horizontal ledge for standing water')
-    const make=(stage,t,[w,h]=spec.cell)=>{
-        const tile=raster([w,h]),pen=brush(tile,spec.box),rand=randomStream(solo?seed+7919*track:seed)
+    const make=(stage,t,[w,h]=spec.cell,take=1)=>{
+        const tile=raster([w,h]),pen=brush(tile,spec.box),rand=randomStream((solo?seed+7919*track:seed)+104729*(take-1))
         if(solo){
             // Same gravity and path as the original plate. Only the time
             // spent gathering water between releases varies per outlet.
-            const age=pulse ? (t-lead)/active : (t+offset)%1
+            const phase=take===1?0:Math.sin(2.4*take+track)
+            const age=pulse ? (t-lead*(1+.35*phase))/(active-.045*Math.abs(phase)) : (t+offset+.12*phase+(take===1?0:1))%1
             if(age<=0 || age>=1) return tile
             t=age
         }
@@ -321,7 +336,7 @@ function render(name,spec,id,index){
         else if(paths) rivulets(pen,paths,rand,t,solo)
         else if(stationary) film(pen,edge,rand,stage)
         else if(id==='R01'||id==='W02') impacts(pen,edge,rand,t,id==='W02',spec,stage,index)
-        else drainage(pen,spec.drops,rand,t,spec.wall,track)
+        else drainage(pen,spec.drops,rand,t,spec.wall,track,take)
         if(spec.protect){
             const [left,top,width,height]=spec.box
             for(let j=0;j<h;j++) for(let i=0;i<w;i++){
@@ -343,23 +358,33 @@ function render(name,spec,id,index){
         if(solo||!selected||name===selected) for(const [suffix,stage,cell] of variants){
             // A paused first bind draws cell zero. Rotate the sequence as a
             // unit to start above the median coverage, retaining quiet gaps.
-            let tiles=Array.from({length:frames},(_,i)=>make(stage,i/frames,cell))
-            if(solo){
-                const cropped=cropTrack(tiles,box)
-                box=cropped.box
-                tiles=cropped.tiles
+            const framesFor=take=>Array.from({length:frames},(_,i)=>make(stage,i/frames,cell,take))
+            const primary=framesFor(1)
+            const cropped=solo && cropTrack(primary,spec.box)
+            if(cropped) box=cropped.box
+            for(let take=alternate?2:1;take<=(alternate?takes[alternate]:1);take++){
+                const source=take===1?primary:framesFor(take)
+                const tiles=cropped?cropped.crop(source):source
+                // Use the final extent, including variants packed against
+                // V01's gutter. Keep the narrow meniscus at the release point.
+                if(paths||types[id]==='runoff'){
+                    for(const tile of tiles) featherMotion(tile,1,1,paths||cropped?'bead':'fall')
+                }
+                const sheet=raster([tiles[0].width*cols,tiles[0].height*rows])
+                const coverage=tiles.map(({bytes})=>{
+                    let mass=0
+                    for(let i=3;i<bytes.length;i+=4) mass+=bytes[i]
+                    return mass
+                })
+                const active=coverage.filter(n=>n>0).sort((a,b)=>a-b)
+                if(!active.length) throw Error(root+' has no visible frames')
+                const start=id==='L03'||solo ? 0 : coverage.indexOf(active[Math.floor(.6*active.length)])
+                for(let i=0;i<frames;i++) pasteCell(sheet,tiles[(start+i)%frames],cols,i)
+                if(id==='W01') featherMotion(sheet,cols,rows,'air')
+                if(id==='R01'||id==='W02'||id==='L03') featherMotion(sheet,cols,rows)
+                if(alternate) saveMotion('Rain',root+suffix,take,sheet)
+                else if(!selected||name===selected) writeTGA(out,root+suffix,sheet)
             }
-            const sheet=raster([tiles[0].width*cols,tiles[0].height*rows])
-            const coverage=tiles.map(({bytes})=>{
-                let mass=0
-                for(let i=3;i<bytes.length;i+=4) mass+=bytes[i]
-                return mass
-            })
-            const active=coverage.filter(n=>n>0).sort((a,b)=>a-b)
-            if(!active.length) throw Error(root+' has no visible frames')
-            const start=id==='L03'||solo ? 0 : coverage.indexOf(active[Math.floor(.6*active.length)])
-            for(let i=0;i<frames;i++) pasteCell(sheet,tiles[(start+i)%frames],cols,i)
-            if(!selected||name===selected) writeTGA(out,root+suffix,sheet)
         }
         const timing=pulse?'pulse=true,':''
         book=',loop={'+timing+(levels?'byAmount=true,':'')+'columns='+cols+',rows='+rows+',frames='+frames+',seconds='+(spec.seconds||frames/12.8)+'}'
@@ -380,4 +405,4 @@ for(const [name,layers] of Object.entries(profiles)){
     }
     lua.push('    },')
 }
-writeFileSync('Skycoat_Palettes/RainData.lua',lua.join('\n')+'\n}\n')
+if(!alternate) writeFileSync('Skycoat_Palettes/RainData.lua',lua.join('\n')+'\n}\n')

@@ -1,3 +1,4 @@
+import {featherMotion} from './motion_edges.mjs'
 // Fixed north, native 253-unit ring only. --fit reconstructs the editable
 // material planes. The normal export reads those planes without modifying them.
 import assert from 'node:assert/strict'
@@ -226,7 +227,7 @@ function exportLoop(id,spec) {
         safe(cell,spec)
         pasteCell(atlas,cell,columns,i)
     }
-    save(id,atlas)
+    save(id,featherMotion(atlas,columns,rows,spec.class==='meltwater'?'fall':'particle'))
 }
 const allLayers={...layers}
 for(const id of header.drawOrder) allLayers['Header'+id]=header.layers[id]

@@ -7,7 +7,9 @@ local function bind(key,scale,count,moving)
     assert(host and view:bind(host,anchor,profile,w*scale,h*scale,side,3),key)
     assert(not view.frame.mouse and not view.frame.wheel)
     local sand,storm=view.classes.sand,view.classes.sandstorm
-    assert(#sand==count and #storm==(moving or count),key.." must use continuous strips")
+    local cap=key:match("^actioncap")
+    moving=moving or count
+    assert(#sand==count and #storm==moving+(cap and 1 or 0),key.." must use continuous strips")
     for _,wet in ipairs({false,true}) do
         assert(not view:setClass("sand",.375,0,wet))
         for _,r in ipairs(sand) do
@@ -18,7 +20,8 @@ local function bind(key,scale,count,moving)
     end
     for _,amount in ipairs({.01,1,0}) do
         assert(not view:setClass("sandstorm",amount,0,false,false,true))
-        for _,r in ipairs(storm) do
+        for i=1,moving do
+            local r=storm[i]
             assert(r.loop and r.loop.byAmount and #r.phases>1)
             if amount==0 then assert(not r.shown and not r.repeatGroup.playing)
             else
@@ -28,7 +31,10 @@ local function bind(key,scale,count,moving)
     end
     for _,r in ipairs(sand) do assert(r.shown,"the storm stopped and cleared the deposit") end
     view:setClass("sandstorm",1,0,true,false,true)
-    for _,r in ipairs(storm) do assert(r.path==r.thaw[3] and r.path:match("D01Gale.tga$")) end
+    for i=1,moving do
+        local r=storm[i]
+        assert(r.path==r.thaw[3] and r.path:match("D01Gale.tga$"))
+    end
     return view
 end
 
@@ -88,6 +94,22 @@ for _,figure in ipairs({"Gryphon","Wyvern"}) do
         local path=view.classes.sand[1].phases[8]
         assert(not artwork[path],"each sculpture needs its own deposition mask")
         artwork[path]=true
+        local wind,spill=unpack(view.classes.sandstorm)
+        local a,b=wind.texture,spill.texture
+        assert(a.x==b.x and a.y==b.y and a.w==b.w and a.h==b.h)
+        assert(spill.loop.gust and spill.loop.support=="sand" and not spill.loop.byAmount)
+        assert(not spill.loop.west and spill.thaw==spill.phases and #spill.phases==6)
+        assert(spill.book.frames==16 and spill.repeatGroup~=wind.repeatGroup)
+        for i,letter in ipairs({"A","B","C","D","E","F"}) do
+            assert(spill.phases[i]==path:gsub("D02P8%.tga$","D01Spill"..letter..".tga"))
+        end
+        local s=A.newWeatherState(6257)
+        s.kind,s.blow,s.dust="sand",1,.375
+        view:setClass("sandstorm",1,0,true,false,true,nil,nil,nil,s)
+        assert(wind.shown and spill.shown and spill.repeatGroup.playing)
+        s.dust=0
+        view:setClass("sandstorm",1,0,true,false,true,nil,nil,nil,s)
+        assert(wind.shown and not spill.shown and not spill.repeatGroup.playing)
     end
 end
 

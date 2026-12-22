@@ -22,7 +22,7 @@ local variants = {}
 for i,socket in ipairs(winter.sockets) do
     variants[i] = {palette.winterTip(socket),palette.portraitFrost.player[i]}
 end
-SkycoatWeatherProfiles.RegisterProfile("player", "UI-HUD-UnitFrame-Player-PortraitOn", {
+palette.RegisterProfile("player", "UI-HUD-UnitFrame-Player-PortraitOn", {
     width=198, height=71, layers=layers, variants=variants,
     immersive=palette.interior("player"), unitFace=true, snowContinuity=true,
 })

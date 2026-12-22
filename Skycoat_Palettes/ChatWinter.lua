@@ -16,7 +16,7 @@ palette.addWinds(normal.layers,"Chat")
 -- Wind can sweep the upright trim, but sand only settles on the upper sill.
 palette.addSand(normal.layers,"Rail")
 palette.addRain(normal.layers,"Rail")
-local register=SkycoatWeatherProfiles.RegisterProfile
+local register=palette.RegisterProfile
 -- Reuse every phase and movie. Only the overlay's parent changes when the
 -- scrolling frame clips its children to the message area.
 local function outside(profile)

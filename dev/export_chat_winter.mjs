@@ -1,3 +1,6 @@
+import {featherMotion} from './motion_edges.mjs'
+import {saveMotion,release} from './motion_art.mjs'
+const alternate=process.argv[2]==='--motion' && process.argv[3]
 // Only --fit replaces the editable rail paintings. Shipping TGAs and all
 // FlipBooks use the same local box, including their transparent margins.
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -100,23 +103,30 @@ function fitPlanes(id,spec) {
     return {full,mask}
 }
 
-function bake(spec) {
+function bake(spec,variant) {
     const {book:[cols,rows,n],cell,seconds,seed,levels,emitter}=spec
     for(const [tier,suffix] of (levels||['']).entries()) {
         let emitters=spec.emitters
         if(spec.pockets) emitters=spec.pockets.map(i=>({...emitter,path:[contact,banks[i][0]]}))
         if(levels) emitters=spec.releases.slice(0,tier+1).map(e=>({...emitter,...e}))
-        const draw=particles({box,seed,emitters},brushes,seconds)
+        const source={box,seed,emitters}
+        const draw=particles(variant?release(source,variant,seconds):source,brushes,seconds)
         const atlas=raster([cols*cell[0],rows*cell[1]])
         for(let i=0;i<n;i++) {
             const tile=raster(cell)
             draw(tile,seconds*i/n)
             pasteCell(atlas,tile,cols,i)
         }
-        save(spec.id+suffix,atlas)
+        featherMotion(atlas,cols,rows,spec.class==='meltwater'?'fall':'particle')
+        if(variant) saveMotion('Chat',spec.id+suffix,variant,atlas)
+        else save(spec.id+suffix,atlas)
     }
 }
 
+if(alternate) {
+    for(const spec of master.layers) if(spec.class===alternate) for(let v=2;v<=6;v++) bake(spec,v)
+    process.exit(0)
+}
 const rows=[]
 for(const spec of master.layers) {
     const fields=['id="'+spec.id+'"','class="'+spec.class+'"','x='+left,'y='+(-top),'width='+width,'height='+height]

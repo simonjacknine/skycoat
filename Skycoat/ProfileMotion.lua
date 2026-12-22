@@ -2,11 +2,82 @@ local _,A=...
 local M={}
 A.profileMotion=M
 
+-- Optional per-layer motion. Previously shipped palettes still work without it.
+local common={speedMin=true,speedMax=true,opacityMin=true,opacityMax=true,
+    avoidRepeats=true,blendSeconds=true}
+local burst={pauseMin=true,pauseMax=true,pauseChance=true,weakPauseChance=true,weakDelay=true,
+    leadMin=true,leadMax=true,support=true,contacts=true}
+local function accepts(mode,key)
+    if key=="mode" then return true end
+    if mode=="strip" or mode=="calibrated" then return key=="jitter" end
+    if mode=="material" then return key=="blendSeconds" end
+    if mode=="intermittent" then return burst[key] or common[key] end
+    return mode=="continuous" and common[key]
+end
+
+local function interval(lo,hi,min,max)
+    return A.finite(lo) and A.finite(hi) and lo>=min and hi>=lo and hi<=max
+end
+
+function M.valid(layer)
+    local p,loop=layer.motion,layer.loop
+    if not A.readableProfileValue(p) then return false end
+    if p==nil then return true end
+    if type(p)~="table" or not A.readableProfileValue(p.mode) then return false end
+    for k,v in pairs(p) do
+        if not A.readableProfileValue(k) or not accepts(p.mode,k) or not A.readableProfileValue(v)
+            or (k~="mode" and k~="support" and not A.finite(v)) then return false end
+    end
+    if p.blendSeconds and (not interval(0,p.blendSeconds,0,5) or loop and loop.gust) then return false end
+    local mode=p.mode
+    if not loop then
+        if layer.frameSeconds then return mode=="strip" and interval(0,p.jitter or .12,0,.4) end
+        return mode=="material"
+    end
+    if loop.once or layer.class=="lightning" then return mode=="triggered" end
+    if mode=="calibrated" then
+        return interval(0,p.jitter or .02,0,.2) and not loop.gust and not loop.support
+    end
+    if not interval(p.speedMin or 1,p.speedMax or 1,.05,5)
+        or not interval(p.opacityMin or 1,p.opacityMax or 1,.01,1)
+        or not interval(1,p.avoidRepeats or 1,1,16) or (p.avoidRepeats or 1)%1~=0 then return false end
+    if p.contacts and (not loop.gust or p.contacts<3 or p.contacts%1~=0
+        or #layer.phases%p.contacts~=0 or (p.avoidRepeats or 1)>p.contacts) then return false end
+    if mode=="continuous" then return not (loop.support or loop.pulse or loop.gust) end
+    if mode~="intermittent" or (p.support and p.support~="sand" and p.support~="snow")
+        or loop.support and p.support~=loop.support then return false end
+    return interval(p.pauseMin or 1,p.pauseMax or 1,.05,120)
+        and interval(0,p.pauseChance or 0,0,1) and interval(0,p.weakPauseChance or 0,0,1)
+        and interval(0,p.weakDelay or 0,0,120)
+        and (not p.leadMin and not p.leadMax or interval(p.leadMin,p.leadMax,.05,120))
+end
+
 -- The key is stable across UI scale, tier and unrelated inserted layers.
 -- Do not put mutable state on a loop spec: mirrored edges often share it.
 local function salt(n,text)
     for i=1,#text do n=(n*31+text:byte(i))%2147483647 end
     return n
+end
+
+-- Compatibility for old packs and third-party layers that omit motion.
+-- The same scheduler handles both these defaults and authored policies.
+local steady={mode="continuous",speedMin=.88,speedMax=1.12}
+local flakes={mode="calibrated"}
+local drops={mode="intermittent",speedMin=.71,speedMax=1.29,pauseChance=.32,pauseMin=.6,pauseMax=1.8}
+local function policy(layer)
+    if layer.motion then return layer.motion end
+    local loop=layer.loop
+    if not loop then return end
+    if layer.class=="snowfall" then return flakes end
+    if loop.pulse then return drops end
+    local support=loop.support or layer.class=="snowslide" and "snow"
+    if support or loop.gust or layer.class=="wind" then
+        local spill=support and loop.gust
+        return {mode="intermittent",support=support or nil,speedMin=.76,speedMax=1.24,opacityMin=.58,
+            leadMin=.45,leadMax=1.8,pauseMin=1,pauseMax=3.25,pauseChance=spill and 1 or .14,
+            weakPauseChance=spill and 1 or .56,weakDelay=spill and 1.6 or 0}
+    end
+    return steady
 end
 
 function M.bind(view,layer,duplicates)
@@ -17,19 +88,28 @@ function M.bind(view,layer,duplicates)
     local key=salt(salt(view.motionSalt,id),layer.phases[1])
     local ordinal=(duplicates[key] or 0)+1
     duplicates[key]=ordinal
-    local m={salt=A.hash(key,ordinal),gain=1,rate=1}
+    local m={salt=A.hash(key,ordinal),gain=1,rate=1,policy=policy(layer)}
     if not loop then return m end
     -- Preserve only stream positions across a layout rebuild. New callbacks
     -- must own a new motion object even if the native group was pooled.
     local old=view.motionHistory and view.motionHistory[m.salt]
+    m.variants=layer.motionVariants
+    m.count=m.variants and #m.variants[layer.phases[1]] or loop.gust and #layer.phases
     if old then
         m.seed,m.draw,m.motif=old.seed,old.draw,old.motif
-        m.index,m.previous,m.lastRate=old.index,old.previous,old.lastRate
+        m.previous,m.lastRate=old.previous,old.lastRate
+        -- V01 can be shared by layouts with different numbers of takes.
+        if m.count==old.count then m.index=old.index else old=nil end
     end
-    m.snowfall=id=="snowfall"
-    m.support=id=="snowslide" and "snow" or loop.support
-    m.burst=m.support or loop.gust or id=="wind"
-    m.spread=m.burst and .24 or id=="runoff" and .29 or id=="rainfilm" and .19 or .12
+    local p=m.policy
+    m.snowfall=p.mode=="calibrated"
+    m.burst=p.mode=="intermittent"
+    m.support=p.support
+    m.avoid=p.avoidRepeats or 1
+    if m.variants or m.support and loop.gust or m.avoid>1 then
+        m.memory=math.max(4,m.avoid-1)
+        m.recent=old and old.recent or {}
+    end
     return m
 end
 
@@ -37,7 +117,7 @@ function M.retire(view,row)
     local m=row.motion
     if row.loop and m and m.seed then
         view.motionHistory=view.motionHistory or {}
-        m.paths=nil
+        m.paths,m.bank,m.variants,m.policy=nil,nil,nil,nil
         view.motionHistory[m.salt]=m
     end
     row.motion=nil
@@ -50,6 +130,9 @@ local function seedStream(row)
         m.draw=A.hash(seed,m.salt)
         m.motif=A.hash(m.draw,139)
         m.index,m.pending,m.previous,m.lastRate,m.quiet,m.offset=nil,nil,nil,nil,nil,nil
+        if m.recent then
+            for i=1,m.memory do m.recent[i]=nil end
+        end
     end
     return m
 end
@@ -60,20 +143,77 @@ local function nextDraw(n)
     return (n*48271)%2147483647
 end
 
--- Sheet prefetch has its own stream. Disk latency cannot advance the
--- timing stream, and the next gust never chooses the preceding motif.
+-- Remember only contacts that were actually presented. A retry or a
+-- stationary weather sample must never consume the next motif.
+function M.publish(m,index)
+    local h=m.recent
+    if h then
+        for i=m.memory,2,-1 do h[i]=h[i-1] end
+        h[1]=m.index
+    end
+    m.index=index or m.pending
+end
+
+-- A silent lead can preload the same file that wins the first visible
+-- draw. Publishing it must not depend on a texture swap.
+function M.present(m,asset)
+    if not m or not m.bank or m.gain<=0 then return end
+    if m.pending and m.bank[m.pending]==asset then
+        M.publish(m)
+        m.pending=nil
+    elseif not m.index and m.bank[1]==asset then m.index=1 end
+end
+
+-- Selection has its own stream. Do not allocate a choice table per loop.
+local function choose(m,count,failed)
+    m.motif=nextDraw(m.motif)
+    local last,h=m.index,m.recent
+    local depth=math.min(m.avoid-1,count-(failed and 3 or 2))
+    local contacts=m.policy and m.policy.contacts
+    local block
+    if h and last and not failed and depth==0 then
+        -- Short alternating runs look mechanical even with just three contacts.
+        if last==h[2] then block=h[1]
+        elseif last==h[3] and h[1]==h[4] then block=h[2] end
+    end
+    local n=0
+    for pass=1,2 do
+        local pick=pass==2 and 1+m.motif%n
+        for i=1,count do
+            local ok=i~=last and i~=failed and i~=block
+            -- Avoid the same physical outlet even across different takes.
+            if contacts and last and (i-last)%contacts==0 then ok=false end
+            if ok then
+                for j=1,depth do if i==h[j] then ok=false; break end end
+            end
+            if ok then
+                if pass==1 then n=n+1
+                elseif pick==1 then return i
+                else pick=pick-1 end
+            end
+        end
+    end
+end
+
 function M.gust(row,retry)
     local m=seedStream(row)
-    m.motif=nextDraw(m.motif)
-    -- Exclude the last *published* motif. The staged sheet can be
-    -- discarded on a lull, or fail to load for two consecutive passes.
-    local a,b=m.index,retry and m.pending
-    if b and a and b<a then a,b=b,a end
-    local index=1+m.motif%(#row.phases-(a and 1 or 0)-(b and 1 or 0))
-    if a and index>=a then index=index+1 end
-    if b and index>=b then index=index+1 end
-    if row.mix or m.leading then m.pending=index else m.index=index end
+    local index=choose(m,#row.phases,retry and m.pending)
+    if row.mix or m.leading then m.pending=index else M.publish(m,index) end
     return row.phases[index]
+end
+
+-- Each bank is keyed by the exact authored path, including density, facing
+-- and wet/dry state. A weather change always keeps the current motif number.
+function M.asset(m,path)
+    local bank=m.variants and m.variants[path]
+    if not bank then return path end
+    m.bank=bank
+    return bank[m.pending or m.index or 1]
+end
+
+function M.nextVariant(m)
+    m.pending=choose(m,#m.bank)
+    return m.bank[m.pending]
 end
 
 local function hasBank(row)
@@ -94,41 +234,36 @@ function M.advance(row,first)
     m.draw=draw
     local u=A.unit(draw,8731)
     local strength=m.strength
-    local rate=1+m.spread*(2*u-1)
-    local gain=1
+    local p=m.policy
+    local rate,gain=1,1
+    local chance=p.pauseChance or 0
+    chance=chance+((p.weakPauseChance or chance)-chance)*(1-strength)
     if m.snowfall then
-        -- S01 keeps its authored mean fall speed, count and trajectory.
-        -- Jitter the boundary by at most 2% of one pass, never accumulating
-        -- drift, including long runs with multiple differently sized rails.
-        local offset=first and 0 or .04*(u-.5)
+        local offset=first and 0 or (p.jitter or .02)*(2*u-1)
         rate=1/(1+offset-(m.offset or 0))
         m.offset=offset
-    elseif m.burst then
-        local skip=draw%10000<(.56-.42*strength)*10000
-        if first and (m.requireBank or not m.support and skip) then
-            -- Releases wait for a bank. A front may reach several exposed
-            -- ledges at once, but some catch the wind a little later.
-            gain=0
-            rate=row.loop.seconds/(.45+1.35*u)
-        elseif not hasBank(row) or not first and not m.quiet and skip then
-            gain=0
-            rate=.82+u*.88
-        else
-            gain=.58+.42*(math.floor(draw/10000)%10000)/10000
-            rate=rate*(.88+.20*strength)
-            if m.support and m.cap and m.cap>1 then
-                local previous=m.previous
-                local choices=m.cap-(previous and previous<=m.cap and 1 or 0)
-                local band=1+A.hash(draw,draw%1031)%choices
-                if previous and band>=previous then band=band+1 end
-                m.band,m.previous=band,band
-            end
+    elseif first and p.leadMin and (m.requireBank or draw%10000<chance*10000) then
+        gain=0
+        rate=row.loop.seconds/(p.leadMin+u*(p.leadMax-p.leadMin))
+    elseif m.burst and (not hasBank(row) or not first and not m.quiet and draw%10000<chance*10000) then
+        local lo,hi=p.pauseMin or 1,p.pauseMax or 1
+        gain=0
+        rate=row.loop.seconds/(lo+u*(hi-lo)+(p.weakDelay or 0)*(1-strength))
+    else
+        local lo,hi=p.speedMin or 1,p.speedMax or 1
+        rate=lo+(hi-lo)*u
+        if m.lastRate and math.abs(rate-m.lastRate)<.025 then
+            rate=lo+(hi-lo)*((u+.5)%1)
         end
-    elseif row.loop.pulse and not m.quiet and draw%100<32 then
-        gain,rate=0,.95+1.4*u
+        local floor=p.opacityMin or 1
+        gain=floor+((p.opacityMax or 1)-floor)*(math.floor(draw/10000)%10000)/10000
     end
-    if not m.snowfall and m.lastRate and math.abs(rate-m.lastRate)<.025 then
-        rate=rate+(rate<1 and .06 or -.06)
+    if gain>0 and m.support and m.cap and m.cap>1 then
+        local previous=m.previous
+        local choices=m.cap-(previous and previous<=m.cap and 1 or 0)
+        local band=1+A.hash(draw,draw%1031)%choices
+        if previous and band>=previous then band=band+1 end
+        m.band,m.previous=band,band
     end
     -- A late texture can silence this pass later, without changing the
     -- next scheduling decision.
@@ -146,12 +281,15 @@ function M.sheet(m,paths,cap)
     return paths[m.band]
 end
 
-function M.sample(row,alpha)
+function M.sample(row,alpha,state)
     local m,view=row.motion,row.owner
     m.strength=alpha
     if m.support then
         local allowed
-        if m.support=="sand" then allowed=view.sandSource else allowed=view.snowSource end
+        if state then
+            if m.support=="sand" and (state.dust or state.drift) then allowed=A.sandSlideReady(state)
+            elseif m.support=="snow" and state.snow then allowed=A.snowSlideReady(state) end
+        end
         m.requireBank=allowed~=nil
         m.blocked=m.requireBank and (not allowed or not view.classes[m.support]
             or view.blocked and view.blocked[m.support]=="hide")
@@ -165,10 +303,10 @@ function M.sample(row,alpha)
     return alpha*m.gain
 end
 
-local function boundary(key,k)
+local function boundary(key,k,jitter)
     if k==0 then return 0 end
     local n=A.hash(key,k)
-    return (A.unit(n,(n%65521)^2)-.5)*.24
+    return (A.unit(n,(n%65521)^2)-.5)*2*jitter
 end
 
 -- Optional external file strips use the existing sample clock. Interpolate
@@ -181,8 +319,9 @@ function M.step(row,clock,count)
     if cycle~=m.cycle or m.seed~=row.owner.motionSeed then
         m.seed,m.cycle=row.owner.motionSeed,cycle
         local key=A.hash(m.seed,m.salt)
-        m.from=boundary(key,cycle)
-        m.to=boundary(key,cycle+1)
+        local jitter=m.policy and m.policy.jitter or .12
+        m.from=boundary(key,cycle,jitter)
+        m.to=boundary(key,cycle+1,jitter)
     end
     return math.floor(time+count*m.from+(time-cycle*count)*(m.to-m.from))
 end

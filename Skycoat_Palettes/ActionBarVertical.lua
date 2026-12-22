@@ -9,7 +9,8 @@ local function strip(id, layer, depth, book)
     local row = palette.winterLayer(media,id..layer.id,{
         stages=layer.stages, thaw=layer.thaw and id..layer.thaw, loop=book,
     })
-    return {depth=depth,phases=row.phases,thaw=row.thaw,loop=row.loop}
+    return {depth=depth,phases=row.phases,thaw=row.thaw,loop=row.loop,
+        motion=layer.motion,motionVariants=layer.motionVariants}
 end
 
 for _,bar in ipairs(data.bars) do
@@ -30,7 +31,7 @@ for _,bar in ipairs(data.bars) do
     palette.addBarWind(rows,"Head",bar)
     palette.addBarRain(rows,"Head",bar)
     palette.addBarSand(rows,"Head",bar)
-    local register=SkycoatWeatherProfiles.RegisterActionBarPalette
+    local register=palette.RegisterActionBarPalette
     if bar.key=="actionbar4" then
         register(data.layout,rows,nil,true,palette.buttonWeather)
         register("UI-HUD-ActionBar-Frame-Vertical",rows,"actionbar",true,palette.buttonWeather)

@@ -1,3 +1,6 @@
+import {featherMotion} from './motion_edges.mjs'
+import {saveMotion,release} from './motion_art.mjs'
+const alternate=process.argv[2]==='--motion' && process.argv[3]
 // Normal Forever C60 target. Fit on the named FrameTexture, never the outer
 // Studio bounds or the player's portrait. All units in the master are local.
 import assert from 'node:assert/strict'
@@ -144,7 +147,7 @@ function fitPlanes(id,spec,motif) {
     return {full,mask}
 }
 
-function exportLoop(id,spec) {
+function exportLoop(id,spec,variant) {
     const [cols,rows,frames,period]=spec.loop,[w,h]=spec.size
     const atlas=raster([w*cols,h*rows])
     let emitters=spec.emitters
@@ -177,7 +180,15 @@ function exportLoop(id,spec) {
         safe(cell,spec)
         pasteCell(atlas,cell,cols,n)
     }
-    save(id,atlas)
+    featherMotion(atlas,cols,rows,spec.class==='meltwater'?'fall':'particle')
+    if(variant) saveMotion('Target/PortraitOnC60',id,variant,atlas)
+    else save(id,atlas)
+}
+if(alternate) {
+    for(const [id,spec] of Object.entries(layers)) if(spec.class===alternate){
+        for(let v=2;v<=(alternate==='icechips'?5:6);v++) exportLoop(id,release(spec,v,spec.loop[3]),v)
+    }
+    process.exit(0)
 }
 const motifs=[master,...master.alternatives.map(name=>read(dir+name))]
 for(const [id,spec] of Object.entries(layers)) {

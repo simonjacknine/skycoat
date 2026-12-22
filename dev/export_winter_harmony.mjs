@@ -1,3 +1,4 @@
+import {featherMotion} from './motion_edges.mjs'
 // S01 for small and shared contacts. Never stretch the compass or chat
 // strip's source art over another contour. Native motion only in-game.
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -84,7 +85,7 @@ for(const [id,spec] of Object.entries(master.surfaces)){
         ink++
     })
     assert(ink>n,id)
-    save(id+'S01',sheet)
+    save(id+'S01',featherMotion(sheet,cols,rows))
     lua.push('    '+id+'={class="snowfall",x='+x+',y='+(-y)+',width='+w+',height='+h+
         ',loop={columns='+cols+',rows='+rows+',frames='+n+',seconds='+period+'}},')
 }

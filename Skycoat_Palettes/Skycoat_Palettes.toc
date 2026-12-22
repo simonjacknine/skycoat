@@ -3,6 +3,7 @@
 ## Notes: Prepared weather artwork for supported Skycoat layouts.
 ## Dependencies: Skycoat
 
+Motion.lua
 PlayerFrameSnow.lua
 PlayerFrameWinterData.lua
 ParticleData.lua
