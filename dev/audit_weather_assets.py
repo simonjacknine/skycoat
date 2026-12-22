@@ -17,8 +17,8 @@ ADDONS = ("Skycoat", "Skycoat_Palettes", "Skycoat_Benchmark")
 # palette can replace paths that were constructed earlier in the load order.
 INVENTORY = r"""
 local C=dofile("tests/client.lua")
--- Include every optional adapter and palette in the offline inventory.
-function IsAddOnLoaded() return true end
+-- Audit the shipped HUD with the optional Next! palettes enabled.
+function IsAddOnLoaded(name) return name=="QuestTargets" end
 local A=C.load()
 local found,seen={},{}
 local function collect(value)

@@ -1,7 +1,7 @@
 local C = dofile("tests/client.lua")
 local A = {}
-for _, module in ipairs({"Live", "Model", "ProfileGeometry", "AddonModules", "ProfileBindings", "ProfileActionBars",
-    "ProfileSkins", "ProfileSkinSurfaces", "ProfileTextures", "ProfileMotion", "ProfilePlayback"}) do
+for _, module in ipairs({"Live", "Model", "ProfileGeometry", "ProfileBindings", "ProfileActionBars",
+    "ProfileTextures", "ProfileMotion", "ProfilePlayback"}) do
     assert(loadfile("Skycoat/"..module..".lua"))("Skycoat", A)
 end
 local horizontal, vertical = "Blizzard-ActionBar-Horizontal", "Blizzard-ActionBar-Vertical"
@@ -272,35 +272,7 @@ absent(6, "invisible bars sleep")
 sixth:SetAlpha(1)
 assert(changes.actionbar6 == before+2)
 
-FlareUI = {ActionBars={Init=function() end}, db={profile={actionbars={enabled=true}}}}
 binds(6, vertical, upright, sixth, 45*.6, 562*.6)
-A.addonModuleLoaded("FlareUI")
-FlareUI.db.profile.actionbars.enabled = false
-binds(6, vertical, upright, sixth, 45*.6, 562*.6)
-FlareUI.db.profile.actionbars.enabled = true
-before = changes.actionbar6
-FlareUI.ActionBars:Init()
-assert(changes.actionbar6 == before+1, "late FlareUI initialization must retire the native profile")
-absent(6, "FlareUI owns these Blizzard buttons")
-FlareUI.db.profile.actionbars.enabled = false
-FlareUI.ActionBars.CooldownHooked = true
-MultiBar5Button1 = setmetatable({}, {__index=forbiddenRead})
-absent(6, "FlareUI's permanent skin hooks can outlast the saved preference")
-MultiBar5Button1, FlareUI = nil, nil
-local day = {ns={Bars={Build=function(self) self.built = true end}}}
-DaylightUI = {GetModule=function(_, name) assert(name == "ActionBars"); return day end}
-A.addonModuleLoaded("DaylightUI_ActionBars")
-day.ns.Bars.built = true
-binds(6, vertical, upright, sixth, 45*.6, 562*.6)
-A.addonModuleLoaded("DaylightUI")
-absent(6, "a DaylightUI module can load before its core")
-day.ns.Bars.built = false
-binds(6, vertical, upright, sixth, 45*.6, 562*.6)
-before = changes.actionbar6
-day.ns.Bars:Build()
-assert(changes.actionbar6 == before+1)
-absent(6, "DaylightUI parks native action bars when its bars are built")
-DaylightUI = nil
 A.registerWeatherTarget(key(6), function() end)
 before = changes.actionbar6
 sixth.hooks.OnHide(sixth)

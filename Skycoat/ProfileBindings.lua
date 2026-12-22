@@ -414,19 +414,11 @@ local function resolve(key, resolver, layouts, prepare)
         if not span or span == "COVERED" then return end
         A.xpLayoutStatus=nil
     end
-    local claimed = false
+    if resolver == nativeXP and not A.hasWeatherProfile(key, xpLayout .. xpSuffix[span]) then return end
     if resolver == builtins[key] then
-        if A.hasUnmappedWeatherAdapter and A.hasUnmappedWeatherAdapter(key, A.profileSkinAdapters) then return end
-        if A.resolveSkinWeatherTarget then
-            claimed, layout, parent, anchor, w, h = A.resolveSkinWeatherTarget(key, span)
-            if not readable(claimed) then return end
-        end
-    end
-    if not claimed then
-        if resolver == nativeXP and not A.hasWeatherProfile(key, xpLayout .. xpSuffix[span]) then return end
-        if resolver == builtins[key] then
-            layout, parent, anchor, w, h, blocked, fitted, dormant = resolver(key, layouts, prepare)
-        else layout, parent, anchor, w, h = resolver(key) end
+        layout, parent, anchor, w, h, blocked, fitted, dormant = resolver(key, layouts, prepare)
+    else
+        layout, parent, anchor, w, h = resolver(key)
     end
     if not name(layout) then return end
     if span then layout = layout .. xpSuffix[span] end
@@ -435,7 +427,7 @@ local function resolve(key, resolver, layouts, prepare)
         or not available(anchor) or not anchor.GetRect
         or not A.finite(w) or w <= 0 or not A.finite(h) or h <= 0 then return end
     if not (prepare and dormant) and not A.profileAnchorVisible(key,parent,anchor,profile) then return end
-    if resolver==nativeXP and not claimed and near(w,1192) and near(h,17)
+    if resolver==nativeXP and near(w,1192) and near(h,17)
         and profile.height==13 and profile.layers then profile=wideRim(profile) end
     if span and span ~= "FULL" then return parent, anchor, profile, w / 2, h, layout, span end
     return parent, anchor, profile, w, h, layout, nil, blocked, dormant
