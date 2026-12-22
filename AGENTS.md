@@ -75,6 +75,12 @@ Gilt für brechbare Eisauflagen, Schneeauflagen mit Abriss und Eiszapfen (z. B. 
    **Bei Bruchpaletten zusätzlich:** Den Übergang auf beiden Skalen auslösen. Kein Versatz beim Ablösen, kein erneuter Bruch derselben Auflage beim Wetterwechsel, keine Beeinträchtigung von Lesbarkeit oder Klicks.
 3. **Codex / Rückmeldung:** In #5 bzw. seinem verlinkten Arbeits-PR je Iteration dokumentieren: `Profil / Layout-ID | Effekt-ID / Klasse | Variante / Phasen | Bruchzustände / nicht anwendbar | Referenz-Build / Skalen | Assetpfad / Commit | Offline-Test | Ingame-Beleg / offen | nächster Schritt`. Status: **offen → Referenz verifiziert → produziert → im Client geprüft → freigegeben**. Keine Freigabe ohne Simons Ingame-Abnahme, kein Release aus dem Arbeitsauftrag.
 
+## Release-Check: Patchnotes kuratieren
+
+Vor jedem Release den [Addon Gazette Patch Notes Editor](https://github.com/simonjacknine/addongazette/blob/main/docs/PATCH_NOTES_EDITOR.md) **anwenden**, bevor Patchnotes generiert, das Paket gebaut, ein Tag gesetzt oder der Release veröffentlicht wird. Den finalen Stand mit der zuletzt veröffentlichten Version vergleichen. Nur bestätigte, spielersichtbare Änderungen aufnehmen, Dopplungen zusammenführen und nötige Spieleraktionen zuerst nennen. Unklare Angaben zurückstellen; bei rein internen Änderungen keine spielersichtbare Änderung erfinden.
+
+Die englische und deutsche Fassung in `CHANGELOG.md` und `CHANGELOG.de.md` inhaltlich abgleichen und die Gazette-/CurseForge-Vorschau prüfen (falls nicht verfügbar, Textvorschau prüfen). Danach den bestehenden [Release-Ablauf](README.md#release-builds-with-addon-gazette-bigwigs-and-curseforge) nutzen. Veröffentlichte Einträge und Release-IDs unverändert lassen.
+
 ## Referenzdurchläufe: PlayerFrame · S02 und I02 → I05
 
 `key=player`, `layoutID=UI-HUD-UnitFrame-Player-PortraitOn`, `class=snow`. Die [tatsächliche Ankertextur](Skycoat/ProfilePlayer.lua) ist **198 × 71 UI-Einheiten**, nicht der Elternframe mit **232 × 100**. Normales sichtbares Porträt, kein Fahrzeug/Ersatzrahmen. Eine Variante mit Ansatz, leicht, mittel, voll und passendem Tauen fertigen. Nach Ingame-Abnahme auf vier unterschiedliche Schneesilhouetten erweitern; danach Minimap-Standardring separat aufnehmen.
