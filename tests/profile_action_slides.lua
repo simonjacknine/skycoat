@@ -1,5 +1,5 @@
--- A single weather signal picks sparse, medium or busy books. It must not
--- change playback speed, restart a loop, or alter the deposit.
+-- Density changes preserve the current draw of each native clock. Only a
+-- loop boundary may roll a new rate, and the speed control scales that rate.
 local C,A,groups=dofile("tests/action_winter_fixture.lua")(6257)
 C.verticalBars(true)
 C.command("test night snow heavy")
@@ -26,15 +26,22 @@ end
 assert(not panels.xp and not driver:isBound("xp"),"both horizontal rows cover XP")
 local expected={actionbar=0,actionbar2=2,actionbar3=2,actionbar4=2,actionbar5=2,
     actioncapleft=1,actioncapright=1}
+local rates={}
 local function check(suffix,rate)
+    if not suffix then rates={} end
     for key,n in pairs(expected) do
         local active=slides(assert(panels[key],key))
         assert(#active==(suffix and n or 0),key.." wrong number of slides: "..#active)
         for _,g in ipairs(active) do
             assert(g.texture.path:match("Slide"..suffix.."$"),g.texture.path)
             assert(g.looping=="REPEAT" and g.FlipBook)
+            assert(g.scripts.OnLoop and not g.scripts.OnUpdate)
+            if not rates[g] then
+                assert(not rate and g.rate>0)
+                rates[g]=g.rate
+            end
             if rate==0 then assert(not g.playing)
-            else assert(g.playing and g.rate==(rate or 1)) end
+            else assert(g.playing and g.rate==rates[g]*(rate or 1)) end
         end
     end
 end
@@ -49,6 +56,7 @@ MainStatusTrackingBarContainer:GetShownBar().isExpBar=false
 A.weatherProfileChanged("xp")
 C.run(.3,60)
 expected.actionbar=2
+rates={}
 draw()
 check("Light")
 local left=slides(panels.actionbar4)[1]

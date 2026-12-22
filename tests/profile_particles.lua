@@ -53,13 +53,22 @@ assert(arc.texture.x<0 and rail.texture.x>150 and ice.texture.y< -50)
 local total=#groups
 local mass,seed=s.snow,s.coverSeed
 local plays=arc.plays+rail.plays+ice.plays
+for _,g in ipairs({arc,rail,ice}) do
+    assert(g.scripts.OnLoop and not g.scripts.OnUpdate)
+    local rate=g.rate
+    g.scripts.OnLoop(g)
+    assert(g.rate>0 and g.rate~=rate)
+end
+local arcRate,railRate,iceRate=arc.rate,rail.rate,ice.rate
 for _=1,100 do draw() end
 assert(#groups==total and arc.plays+rail.plays+ice.plays==plays)
+assert(arc.rate==arcRate and rail.rate==railRate and ice.rate==iceRate)
 assert(s.snow==mass and s.coverSeed==seed)
 draw(0)
-assert(not arc.playing and not ice.playing)
+assert(not arc.playing and not rail.playing and not ice.playing)
 draw(2)
-assert(arc.rate==2 and rail.rate==2 and ice.rate==2)
+assert(arc.playing and rail.playing and ice.playing)
+assert(arc.rate==2*arcRate and rail.rate==2*railRate and ice.rate==2*iceRate)
 SkycoatDB.fractures=false
 -- Even before the next category tick, a switch must immediately hide the chips.
 driver:update(s,now,now,false,2)

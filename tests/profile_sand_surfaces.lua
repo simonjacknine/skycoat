@@ -33,6 +33,7 @@ local function inspect(key,anchor,names)
         for i,wind in ipairs(air) do
             local name=names[i]
             assert(#wind.phases==3 and wind.loop.byAmount and not wind.frameSeconds)
+            assert((wind.loop.support=="sand")==(name=="Rail"),name)
             assert(wind.book.frames==(name=="Rail" and 32 or 16))
             local book=wind.repeatGroup
             local plays=book.plays
@@ -107,7 +108,7 @@ local function checkFocus(focus)
     assert((visible(chat,"SillD01")==nil)==(chat==focus))
     for _,p in ipairs({chat,floating}) do
         local air=visible(p,"RailD01")
-        assert((air==nil)==(p==focus),"typing must stop only the focused rail")
+        assert((air~=nil)==(p==chat and p~=focus),"a falling stream needs an exposed sill and an idle rail")
         if air and p==chat then
             assert(air.relative=="TOPRIGHT" and air.x>9 and air.y<0 and air.h-air.y<ChatFrame1.h-27)
         end
@@ -130,7 +131,7 @@ for _,g in ipairs(groups) do
         books[#books+1]={group=g,starts=g.plays}
     end
 end
-assert(#books==3,"expected two rail gusts and one sill gust")
+assert(#books==2,"only the primary chat has a sill feeding its rail")
 C.run(3,60)
 for _,b in ipairs(books) do assert(b.group.playing and b.group.plays==b.starts) end
 C.command("simulation 100")
@@ -138,4 +139,4 @@ C.command("test day rain heavy")
 C.run(8,30)
 assert(visible(chat,"SillD03") and not visible(chat,"RailD01") and not visible(floating,"RailD01"))
 noRailDeposit()
-print("Sand settles on ledges, washes off in rain and sweeps past upright chat rails until focus.")
+print("Sand settles on ledges, washes off in rain and falls from the chat sill only when unfocused.")

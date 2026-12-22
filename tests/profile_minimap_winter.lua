@@ -84,10 +84,16 @@ assert(visible("I02Full") and visible("I05V01Intact"))
 s.wind=.6
 draw()
 local drift=animation("RingW02")
-assert(drift.playing and drift.texture.alpha<.5)
+local powder,starts=drift.texture.alpha,drift.plays
+assert(drift.playing and powder>0 and powder<.5)
+assert(drift.scripts.OnLoop and not drift.scripts.OnUpdate)
 s.kind,s.wind="wind",1
 draw()
-assert(visible("RingW02") and drift.texture.alpha==1)
+-- The same gust retains its gain. The light shower samples 12/32, a full
+-- wind samples 32/32, so their ratio is independent of the random draw.
+local gain=drift.texture.alpha
+assert(visible("RingW02") and gain<=1 and drift.plays==starts)
+assert(math.abs(powder-gain*12/32)<.000001)
 A.setProfileClassEnabled("snowdrift",false)
 assert(not visible("RingW02") and visible("S02Full"))
 A.setProfileClassEnabled("snowdrift",true)
@@ -102,10 +108,12 @@ draw()
 assert(not visible("RingW02"),"warm storm lifted frozen powder")
 s.kind,s.surfaceC="wind",-12
 draw()
+local snowRate,driftRate=snow.rate,drift.rate
+assert(snowRate>0 and driftRate>0)
 draw(0)
 assert(not snow.playing and snow.texture.shown and not drift.playing)
 draw(2)
-assert(snow.playing and snow.rate==2 and drift.playing and drift.rate==2)
+assert(snow.playing and snow.rate==2*snowRate and drift.playing and drift.rate==2*driftRate)
 s.icicle,s.icicleBreaks=.02,1
 draw()
 local tip=animation("I04Fall")

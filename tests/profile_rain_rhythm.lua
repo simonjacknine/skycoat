@@ -37,10 +37,10 @@ local function run(seed,key,scale)
             row.texture.SetTexCoord=noGeometry
             while ends[row]<=now do
                 local previous=g.rate
-                local resting=row.rest
+                local resting=row.motion.rest
                 g.scripts.OnLoop(g)
                 assert(g.rate>0 and g.rate~=previous and g.plays==1)
-                if row.rest then
+                if row.motion.rest then
                     assert(row.loop.pulse and not resting and row.texture.alpha==0)
                     quiet=quiet+1
                     -- A weather tick must not re-light a resting lane.
@@ -54,7 +54,7 @@ local function run(seed,key,scale)
                 ends[row]=ends[row]+book.duration/g.rate
             end
             row.texture.SetTexCoord=uv
-            cells[i]=row.rest and "-" or math.floor((1-(ends[row]-now)*g.rate/book.duration)*book.frames)
+            cells[i]=row.motion.rest and "-" or math.floor((1-(ends[row]-now)*g.rate/book.duration)*book.frames)
         end
         local picture=table.concat(cells,",")
         assert(picture~=history[sample-1],"whole drip pattern repeated")
@@ -63,18 +63,18 @@ local function run(seed,key,scale)
     assert(quiet>0 and release>0)
     local row=tracks[2]
     local g=row.repeatGroup
-    local callback,drawIndex,rate=g.scripts.OnLoop,row.waterDraw,g.rate
+    local callback,drawIndex,rate=g.scripts.OnLoop,row.motion.draw,g.rate
     A.setProfileFlightRate(0)
     callback(g)
-    assert(not g.playing and row.waterDraw==drawIndex)
+    assert(not g.playing and row.motion.draw==drawIndex)
     A.setProfileFlightRate(2)
-    assert(g.playing and g.rate==2*rate and row.waterDraw==drawIndex)
+    assert(g.playing and g.rate==2*rate and row.motion.draw==drawIndex)
     A.setProfileFlightRate(1)
     draw(0)
     callback(g)
-    assert(not g.playing and not row.shown and not row.rest and row.waterDraw==drawIndex)
+    assert(not g.playing and not row.shown and not row.motion.active and row.motion.draw==drawIndex)
     p:bind(nil)
-    assert(not g.scripts.OnLoop and not row.waterRate and not row.waterDraw)
+    assert(not g.scripts.OnLoop and not row.motion)
     return table.concat(history,"|")
 end
 local same=run(6257,"player",1)

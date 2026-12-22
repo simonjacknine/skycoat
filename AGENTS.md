@@ -53,6 +53,12 @@ Gilt für brechbare Eisauflagen, Schneeauflagen mit Abriss und Eiszapfen (z. B. 
 - Vorhandene Klassen nutzen, z. B. S02 → `snow`, S01 → `snowfall`, Regenfilm → `rainfilm`, fallendes Eis → `icicle`. Die Matrix-ID ist nicht der Lua-Klassenname. Bei Aktionsleisten den speziellen Vertrag `RegisterActionBarPalette(layoutID, strips)` mit `top` und bei vertikalen Layouts zusätzlich `left/right` verwenden. Eine neue Klasse nur bei fachlichem Bedarf über den vorhandenen Klassenvertrag ergänzen.
 - Belege: [Profilvertrag und Sonderfälle](docs/effect-architecture.md#vorbereitete-wetterprofile--issue-7), [Bindung](Skycoat/ProfileBindings.lua), [Wiedergabe](Skycoat/ProfilePlayback.lua), [Klassen](Skycoat/ProfileClasses.lua), [Taktung](Skycoat/ProfileDriver.lua). Beim Anbinden skaliert der Renderer Layer, Versatz und Fallweg aus Ziel- zu Referenzmaßen. Fehlendes Profil: Effekt aus. Keine freien Geometrieberechnungen, Scans, `GetRect()` oder `SetPoint()` im Abspielpfad hinzufügen. Beide Geschwindigkeiten, Kategorie-Hz und Klassen-Schalter getrennt lassen.
 
+### Laufende Wetteranimationen
+
+- Jede wiederholte Bewegung über [ProfileMotion.lua](Skycoat/ProfileMotion.lua) führen. `loop.seconds` beschreibt die Grunddauer. Keine eigenen Zufallsquellen, Bildtimer oder Schalter im Palettenpaket ergänzen. Einmalimpulse und echte Materialbrüche behalten ihren Auslöser.
+- [Bewegungsvertrag](docs/effect-architecture.md#zufällige-bewegungsabläufe-für-wetterpaletten) beachten. Bei losen Partikeln eine geschützte Fallbahn und eine sichtbare Auflage nachweisen. Pausen nur an transparenten Übergängen oder mit weicher Überblendung. Varianten dürfen weder Anker versetzen noch ein unpassendes Restbild freilegen.
+- [Neue Klassen](tests/profile_motion_contract.lua) und [Ereignisfolgen](tests/profile_motion_sequences.lua) prüfen. Gleicher Seed muss unter gleichen Bedingungen denselben Ablauf liefern. Andere Seeds, benachbarte Flanken, erneute Bindung, langsames Laden und beide Regler bei null testen.
+
 ### Texturen neuer Effekte
 
 - Für jede Oberfläche den [gemeinsamen Ladeweg](docs/effect-architecture.md#texturwechsel-ohne-ladelücken) verwenden. Die Palette liefert Pfade und Bewegungsdaten. [ProfilePlayback.lua](Skycoat/ProfilePlayback.lua) wählt anhand der Ebenenform den Puffer und [ProfileTextures.lua](Skycoat/ProfileTextures.lua) verwaltet die Ladeprüfung. Keine direkte Zuweisung mit `SetTexture` an sichtbare Wetterregionen und kein eigener Ladetimer pro Effekt.
