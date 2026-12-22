@@ -17,6 +17,8 @@ ADDONS = ("Skycoat", "Skycoat_Palettes", "Skycoat_Benchmark")
 # palette can replace paths that were constructed earlier in the load order.
 INVENTORY = r"""
 local C=dofile("tests/client.lua")
+-- Include every optional adapter and palette in the offline inventory.
+function IsAddOnLoaded() return true end
 local A=C.load()
 local found,seen={},{}
 local function collect(value)

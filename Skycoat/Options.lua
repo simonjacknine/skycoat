@@ -363,7 +363,7 @@ local function addFrames(page)
     frame("tracker")
     frame("chat", "Shows weather on the outer edge of the selected chat window and visible undocked windows.")
     section(layout, "Addons")
-    frame("next", "Toggles weather on the Next! quest window and objective bar together.", "Next! Quest Window")
+    frame("next", "Toggles weather on the Next! Target Tracker, Target Picker and objective bar together.", "Next! Tracker & Picker")
     frame("nextbar", "Toggles weather on the Next! objective bar independently.")
     for _, key in ipairs(A.moduleKeys) do
         if not listed[key] then frame(key) end

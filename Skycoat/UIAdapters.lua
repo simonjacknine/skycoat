@@ -1,18 +1,9 @@
 local _, A = ...
-local byKey, byAddon, byID = {}, {}, {}
-local loadedAddons = {}
+local byKey, byID = {}, {}
 local singleKeys = {}
 for _, key in ipairs(A.edgeKeys) do singleKeys[key] = {[key] = true} end
 
 local readable = A.readableProfileValue
-
-local function addonLoaded(name)
-    if loadedAddons[name:lower()] then return true end
-    local query = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
-    if not query then return false end
-    local ok, loaded = pcall(query, name)
-    return ok and readable(loaded) and loaded == true
-end
 
 local function notify(provider, key)
     if not provider.active or not A.onUIAdapterChanged then return end
@@ -29,25 +20,6 @@ local function activate(provider)
             if provider.removed then pcall(unsubscribe) else provider.unsubscribe = unsubscribe end
         end
     end
-end
-
-function A.uiAddonLoaded(name)
-    if not readable(name) or type(name) ~= "string" then return end
-    local addon = name:lower()
-    local providers = byAddon[addon]
-    if not providers or loadedAddons[addon] then return end
-    loadedAddons[addon] = true
-    local keys = providers.loadKeys
-    local changed
-    for i = 1, #providers do
-        local provider = providers[i]
-        if not provider.removed and not provider.active then
-            activate(provider)
-            for key in pairs(provider.keySet) do keys[key] = true end
-            changed = true
-        end
-    end
-    if changed then return keys end
 end
 
 function A.registerUIAdapter(definition, inspect)
@@ -80,22 +52,23 @@ function A.registerUIAdapter(definition, inspect)
         providers[#providers + 1] = provider
         byKey[key] = providers
     end
-    local active = not definition.addons
-    for addon, name in pairs(provider.addonSet) do
-        local providers = byAddon[addon] or {loadKeys = {}}
-        providers[#providers + 1] = provider
-        byAddon[addon] = providers
-        if addonLoaded(name) then active = true end
+    local function onLoad()
+        if provider.removed or provider.active then return end
+        activate(provider)
+        notify(provider)
     end
-    if active then activate(provider) end
-    notify(provider)
+    if not definition.addons then onLoad(); return end
+    for addon, name in pairs(provider.addonSet) do
+        provider.addonSet[addon] = A.whenAddonLoaded(name, onLoad) or false
+        if provider.active or provider.removed then break end
+    end
 end
 
 local function remove(index, key, provider)
     -- Subscribers may unregister synchronously. Leave a traversal's
     -- existing array intact and publish the remaining members to later calls.
     local providers = index[key]
-    local remaining = {loadKeys = providers.loadKeys}
+    local remaining = {}
     for _, candidate in ipairs(providers) do
         if candidate ~= provider then remaining[#remaining + 1] = candidate end
     end
@@ -109,7 +82,9 @@ function A.unregisterUIAdapter(id)
     provider.active, provider.removed = false, true
     byID[id] = nil
     for key in pairs(provider.keySet) do remove(byKey, key, provider) end
-    for addon in pairs(provider.addonSet) do remove(byAddon, addon, provider) end
+    for _, cancel in pairs(provider.addonSet) do
+        if type(cancel) == "function" then cancel() end
+    end
     if provider.unsubscribe then pcall(provider.unsubscribe) end
     if wasActive and A.onUIAdapterChanged then A.onUIAdapterChanged(provider.keySet) end
 end

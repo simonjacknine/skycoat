@@ -4,7 +4,9 @@ A.moduleKeys={"minimap","tracker","player","target","actionbar","xp","next","nex
 A.moduleSalts={minimap=593,tracker=943,player=1493,target=2251,actionbar=3491,next=4253,nextbar=4937,xp=5741}
 -- The eight numbered bars share one settings switch.
 A.edgeKeys={unpack(A.moduleKeys)}
-A.edgeSettings={minimapHeader="minimap"}
+A.edgeSettings={minimapHeader="minimap",nextpicker="next"}
+A.edgeKeys[#A.edgeKeys+1]="nextpicker"
+A.moduleSalts.nextpicker=8521
 A.minimapControls={"minimapTracking","minimapCalendar","minimapAddons"}
 for _,key in ipairs(A.minimapControls) do A.edgeSettings[key]="minimap" end
 A.actionBarNames={actionbar="MainActionBar"}

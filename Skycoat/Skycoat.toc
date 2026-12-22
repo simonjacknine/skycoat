@@ -13,6 +13,7 @@ ZoneClimate.lua
 Model.lua
 ProfileWeather.lua
 ProfileGeometry.lua
+AddonModules.lua
 UIAdapters.lua
 ProfileBindings.lua
 ProfileArtwork.lua

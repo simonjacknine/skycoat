@@ -23,6 +23,7 @@ Die Übersicht unterscheidet **gemessene Ansichten**, **technische Entwürfe** a
 | UI | Fehlende eigenständige Studio-Referenzen |
 | --- | --- |
 | Next! / QuestTargets · Hauptfenster | Einzelner Kompass und unterer Metallrand des Questfensters mit sichtbarem Inhalt. |
+| Next! / QuestTargets · Target Picker | Fester Kopf 268 × 31 mit und ohne Suche, persönliche Liste, Kampfhinweis und Gamepad. [Quellmaße und Clientprüfung](../effect-architecture.md#next-und-questtargets) |
 | Next! / QuestTargets · Zielleiste | Waagerechte und senkrechte Anordnung, jeweils ohne und mit sichtbarer Grundplatte. Zwischenräume, Füllung und Rand erfassen. |
 | UI-Adapter · FlareUI 7.2.7 | Spieler- und Zielring, 244er Bronzeminimap, 250er Trackertitel mit und ohne C60, dünne XP-Leiste und Aktionsleisten mit Einzelfassungen in beiden Richtungen. |
 | UI-Adapter · DaylightUI 2.6.3 | Spieler- und Zielporträtband, freier Minimapring, Tracker mit Linie bzw. Kasten sowie waagerechte und senkrechte Leisten mit Panel bzw. Square70. |

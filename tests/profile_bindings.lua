@@ -1,8 +1,12 @@
 local C=dofile("tests/client.lua")
 local A={}
 assert(loadfile("Skycoat/Live.lua"))("Skycoat",A)
+assert(loadfile("Skycoat/Model.lua"))("Skycoat",A)
 assert(loadfile("Skycoat/ProfileGeometry.lua"))("Skycoat",A)
+assert(loadfile("Skycoat/AddonModules.lua"))("Skycoat",A)
 assert(loadfile("Skycoat/ProfileBindings.lua"))("Skycoat",A)
+assert(loadfile("Skycoat/ProfileSkins.lua"))("Skycoat",A)
+assert(loadfile("Skycoat/ProfileSkinSurfaces.lua"))("Skycoat",A)
 assert(A.weatherTargets and A.weatherTargets.xp and A.registerWeatherProfile and A.resolveWeatherProfile,
     "XP must enter the prepared target registry even without a profile")
 
@@ -163,7 +167,14 @@ anchor.forbidden=false
 A.runtime.uiSnapshot.xp=nil
 A.registerWeatherTarget("xp",nil)
 assert(A.resolveWeatherProfile("xp")==track,"releasing an adapter must restore native routing")
+A.addonModuleLoaded("DaylightUI")
+A.addonModuleLoaded("DaylightUI_ActionBars")
+DaylightUI=secret
+assert(A.resolveWeatherProfile("xp")==track,"DaylightUI can affect the XP span but never owns its art")
+DaylightUI=nil
 FlareUI_XPBar=parent
+assert(A.resolveWeatherProfile("xp")==track,"a global alone cannot take XP from Blizzard")
+A.addonModuleLoaded("FlareUI")
 assert(not A.resolveWeatherProfile("xp"),"native XP cannot take over FlareUI's replacement")
 FlareUI_XPBar=nil
 MainStatusTrackingBarContainer=secondary
@@ -171,7 +182,6 @@ assert(A.resolveWeatherProfile("xp")==otherTrack,"the named container may be rep
 
 -- Unknown legacy owners suspend a built-in even with only XP enabled.
 -- No inspector, collision snapshot or other target is needed to decide this.
-assert(loadfile("Skycoat/Model.lua"))("Skycoat",A)
 assert(loadfile("Skycoat/UIAdapters.lua"))("Skycoat",A)
 local calls=0
 A.registerUIAdapter({id="LegacySkin",keys={"xp","minimap"},inspect=function()
@@ -265,4 +275,10 @@ assert(not deposit.shown)
 C.event("PLAYER_ENTERING_WORLD")
 C.run(.2,60)
 assert(deposit.shown,"returning to the world must restore the bound profile")
-print("Native XP plays through the live driver across scale, reputation and world changes.")
+FlareUI_XPBar=parent
+C.event("ADDON_LOADED","FlareUI")
+C.run(.2,60)
+assert(not deposit.shown and not native.profileRenderer:isBound("xp"),
+    "late FlareUI activation must release native XP even without a Blizzard layout event")
+FlareUI_XPBar=nil
+print("Native XP plays through the live driver across scale, reputation, world and addon changes.")

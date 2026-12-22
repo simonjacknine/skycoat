@@ -318,11 +318,14 @@ local function syncBindings(now)
     if bindAt~=now then bindAt,bindCount=now,0 end
     beginBudget(now)
     local changed=false
-    for key in pairs(profileDirty) do
-        if bindCount>=3 or bindCount>0 and not timeLeft() then break end
+    -- Wake live weather on the player first. Optional targets change Lua's
+    -- table order and can otherwise put a dozen hidden windows ahead of it.
+    local key=profileDirty.player and "player" or next(profileDirty)
+    while key and bindCount<3 and (bindCount==0 or timeLeft()) do
         bindCount=bindCount+1
         profileDirty[key]=nil
         if profiles:bind(key,enabled(key)) then changed=true end
+        key=next(profileDirty)
     end
     return changed
 end
@@ -561,12 +564,20 @@ end
 -- Optional artwork and UI integrations can depend on Skycoat and register
 -- their fixed profiles without access to the addon's private namespace.
 SkycoatWeatherProfiles = {
+    WhenAddonLoaded=A.whenAddonLoaded,
     RegisterTarget=A.registerWeatherTarget, RegisterProfile=A.registerWeatherProfile,
     RegisterParticleClass=A.registerParticleClass,
     RegisterActionBarPalette=A.registerActionBarPalette, RegisterClass=A.registerProfileClass, Invalidate=A.weatherProfileChanged,
 }
 
-A.onUIAdapterChanged=requestLayout
+-- A newly loaded adapter can claim an already painted HUD surface during
+-- lockdown. Retire that binding until ownership can be resolved safely.
+function A.onUIAdapterChanged(keys)
+    if not ready or R.outOfWorld then return end
+    for key in pairs(keys) do
+        if A.builtinWeatherTargetActive(key) then A.weatherProfileChanged(key,nil,true) end
+    end
+end
 
 local function activate(mode)
     local previous=R.mode=="live" and R.real or R.sim
@@ -626,21 +637,13 @@ local function registerOptional(event)
 end
 for _,event in ipairs({"ADDON_LOADED","PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PLAYER_LEAVING_WORLD","ZONE_CHANGED",
     "ZONE_CHANGED_INDOORS","ZONE_CHANGED_NEW_AREA","PLAYER_REGEN_DISABLED","PLAYER_REGEN_ENABLED"}) do driver:RegisterEvent(event) end
-local single,barKeys,chatKeys={}, {xp=true}, {}
+local single,chatKeys={}, {}
 for key in pairs(A.weatherTargets) do single[key]={[key]=true} end
-for key in pairs(A.actionBarNames) do barKeys[key]=true end
-for key in pairs(A.actionCaps) do barKeys[key]=true end
-for key in pairs(A.actionUtilities) do barKeys[key]=true end
 for _,key in ipairs(A.chatWindowKeys) do chatKeys[key]=true end
-local unitKeys={player=true,target=true}
-local nextKeys={next=true,nextbar=true}
-local skinKeys={minimap=true,player=true,target=true,tracker=true,xp=true}
-for key in pairs(barKeys) do skinKeys[key]=true end
+local barKeys=A.barLayoutKeys
 local addonLayouts={Blizzard_Minimap=single.minimap,Blizzard_ObjectiveTracker=single.tracker,
-    Blizzard_StatusTrackingBar=single.xp,Blizzard_UnitFrame=unitKeys,Blizzard_ActionBar=barKeys,
-    Blizzard_ChatFrameBase=chatKeys,DaylightUI_InfoPanel=single.minimap,DaylightUI_UnitFrames=unitKeys,
-    DaylightUI_ActionBars=barKeys,DaylightUI_Quests=single.tracker,DaylightUI=skinKeys,FlareUI=skinKeys,
-    QuestTargets=nextKeys}
+    Blizzard_StatusTrackingBar=single.xp,Blizzard_UnitFrame=A.unitLayoutKeys,Blizzard_ActionBar=barKeys,
+    Blizzard_ChatFrameBase=chatKeys}
 local barEvents={UPDATE_SHAPESHIFT_FORM=true,UPDATE_BONUS_ACTIONBAR=true,UPDATE_OVERRIDE_ACTIONBAR=true,
     UPDATE_VEHICLE_ACTIONBAR=true,PLAYER_SPECIALIZATION_CHANGED=true,PET_BATTLE_OPENING_START=true,
     PET_BATTLE_CLOSE=true,GAME_PAD_ACTIVE_CHANGED=true,INPUT_DEVICE_INTERFACE_TRANSITION=true}
@@ -681,10 +684,9 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
         return
     end
     if event=="ADDON_LOADED" then
+        A.addonModuleLoaded(arg)
         if not ready and arg==addonName then initialize(); return end
         if not ready then return end
-        local keys=A.uiAddonLoaded and A.uiAddonLoaded(arg)
-        if keys then requestLayout(keys) end
         if arg=="Blizzard_Settings_Shared" then A.registerOptions(); openRequestedPanel()
         elseif addonLayouts[arg] then
             if arg=="Blizzard_Minimap" then A.updateMinimapButton(SkycoatDB,requestOptions) end
@@ -894,6 +896,11 @@ local function status()
             for _,key in ipairs({"actionmenu","actionbags"}) do
                 if profiles:isBound(key) then members[#members+1]=A.actionUtilities[key] end
             end
+            active=#members>0
+        elseif k=="next" then
+            members={}
+            if active then members[#members+1]="Tracker" end
+            if profiles:isBound("nextpicker") then members[#members+1]="Picker" end
             active=#members>0
         elseif k=="chat" then
             members={}

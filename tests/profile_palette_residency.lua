@@ -4,6 +4,8 @@
 local C=dofile("tests/client.lua")
 local materials={cold={}}
 dofile("tests/native_flight_fixture.lua")(nil,materials)
+-- Include every optional adapter and palette in the offline inventory.
+function IsAddOnLoaded() return true end
 local A=C.load()
 A.runtime.mode="test"
 local host=C.native(UIParent,"Frame",0,0,500,500)
