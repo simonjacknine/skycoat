@@ -1,5 +1,5 @@
 local addonName, palette = ...
-local register=SkycoatWeatherProfiles.RegisterProfile
+local register=palette.RegisterProfile
 local media="Interface\\AddOns\\"..addonName.."\\Media\\"
 local data=palette.trackerWeather
 

@@ -1,3 +1,4 @@
+import {featherMotion} from './motion_edges.mjs'
 // Run from the repository root. Only the baked TGAs are used in game.
 import {readFileSync} from 'node:fs'
 import {createRequire} from 'node:module'
@@ -291,8 +292,9 @@ for(const id of ['S01','R04']) {
     const name='Button'+id
     const atlas=plane(name,motion.cell.map((v,i)=>v*motion.book[i]),
         ()=>sheet(motion.cell,motion.book,i=>loopCell(id,i)))
-    save(name,atlas)
+    // Full strips have one outer boundary. Preserve their internal joins.
     for(let i=0;i<frames;i++) tiles.set(id+i,unpack(atlas,i))
+    save(name,featherMotion(atlas,...motion.book.slice(0,2),id==='R04'?'fall':'particle'))
 }
 for(const dir of ['Row','Column','Menu','Bags']) {
     const spec=strips[dir],vertical=dir==='Column'
@@ -300,13 +302,16 @@ for(const dir of ['Row','Column','Menu','Bags']) {
         const cells=[...strips.sequence].map(key=>tiles.get('Button'+key+stage))
         save(dir+stage,combine(spec,vertical,cells))
     }
-    for(const id of ['S01','R04']) save(dir+id,sheet(spec.cell,spec.book,frame=>{
-        const cells=strips.offsets.map((phase,i)=>{
-            if(id==='R04'&&!strips.drips.includes(i)) return
-            return tiles.get(id+((frame+phase)%frames))
+    for(const id of ['S01','R04']) {
+        const atlas=sheet(spec.cell,spec.book,frame=>{
+            const cells=strips.offsets.map((phase,i)=>{
+                if(id==='R04'&&!strips.drips.includes(i)) return
+                return tiles.get(id+((frame+phase)%frames))
+            })
+            return combine(spec,vertical,cells,true)
         })
-        return combine(spec,vertical,cells,true)
-    }))
+        save(dir+id,featherMotion(atlas,...spec.book.slice(0,2),id==='R04'?'fall':'particle'))
+    }
 }
 
 // Optional local review on the unmodified Studio reference, isolated from

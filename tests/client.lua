@@ -68,7 +68,7 @@ function Region:SetTexture(path)
     if self.owner.setup or self.owner==C.minimapButton and path:match("^Interface\\") then
         self.path=path
     else
-        self.path=assert(path:match("Media\\([%w\\]+)%.tga$")):gsub("\\","/")
+        self.path=assert(path:match("Media\\([%w\\]+)%.tga$") or path:match("Media\\([%w\\]+)%.blp$")):gsub("\\","/")
     end
     self.atlas=nil
 end

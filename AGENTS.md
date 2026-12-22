@@ -55,7 +55,9 @@ Gilt für brechbare Eisauflagen, Schneeauflagen mit Abriss und Eiszapfen (z. B. 
 
 ### Laufende Wetteranimationen
 
+- Freie Bewegungen je FlipBook-Zelle weich zu transparenten Außenrändern auslaufen lassen. [Auslauf beim Export](dev/motion_edges.mjs) vor der Kompression anwenden, durchgehende Flächen zuerst zusammensetzen und echte Materialkontakte erhalten. Mit `node --test tests/motion_edges.mjs` und dem vollständigen Bewegungsausschnitt prüfen.
 - Jede wiederholte Bewegung über [ProfileMotion.lua](Skycoat/ProfileMotion.lua) führen. `loop.seconds` beschreibt die Grunddauer. Keine eigenen Zufallsquellen, Bildtimer oder Schalter im Palettenpaket ergänzen. Einmalimpulse und echte Materialbrüche behalten ihren Auslöser.
+- Bei neuen Ebenen den [Palettenleitfaden](docs/art/Motion/README.md) beachten. Vorgaben in [Motion.lua](Skycoat_Palettes/Motion.lua) verwenden oder `motion` direkt an der Ebene bzw. am Streifen setzen. Neue Bildvarianten mit `node --test tests/motion_assets.mjs` und `tests/profile_palette_residency.lua` prüfen.
 - [Bewegungsvertrag](docs/effect-architecture.md#zufällige-bewegungsabläufe-für-wetterpaletten) beachten. Bei losen Partikeln eine geschützte Fallbahn und eine sichtbare Auflage nachweisen. Pausen nur an transparenten Übergängen oder mit weicher Überblendung. Varianten dürfen weder Anker versetzen noch ein unpassendes Restbild freilegen.
 - [Neue Klassen](tests/profile_motion_contract.lua) und [Ereignisfolgen](tests/profile_motion_sequences.lua) prüfen. Gleicher Seed muss unter gleichen Bedingungen denselben Ablauf liefern. Andere Seeds, benachbarte Flanken, erneute Bindung, langsames Laden und beide Regler bei null testen.
 

@@ -1,0 +1,22 @@
+{
+  "coordinates": "Keep the exact TOPLEFT, scale, protected pixels and frame grid of the named V01 source. UI y points down in artwork.",
+  "palette": "../../../Skycoat_Palettes/Motion.lua",
+  "exporter": "../../../dev/export_motion.mjs",
+  "encoding": "BLP2 BC3, one level. Additional sheets under Media/Motion. V01 and transparent gusts use the original TGA pipeline.",
+  "sources": {
+    "snow": ["../PlayerFrame-Winter/particles.json", "../Minimap-Standardring/particles.json", "../TargetFrame-PortraitOn-C60/Winter/master.json", "../ChatFrame1-RightRail/Winter/master.json", "../ActionBar-Winter/master.json", "../ActionBar-Schneerutschen/master.json", "../ActionBar-Vertikal/master.json"],
+    "ice": ["../PlayerFrame-Winter/particles.json", "../TargetFrame-PortraitOn-C60/Winter/master.json"],
+    "sand": ["../Sand/master.json"],
+    "rain": ["../Rain/master.json"],
+    "runoff": ["../Rain/master.json"],
+    "wind": ["../Rain/master.json"],
+    "fog": ["../Fog/master.json"]
+  },
+  "transitions": {
+    "material": "Use the simulation phase. Keep the intact, residual and fragment contacts together.",
+    "calibrated": "Keep the fall distance and long-run mean speed.",
+    "continuous": "Match direction, density, state and grid. Blend on a shared native clock.",
+    "intermittent": "Only shed exposed material. Rest on a clear seam or with an alpha envelope.",
+    "triggered": "Only the original event may start the clip."
+  }
+}

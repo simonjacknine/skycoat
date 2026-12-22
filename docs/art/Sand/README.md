@@ -10,6 +10,12 @@ Trockener und nasser Sand teilen sich dieselben tragenden Flächen. Die Untersei
 
 Beim Export berechnet [sand_gravity.mjs](../../../dev/sand_gravity.mjs) die Kornbahnen. Auf einer Rundung (`rolls`) gleiten die Körner mit Reibung abwärts. Sobald die Normalkraft null wird, verlassen sie den Rahmen tangential. An den übrigen Kanten folgen sie absteigenden Wegpunkten (`slides`) bis zum letzten Kontakt. Danach nimmt ihre Fallgeschwindigkeit zu. Die Parameter für den visuellen Maßstab sind 375 UI-Einheiten/s² und ein Gleitreibungskoeffizient von 0,36. Im Spiel übernimmt der native FlipBook die Wiedergabe.
 
+## Sandabwurf an Kanten und Rundungen
+
+Die Ost- und Westblätter enthalten ausschließlich Sandflug. Spielerrahmen, Zielrahmen, Minimap, Kopfzeile der Minimap, Questtracker sowie die beiden Greifen und Wyvern verwenden je eine zusätzliche D01-Spur für den Abwurf. Alle Abwurfstellen eines solchen Profils teilen sich diese Spur. Nur bei sichtbarer, freiliegender Auflage ab P2 kann Sand herabrieseln. Auf eine kurze Freigabe folgt immer eine Pause für die ganze Spur. Bei voller Stärke und 100 % Effektgeschwindigkeit dauert sie etwa eine bis gut drei Sekunden. Schwächerer Sandflug verlängert sie. Wind und Auflage bleiben unabhängig davon sichtbar.
+
+Die sechs Blätter `D01SpillA` bis `D01SpillF` beginnen und enden transparent. D, E und F zeigen leichtere Freigaben an den Kontakten von A, B und C. Die nächste Freigabe wechselt den Kontakt. Am Spielerrahmen zeigen sie den Übergang zwischen Porträt und Leisten, die rechte Außenkante oder den Porträtbogen. Bei Profilen mit zwei Bahnen verteilt das dritte Motiv eine kleine Menge auf beide Kontakte. [ProfileMotion](../../../Skycoat/ProfileMotion.lua) variiert Ort, Dauer und Deckkraft. Erst eine sichtbare Freigabe zählt für die Motivfolge. Bei geladenen Blättern sperrt die Auswahl die letzten drei gezeigten Motive. Fehlt das nächste Blatt, bleibt die Spur still. Der [Palettentest](../../../tests/sand_assets.mjs) prüft Kornrate und transparente Enden, der [Wiedergabetest](../../../tests/profile_sand_spills.lua) prüft die Pausen bei laufendem Wind.
+
 ## Fünf Ansichten derselben Auflage
 
 Die Werte im [Master](master.json) sind Momentaufnahmen für den Vergleich. Im Spiel entwickeln sich Wind (blow) und Materialmenge (dust) unabhängig voneinander. Eine Böe kann deshalb sowohl vor der ersten Ablagerung als auch am Ende einer trockenen Phase auftreten.
@@ -19,12 +25,12 @@ Die Werte im [Master](master.json) sind Momentaufnahmen für den Vergleich. Im S
 | Masse / Wind | 0,11 / 0,23 | 0,48 / 0,53 | 0,70 / 0,70 | 0,16 / 1 | 1 / 1 |
 | D02 trocken | P1 | P4 | P6 | P2 | P8 |
 | D03 bei Feuchte | P1 | P4 | P6 | P2 | P8 |
-| D01 Sandflug | Light | Medium | dicht, mit Rieseln | Gale | dicht, mit Rieseln |
+| D01 Sandflug | Light | Medium | dicht | Gale | dicht |
 | Versatz aller Ebenen in Pixeln | 0, 0 | 0, 0 | 0, 0 | 0, 0 | 0, 0 |
 
 - **D02 und D03** verwenden dieselbe Kontur in acht Massenstufen. Zwischen 0 und 8 % Wasserfilm mischt die Klasse `sand` beide Zustände in acht Schritten. Die letzte Massenstufe verblasst in 32 Schritten entlang der Quadratwurzel der Restmenge. Bei Masse null sind beide Ebenen unsichtbar. Neu aufgelagerter Sand liegt über älterem Schnee. Erst neuer Schneezuwachs wechselt diese Reihenfolge. Auf nassem Boden, bei Regen, in Innenräumen und bei unbekannter oder sonstiger Wetterlage entsteht kein neuer Bodenstaub.
 - **Windrichtung** Das Vorzeichen von `windX` wählt bei einem Sandsturm die normale Bahn oder `West`. Die Richtung bleibt beim Ausklingen erhalten. Das Vorzeichen stammt aus dem Seed. Nur der Flug entlang der vorbereiteten Bahnen kehrt sich um. Fallbewegung, Rahmen und Schutzflächen bleiben unverändert.
-- **D01** läuft in der Klasse `sandstorm` mit 16 Bildern je Motiv. Die reinen Fallbahnen `Rail`, `Flank` und `ShortFlank` haben 32 Bilder und keine D02- oder D03-Ebene. Die Luftdichte bestimmt Helligkeit und Textur bei den Grenzen ⅓ und ⅔. Bei starkem Wind und höchstens halber Auflage zeigt `Gale` weniger fallende Körner. Über der halben Masse werden die Schauer dichter. Die Bewegung läuft beim Blattwechsel mit derselben Uhr weiter. Bei Windstille bleibt nur die Auflage sichtbar.
+- **D01** läuft in der Klasse `sandstorm` mit 16 Bildern je Motiv. Die reinen Fallbahnen `Rail`, `Flank` und `ShortFlank` haben 32 Bilder und keine D02- oder D03-Ebene. Die Luftdichte bestimmt Helligkeit und Textur bei den Grenzen ⅓ und ⅔. Bei starkem Wind und höchstens halber Auflage zeigt `Gale` dünnere Staubfahnen. Die Bewegung läuft beim Blattwechsel mit derselben Uhr weiter. Bei Windstille bleibt nur die Auflage sichtbar.
 - **Seitliches Rieseln** verwendet auf `Rail`, `Flank` und `ShortFlank` die Markierung `loop.support="sand"`. Es beginnt frühestens ab P2 (mehr als ⅛ Masse) bei sichtbarer, freiliegender Auflage auf derselben Oberfläche. Eine alleinstehende Chatsäule ohne Sims bleibt ruhig. Jede Bahn wählt Laufzeit, Pause und ein Motiv bis zur aktuellen Dichtestufe über [ProfileMotion.lua](../../../Skycoat/ProfileMotion.lua). Die obere Luftströmung darf bereits vor der Ablagerung einsetzen.
 - **Bruch** entfällt bei losem Sand. D01 enthält alle Körner. Im Spiel fallen keine Lua-Berechnungen pro Korn an. Das Entfernen der Auflage folgt dem Wettermodell.
 - **Bedienung** Bei reduzierter Bewegung oder 0 % Effektgeschwindigkeit verschwindet D01 vollständig. So bleiben keine Körner in der Luft stehen. Das Simulationstempo steuert weiterhin die Materialentwicklung. Die aktive Chateingabe blendet den Flug nur in diesem Fenster aus. Am Ziel schützt eine belegte Fußzeile vor den überhängenden Flugbahnen.
@@ -59,12 +65,13 @@ Die editierbaren Quellen bestehen aus dem [Master](master.json), den Paaren `Ful
 
 ```sh
 node dev/export_sand.mjs
+node dev/export_motion.mjs sand
 node --test tests/sand_assets.mjs
 python tests/run.py
 node dev/preview_sand.mjs /tmp/skycoat-sand
 ```
 
-Der Export schreibt [SandData.lua](../../../Skycoat_Palettes/SandData.lua) und [420 TGA-Dateien](../../../Skycoat_Palettes/Media/Sand). Die [Bindung](../../../Skycoat_Palettes/Sand.lua) verwendet an 17 tragenden Flächen je acht trockene und acht nasse Stufen sowie vier Flugtexturen je Windrichtung. Drei Seitenprofile verwenden ausschließlich je vier Flugtexturen. Der Offline-Test prüft die Auflageflächen, alle Filmzellen, die Fallrichtung in den Seitenanimationen und den pixelgleichen XP-Zuschnitt. Im isolierten Lua-Test mit ruhigem Vollzustand verursachen die beiden Sandklassen über je drei Sekunden bei 1 und 60 Hz keine neuen Modellabfragen, Texturzuweisungen oder Wiedergabe-Updates. Dieser Test erfasst weder die GPU noch die WoW-CPU-Anzeige.
+Der Export schreibt [SandData.lua](../../../Skycoat_Palettes/SandData.lua) und [474 TGA-Dateien](../../../Skycoat_Palettes/Media/Sand). Die [Bindung](../../../Skycoat_Palettes/Sand.lua) verwendet an 17 tragenden Flächen je acht trockene und acht nasse Stufen sowie vier Flugtexturen je Windrichtung. Neun dieser Profile haben je sechs zusätzliche Abwurfmotive. Die drei Seitenprofile besitzen je vier Dichtestufen. Der [Bewegungsexport](../Motion/README.md) ergänzt 468 komprimierte BLP-Blätter. Damit stehen je Dichte und Richtung vier Flugvarianten bzw. sechs Varianten je Seitenbahn zur Verfügung. Der Offline-Test prüft die Auflageflächen, alle Filmzellen, die Fallrichtung in den Seitenanimationen und den pixelgleichen XP-Zuschnitt. Die Auswahl der Abwürfe läuft beim Start und an den nativen Schleifengrenzen. Die Ingame-Messung für CPU und GPU steht aus.
 
 Für die Vorschau werden ImageMagick, FFmpeg, Noto und Python mit lupa.lua51 benötigt. Der Lua-Treiber setzt die Testzustände mit Seed 6257. Die 24 Sekunden lange Vorschau emuliert die native Uhr und zeigt die fünf Ansichten sowie Windstille bei voller Auflage je vier Sekunden. Der achtsekündige Detailfilm zeigt die rechte Chatkante, einen Greif und die Leistenkante. Vergleich und Film ersetzen das Studiogrün, der zweite Bogen zeigt alle 16 Materialstufen auf dem Original. Die Aufnahmen enthalten keine Karteninhalte, kein Zielporträt und keine Chatnachrichten.
 

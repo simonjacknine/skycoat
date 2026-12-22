@@ -1,3 +1,4 @@
+import {featherMotion} from './motion_edges.mjs'
 // Sand is evaluated in the local coordinates of the Studio contact, never
 // on a live frame. Coordinates and random sequences are stable across phases.
 import {pixels,raster,randomStream,over} from './atlas.mjs'
@@ -164,18 +165,10 @@ function streamline([radius,...points]) {
 
 // Anisotropic splats keep the moving powder soft even at one UI unit per
 // texel. Everything here runs in the offline compiler.
-export function wind(id,s,strength,time,tracks,west=false) {
-    // Reverse the airflow along the same protected splines. Falling grains
-    // retain their forward time and the HUD itself is never mirrored.
-    const fallTime=time
-    if(west) time=(1-time)%1
-    const tile=raster(s.cell),[width,height]=s.cell,[x0,y0,w,h]=s.box
+function brush(id,s,tile,dropping) {
+    const [width,height]=s.cell,[x0,y0,w,h]=s.box
     const sx=width/w,sy=height/h
-    const random=randomStream(s.seed+49)
-    const power=[.21,.57,1,.91][strength]
-    const gale=strength===3
-    let dropping=false
-    function dab(x,y,tx,ty,rx,ry,alpha,shine) {
+    return function dab(x,y,tx,ty,rx,ry,alpha,shine) {
         if(alpha<.002) return
         const u=(x-x0)*sx-.5,v=(y-y0)*sy-.5
         const dx=2.2*(abs(rx*tx)+abs(ry*ty))*sx,dy=2.2*(abs(rx*ty)+abs(ry*tx))*sy
@@ -196,7 +189,22 @@ export function wind(id,s,strength,time,tracks,west=false) {
             }
         }
     }
+}
 
+export function grains(id,s,strength,time,tracks,motif) {
+    const tile=raster(s.cell)
+    shed(s,tracks,strength,time,brush(id,s,tile,true),motif)
+    return featherMotion(tile,1,1)
+}
+
+export function wind(id,s,strength,time,west=false) {
+    if(west) time=(1-time)%1
+    const tile=raster(s.cell),[width,height]=s.cell,[,,w,h]=s.box
+    const sx=width/w,sy=height/h
+    const dab=brush(id,s,tile,false)
+    const random=randomStream(s.seed+49)
+    const power=[.21,.57,1,.91][strength]
+    const gale=strength===3
     for(const path of s.winds||[]) {
         const pos=streamline(path),radius=path[0]
         let length=0
@@ -246,12 +254,10 @@ export function wind(id,s,strength,time,tracks,west=false) {
         const fx=min(i,width-i-1,s.splits?abs(i+.5-width/2)-.5:Infinity)
         const fy=min(j,height-j-1)
         const featherY=id==='Tracker'&&y>31.8?5:min(14,h*.28)
-        const fade=ramp(fx/(sx*min(22,w*.18)))*ramp(fy/(sy*featherY))
+        const fade=ramp(fx/(sx*min(22,w*.18)))*ramp(max(0,fy-.5)/max(min(3,height/2-1)-.5,sy*featherY-.5))
         const a=edge?round(tile.bytes[k+3]*safe*fade):0
         if(a===0) tile.bytes.fill(0,k,k+4)
         else tile.bytes[k+3]=a
     })
-    dropping=true
-    shed(s,tracks,strength,fallTime,dab)
     return tile
 }

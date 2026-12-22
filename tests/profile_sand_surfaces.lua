@@ -5,6 +5,26 @@ local function artwork(path,name)
     local file=assert(io.open(path:gsub("^Interface\\AddOns\\",""):gsub("\\","/"),"rb"))
     file:close()
 end
+local function checkSpill(view,name)
+    local wind,spill=unpack(view.classes.sandstorm)
+    local a,b=wind.texture,spill.texture
+    assert(a.x==b.x and a.y==b.y and a.w==b.w and a.h==b.h,name)
+    assert(spill.loop.gust and spill.loop.support=="sand" and not spill.loop.byAmount)
+    assert(not spill.loop.west and spill.thaw==spill.phases and #spill.phases==6)
+    assert(spill.book.frames==16 and spill.repeatGroup~=wind.repeatGroup)
+    assert(spill.repeatGroup.scripts.OnLoop and not spill.repeatGroup.scripts.OnUpdate)
+    for i,letter in ipairs({"A","B","C","D","E","F"}) do artwork(spill.phases[i],name.."D01Spill"..letter..".tga") end
+    -- Reversing the wind must not mirror gravity or restart a spill.
+    local s=A.newWeatherState(6257)
+    s.kind,s.blow,s.dust,s.sandWest="sand",1,.375,false
+    view:setClass("sand",s.dust,0,false,false,false,nil,nil,nil,s)
+    view:setClass("sandstorm",1,0,true,false,true,nil,nil,nil,s)
+    assert(wind.path==wind.thaw[3] and spill.shown and spill.repeatGroup.playing)
+    local path,starts=spill.path,spill.repeatGroup.plays
+    s.sandWest=true
+    view:setClass("sandstorm",1,0,true,false,true,nil,nil,nil,s)
+    assert(wind.path==wind.loop.west.thaw[3] and spill.path==path and spill.repeatGroup.plays==starts)
+end
 -- Exercise the shipped palettes through the native resolvers and playback.
 -- Every density shares its anchor and clock with the other two movies.
 local function inspect(key,anchor,names)
@@ -16,7 +36,8 @@ local function inspect(key,anchor,names)
         assert(not view.frame.mouse and not view.frame.wheel)
         local sand,air=view.classes.sand,view.classes.sandstorm
         local ledges=names[#names]=="Rail" and #names-1 or #names
-        assert((sand and #sand or 0)==ledges and #air==#names,key)
+        local spills=names[#names]~="Rail"
+        assert((sand and #sand or 0)==ledges and #air==#names+(spills and 1 or 0),key)
         for i,bank in ipairs(sand or {}) do
             local b,t=bank.texture,air[i].texture
             assert(b.sublevel<t.sublevel and b.x==t.x and b.y==t.y and b.w==t.w and b.h==t.h)
@@ -30,8 +51,8 @@ local function inspect(key,anchor,names)
                 end
             end
         end
-        for i,wind in ipairs(air) do
-            local name=names[i]
+        for i,name in ipairs(names) do
+            local wind=air[i]
             assert(#wind.phases==3 and wind.loop.byAmount and not wind.frameSeconds)
             assert((wind.loop.support=="sand")==(name=="Rail"),name)
             assert(wind.book.frames==(name=="Rail" and 32 or 16))
@@ -51,6 +72,7 @@ local function inspect(key,anchor,names)
             assert(not wind.shown and not book.playing)
             if ledges>0 then assert(sand[1].shown) end
         end
+        if spills then checkSpill(view,names[1]) end
         view:bind(nil)
     end
     return id
@@ -78,13 +100,15 @@ local panel
 for _,g in ipairs(groups) do if g.texture.owner.parent==target then panel=g.texture.owner end end
 local bank=assert(visible(panel,"TargetD02"))
 local storm=assert(visible(panel,"TargetD01"))
+local spill=assert(visible(panel,"TargetD01Spill"))
+assert(storm~=spill)
 local auras=TargetFrame.TargetFrameContent.TargetFrameContentContextual.Auras
 auras:SetSize(87,18)
 C.run(.3,60)
-assert(bank.shown and not storm.shown)
+assert(bank.shown and not storm.shown and not spill.shown)
 auras:SetSize(1,1)
 C.run(.3,60)
-assert(bank.shown and storm.shown)
+assert(bank.shown and storm.shown and spill.shown)
 
 C,A,groups=dofile("tests/primary_chat_fixture.lua")(6257)
 inspect("chat",ChatFrame1,{"Sill","Rail"})
