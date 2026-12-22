@@ -1,6 +1,6 @@
 # Skycoat
 
-Skycoat plays prepared weather artwork on supported WoW Forever frames. It tracks rain, snow, ice, meltwater, sand, fog, wind and storms. Install both `Skycoat/` and `Skycoat_Palettes/` in `Interface/AddOns` and open `/skycoat options`. Production HUD palettes are tracked in issue #5. Frames acquire weather when matching artwork is registered. [Addon guide](Skycoat/README.md) · [Artwork matrix](docs/Skycoat-Wetterpaletten-Matrix.md)
+Skycoat adds weather to the native WoW Forever HUD and, optionally, [Next!](docs/effect-architecture.md#next-und-questtargets). It tracks rain, snow, ice, meltwater, sand, fog, wind and storms. Install both `Skycoat/` and `Skycoat_Palettes/` in `Interface/AddOns` and open `/skycoat options`. Production HUD palettes are tracked in issue #5. Frames acquire weather when matching artwork is registered. [Addon guide](Skycoat/README.md) · [Artwork matrix](docs/Skycoat-Wetterpaletten-Matrix.md)
 
 ## Development
 
@@ -15,7 +15,7 @@ Run `python dev/audit_weather_assets.py --csv /tmp/skycoat-media.csv` to check t
 
 Install the optional sibling `Skycoat_Benchmark/` for measurements. Open `/skybench`, select **Test snow strip** to run a seeded visible sample, or **Current scene** to profile the active HUD. Results include callback time, client frame intervals and detailed counters. Native addon CPU is available when supported and enabled in the client. The benchmark artwork belongs to the companion. [Performance comparison and in-game protocol](docs/performance-0.19.0.md)
 
-Use the public registration API to add artwork or a UI layout. The architecture guide lists layout IDs, reference sizes, supported addon versions, phase definitions and event routing. The legacy contour previews and CPU replays require their original checkout. [Renderer architecture](docs/effect-architecture.md) · [Historical tests](tests/historical/README.md)
+Use the public registration API to add artwork or a UI layout. The architecture guide lists layout IDs, reference sizes, tested Next! versions, phase definitions and event routing. The legacy contour previews and CPU replays require their original checkout. [Renderer architecture](docs/effect-architecture.md) · [Historical tests](tests/historical/README.md)
 
 ### Release builds with Addon Gazette, BigWigs and CurseForge
 

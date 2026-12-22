@@ -2,7 +2,7 @@
 
 ## Vorbereitete Wetterprofile · Issue #7
 
-Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrenderer. Der Treiber bindet eine Fläche erst, wenn ein Grafikanbieter ein passendes Layout registriert hat. Fehlt es, bleibt die Fläche frei. Der Zweig enthält die Bindungen und den optionalen Benchmark mit eigenem Teststreifen. Die Freigabe und Auslieferung der Grafiken für das Spiel-HUD erfolgt in Issue #5. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md) · [Teststreifen und Messergebnis](performance-0.19.0.md) · [Code-Review und Regressionstests](code-review-0.19.0.md)
+Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrenderer. Der Treiber bindet eine Fläche erst, wenn ein Grafikanbieter ein passendes Layout registriert hat. Fehlt es, bleibt die Fläche frei. Der Zweig enthält die Bindungen und den optionalen Benchmark mit eigenem Teststreifen. Skycoat unterstützt das native WoW-Forever-HUD und optional [Next!](#next-und-questtargets). Die Freigabe und Auslieferung der Grafiken für das Spiel-HUD erfolgt in Issue #5. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md) · [Teststreifen und Messergebnis](performance-0.19.0.md) · [Code-Review und Regressionstests](code-review-0.19.0.md)
 
 | Oberfläche | Layout-ID für die Grafikproduktion | Anker |
 | --- | --- | --- |
@@ -16,16 +16,8 @@ Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrend
 | Leisten 1–8 ohne Rahmengrafik | `Blizzard-ActionBar-Horizontal`, `Blizzard-ActionBar-Vertical` | Der gesamte native Leistenrahmen. Eine Reihe oder Spalte aus zwölf Feldern mit zwei Einheiten Abstand ergibt 562 × 45 bzw. 45 × 562. Die Form folgt der Ausrichtung im Bearbeitungsmodus. |
 | Greif oder Wyvern | `UI-HUD-ActionBar-Gryphon-Left-C60`, `UI-HUD-ActionBar-Gryphon-Right-C60`, entsprechend `Wyvern` | Jeweils die eigene sichtbare Textur des linken oder rechten Endstücks, 154 × 95. |
 | Chatfenster 1–10 | `Blizzard-Chat-Docked`, `Blizzard-Chat-Undocked`, bei Eingabefokus jeweils mit `-Typing` | Die Oberkante hinter den Reitern (`-Top`) und die 16 Einheiten breite rechte Außenkante folgen dem Fenster. Angedockt zeichnet nur der ausgewählte Tab. |
-| FlareUI 7.2.7, Spieler und Minimap | `FlareUI-7.2.7-Player-Ring-Left`, `FlareUI-7.2.7-Minimap-Bronze-244` | Linker Porträtring ohne Stufenscheibe bzw. quadratische Minimap mit sichtbarer Bronzefassung in der 244er-Größe. |
-| FlareUI 7.2.7, Zielrahmen | `FlareUI-7.2.7-Target-Ring-Right` | Rechte, ungespiegelte Ringtextur beim vorhandenen Ziel. Platte, Stufenscheibe, PvP-Wappen und Rangdrache müssen ausgeblendet sein. |
-| FlareUI 7.2.7, Questtracker | `FlareUI-7.2.7-Tracker-Title-250`, `FlareUI-7.2.7-Tracker-Title-250-C60` | Dreiteilige Titelgrafik im 250 Einheiten breiten Tracker. Leinwand ist der 234 × 27 große Kopf. Die C60-Grafik hat eine eigene Atlasdatei. |
-| FlareUI 7.2.7, XP | `FlareUI-7.2.7-XP-Thin-568` | Sichtbare dünne Fassung um ein einzelnes XP-Feld von 560 × 14, außen 568 × 22. Für Teilflächen gelten die Suffixe `-Left` und `-Right`. |
-| FlareUI 7.2.7, Leisten 1–8 | `FlareUI-7.2.7-ActionBar-Frames-Horizontal`, `FlareUI-7.2.7-ActionBar-Frames-Vertical` | Eine ganze Reihe oder Spalte aus zwölf sichtbaren FlareUI-Frames-Fassungen von je 45 × 45 mit zwei Einheiten Abstand, bei ausgeblendeter Blizzard-Rahmengrafik. Der Leistenhalter trägt eine durchgehende Palette. |
-| DaylightUI 2.6.3, Spieler und Minimap | `DaylightUI-2.6.3-Player-Portrait-Band`, `DaylightUI-2.6.3-Minimap-Bare-Ring` | Angedocktes linkes Porträtband bzw. freistehender Kartenring mit runder Maske. |
-| DaylightUI 2.6.3, Zielrahmen | `DaylightUI-2.6.3-Target-Portrait-Band` | Rechtes angedocktes Porträt mit sichtbarem Originalband. Eliteverzierung, Maske und abgelöste Porträts geben diese Fläche frei. |
-| DaylightUI 2.6.3, Questtracker | `DaylightUI-2.6.3-Tracker-Quest-Rule`, `DaylightUI-2.6.3-Tracker-Box-Top` | Ohne Kasten trägt die vollständig sichtbare, zwei Einheiten hohe Linie im Questkopf die Palette. Mit Kasten dient dessen gerades oberes Randstück zwischen den Ecken als Leinwand. |
-| DaylightUI 2.6.3, Leisten 1–8 mit Hintergrund | `DaylightUI-2.6.3-ActionBar-Panel-Horizontal`, `DaylightUI-2.6.3-ActionBar-Panel-Vertical` | Rechteckiges Einzelpanel mit eckigen Enden, sichtbaren Randstreifen und vier Einheiten Abstand zum Halter. Gruppierte Panels bleiben frei. |
-| DaylightUI 2.6.3, Leisten 1–8 ohne Hintergrund | `DaylightUI-2.6.3-ActionBar-Square70-Horizontal`, `DaylightUI-2.6.3-ActionBar-Square70-Vertical` | Zwölf sichtbare, eckige Tastenfassungen bei 70 % Größe und zwei Einheiten Abstand. Eine durchgehende Leinwand misst 400 × 31,5 oder 31,5 × 400. |
+
+Die Bindung prüft die benannte Originalgrafik und ihre Maße bei einer Layoutänderung. Bei einer unbekannten Kontur bleibt die Auflage ausgeblendet. Weder Bewegungen der Minimap-Buttons noch normale Änderungen am Porträtinhalt erfordern eine Profilauflösung. Mehrere Strukturänderungen im selben Spielbild teilen sich einen Aufruf des Treibers. Geometrie und Aussparungen der späteren Wettergrafik werden in der Grafikproduktion festgelegt. [Spielerrahmen](../Skycoat/ProfilePlayer.lua) · [Minimap](../Skycoat/ProfileMinimap.lua) · [XP-Leiste](../Skycoat/ProfileBindings.lua)
 
 ### Next! und QuestTargets
 
@@ -39,6 +31,26 @@ Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrend
 
 Der [Adapter](../Skycoat/ProfileNext.lua) prüft in lokalen UI-Einheiten. Das [Palettenmodul](../Skycoat_Palettes/NextWeather.lua) verwendet die vorhandenen Metall- und Kantenmotive mit eigenen Ankern und Abmessungen. Die beiden Fenster erhalten je eine mausdurchlässige Ebene unter `UIParent`. Vor dem ersten Öffnen kann der Picker noch ohne Bildschirmposition sein. Skycoat prüft dann den lokalen TOPLEFT-Anker, hält die Ebene verborgen und kann sie während des Kampfes ohne erneute Vermessung einblenden. Bei einem unbekannten Layout wartet Skycoat auf die nächste sichere Prüfung.
 
+**Optionales Laden.** Der [Modullader](../Skycoat/AddonModules.lua) prüft den Ordner `QuestTargets` einmal mit `C_AddOns.IsAddOnLoaded` oder der globalen Funktion `IsAddOnLoaded`. Ist Next! noch nicht bereit, wartet Skycoat auf `ADDON_LOADED`. Adapter und Paletten teilen sich die Abfrage. Ohne Next! bleiben die drei Zielschlüssel unregistriert. Die nativen Profile laufen unabhängig davon.
+
+Der Picker zeigt, wie die beiden Module nach dem Laden zusammenarbeiten. Ein explizit gesetzter Resolver hat Vorrang, auch wenn Next! später lädt.
+
+```lua
+-- Skycoat/ProfileNext.lua
+A.whenAddonLoaded("QuestTargets", function()
+    A.registerBuiltinWeatherTarget("nextpicker", picker)
+end)
+
+-- Skycoat_Palettes/NextWeather.lua
+SkycoatWeatherProfiles.WhenAddonLoaded("QuestTargets", function()
+    palette.RegisterProfile("nextpicker", "QuestTargets-Picker-Header-268x31", {
+        width=268, height=31, detached=true, layers=palette.fitSill(6,224),
+    })
+end)
+```
+
+[Ladereihenfolge](../tests/addon_modules.lua) · [Tracker](../tests/next_adapter.lua) · [Picker](../tests/next_picker.lua) · [Kompassleiste](../tests/next_bar.lua) · [Medienprüfung mit aktivierten Next!-Paletten](../dev/audit_weather_assets.py)
+
 **Reproduzierbare Offline-Prüfung.** `python tests/run.py` prüft die Skycoat-Bindungen und die tatsächlichen Paletten. Mit einem lokalen Checkout von Next! v1.9.17 führt `python tests/next_integration.py ../next` zusätzlich dessen 39 Eingabe- und Fenstertests mit eingebautem Skycoat-Adapter aus. Dafür ergänzt der [Test](../tests/next_integration.py) das Next!-Testmodell um fehlende Frame-Methoden und ersetzt die Zeichenwarteschlange durch eine Layoutprüfung.
 
 **Offene Abnahme in WoW Forever.** Die Maße stammen aus dem Quellcode und dem Next!-Testmodell. Pixelreferenzen aus Forever UI Studio und die Prüfung im Spiel stehen aus.
@@ -47,8 +59,6 @@ Der [Adapter](../Skycoat/ProfileNext.lua) prüft in lokalen UI-Einheiten. Das [P
 2. Tracker verschieben, skalieren, in der Größe ändern, transparent schalten und schließen. Auf Deckung, Doppelbilder und freie Griffe achten.
 3. Picker jeweils vor und erstmals im Kampf öffnen. Suchfeld, persönliche Liste, Gamepad, Seitenwechsel, Zielklick, Tastenkürzel, Escape und Schließen prüfen. Die Auflage muss sofort mit dem Fenster verschwinden.
 4. Mit `/skycoat module next off`, `/skycoat module nextbar on` und `/skycoat module next on` die Belegung über `/skycoat status` prüfen. Nach `/reload` wiederholen, dann `/skycoat live`.
-
-Die Bindung prüft die benannte Originalgrafik und ihre Maße bei einer Layoutänderung. Bei mehrdeutiger Zuständigkeit bleibt die Auflage ausgeblendet. Weder Bewegungen der Minimap-Buttons noch normale Änderungen am Porträtinhalt erfordern eine Profilauflösung. Mehrere Strukturänderungen im selben Spielbild teilen sich einen Aufruf des Treibers. Geometrie und Aussparungen der späteren Wettergrafik werden in der Grafikproduktion festgelegt. [Spielerrahmen](../Skycoat/ProfilePlayer.lua) · [Minimap](../Skycoat/ProfileMinimap.lua) · [XP-Leiste](../Skycoat/ProfileBindings.lua) · [Addon-Layouts](../Skycoat/ProfileSkins.lua)
 
 ### Unterkante des Zielrahmens
 
@@ -213,7 +223,7 @@ Die Testgrafiken dienen der Funktionsprüfung. Produktionspaletten und visuelle 
 
 | Prüfung | Stand |
 | --- | --- |
-| Registrierung, Größenwechsel, Skins, Sichtbarkeit, Kampf, UI-Eingaben und Reload | Im simulierten Lua-5.1-Client geprüft. Referenzgrafiken im Spiel auf Skalierung 0,75 und 1,00 prüfen. |
+| Registrierung, Größenwechsel, Sichtbarkeit, Kampf, UI-Eingaben und Reload | Im simulierten Lua-5.1-Client geprüft. Referenzgrafiken im Spiel auf Skalierung 0,75 und 1,00 prüfen. |
 | Geometrie im Animationspfad, Minimap-Buttons, fehlende Paletten | Tests prüfen unveränderte Anker und ruhende Bindungen. Der Schneereplay zählt Geometrieaufrufe und UI-Schreibzugriffe getrennt. |
 | Wetterwechsel, Innenraum, Tauwasser, Rückkehr zur Kälte, Eiszapfenbruch | Automatisierte Modell- und Wiedergabetests. Produktionsgrafiken im Spiel bei raschem Wechsel visuell abnehmen. |
 | CPU und Spitzen bei vergleichbarer sichtbarer Belegung | Offline-A/B für die obere Schneekante abgeschlossen. Die Abnahme des vollständigen HUD und des 1–2-%-Ziels in der nativen WoW-Anzeige ist offen. |
@@ -273,7 +283,7 @@ Skycoat hat bereits einen gemeinsamen Treiber, wiederverwendete Texturen und Ver
 
 | Baustein | Aufgabe | Auslöser und Begrenzung |
 |---|---|---|
-| UI-Adapter | Rahmen, Sichtbarkeit, Sperrzonen, Masken und Kantenpfade beschreiben. | Geometrie bei Layout- oder Adapteränderungen neu aufbauen. Langsamen Fallback für fremde UIs beibehalten, wenn Ereignisse fehlen. |
+| UI-Adapter | Rahmen, Sichtbarkeit, Sperrzonen, Masken und Kantenpfade beschreiben. | Geometrie bei Layout- oder Adapteränderungen neu aufbauen. |
 | Scheduler | Fällige Module zentral aufrufen und ungenutzte Module schlafen lassen. | Ein aktiver Treiber mit getrennten Fristen. Pro Frame feste Grenzen für Aufholschritte, Emissionen und sichtbare Regionen. |
 | Materialsimulation | Schnee, Flüssigkeit, Eis, Wärme und Abfluss fortschreiben. | Aktive Routen mit festem Zeitschritt. 5–10 Hz als erster Messbereich. Langsame Zustände seltener fortschreiben und nach Ladepausen begrenzt aufholen. |
 | Renderer | Geänderte Beläge anzeigen und kurzlebige Effekte aus Texturpools starten. | Statische Beläge bei geändertem Material oder Layout aktualisieren. Dekorative Animationen beim Spawn konfigurieren. |
@@ -293,17 +303,17 @@ Die erste Vergleichsgröße ist die Reduktion der gemessenen Zeichenkosten im Sc
 
 ## Phase 2 · Umsetzung der Performance- und Modularchitektur
 
-Der gemeinsame Treiber, das Materialmodell und die vorhandenen Texturpools bedienen beide Zeichenebenen. Eine Zeicheninstanz wird über `(Zielschlüssel, Zeichenebene, Effekt-ID)` identifiziert. `Surface` zeichnet Flocken innerhalb der maskierten Textur. `Overhang` verwendet das Lua-Schneefallmodul für Flocken an allen Außenkanten, auch an Kanten von Drittanbieter-UI. Beide Ebenen sind unabhängig sichtbar. [Innenfläche](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Surface.lua) · [Kante](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Overhang.lua)
+Der gemeinsame Treiber, das Materialmodell und die vorhandenen Texturpools bedienen beide Zeichenebenen. Eine Zeicheninstanz wird über `(Zielschlüssel, Zeichenebene, Effekt-ID)` identifiziert. `Surface` zeichnet Flocken innerhalb der maskierten Textur. `Overhang` verwendet das Lua-Schneefallmodul für Flocken an allen Außenkanten. Beide Ebenen sind unabhängig sichtbar. [Innenfläche](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Surface.lua) · [Kante](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Overhang.lua)
 
 ### Befunde vor dem Umbau
 
 | Beobachtung im aktuellen Code oder in der Lua-Fixture | Konsequenz für den Umbau |
 |---|---|
 | Außerhalb des Kampfes prüft `paint` die Rahmenmaße frühestens alle 0,20 s. Nach einer Bindung ist die nächste volle UI-Suche regulär nach 0,55 s fällig. Ein aktiver Wetterkanal kann `draw` für sämtliche aktiven Oberflächen und Kanten auslösen. | Layout, Material und Darstellung erhalten eigene Auslöser. Ein geänderter Schneeflug am Tracker weckt nur die dortigen Flocken. |
-| Ein zusätzlich registrierter, stets leer antwortender Testadapter erhielt bei **einem** Aufruf von `A.inspectUI()` **17** Anfragen, eine für jeden Eintrag in `A.edgeKeys`. Das ergibt bei den drei vorhandenen Adaptern bereits 51 Inspektoraufrufe je Vollscan. | Adapter nach geladenem Add-on und unterstützten Zielschlüsseln auswählen. So hat ein weiteres, beim Spieler fehlendes UI-Add-on nach der Ladeprüfung keine laufenden Inspektionskosten. |
+| Der frühere Konturrenderer stellte bei einem Vollscan **17** Anfragen pro Adapter, selbst wenn dieser keine Fläche lieferte. Bei den damals drei Adaptern ergab das 51 Inspektoraufrufe je Vollscan. | Adapter nach geladenem Add-on und unterstützten Zielschlüsseln auswählen. So hat ein weiteres, beim Spieler fehlendes UI-Add-on nach der Ladeprüfung keine laufenden Inspektionskosten. |
 | `Overhang:draw` erhöht einen gemeinsamen Durchlaufzähler und versteckt am Ende alle in diesem Durchlauf unbenutzten Sprites. Die Kompassprüfung liest denselben Zähler. | Die Sichtbarkeitsverwaltung zuerst entkoppeln. Sonst kann ein einzelnes Regen-Update stehenden Schnee ausblenden oder eine sichtbare Flocke aus dem Treffertest entfernen. |
 
-[Treiber](../Skycoat/Skycoat.lua) · [Adaptersuche](../Skycoat/UIAdapters.lua) · [Kantenrenderer](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Overhang.lua).
+[Treiber](../Skycoat/Skycoat.lua) · [Kantenrenderer](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Overhang.lua).
 
 ### Vertrag für ein neues Effektmodul
 
@@ -339,33 +349,6 @@ A.registerEffect({
 2. **Kosten begrenzen.** Pro Effekt und Ziel die Zahl gleichzeitig aktiver Regionen deckeln, treiberweit zusätzlich die Gesamtzahl aktiver Regionen sowie die Starts pro Frame und pro Sekunde. Die Anfangswerte aus der gleich dichten Referenzszene ableiten. Bei Konkurrenz wechselnd mit einem anderen Ziel beginnen. Überfällige dekorative Starts nach einem langen Frame überspringen. Restmaterial und aktive Abflussrouten anhand der verstrichenen Zeit in begrenzten Schritten nachführen. Die Live-Simulation, die 20-Hz-Demonstrationen und die direkt auf einen Zeitpunkt springende Loop-Vorschau behalten ihre jeweiligen Zeitregeln. [Materialmodell](../Skycoat/Model.lua) · [Treiber](../Skycoat/Skycoat.lua)
 3. **Texturen je Effekt verwalten.** Jede Instanz führt Buch über ihre aktiven Sprites. Bei der Migration zeichnet und räumt pro Familie genau ein Renderer auf. Treffertests und Kompass lesen denselben aktiven Bestand. Elterngebundene Pools und vorhandene Vergleiche vor `SetPoint`, `SetSize` und Alpha-Änderungen weiterverwenden. Kontext, Arbeitslisten und Animationen wiederverwenden, damit im laufenden Zeichenpfad keine kurzlebigen Tabellen und Rückruffunktionen je Partikel entstehen. Bei Rückgabe Animationen, Masken, UVs, Eckversatz, Farbe, Alpha und Trefferzuordnung zurücksetzen. Nach dem Aufwärmen darf die Wiederholung derselben Szene keine weiteren Texturen anlegen. [Oberflächenrenderer](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Surface.lua) · [Kantenrenderer](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Overhang.lua) · [Blizzards Texturpool mit Reset-Funktion][pool]
 4. **Schneeflug aus der Modelluhr ableiten.** Seed und Station bestimmen Grafik und Flugparameter. Jeder Zeichenlauf übernimmt die aktuelle Phase und prüft das vollständige Viereck gegen die Geometrie. Bei reduzierter Bewegung behält die Kante die ruhige Pose und zeichnet sie bei relevanten Material- oder Geometrieänderungen erneut. [Schneefallmodul](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/EffectSnowfall.lua)
-
-### Vertrag für externe UI-Adapter
-
-Der [Modullader](../Skycoat/AddonModules.lua) prüft pro Addon-Ordner einmal `C_AddOns.IsAddOnLoaded` oder die globale Funktion `IsAddOnLoaded`. Bei noch ausstehender Initialisierung wartet er auf `ADDON_LOADED`. Mehrere Module können denselben Ordner abonnieren. Jede Registrierung läuft einmal. Der Treiber benötigt dafür weder weitere Addon-Namen noch eine regelmäßige Abfrage.
-
-**Neue eigenständige Fenster** erhalten eine Adapterdatei in der Skycoat-TOC und eine Palettendatei in der Paletten-TOC. Beide verwenden den tatsächlichen Addon-Ordner. Das folgende Beispiel zeigt die Registrierung des Pickers in den beiden getrennten Dateien.
-
-```lua
--- Skycoat/ProfileNext.lua
-A.whenAddonLoaded("QuestTargets", function()
-    A.registerBuiltinWeatherTarget("nextpicker", picker)
-end)
-
--- Skycoat_Palettes/NextWeather.lua
-SkycoatWeatherProfiles.WhenAddonLoaded("QuestTargets", function()
-    palette.RegisterProfile("nextpicker", "QuestTargets-Picker-Header-268x31", {
-        width=268, height=31, detached=true, layers=palette.fitSill(6,224),
-    })
-end)
-```
-
-- Für ein zusätzliches Fenster den Schlüssel einem Schalter über `A.edgeSettings` zuordnen oder einen eigenen Schalter definieren. Ein Resolver liefert Layout-ID, Besitzer, Anker, Breite und Höhe. Bei unbekannter Geometrie liefert er kein Ziel. Pro Schlüssel ist immer nur ein Resolver aktiv. Ein expliziter Anbieter behält Vorrang, auch wenn der eingebaute Adapter später lädt.
-- **Ersetzungen von Blizzard-Flächen** laufen über [ProfileSkins.lua](../Skycoat/ProfileSkins.lua) und [ProfileSkinSurfaces.lua](../Skycoat/ProfileSkinSurfaces.lua). FlareUI benötigt sein geladenes Hauptaddon, DaylightUI zusätzlich das zur Fläche gehörige Untermodul. Ein zufällig vorhandener globaler Name genügt nicht. Bei unklarer oder mehrfacher Zuständigkeit bleibt die Fläche frei. Die ältere [Adapterregistrierung](../Skycoat/UIAdapters.lua) nutzt dieselbe Ladeprüfung und reserviert beanspruchte Schlüssel.
-- Nur die betroffenen Flächen bei Erzeugung, Sichtbarkeitswechsel und Layoutänderungen neu prüfen. Im Kampf bereits vorbereitete Ebenen ein- oder ausblenden. Bei einem neuen Besitzer die bisherige Bindung aussetzen und nach `PLAYER_REGEN_ENABLED` prüfen. Keine geschützten Eingaben, Klickflächen, Attribute oder Tastenzuweisungen verändern.
-- [Ladereihenfolge und Besitzwechsel](../tests/addon_modules.lua), [Tracker](../tests/next_adapter.lua), [Picker](../tests/next_picker.lua) und [Kompassleiste](../tests/next_bar.lua) sind Referenztests. Die [Medienprüfung](../dev/audit_weather_assets.py) aktiviert offline alle optionalen Module, damit ihre Grafiken im Inventar bleiben.
-
-**EllesmereUI als späteres Beispiel.** In der untersuchten Version v10.0.7 werden unter anderem Tracker und Minimap als eigene Add-ons ausgeliefert. Der Tracker kann den Blizzard-Rahmen gestalten oder einen eigenen Rahmen samt separat verankerten Gegenstandsschaltflächen aufbauen. Außerdem meldet der Unlock-Modus sein Ende, bevor sämtliche Anker wiederhergestellt sind. Ein späterer Adapter muss deshalb die Zuständigkeit pro Modul prüfen, abgesetzte Bedienelemente als Hindernisse erfassen und das Layout nach einer Meldung im nächsten sicheren Durchlauf lesen. Eine EllesmereUI-Anbindung ist erst für eine spätere Phase vorgesehen. [Paketaufteilung][eui-pack] · [Tracker-Modi][eui-tracker] · [Separater Button-Layer][eui-items] · [Reihenfolge beim Schließen][eui-unlock]
 
 ### Reihenfolge und Abnahme
 
@@ -414,7 +397,7 @@ Die folgenden Referenzversuche liefen vor dem Umbau auf Basis von Skycoat 0.17.1
 
 **Schnee im Modellzeitmaß.** `s.flow` hängt im Live-Modell vom Wind ab und läuft im Loop periodisch. Lua ermittelt die sichtbare Phase daraus und prüft jede bewegte Flocke gegen die gemessene Geometrie. [Modelluhr](../Skycoat/Model.lua) · [Schneefall](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/EffectSnowfall.lua)
 
-**UI-Adapter.** Alle geladenen Anbieter eines betroffenen Schlüssels prüfen, damit zwei Ansprüche auffallen. Nur sicher lesbare WoW-Werte vergleichen, als Tabellenschlüssel verwenden oder in Koordinaten umrechnen. Für die neue Geometrieversion neben Anker, Maßstab, Segmenten und Rechtecken auch Kreissperren (`disks`), Ausschnitt/Masken, freien Abstand eines Segments (`room`) sowie Rand- und Kapselform berücksichtigen. Ein Test ändert jeweils **nur ein Feld** und prüft das Ergebnis von Kollision, Treffer oder Abflussroute. Neue Geometrie und zugehörige Treffer gemeinsam veröffentlichen. Nach einem Anbieterfehler den Schlüssel beim nächsten relevanten Signal oder der langsamen Kontrollprüfung erneut inspizieren. Dauerhafte Hooks je Besitzer einmal anlegen und nach dem Abmelden inaktiv schalten. Der Vertrag lässt sich an FlareUI, DaylightUI und Next! prüfen. EllesmereUI bleibt ein späterer Anwendungsfall. [Wertprüfung](../Skycoat/Live.lua) · [Adapterkonflikte](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/ui_adapters.lua) · [Abhängigkeiten der Routen](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/RunoffPaths.lua) · [Kampf und Edit Mode](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/combat_layout.lua)
+**UI-Adapter.** Alle geladenen Anbieter eines betroffenen Schlüssels prüfen, damit zwei Ansprüche auffallen. Nur sicher lesbare WoW-Werte vergleichen, als Tabellenschlüssel verwenden oder in Koordinaten umrechnen. Für die neue Geometrieversion neben Anker, Maßstab, Segmenten und Rechtecken auch Kreissperren (`disks`), Ausschnitt/Masken, freien Abstand eines Segments (`room`) sowie Rand- und Kapselform berücksichtigen. Ein Test ändert jeweils **nur ein Feld** und prüft das Ergebnis von Kollision, Treffer oder Abflussroute. Neue Geometrie und zugehörige Treffer gemeinsam veröffentlichen. Nach einem Anbieterfehler den Schlüssel beim nächsten relevanten Signal oder der langsamen Kontrollprüfung erneut inspizieren. Dauerhafte Hooks je Besitzer einmal anlegen und nach dem Abmelden inaktiv schalten. [Wertprüfung](../Skycoat/Live.lua) · [Abhängigkeiten der Routen](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/RunoffPaths.lua) · [Kampf und Edit Mode](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/combat_layout.lua)
 
 Bei einem verschobenen Fenster zuerst seine alten und neuen Hindernisrechtecke in derselben Bildschirmkoordinate erfassen, dann davon betroffene Ziele einreihen. Ein fertig berechneter Zielstand darf nur veröffentlicht werden, wenn seine Hindernisse noch dieselbe Version haben. Bei globalem Skalierungswechsel erst die Hindernisdaten erneuern. Damit zeichnet ein schon neu berechneter Nachbar nicht kurzzeitig über eine noch ausstehende Fremdfläche.
 
@@ -470,9 +453,5 @@ Der Detaillauf zählt Modellschritte, Profilauflösungen, Modellproben, Aktualis
 [pool-reserve]: https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_SharedXMLBase/Pools.lua#L22
 [addonload]: https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_APIDocumentationGenerated/AddOnsDocumentation.lua#L322
 [lockdown]: https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_APIDocumentationGenerated/RestrictedActionsDocumentation.lua#L45
-[eui-pack]: https://github.com/EllesmereGaming/EllesmereUI/blob/626f146ddad0f2453d8b655bbef2011e95588cdc/.pkgmeta#L7
-[eui-tracker]: https://github.com/EllesmereGaming/EllesmereUI/blob/626f146ddad0f2453d8b655bbef2011e95588cdc/EllesmereUIQuestTracker/EllesmereUIQuestTracker.lua#L335
-[eui-items]: https://github.com/EllesmereGaming/EllesmereUI/blob/626f146ddad0f2453d8b655bbef2011e95588cdc/EllesmereUIQuestTracker/EllesmereUIQuestTracker_Custom.lua#L2396
-[eui-unlock]: https://github.com/EllesmereGaming/EllesmereUI/blob/626f146ddad0f2453d8b655bbef2011e95588cdc/EUI_UnlockMode_Session.lua#L1392
 
 </details>

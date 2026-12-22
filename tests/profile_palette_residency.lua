@@ -4,8 +4,8 @@
 local C=dofile("tests/client.lua")
 local materials={cold={}}
 dofile("tests/native_flight_fixture.lua")(nil,materials)
--- Include every optional adapter and palette in the offline inventory.
-function IsAddOnLoaded() return true end
+-- Audit the shipped HUD with the optional Next! palettes enabled.
+function IsAddOnLoaded(name) return name=="QuestTargets" end
 local A=C.load()
 A.runtime.mode="test"
 local host=C.native(UIParent,"Frame",0,0,500,500)

@@ -570,15 +570,6 @@ SkycoatWeatherProfiles = {
     RegisterActionBarPalette=A.registerActionBarPalette, RegisterClass=A.registerProfileClass, Invalidate=A.weatherProfileChanged,
 }
 
--- A newly loaded adapter can claim an already painted HUD surface during
--- lockdown. Retire that binding until ownership can be resolved safely.
-function A.onUIAdapterChanged(keys)
-    if not ready or R.outOfWorld then return end
-    for key in pairs(keys) do
-        if A.builtinWeatherTargetActive(key) then A.weatherProfileChanged(key,nil,true) end
-    end
-end
-
 local function activate(mode)
     local previous=R.mode=="live" and R.real or R.sim
     R.previewAsleep=nil
@@ -640,9 +631,13 @@ for _,event in ipairs({"ADDON_LOADED","PLAYER_LOGIN","PLAYER_ENTERING_WORLD","PL
 local single,chatKeys={}, {}
 for key in pairs(A.weatherTargets) do single[key]={[key]=true} end
 for _,key in ipairs(A.chatWindowKeys) do chatKeys[key]=true end
-local barKeys=A.barLayoutKeys
+-- Blizzard can load or reposition the entire bar stack in one operation.
+local barKeys={xp=true}
+for _,group in ipairs({A.actionBarNames,A.actionCaps,A.actionUtilities}) do
+    for key in pairs(group) do barKeys[key]=true end
+end
 local addonLayouts={Blizzard_Minimap=single.minimap,Blizzard_ObjectiveTracker=single.tracker,
-    Blizzard_StatusTrackingBar=single.xp,Blizzard_UnitFrame=A.unitLayoutKeys,Blizzard_ActionBar=barKeys,
+    Blizzard_StatusTrackingBar=single.xp,Blizzard_UnitFrame={player=true,target=true},Blizzard_ActionBar=barKeys,
     Blizzard_ChatFrameBase=chatKeys}
 local barEvents={UPDATE_SHAPESHIFT_FORM=true,UPDATE_BONUS_ACTIONBAR=true,UPDATE_OVERRIDE_ACTIONBAR=true,
     UPDATE_VEHICLE_ACTIONBAR=true,PLAYER_SPECIALIZATION_CHANGED=true,PET_BATTLE_OPENING_START=true,

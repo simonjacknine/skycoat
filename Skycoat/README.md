@@ -24,7 +24,7 @@ To slow snow buildup and melting, lower **Simulation speed**. To slow falling fl
 
 [Sand and sandstorms](../docs/art/Sand/README.md) use the matching `Skycoat_Palettes` package. Sand rests only on upward-facing ledges and shallow curves. Grains slide down steep rims and fall away from the sides. Strong wind produces denser showers once the ledge is more than half full. Rain darkens and washes away deposits. Reduced motion and zero effect speed hide airborne grains. Typing hides them in that chat window. Try `/skycoat sandstorm` or hold `/skycoat test day sandstorm heavy` for a minute, then use `/skycoat weather rain` and `/skycoat live`.
 
-Each surface needs artwork registered for its actual layout. Skycoat supports versioned layouts for FlareUI, DaylightUI and Next!. HUD artwork is being produced in issue #5. The optional benchmark includes a separate visible snow sample. [Layout catalog](../docs/effect-architecture.md) · [Artwork matrix](../docs/Skycoat-Wetterpaletten-Matrix.md)
+Each surface needs artwork registered for its actual layout. Skycoat supports the native WoW Forever HUD. **Next!** (addon folder `QuestTargets`) is the only optional UI integration. HUD artwork is being produced in issue #5. The optional benchmark includes a separate visible snow sample. [Layout catalog](../docs/effect-architecture.md) · [Artwork matrix](../docs/Skycoat-Wetterpaletten-Matrix.md)
 
 **Subtle** keeps the base layers. **Balanced** is the default and keeps the previous Immersive edge effects. **Immersive** adds [interior snow, frost and runoff](../docs/art/Immersive.md) across the supported stock HUD. Switch with `/skycoat effect balanced` or `/skycoat effect immersive`. A fixed seed keeps coordinated variants repeatable.
 
