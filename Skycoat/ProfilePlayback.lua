@@ -1,5 +1,6 @@
 local _, A = ...
 local textures=A.profileTextures
+local motion=A.profileMotion
 local readable = A.readableProfileValue
 local Playback = {}
 Playback.__index = Playback
@@ -166,6 +167,8 @@ local function validLayer(layer)
         and readable(layer.fall) and (layer.fall==nil or validFall(layer.fall) and layer.frameSeconds==nil) and validSequence(layer.phases)
         and readable(layer.loop) and (layer.loop==nil or validGrid(layer.loop)
             and positive(layer.loop.seconds) and readable(layer.loop.byAmount)
+            and readable(layer.loop.support) and (layer.loop.support==nil
+                or layer.loop.support=="sand" and layer.class=="sandstorm" and layer.loop.byAmount==true)
             and readable(layer.loop.fallHeight) and (layer.loop.fallHeight==nil
                 or layer.class=="snowfall" and positive(layer.loop.fallHeight))
             and readable(layer.loop.once) and (layer.loop.once==nil or layer.loop.once==true and layer.loop.byAmount==nil)
@@ -195,24 +198,7 @@ A.validWeatherLayer = validLayer
 -- animations take part in rate changes. A paused first paint shows cell 1.
 local flights, repeats = {}, {}
 local flightRate = 1
-local paintPhase,advanceGust
-
--- Keep a separate seeded stream for every exposed ledge. Pick only at
--- transparent book boundaries. Weather opacity never chooses the sheet.
-local function nextGust(row)
-    local seed=row.owner.gustSeed
-    if seed~=row.gustSeed then
-        row.gustSeed=seed
-        row.gustDraw=A.hash(seed,row.gustSalt)
-        row.gustIndex=nil
-    end
-    local previous=row.gustIndex
-    row.gustDraw=A.hash(row.gustDraw,7937)
-    local index=1+row.gustDraw%(#row.phases-(previous and 1 or 0))
-    if previous and index>=previous then index=index+1 end
-    row.gustIndex=index
-    return row.phases[index]
-end
+local paintPhase,advanceLoop
 
 local function setGrid(animation, book)
     animation:SetFlipBookRows(book.rows)
@@ -220,27 +206,12 @@ local function setGrid(animation, book)
     animation:SetFlipBookFrames(book.frames)
 end
 
--- Each native book has its own stream. Advance only when that book wraps,
--- never on a model sample, a density change or a speed-slider update.
-local function waterCycle(row)
-    local seed=row.owner.waterSeed or 1
-    if seed~=row.waterSeed then
-        row.waterSeed=seed
-        row.waterDraw=A.hash(seed,row.waterSalt)
+local function stopEnvelope(row)
+    if row.fading then
+        row.fading=nil
+        row.envelope:Stop()
+        row.texture:SetAlpha(row.opacity or 1)
     end
-    local draw=A.hash(row.waterDraw,row.waterDraw%65521)
-    row.waterDraw=draw
-    local rest=row.loop.pulse and not row.rest and draw%100<32 or false
-    -- Only authored tracks with transparent first and last cells can skip
-    -- a pass. A resting track keeps its native clock, even while drying.
-    if rest~=(row.rest or false) then
-        row.rest=rest
-        row.texture:SetAlpha(rest and 0 or row.opacity or 1)
-    end
-    local jitter=A.unit(draw,8731)
-    if rest then row.waterRate=.95+1.4*jitter
-    elseif row.loop.pulse then row.waterRate=.71+.52*jitter
-    else row.waterRate=1+row.waterSpread*(2*jitter-1) end
 end
 
 local function prepareRepeat(row, layer, height, scale)
@@ -286,25 +257,32 @@ local function prepareRepeat(row, layer, height, scale)
         end
         row.repeatMode=mode
     end
-    if loop.water then
-        row.waterSpread=layer.class=="runoff" and .29 or layer.class=="rainfilm" and .19 or .12
-        row.repeatGroup:SetScript("OnLoop",function(group)
-            if repeats[row] and row.shown and flightRate>0 then
-                waterCycle(row)
-                group:SetAnimationSpeedMultiplier(flightRate*row.waterRate)
-            end
-        end)
-    elseif loop.gust then
+    if row.motion then
+        local binding=row.motion
         row.repeatGroup:SetScript("OnLoop",function()
-            if repeats[row] and row.shown and flightRate>0 then
-                if row.mix then advanceGust(row) else paintPhase(row,nextGust(row)) end
+            if binding==row.motion and repeats[row] and row.shown and flightRate>0 then
+                advanceLoop(row)
             end
         end)
+        -- Single-sheet gusts need only an alpha animation. The paired
+        -- density books already own one through the residency buffer.
+        if row.motion.burst and not row.mix and row.guarded and not row.envelope then
+            local envelope=row.owner.frame:CreateAnimationGroup()
+            local fade=envelope:CreateAnimation("Alpha")
+            fade:SetTarget(row.texture)
+            fade:SetOrder(1)
+            row.envelope,row.fade=envelope,fade
+            envelope:SetScript("OnFinished",function()
+                if row.fading then
+                    row.fading=nil
+                    row.texture:SetAlpha(row.opacity or 1)
+                end
+            end)
+        end
     end
     setGrid(row.book,loop)
     local duration=loop.seconds
     if loop.fallHeight then duration=duration*height*scale/loop.fallHeight end
-    if loop.gust then duration=duration*(.91+.18*A.unit(row.gustSalt,37)) end
     row.book:SetDuration(duration)
     if row.mix then
         local back=row.mix.books[2]
@@ -322,12 +300,11 @@ end
 local function startRepeat(row)
     if repeats[row] then return end
     repeats[row]=true
-    if row.loop.water then waterCycle(row) end
     if flightRate==0 then
         setBookWindow(row,1/row.loop.columns,1/row.loop.rows)
         row.firstCell=true
     else
-        row.repeatGroup:SetAnimationSpeedMultiplier(flightRate*(row.waterRate or 1))
+        row.repeatGroup:SetAnimationSpeedMultiplier(flightRate*(row.motion and row.motion.rate or 1))
         row.repeatGroup:Play()
     end
 end
@@ -336,10 +313,7 @@ local function stopRepeat(row)
     if not repeats[row] then return end
     repeats[row]=nil
     if not row.firstCell then row.repeatGroup:Stop() end
-    if row.rest then
-        row.texture:SetAlpha(row.opacity or 1)
-        row.rest=nil
-    end
+    stopEnvelope(row)
     row.firstCell=nil
     setBookWindow(row,1,1)
 end
@@ -370,7 +344,7 @@ local function discardLoad(row)
         return
     end
     row.mix.texture:Hide()
-    row.mix.staged=nil
+    row.mix.staged,row.mix.event=nil,nil
     if not row.shown then row.mix.target=nil end
     if row.flight and row.flight.pending then
         -- A failed split must not publish the rest alone or retry it via follow.
@@ -385,12 +359,10 @@ function materialLoad.publish(row)
 end
 
 -- Gusts have transparent first/last cells. Prepare one sheet ahead but
--- publish only on a native loop boundary. A late sheet costs one repeat.
-local function stageGust(row)
+-- publish only on a native loop boundary. A late sheet costs one gust.
+local function stageGust(row,retry)
     local mix=row.mix
-    local asset=nextGust(row)
-    -- After a failed prefetch the previous draw may never have gone live.
-    if asset==row.path then asset=nextGust(row) end
+    local asset=motion.gust(row,retry)
     mix.retry=nil
     mix.staged=textures.stage(mix.texture,asset) and asset or nil
 end
@@ -401,8 +373,8 @@ local function finishMaterial(row)
     mix.texture:Hide()
     mix.overlap=nil
     mix.alpha=mix.finish
-    row.texture:SetAlpha(row.rest and 0 or mix.alpha)
-    if mix.alpha==0 then
+    row.texture:SetAlpha(mix.alpha)
+    if mix.alpha==0 and not row.loop then
         row.texture:Hide()
         row.shown=false
     end
@@ -410,7 +382,8 @@ local function finishMaterial(row)
     -- There is never a backlog of obsolete poses to play.
     if mix.target~=(row.shown and row.path or nil) or row.shown and mix.alpha~=(row.opacity or 1) then
         presentMaterial(row)
-    elseif row.shown and row.loop and row.loop.gust then
+    elseif row.shown and row.loop and row.loop.gust and not row.motion.leading then
+        row.motion.index=row.motion.pending
         stageGust(row)
     end
 end
@@ -423,7 +396,7 @@ local function cancelMaterial(row)
         mix.group:Stop()
     end
     mix.texture:Hide()
-    mix.overlap,mix.target,mix.staged=nil,nil,nil
+    mix.overlap,mix.target,mix.staged,mix.event=nil,nil,nil,nil
     mix.alpha=row.opacity or 1
     row.texture:SetAlpha(mix.alpha)
 end
@@ -438,19 +411,19 @@ end
 presentMaterial=function(row)
     if blending[row] then return end
     local mix=row.mix
-    local asset=mix.target
+    local asset,event=mix.target,mix.event
     local split=row.flight and row.flight.pending
     local replace=asset and (split or not row.shown or asset~=row.path)
     local start=row.shown and mix.alpha or 0
     local finish=asset and (row.opacity or 1) or 0
     if not replace then
         if row.loadChecks then discardLoad(row) end
-        if start==finish then return end
+        if start==finish then mix.event=nil; return end
         -- Moving layers already have a stepped opacity envelope. Only crossfade
         -- different sheets, never queue fades for each opacity sample.
-        if row.loop then
+        if row.loop and not event then
             mix.alpha=finish
-            if not row.rest then row.texture:SetAlpha(finish) end
+            row.texture:SetAlpha(finish)
             return
         end
     else
@@ -467,7 +440,7 @@ presentMaterial=function(row)
         row.path,row.ready,row.shown,mix.staged=asset,true,true,nil
         if row.loop and not mix.owner.hidden then startRepeat(row) end
     end
-    mix.finish=finish
+    mix.finish,mix.event=finish,nil
     if split then
         -- The zero-offset fragment and the rest replace the intact layer
         -- together. Fading either half would reveal a hole at the break.
@@ -479,7 +452,7 @@ presentMaterial=function(row)
         flight.group:SetAnimationSpeedMultiplier(flightRate)
         flight.group:Play()
         return
-    elseif mix.seconds==0 or flightRate==0 or mix.owner.hidden or (row.loop and start==0) then
+    elseif mix.seconds==0 or flightRate==0 or mix.owner.hidden or (row.loop and start==0 and not event) then
         finishMaterial(row)
         return
     end
@@ -498,26 +471,72 @@ presentMaterial=function(row)
     mix.group:Play()
 end
 
-local function requestMaterial(row,asset)
+local function requestMaterial(row,asset,event)
     -- An authored cell can outlast the Lua frame that requested it.
     -- Let that cell finish loading, then sample the clock again next tick.
     if asset and row.frameSeconds and row.loadChecks then return end
-    row.mix.target=asset
+    local mix=row.mix
+    -- Keep event fades through asynchronous loads and queued transitions.
+    mix.event=event or (asset==mix.target and mix.event)
+    mix.target=asset
     presentMaterial(row)
 end
 
-advanceGust=function(row)
+local function advanceGust(row)
     local mix=row.mix
     if mix.staged and mix.texture:IsObjectLoaded() then
         requestMaterial(row,mix.staged)
+        return true
     elseif mix.staged and not mix.retry then
         mix.retry=true
     else
-        stageGust(row)
+        stageGust(row,true)
     end
 end
 
+-- No per-frame random draws. A single native wrap advances this lane,
+-- regardless of how often the weather driver samples or updates opacity.
+advanceLoop=function(row)
+    local m=row.motion
+    local leading=m.leading
+    local old=row.opacity or 1
+    motion.advance(row)
+    row.repeatGroup:SetAnimationSpeedMultiplier(flightRate*m.rate)
+    row.opacity=m.strength*m.gain
+    if row.loop.gust then
+        -- W02 has transparent end cells and a prefetched next motif.
+        if leading then
+            -- The initial sheet has not had a visible pass yet.
+            m.index=m.pending
+            if row.mix then stageGust(row) end
+        elseif not m.rest then
+            if not row.mix then
+                paintPhase(row,motion.gust(row))
+            elseif not advanceGust(row) then
+                -- Keep the previous sheet resident but never replay the same
+                -- visible gust. Do not reroll the event when the file loads.
+                m.gain,m.rest,row.opacity=0,true,0
+            end
+        end
+        if row.mix then row.mix.alpha=row.opacity end
+        row.texture:SetAlpha(row.opacity)
+    elseif m.support and row.mix then
+        requestMaterial(row,m.paths and m.paths[m.band] or row.path,true)
+    elseif row.opacity~=old then
+        if row.envelope and m.burst then
+            stopEnvelope(row)
+            ramp(row.fade,old,row.opacity,"IN_OUT",.22)
+            row.fading=true
+            row.envelope:Play()
+        else
+            row.texture:SetAlpha(row.opacity)
+        end
+    end
+    if m.support and m.paths and not row.mix then paintPhase(row,m.paths[m.band]) end
+end
+
 local function hide(row)
+    if row.motion then row.motion.active=nil end
     if row.wash and row.wash.shown then hide(row.wash) end
     if row.mix and (row.shown or row.loadChecks) then
         cancelMaterial(row)
@@ -648,11 +667,12 @@ function A.setProfileFlightRate(rate)
         elseif not flight.pending then applyRate(flight.group,rate) end
     end
     for row in pairs(repeats) do
+        if rate==0 then stopEnvelope(row) end
         if row.firstCell then
             row.firstCell=nil
             setBookWindow(row,1,1)
         end
-        applyRate(row.repeatGroup,rate*(row.waterRate or 1))
+        applyRate(row.repeatGroup,rate*(row.motion and row.motion.rate or 1))
     end
     flightRate=rate
     if rate==0 then
@@ -817,7 +837,7 @@ local function resetMaterial(row)
         row.texture,mix.texture=mix.texture,row.texture
         mix.front,mix.back=mix.back,mix.front
     end
-    mix.target,mix.staged,mix.retry=nil,nil,nil
+    mix.target,mix.staged,mix.retry,mix.event=nil,nil,nil,nil
     row.texture:SetAlpha(1)
     row.mix,row.path,row.ready,row.opacity=nil,nil,nil,nil
 end
@@ -865,7 +885,15 @@ local function prepareFlight(frame, row, layer, sx, sy, fall)
 end
 
 function A.newProfilePlayback(key)
-    return setmetatable({pool={}, classes={},gustSalt=targetSalt(key or "")}, Playback)
+    return setmetatable({pool={}, classes={},motionSalt=targetSalt(key or "")}, Playback)
+end
+
+function Playback:resetMotion()
+    self.motionSeed,self.motionHistory=nil,nil
+    for i=1,self.used or 0 do
+        local m=self.pool[i].motion
+        if m then m.seed,m.active,m.paths,m.cap=nil,nil,nil,nil end
+    end
 end
 
 -- Only continuous surface frost competes with the banks. Leave glass,
@@ -1041,11 +1069,8 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
             stopFlight(row.flight)
             hide(row)
             if row.dune then resetSand(row) end
-            if row.loop and (row.loop.gust or row.loop.water) then
-                row.repeatGroup:SetScript("OnLoop",nil)
-                row.gustSeed,row.gustIndex,row.gustDraw=nil,nil,nil
-                row.waterSeed,row.waterDraw,row.waterRate,row.rest=nil,nil,nil,nil
-            end
+            if row.loop and row.motion then row.repeatGroup:SetScript("OnLoop",nil) end
+            motion.retire(self,row)
             if row.mix then resetMaterial(row) end
             row.phases, row.thaw, row.compact, row.regular = nil, nil, nil, nil
             row.contact,row.byCover=nil,nil
@@ -1067,7 +1092,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     local continuity=readable(profile.snowContinuity) and profile.snowContinuity==true
     self.snowCovers,self.activeCover=nil,nil
     self.coverSeed=nil
-    local used = 0
+    local used,duplicates = 0,{}
     local function prepare(layers)
         for _, layer in ipairs(layers) do
             if validLayer(layer) and tier >= (layer.minEffect or 1) and insideFreeHalf(layer, profile.width, side, layer.fall) then
@@ -1160,10 +1185,9 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     staticSnow[#staticSnow+1]=row
                 end
                 row.loop=layer.loop
+                row.owner=self
+                row.motion=motion.bind(self,layer,duplicates)
                 if row.loop then
-                    row.owner=self
-                    if row.loop.gust then row.gustSalt=A.hash(self.gustSalt,used) end
-                    if row.loop.water then row.waterSalt=A.hash(self.gustSalt,used) end
                     if row.loop.once and row.opacity and row.opacity~=1 then
                         row.texture:SetAlpha(1)
                         row.opacity=1
@@ -1211,13 +1235,14 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     else
         self.snowPoses=nil
     end
+    self.motionHistory=nil
     self.used, self.profile, self.width, self.height = used, profile, width, height
     return true
 end
 
 local function loopFrame(row, paths, clock, tickSeconds)
-    local step = math.floor(clock / row.frameSeconds)
     local count = #paths
+    local step = motion.step(row,clock,count)
     local index = 1 + step % count
     if row.loopPaths == paths then
         local elapsed = step - row.loopStep
@@ -1357,8 +1382,9 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             row.coverage=coverage
             alpha=coverage*(row.underlay or 1)
         end
+        if row.loop and row.motion then alpha=motion.sample(row,alpha) end
         if not row.dune and alpha~=(row.opacity or 1) then
-            if not row.rest and not row.mix and not row.loadChecks then row.texture:SetAlpha(alpha) end
+            if not row.mix and not row.loadChecks and not row.fading then row.texture:SetAlpha(alpha) end
             row.opacity=alpha
         end
         local paths = row.phases
@@ -1400,11 +1426,11 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
         end
         if rebuild then
             basePose(row,rebuild)
-        elseif not paths then
+        elseif not paths or row.motion and row.motion.blocked then
             basePose(row,nil)
         elseif row.loop and row.loop.gust then
-            if row.mix then requestMaterial(row,row.mix.target or nextGust(row))
-            elseif not row.shown then paintPhase(row,nextGust(row)) end
+            if row.mix then requestMaterial(row,row.mix.target or motion.gust(row))
+            elseif not row.shown then paintPhase(row,motion.gust(row)) end
         elseif row.frameSeconds and #paths > 1 then
             local clock = A.finite(motionClock) and motionClock or 0
             local index = loopFrame(row, paths, clock, tickSeconds)
@@ -1425,7 +1451,7 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             local index = math.ceil(amount * count)
             lower = math.max(lower, (index - 1) / count)
             upper = math.min(upper, index / count)
-            local asset=paths[index]
+            local asset=row.motion and row.motion.support and motion.sheet(row.motion,paths,index) or paths[index]
             if row.contact and self.snowPoses and row.phases and row.thaw and (paths==row.phases or paths==row.thaw) then
                 -- A temperature turn (or a neighbour crossing its threshold)
                 -- cannot change this row's silhouette within the same bin.
@@ -1484,9 +1510,13 @@ function Playback:setClass(class, amount, clock, thaw, fracture, fade, tick, bro
     -- R03 can already be thin while the last trickle still feeds it.
     -- Switching its artwork to dry must not cause a jump in opacity.
     local tail=class=="rainfilm" and .25 or thaw and materialSeconds[class] and .125
-    if class=="snowdrift" then self.gustSeed=state and state.seed or 1 end
-    if class=="runoff" or class=="rain" or class=="rainfilm" or class=="storm" then
-        self.waterSeed=state and state.seed or 1
+    if state then self.motionSeed=state.seed or 1 end
+    if class=="sandstorm" then
+        self.sandSource=nil
+        if state and (state.dust or state.drift) then self.sandSource=A.sandSlideReady(state) end
+    elseif class=="snowslide" then
+        self.snowSource=nil
+        if state and state.snow then self.snowSource=A.snowSlideReady(state) end
     end
     if class=="snow" and self.underSnow then
         local paths=layers[1].phases

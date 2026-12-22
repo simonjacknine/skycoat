@@ -20,13 +20,15 @@ Aufbau eines lockeren Klumpens → Gleiten an der Kante → freier Fall → Zers
 
 Die vorhandene Klasse `snowslide` verwendet bei Schneefall die Niederschlagsstärke und bei Wind oder Sturm die Windstärke. Während des Tauens zählt der Schmelzwasserfluss. Der verfügbare Anteil steigt zwischen 20 und 72 Prozent Schneebedeckung von null auf eins. Dieser Anteil mal Wettersignal ergibt die Intensität. Bei null ruht die Animation.
 
-| Intensität | Abgänge pro oberer Ecke in 3,9 s | Klümpchen je Endstück links / rechts |
+Die Tabelle beschreibt die vorbereiteten Motive. [Die gemeinsame Bewegungssteuerung](../../../Skycoat/ProfileMotion.lua) variiert pro Flanke Vorlauf, Abstände und Laufzeit. Die Intensität begrenzt das größte erlaubte Motiv. Manchmal bleibt die Flanke ganz ruhig. Nur sichtbarer Schnee an einer freien Kante kann lose Klümpchen abgeben.
+
+| Intensität | Max. Abgänge pro oberer Ecke je Motiv | Klümpchen je Endstück links / rechts |
 |---|---:|---:|
 | bis ⅓ | 1 | 12 / 11 |
 | über ⅓ bis ⅔ | 2 | 23 / 22 |
 | über ⅔ | 3 | 34 / 32 |
 
-Die Leisten haben 64 Bilder pro Atlas. Nach jedem Abgang löst sich etwas tiefer ein kleinerer Klumpen. Bei den senkrechten Leisten stammt ein weiterer Klumpen aus einer vorhandenen Schneetasche. Die Greifen behalten 32 Bilder in 2,6 bzw. 2,8 Sekunden. Die Dichtestufen verwenden pro Bahn identische Startzeiten und Pfade für die jeweils gemeinsamen Klumpen. `/skycoat speed` steuert das Abspieltempo unabhängig davon.
+Die Leisten haben 64 Bilder pro Atlas. Nach jedem Abgang löst sich etwas tiefer ein kleinerer Klumpen. Bei den senkrechten Leisten stammt ein weiterer Klumpen aus einer vorhandenen Schneetasche. Die Greifen behalten 32 Bilder mit 2,6 bzw. 2,8 Sekunden Grunddauer. Die Dichtestufen verwenden pro Bahn identische Startzeiten und Pfade für die jeweils gemeinsamen Klumpen. `/skycoat speed` steuert das Abspieltempo unabhängig davon.
 
 ## Export und Abnahme
 

@@ -29,6 +29,7 @@ ProfileSkins.lua
 ProfileSkinSurfaces.lua
 ProfileClasses.lua
 ProfileTextures.lua
+ProfileMotion.lua
 ProfilePlayback.lua
 ProfileDriver.lua
 Onboarding.lua

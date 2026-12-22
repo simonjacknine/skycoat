@@ -93,6 +93,15 @@ local function exercise(case,delayed)
     local pulse=loop and (loop.once or id=="lightning")
     local state={seed=6257}
     local label=case.id.." "..id.." "..file(layer.phases[1])
+    if loop then
+        local scripts=row.repeatGroup.scripts
+        assert(not scripts.OnUpdate,label.." added a per-frame script")
+        if pulse then
+            assert(not row.motion and not scripts.OnLoop,label.." randomized a one-shot")
+        else
+            assert(row.motion and scripts.OnLoop,label.." bypassed the central clock")
+        end
+    end
     local function draw(amount,thaw,index)
         state.wet=thaw and 1 or 0
         local clock=((index or 1)-.5)*(layer.frameSeconds or 0)
@@ -106,7 +115,7 @@ local function exercise(case,delayed)
                 visible=true
             end
         end
-        if previous then assert(visible or row.rest,label.." blank between stages") end
+        if previous then assert(visible or row.motion and row.motion.rest,label.." blank between stages") end
         if row.shown then
             assert(row.texture.shown and row.texture:IsObjectLoaded(),label.." published a cold file")
         elseif previous then
@@ -160,10 +169,14 @@ local function exercise(case,delayed)
         step(1,false)
         local group=row.repeatGroup
         for i=1,8 do
-            local previous=row.path
+            local previous,leading=row.path,row.motion.leading
             group.scripts.OnLoop(group)
             settle(previous)
-            if not delayed then assert(row.path~=previous,label.." stuck on warm gust") end
+            if leading then
+                assert(row.path==previous and row.texture.alpha>0,label.." missed its first visible gust")
+            elseif row.motion.rest then
+                assert(row.path==previous and row.texture.alpha==0,label.." consumed a silent gust")
+            elseif not delayed then assert(row.path~=previous,label.." stuck on warm gust") end
         end
     else
         bank(layer.phases,false)

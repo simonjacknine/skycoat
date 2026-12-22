@@ -102,33 +102,81 @@ local rain=book(layer("rain","Fine","Heavy"))
 rain.loop.water,rain.loop.byAmount=true,true
 a,b=bind(gust,rain)
 draw(gust,1)
+if a.motion.leading then
+    assert(a.texture.alpha==0 and not a.mix.staged)
+    a.repeatGroup.scripts.OnLoop()
+    assert(a.texture.alpha>0)
+end
 local current,nextSheet=a.path,a.mix.staged
 assert(nextSheet and nextSheet~=current)
 local nextName=a.mix.texture.path
 media.cold[nextName]=true
 local wrap=a.repeatGroup.scripts.OnLoop
 wrap()
-assert(not tick and a.path==current)
+if not a.mix.retry then wrap() end
+assert(not tick and a.path==current and a.motion.rest and a.texture.alpha==0 and a.mix.retry,
+    "a late gust repeated the previous book")
+draw(gust,.6)
+assert(a.texture.alpha==0 and a.mix.staged==nextSheet)
 media.cold[nextName]=nil
 wrap()
+if a.motion.rest then wrap() end
 assert(a.path==nextSheet and a.repeatGroup.plays==1)
+for i=1,48 do
+    local last=a.path
+    draw(gust,0)
+    if i%2==0 then a,b=bind(gust,rain) end
+    draw(gust,1)
+    if a.motion.leading then a.repeatGroup.scripts.OnLoop() end
+    assert(a.texture.alpha>0 and a.path~=last,"brief lull repeated a gust after discarding its prefetch")
+end
 draw(rain,.2)
 local water=b.repeatGroup
-local previous=b.waterDraw
+local previous=b.motion.draw
 media.cold.Heavy=true
 draw(rain,1)
 poll()
 water.scripts.OnLoop(water)
-assert(b.waterDraw~=previous and b.texture.path=="Fine")
+assert(b.motion.draw~=previous and b.texture.path=="Fine")
 media.cold.Heavy=nil
 poll()
 assert(b.texture.path=="Heavy" and b.mix.group.playing and water.plays==1)
 A.setProfileFlightRate(0)
 assert(not b.mix.group.playing and not water.playing)
 A.setProfileFlightRate(1)
-assert(water.playing and water.rate==b.waterRate)
+assert(water.playing and water.rate==b.motion.rate)
 view:bind(nil)
 assert(not water.scripts.OnLoop and not tick)
+
+-- A side stream must not spend its first visible release while its bank
+-- is cold. When a different density sheet is also cold, its native fade
+-- from the silent lead-in must survive the delayed publication.
+local bank=layer("sand","Bank")
+local side=book(layer("sandstorm","Dust","Stream","Dense"))
+side.loop.support,side.loop.byAmount="sand",true
+local surface={dust=1,seed=6258}
+a,b=bind(bank,side)
+media.cold.Bank=true
+view:setClass("sand",1,0,false,false,false,nil,nil,nil,surface)
+local function release()
+    view:setClass("sandstorm",1,0,false,false,true,nil,nil,nil,surface)
+end
+release()
+local flanks=b.repeatGroup
+flanks.scripts.OnLoop(flanks)
+assert(not a.shown and b.motion.rest and b.texture.alpha==0)
+media.cold.Bank=nil
+poll()
+assert(a.shown)
+media.cold.Dust,media.cold.Stream=true,true
+flanks.scripts.OnLoop(flanks)
+assert(not b.motion.rest and b.loadChecks and b.texture.path=="Dense" and b.texture.alpha==0)
+release()
+media.cold.Dust,media.cold.Stream=nil,nil
+poll()
+assert(b.mix.group.playing and b.mix.front.start==0 and b.mix.front.finish>0)
+view:bind(nil)
+assert(not tick and not flanks.scripts.OnLoop)
 
 -- The old picture wins if either part of a fracture fails. No retry loop
 -- or detached rest is allowed to outlive the 80 checks.

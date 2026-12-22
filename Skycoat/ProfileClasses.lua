@@ -35,6 +35,20 @@ function A.setProfileClassEnabled(id,enabled)
     if A.refreshOptions then A.refreshOptions() end
 end
 
+-- Only the exposed deposit can shed loose particles. The first D02/D03
+-- stage is a fading dust film, not yet deep enough to feed a side stream.
+local function sandMass(s)
+    return max(s.dust or 0,s.drift or 0)
+end
+function A.sandSlideReady(s)
+    return sandMass(s)>1/8 and A.profileClassEnabled("sand")
+        and (s.sandOnTop==true or (s.snow or 0)<=0 or not A.profileClassEnabled("snow"))
+end
+function A.snowSlideReady(s)
+    return (s.snow or 0)>0 and A.profileClassEnabled("snow")
+        and (not s.sandOnTop or sandMass(s)<=0 or not A.profileClassEnabled("sand"))
+end
+
 -- A particle class drives any number of precomputed emitter strips. The
 -- weather signal is looked up once per class, independent of particle count.
 function A.registerParticleClass(spec)
@@ -45,6 +59,7 @@ function A.registerParticleClass(spec)
         signals[kind]=key
     end
     local source=byID[spec.material]
+    local needsSnow=spec.material=="snow"
     assert(not spec.material or source and source.category=="material" and not source.particle,
         "particle material must be a registered deposit")
     local low,high=spec.start or 0,spec.full or 1
@@ -61,6 +76,7 @@ function A.registerParticleClass(spec)
             if not A.finite(signal) then signal=0 end
             if not source then return min(1,max(0,signal)),false end
             if signal<=0 and not (runoff and (s.melt or 0)>0) then return 0,false end
+            if needsSnow and not A.snowSlideReady(s) then return 0,false end
             local mass,thaw=source.sample(s)
             if not A.finite(mass) or mass<=low then return 0,false end
             if thaw then signal=runoff and A.finite(s.melt) and s.melt or 0 end
@@ -231,7 +247,7 @@ local function snowdrift(s)
     -- there and reserve full strength for explicit gust and storm scenes.
     if s.kind=="snow" then wind=max(0,wind-.40)*1.8
     elseif s.kind~="wind" and s.kind~="storm" then return 0,false end
-    if wind==0 or thawing(s) then return 0,false end
+    if wind==0 or not A.snowSlideReady(s) or thawing(s) then return 0,false end
     return min(1,s.snow or 0,wind),false
 end
 A.registerProfileClass({id="snowdrift",label="Blowing snow",category="fast",fade=true,
@@ -255,17 +271,22 @@ local function dampSand(s,amount)
 end
 A.registerProfileClass({id="sand",label="Settled sand",category="material",
     sample=function(s)
-        local amount=min(1,max(0,s.dust or 0,s.drift or 0))
+        local amount=min(1,max(0,sandMass(s)))
         return amount,dampSand(s,amount)
     end,
     steady=function(s,amount,damp,_,_,pose)
-        return amount==max(s.dust or 0,s.drift or 0) and damp==dampSand(s,amount)
+        return amount==sandMass(s) and damp==dampSand(s,amount)
             and (not pose or amount==0 or pose==A.sandFinish(s))
     end,
 })
 -- Switch from sparse to dense showers when strong wind meets a deep deposit.
 local function bareGust(s,amount)
-    return amount>2/3 and max(s.dust or 0,s.drift or 0)<=.5
+    return amount>2/3 and sandMass(s)<=.5
+end
+-- Direction, gust artwork and flank support can all change independently
+-- while the wind strength stays constant. Cache the three bits together.
+function A.sandStormPose(s,bare)
+    return (s.sandWest and 1 or 0)+(bare and 2 or 0)+(A.sandSlideReady(s) and 4 or 0)
 end
 A.registerProfileClass({id="sandstorm",label="Sandstorm",category="fast",fade=true,
     sample=function(s)
@@ -274,7 +295,7 @@ A.registerProfileClass({id="sandstorm",label="Sandstorm",category="fast",fade=tr
     end,
     steady=function(s,amount,bare,_,_,pose)
         return amount==(s.blow or 0) and bare==bareGust(s,amount)
-            and (amount==0 or (pose=="west" or pose=="westGale")==not not s.sandWest)
+            and (amount==0 or not pose or pose==A.sandStormPose(s,bare))
     end,
 })
 add("fog","Fog","gentle",channel("mist"),true)
