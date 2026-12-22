@@ -18,6 +18,10 @@ else
 end
 C.command("test night sandstorm heavy")
 C.run(.5,60)
+-- The transition ramps change support on individual captured frames.
+-- Sample the fast category on the same ticks as those inputs.
+local transitions=samples[1][4]~=nil
+if transitions then A.setProfileCadenceHz("fast",fps) end
 if scene=="action" then panels=C.actionPanels()
 elseif scene=="chat" then panels={chat=C.primaryPanel()}
 else
@@ -39,19 +43,31 @@ local function advance(g,tick)
     local b=g.FlipBook
     assert(g.playing and g.looping=="REPEAT" and g.scripts.OnLoop)
     assert(b.duration>0 and g.rate>0)
-    if g.last~=g.plays then g.last,g.tick,g.elapsed=g.plays,tick,0 end
+    if g.last~=g.starts then
+        g.last,g.tick,g.elapsed=g.starts,tick,(g.offset or 0)*g.playRate
+        g.backwards=g:IsReverse()
+    end
     local dt=(tick-g.tick)/fps
     g.tick=tick
     while dt>0 do
-        local remaining=(b.duration-g.elapsed)/g.rate
-        if dt<remaining then
-            g.elapsed=g.elapsed+dt*g.rate
+        local elapsed=g.elapsed+dt*g.rate
+        if elapsed<b.duration then
+            g.elapsed=elapsed
             break
         end
-        dt=dt-remaining
+        dt=(elapsed-b.duration)/g.rate
         g.elapsed=0
+        local plays=g.plays
         g.scripts.OnLoop(g)
-        assert(g.playing and g.plays==g.last and g.rate>0)
+        assert(g.playing and g.plays==plays and g.rate>0)
+    end
+    -- Sample the completed interval in its original direction. A turn at
+    -- this tick keeps the visible cell and reflects the time to the seam.
+    g.cell=math.floor(g.elapsed*b.frames/b.duration)
+    if g.backwards then g.cell=b.frames-1-g.cell end
+    if g.backwards~=g:IsReverse() then
+        g.backwards=g:IsReverse()
+        g.elapsed=b.duration-g.elapsed
     end
 end
 
@@ -65,7 +81,7 @@ local function pose(key,tex)
     local cell,cols,rows=0,1,1
     if g then
         local b=g.FlipBook
-        cell=math.floor(g.elapsed*b.frames/b.duration)
+        cell=g.cell
         assert(cell>=0 and cell<b.frames)
         cols,rows=b.columns,b.rows
     end
@@ -95,8 +111,15 @@ for _,sample in ipairs(samples) do
         for _,tex in ipairs(order[key]) do
             -- The wet proof isolates the sand layer from other water effects.
             if tex.shown and (tex.path:match("^Sand/") or tex.path:match("^Fog/")) then
-                if anim[tex] then advance(anim[tex],tick) end
-                if tex.path:match("Flank") or tex.path:match("^Sand/Rail") then
+                local side=tex.path:match("Flank") or tex.path:match("^Sand/Rail")
+                if anim[tex] then
+                    advance(anim[tex],tick)
+                    -- D01 on a column head turns too. Its flanks and all
+                    -- other falling grains continue downwards.
+                    local wind=tex.path:match("D01") and not side and not tex.path:match("Spill")
+                    assert(anim[tex]:IsReverse()==(wind and s.sandWest==true or false),tex.path)
+                end
+                if side then
                     assert(s.blow>0 and anim[tex] and anim[tex].playing,tex.path)
                     sides=sides+1
                 end
@@ -107,7 +130,7 @@ for _,sample in ipairs(samples) do
     end
     frames[#frames+1]=table.concat(poses,";")
     -- Independent wet/dry proof samples cross the material interval.
-    -- The windless movie segment continues at normal capture speed.
-    tick=tick+(scene~="weather" and sample[3]~=nil and fps or 1)
+    -- Every adapter in the transition reel runs at the capture rate.
+    tick=tick+(not transitions and sample[3]~=nil and fps or 1)
 end
 return table.concat(frames,"\n")

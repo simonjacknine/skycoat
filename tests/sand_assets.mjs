@@ -14,8 +14,7 @@ const ledges=['Player','Target','Ring','Header','Tracker','Left','Right','Wyvern
 const spills=['D01SpillA','D01SpillB','D01SpillC','D01SpillD','D01SpillE','D01SpillF']
 const names=['Player','Target','Ring','Header','Tracker','Sill','Main','Grid','GridB','Head',
     'Left','Right','WyvernLeft','WyvernRight','XP','XPLeft','XPRight']
-const directions=[...sheets,...sheets.map(s=>s.replace('D01','D01West'))]
-const suffixes=[...directions]
+const suffixes=[...sheets]
 for(let i=1;i<=8;i++) suffixes.push('D02P'+i,'D03P'+i)
 const read=name=>readTexture(name,dir)
 
@@ -30,6 +29,15 @@ test('D01–D03 include all native surfaces and only the expected production TGA
     assert.equal(master.stages,8)
     assert.equal(master.frames,16)
     assert.equal(Object.keys(master.poses).length,5)
+})
+
+test('D01 shares one set of motion variants between both wind directions',()=>{
+    const expected=[]
+    for(const id of [...names,...sides]) {
+        const versions=sides.includes(id)?[2,3,4,5,6]:[2,3,4]
+        for(const v of versions) expected.push(...sheets.map(end=>id+end+'V'+v+'.blp'))
+    }
+    assert.deepEqual(readdirSync('Skycoat_Palettes/Media/Motion/Sand').sort(),expected.sort())
 })
 
 // This uses the Studio contours, independently of the generator's sampling.
@@ -101,7 +109,7 @@ test('D01 wind stays continuous, independent releases have clear seams and prote
         // A combined wind + spill sheet here defeats even a perfect Lua pause.
         const below=s.arc&&(s.arc[1]+s.arc[2]+2-s.box[1])*ch/s.box[3]
         const seen=new Set()
-        const banks=s.motionOnly?sheets:ledges.includes(id)?[...directions,...spills]:directions
+        const banks=ledges.includes(id)?[...sheets,...spills]:sheets
         for(const suffix of banks) {
             const {bytes,width,height}=read(id+suffix)
             const cols=width/cw
@@ -220,7 +228,7 @@ test('side sheets carry grains downwards across successive native frames',()=>{
 test('each XP half is the corresponding window of every full contact and FlipBook frame',()=>{
     for(const suffix of suffixes) {
         const full=read('XP'+suffix)
-        const columns=directions.includes(suffix)?2:1
+        const columns=sheets.includes(suffix)?2:1
         for(const [side,name] of ['XPLeft','XPRight'].entries()) {
             const half=read(name+suffix)
             assert.equal(half.width*2,full.width)

@@ -41,7 +41,7 @@ Die Anzahl zählt jeweils V01 mit. Die zusätzlichen BLP-Blätter benutzen diese
 | Schneefall | `calibrated` mit ±2 % Zeitversatz ohne langfristige Drift. Die Fallstrecke bleibt an die UI-Höhe gekoppelt. |
 | Schneerutsch, Eissplitter | 6 bzw. 5 Varianten. Masse und Pulverschnee behalten ihre zeitliche Reihenfolge. Splitter setzen an den vorhandenen Eiskontakten an. Das Materialsignal der Partikelklasse bleibt maßgeblich. |
 | Schneeverwehungen | 3 transparente Böen, getrennt vom kalibrierten Schneefall. |
-| Sand | 4 Flugvarianten je Stärke und Richtung, 6 je Seitenbahn, 6 transparente Abwurfmotive je unterstütztem Sims. Die Richtung des Windes ändert die Fallrichtung unter Schwerkraft nicht. |
+| Sand | 4 gemeinsame Flugvarianten je Stärke für beide Richtungen, 6 je Seitenbahn, 6 transparente Abwurfmotive je unterstütztem Sims. Die Richtung des Windes ändert die Fallrichtung unter Schwerkraft nicht. |
 | Regen, Schlagregen | Je 3 Varianten pro Kontakt und vorhandener Dichtestufe. Der durchgehende Niederschlag bleibt aktiv. |
 | Wasserablauf | 6 Varianten je Bahn. Nur `pulse`-Bahnen haben transparente Enden und dürfen pausieren. Die übrigen halten den Ablauf aufrecht. Wasserfilm und Schmelzwasser variieren die Laufzeit ihrer bestehenden Bahnen. |
 | Wind, Nebel | Je 3 Varianten. W01 darf zwischen Böen ruhen. H02 ändert Dichte und Phase mit weicher Überblendung. |
@@ -60,7 +60,9 @@ row.motionVariants = {
 }
 ```
 
-Jede vorhandene Dichte, Richtung und Sonderlage in `phases`, `thaw` und `loop.west` braucht eine gleich lange Liste mit mindestens drei unterschiedlichen Pfaden. Die eigene Basisgrafik steht an erster Stelle. Bei Wetterwechsel bleibt die Motivnummer erhalten und wechselt auf die passende Liste. Die mitgelieferten Profile leiten die Zusatzpfade bei der Registrierung aus der Klasse und dem Basispfad ab. Mit `motionVariants=false` kann eine einzelne Ebene bei ihrem Grundblatt bleiben. Externe Profile ohne `motion` nutzen die kompatiblen Vorgaben des Kerns.
+Für jede Dichte und Sonderlage in `phases` und `thaw` braucht die Ebene gleich viele Varianten mit mindestens drei unterschiedlichen Pfaden. Die eigene Basisgrafik steht an erster Stelle. Bei Wetterwechsel bleibt die Motivnummer erhalten und wechselt auf die passende Liste. Die mitgelieferten Profile leiten die Zusatzpfade bei der Registrierung aus der Klasse und dem Basispfad ab. Mit `motionVariants=false` kann eine einzelne Ebene bei ihrem Grundblatt bleiben. Externe Profile ohne `motion` nutzen die kompatiblen Vorgaben des Kerns.
+
+Für horizontalen D01-Sandflug mit `loop.byAmount=true` aktiviert `loop.reverseWest=true` die native Rückwärtswiedergabe. Die Windrichtung gilt für beide FlipBooks der Überblendung. Bei einem Richtungswechsel bleiben Motiv und Dichte erhalten. Fallbahnen mit `loop.support="sand"` und Abwurfmotive mit `loop.gust` laufen immer vorwärts.
 
 [ProfileMotion](../../../Skycoat/ProfileMotion.lua) zieht bei Start und am nativen Schleifenende. Laufzeit und Bildauswahl haben getrennte Zufallsfolgen. [ProfilePlayback](../../../Skycoat/ProfilePlayback.lua) zeigt das neue Blatt erst nach erfolgreicher Ladeprüfung. Zwei Regionen teilen dieselbe Uhr. Bei verspäteten durchgehenden Blättern bleibt das letzte Bildmaterial aktiv. Eine verpasste transparente Böe fällt aus. Ohne Ladeprüfung und Timer bleibt bei fortlaufenden Varianten das Grundblatt mit Zeitvariation erhalten. Es gibt keine zusätzliche Abfrage pro Bild oder Partikel.
 

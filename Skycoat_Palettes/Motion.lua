@@ -40,7 +40,7 @@ local side={mode="intermittent",support="sand",speedMin=.82,speedMax=1.16,opacit
 local spill={mode="intermittent",support="sand",speedMin=.76,speedMax=1.24,opacityMin=.58,
     leadMin=.45,leadMax=1.8,pauseMin=1,pauseMax=3.25,pauseChance=1,weakDelay=1.6,avoidRepeats=3,contacts=3}
 
--- Resolve each exact density and direction once at registration. The first
+-- Resolve each density once at registration. Both directions share it. The first
 -- sheet stays the lossless reference. Alternate books share its Studio box.
 local counts={snowslide=6,icechips=5,sandstorm=4,rain=3,storm=3,runoff=6,wind=3,fog=3}
 local banks={}
@@ -63,10 +63,6 @@ local function addVariants(row,id)
     end
     add(row.phases)
     add(row.thaw)
-    if row.loop.west then
-        add(row.loop.west.phases)
-        add(row.loop.west.thaw)
-    end
     row.motionVariants=variants
 end
 

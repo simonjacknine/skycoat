@@ -30,10 +30,13 @@ local function bind(key,scale,count,moving)
         end
     end
     for _,r in ipairs(sand) do assert(r.shown,"the storm stopped and cleared the deposit") end
-    view:setClass("sandstorm",1,0,true,false,true)
+    -- On fitted bars only the rows above the ledges turn. Both exposed
+    -- ends (also on stepped grids) keep their downward grain streams.
+    view:setClass("sandstorm",1,0,true,false,true,nil,nil,nil,{sandWest=true})
     for i=1,moving do
         local r=storm[i]
         assert(r.path==r.thaw[3] and r.path:match("D01Gale.tga$"))
+        assert(r.repeatGroup:IsReverse()==(i<=count),r.path)
     end
     return view
 end
@@ -63,6 +66,7 @@ for _,scale in ipairs({.75,1}) do
         assert(bank.point=="BOTTOMLEFT" and bank.x==0 and bank.y==0 and bank.w==45*scale)
         local rows=view.classes.sandstorm
         local head,l,r=rows[1].texture,rows[2].texture,rows[3].texture
+        assert(head.path:find("Sand/HeadD01"))
         assert(head.point=="BOTTOMLEFT" and head.x==-left and head.y==0 and head.w==51*scale)
         assert(l.path:find("Sand/FlankD01") and r.path:find("Sand/FlankD01"))
         assert(l.point=="TOPRIGHT" and l.relative=="TOPLEFT" and l.w==left and l.h==562*scale)
@@ -95,10 +99,13 @@ for _,figure in ipairs({"Gryphon","Wyvern"}) do
         assert(not artwork[path],"each sculpture needs its own deposition mask")
         artwork[path]=true
         local wind,spill=unpack(view.classes.sandstorm)
+        local name=(figure=="Wyvern" and "Wyvern" or "")..side
+        assert(wind.texture.path=="Sand/"..name.."D01Gale")
         local a,b=wind.texture,spill.texture
         assert(a.x==b.x and a.y==b.y and a.w==b.w and a.h==b.h)
         assert(spill.loop.gust and spill.loop.support=="sand" and not spill.loop.byAmount)
-        assert(not spill.loop.west and spill.thaw==spill.phases and #spill.phases==6)
+        assert(not spill.loop.reverseWest and not spill.repeatGroup:IsReverse())
+        assert(spill.thaw==spill.phases and #spill.phases==6)
         assert(spill.book.frames==16 and spill.repeatGroup~=wind.repeatGroup)
         for i,letter in ipairs({"A","B","C","D","E","F"}) do
             assert(spill.phases[i]==path:gsub("D02P8%.tga$","D01Spill"..letter..".tga"))
@@ -111,6 +118,14 @@ for _,figure in ipairs({"Gryphon","Wyvern"}) do
         view:setClass("sandstorm",1,0,true,false,true,nil,nil,nil,s)
         assert(wind.shown and not spill.shown and not spill.repeatGroup.playing)
     end
+end
+
+-- Resolve each XP span with the same neighbouring bars as the driver.
+for _,side in ipairs({"Left","","Right"}) do
+    C.setActionBar(2,side=="Right")
+    C.setActionBar(3,side=="Left")
+    local wind=bind("xp",1,1).classes.sandstorm[1]
+    assert(wind.texture.path=="Sand/XP"..side.."D01Gale")
 end
 
 -- A storm must not paint through a neighbouring bar or over a hidden XP

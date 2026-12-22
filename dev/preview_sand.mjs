@@ -18,7 +18,7 @@ const captions=['Erste Körner auf den Kanten','Kleine Dünen in den Vertiefunge
     'Sand bleibt nur auf tragenden Kanten']
 const count=step*titles.length
 const read=path=>JSON.parse(readFileSync(path))
-const {poses:weather,stages}=read('docs/art/Sand/master.json')
+const {poses:weather,stages,frames:windFrames}=read('docs/art/Sand/master.json')
 const samples=[weather.dust,weather.drift,weather.banks,weather.gale,weather.desert,[1,0]]
     .flatMap(pose=>Array(step).fill(pose))
 for(const wet of [0,.08]) for(let i=1;i<=stages;i++) samples.push([i/stages,0,wet])
@@ -43,7 +43,7 @@ const rgb=(w,h)=>['-size',w+'x'+h,'-depth','8','rgb:-']
 const bars=reference(master.references[3])
 const frames={}
 
-function capture(scene,expect) {
+function capture(scene,expect,ledges) {
     const bridge=`from lupa.lua51 import LuaRuntime
 import sys, json
 lua=LuaRuntime()
@@ -52,12 +52,22 @@ sys.stdout.write(lua.execute('return assert(loadfile("dev/trace_sand.lua"))(...)
     const trace=execFileSync(process.env.PYTHON||'python3',['-c',bridge,scene,String(fps)],
         {input:JSON.stringify(samples),encoding:'utf8',maxBuffer:8<<20}).split('\n')
     assert.equal(trace.length,samples.length)
+    // Check each ledge separately, before combining the ring with the
+    // minimap header or the action bars with their caps.
+    const westCells=new Map(ledges.map(name=>['Sand/'+name+'D01',[]]))
     for (const key of expect) frames[key]=[]
     for(const [index,line] of trace.entries()) {
         const poses=Object.fromEntries(expect.map(key=>[key,[]]))
         assert(line||transitions,scene+' has no sand in frame '+index)
         for(const row of line.split(';').filter(Boolean)) {
             const [key,path,x,y,...args]=row.split(',')
+            if(transitions && index>=2*step-1 && index<3*step && westCells.has(path)) {
+                const cells=westCells.get(path)
+                const [,,,cell,cols,rows]=args.map(Number)
+                assert.equal(cols*rows,windFrames,path)
+                assert.equal(cells.length,index-(2*step-1),path+' at sample '+index)
+                cells.push(cell)
+            }
             if(index>=count) assert(path.endsWith((index<count+stages?'D02P':'D03P')+((index-count)%stages+1)),path)
             const id=scene==='action'?'action':key==='minimapHeader'?'minimap':key
             const box=scene==='action'?bars.anchors[key]:key==='minimapHeader'?header:null
@@ -68,8 +78,7 @@ sys.stdout.write(lua.execute('return assert(loadfile("dev/trace_sand.lua"))(...)
         for(const key of expect) {
             const paths=poses[key]
             if(transitions) {
-                if(index===step-1) assert(paths.some(row=>row.startsWith('Fog/')))
-                if(index===step*3-1) assert(paths.some(row=>row.includes('D01West')))
+                if(scene==='weather' && index===step-1) assert(paths.some(row=>row.startsWith('Fog/')))
                 frames[key].push(paths.join(';'))
                 continue
             }
@@ -83,6 +92,15 @@ sys.stdout.write(lua.execute('return assert(loadfile("dev/trace_sand.lua"))(...)
             }
             frames[key].push(poses[key].join(';'))
         }
+    }
+    if(transitions) for(const [path,[east,...west]] of westCells) {
+        // The last eastward interval finishes at the turn. At 24 fps the
+        // same sheet must then hold or step back one cell, even at wrap.
+        assert.equal(west.length,step,path)
+        assert((west[0]-east+windFrames)%windFrames<=1,path+' at turn')
+        assert.equal(new Set(west).size,windFrames,path)
+        for(let i=1;i<step;i++)
+            assert((west[i-1]-west[i]+windFrames)%windFrames<=1,path+' west at sample '+i)
     }
 }
 
@@ -118,11 +136,9 @@ const header={left:map.region('header').left-map.box.left,top:map.region('header
 const tracker=studio('QuestTracker-PrimaryHeader-C60',1590,906,660,330)
 const chat=studio('ChatFrame1-RightRail',1440,840,960,480)
 const action={...actionBackground(bars,2816,400,512,880),w:2816,h:400,ox:-512,oy:-880,px:bars.px}
-capture(transitions?'weather':'hud',['player','target','minimap','tracker'])
-if(!transitions) {
-    capture('action',['action'])
-    capture('chat',['chat'])
-}
+capture(transitions?'weather':'hud',['player','target','minimap','tracker'],['Player','Target','Ring','Header','Tracker'])
+capture('action',['action'],['Grid','GridB','Left','Right'])
+capture('chat',['chat'],['Sill'])
 
 const sources={
     player:[player,0,24,896,448],target:[target,68,24,896,448],
