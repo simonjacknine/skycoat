@@ -1,0 +1,38 @@
+name: "Request a UI integration"
+description: "Suggest a UI addon or frame for Skycoat weather effects."
+title: "[UI Integration] "
+body:
+  - type: markdown
+    attributes:
+      value: "Players and addon authors are both welcome. Please submit one addon or layout per request and check for an existing issue first. Requests help prioritize support and do not guarantee an integration."
+  - type: input
+    id: addon
+    attributes:
+      label: "Addon or UI name"
+      description: "Which addon or UI layout should Skycoat support?"
+      placeholder: "Example: MyUI"
+    validations:
+      required: true
+  - type: textarea
+    id: frames
+    attributes:
+      label: "UI elements"
+      description: "Which frames should show weather effects? Mention any relevant layout or controller mode."
+      placeholder: "Example: the horizontal action bar and the quest tracker"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Addon version"
+      description: "Add the version and your WoW client/build if you know them."
+  - type: input
+    id: project
+    attributes:
+      label: "Project link"
+      description: "A CurseForge, GitHub, or other official project link, if available."
+  - type: textarea
+    id: references
+    attributes:
+      label: "Screenshots or layout details"
+      description: "Optional: attach an in-game screenshot with the frame visible. UI scale or frame names are helpful if known. Please remove private information from screenshots."
