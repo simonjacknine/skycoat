@@ -1,6 +1,9 @@
 local C = dofile("tests/client.lua")
 local A = {}
-for _, name in ipairs({"Live", "Model", "ProfileGeometry", "ProfileBindings", "ProfileSkins", "ProfileSkinSurfaces"}) do
+local loaded = {FlareUI=true, DaylightUI=true, DaylightUI_UnitFrames=true,
+    DaylightUI_ActionBars=true, DaylightUI_Quests=true}
+C_AddOns = {IsAddOnLoaded=function(name) return loaded[name] == true end}
+for _, name in ipairs({"Live", "Model", "ProfileGeometry", "AddonModules", "ProfileBindings", "ProfileSkins", "ProfileSkinSurfaces"}) do
     assert(loadfile("Skycoat/"..name..".lua"))("Skycoat", A)
 end
 local changes, native = {}, {}
@@ -37,7 +40,7 @@ local function art(host,x,y,w,h,file)
     return t
 end
 local versions = {FlareUI="7.2.7", DaylightUI="2.6.3"}
-C_AddOns = {GetAddOnMetadata=function(name) return versions[name] end}
+C_AddOns.GetAddOnMetadata = function(name) return versions[name] end
 local noop = function() end
 local function backdrop(f,file,size)
     f.bd = {edgeFile="Interface/AddOns/FlareUI/Media/Borders/"..file..".tga",edgeSize=size}

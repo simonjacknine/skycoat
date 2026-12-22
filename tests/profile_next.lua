@@ -1,5 +1,6 @@
 local C=dofile("tests/client.lua")
 SkycoatDB={effectSetupComplete=true}
+function IsAddOnLoaded(name) return name=="QuestTargets" end
 local A=C.load()
 assert(A.weatherTargets.next,"Next! must supply a prepared quest window target")
 local reads=0

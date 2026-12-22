@@ -1,6 +1,7 @@
 local C = dofile("tests/client.lua")
 local A = {}
-for _, module in ipairs({"Live", "Model", "ProfileGeometry", "ProfileBindings", "ProfileActionBars", "ProfileTextures", "ProfileMotion", "ProfilePlayback"}) do
+for _, module in ipairs({"Live", "Model", "ProfileGeometry", "AddonModules", "ProfileBindings", "ProfileActionBars",
+    "ProfileSkins", "ProfileSkinSurfaces", "ProfileTextures", "ProfileMotion", "ProfilePlayback"}) do
     assert(loadfile("Skycoat/"..module..".lua"))("Skycoat", A)
 end
 local horizontal, vertical = "Blizzard-ActionBar-Horizontal", "Blizzard-ActionBar-Vertical"
@@ -271,7 +272,10 @@ absent(6, "invisible bars sleep")
 sixth:SetAlpha(1)
 assert(changes.actionbar6 == before+2)
 
-FlareUI = {ActionBars={Init=function() end}, db={profile={actionbars={enabled=false}}}}
+FlareUI = {ActionBars={Init=function() end}, db={profile={actionbars={enabled=true}}}}
+binds(6, vertical, upright, sixth, 45*.6, 562*.6)
+A.addonModuleLoaded("FlareUI")
+FlareUI.db.profile.actionbars.enabled = false
 binds(6, vertical, upright, sixth, 45*.6, 562*.6)
 FlareUI.db.profile.actionbars.enabled = true
 before = changes.actionbar6
@@ -285,6 +289,12 @@ absent(6, "FlareUI's permanent skin hooks can outlast the saved preference")
 MultiBar5Button1, FlareUI = nil, nil
 local day = {ns={Bars={Build=function(self) self.built = true end}}}
 DaylightUI = {GetModule=function(_, name) assert(name == "ActionBars"); return day end}
+A.addonModuleLoaded("DaylightUI_ActionBars")
+day.ns.Bars.built = true
+binds(6, vertical, upright, sixth, 45*.6, 562*.6)
+A.addonModuleLoaded("DaylightUI")
+absent(6, "a DaylightUI module can load before its core")
+day.ns.Bars.built = false
 binds(6, vertical, upright, sixth, 45*.6, 562*.6)
 before = changes.actionbar6
 day.ns.Bars:Build()

@@ -1,5 +1,38 @@
 local _, A = ...
-A.profileSkinAdapters = {FlareUI=true, DaylightUI=true}
+local active, daylightKeys = {}, {}
+A.profileSkinAdapters = active
+
+-- Skin loads and Blizzard layout events invalidate the same groups of surfaces.
+local barKeys, unitKeys = {xp=true}, {player=true, target=true}
+for _, group in ipairs({A.actionBarNames, A.actionCaps, A.actionUtilities}) do
+    for key in pairs(group) do barKeys[key] = true end
+end
+A.barLayoutKeys, A.unitLayoutKeys = barKeys, unitKeys
+local skinKeys = {minimap=true, tracker=true}
+for key in pairs(unitKeys) do skinKeys[key] = true end
+for key in pairs(barKeys) do skinKeys[key] = true end
+
+-- DaylightUI loads its features separately. A global or a core addon alone
+-- does not imply ownership of a surface. Remember both signals in either order.
+local function watchAddon(name, keys, daylightModule)
+    A.whenAddonLoaded(name, function()
+        if daylightModule then
+            -- Action bars can change the XP span without replacing its artwork.
+            for key in pairs(keys) do
+                if key ~= "xp" then daylightKeys[key] = true end
+            end
+        else
+            active[name] = true
+        end
+        if A.onUIAdapterChanged then A.onUIAdapterChanged(keys) end
+    end)
+end
+watchAddon("FlareUI", skinKeys)
+watchAddon("DaylightUI", skinKeys)
+watchAddon("DaylightUI_InfoPanel", {minimap=true}, true)
+watchAddon("DaylightUI_UnitFrames", unitKeys, true)
+watchAddon("DaylightUI_ActionBars", barKeys, true)
+watchAddon("DaylightUI_Quests", {tracker=true}, true)
 
 local flarePlayerID = "FlareUI-7.2.7-Player-Ring-Left"
 local flareMapID = "FlareUI-7.2.7-Minimap-Bronze-244"
@@ -298,7 +331,8 @@ end
 
 local function flareOwner(key)
     local ui = checked(FlareUI)
-    if not ui then return end
+    -- A replacement XP bar can already exist while FlareUI's API is absent.
+    if not ui and key ~= "xp" then return end
     if key ~= "player" and key ~= "target" and key ~= "minimap" then
         if A.skinSurfaceOwners then return A.skinSurfaceOwners.flare(key,ui) end
     elseif key == "minimap" then
@@ -356,8 +390,9 @@ end
 local function resolve(key,span)
     callback(key)
     for object in pairs(current[key]) do current[key][object] = nil end
-    local flare, flareState = flareOwner(key)
-    local day, dayState = dayOwner(key)
+    local flare, flareState, day, dayState
+    if active.FlareUI then flare, flareState = flareOwner(key) end
+    if active.DaylightUI and daylightKeys[key] then day, dayState = dayOwner(key) end
     if flare and day then return true end
     if flare then return true, flare(flareState,key,span) end
     if day then return true, day(dayState,key,span) end
@@ -365,6 +400,7 @@ local function resolve(key,span)
 end
 
 function A.resolveSkinWeatherTarget(key,span)
+    if not active.FlareUI and not (active.DaylightUI and daylightKeys[key]) then return false end
     if key ~= "player" and key ~= "minimap" and key ~= "target"
         and (not A.skinSurfaceOwners or not A.skinSurfaceOwners.keys[key]) then return false end
     local ok, claimed, id, host, anchor, w, h = pcall(resolve, key, span)

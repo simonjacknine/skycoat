@@ -38,3 +38,4 @@ ChatWinterData.lua
 ChatWinter.lua
 TrackerWeatherData.lua
 TrackerWeather.lua
+NextWeather.lua

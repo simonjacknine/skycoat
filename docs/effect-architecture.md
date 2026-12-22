@@ -27,7 +27,26 @@ Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrend
 | DaylightUI 2.6.3, Leisten 1–8 mit Hintergrund | `DaylightUI-2.6.3-ActionBar-Panel-Horizontal`, `DaylightUI-2.6.3-ActionBar-Panel-Vertical` | Rechteckiges Einzelpanel mit eckigen Enden, sichtbaren Randstreifen und vier Einheiten Abstand zum Halter. Gruppierte Panels bleiben frei. |
 | DaylightUI 2.6.3, Leisten 1–8 ohne Hintergrund | `DaylightUI-2.6.3-ActionBar-Square70-Horizontal`, `DaylightUI-2.6.3-ActionBar-Square70-Vertical` | Zwölf sichtbare, eckige Tastenfassungen bei 70 % Größe und zwei Einheiten Abstand. Eine durchgehende Leinwand misst 400 × 31,5 oder 31,5 × 400. |
 
-**Next! (QuestTargets 1.9.1 bis 1.9.4).** Für das Questfenster gelten `QuestTargets-Window-Metal-<Breite>x<Höhe>` und `QuestTargets-Window-Metal-Bottom`. Die Zielliste hat eine eigene Bindung. Ein einzelner freier Kompass verwendet `QuestTargets-Compass`. Für Gruppen beschreiben die IDs Rahmenform, Ausrichtung, Anzahl und Abstand der Kompasse sowie den sichtbaren Trenner. Die Bindung erkennt auch die separat sichtbare Leiste bei verborgenem Hauptfenster. Erzeugung, Größenänderung und Austausch stoßen die Prüfung an. [Aufbau der IDs](../Skycoat/ProfileNext.lua) · [Layout- und Ladetests](../tests/next_adapter.lua)
+### Next! und QuestTargets
+
+[Issue #25](https://github.com/simonjacknine/skycoat/issues/25) · Die Anzeige heißt **Next!**, der Addon-Ordner `QuestTargets`. Geprüft wurden der [Originalcode von v1.9.17](https://github.com/simonjacknine/next/tree/af59d24d70a632cd87a169d36b72e475286cf927/QuestTargets) und die lokalen Lua-Tests. Der Vergleich der Geometrie im Quellcode umfasst 1.9.1 bis 1.9.17 einschließlich 1.9.3-hotfix. Die vorhandene Erkennung der datierten 1.9.7-Preview bleibt bestehen. Unbekannte Versionen oder abweichende Anker erhalten keine Auflage.
+
+| Oberfläche und Schalter | Validiertes Profil | Freie Flächen |
+| --- | --- | --- |
+| [Target Tracker](https://github.com/simonjacknine/next/blob/af59d24d70a632cd87a169d36b72e475286cf927/QuestTargets/UI.lua#L850-L891) · `next` | `QuestTargets-Window-Metal-Bottom` folgt dem unteren Metallsegment der NineSlice. Die Standardgröße ist 282 × 354, der Bereich 282–700 × 198–900. Ein explizit registriertes `QuestTargets-Window-Metal-<Breite>x<Höhe>` hat Vorrang. | Text, Ziehbereich, Zeilen und Größenänderungsgriff. Bei transparentem Rahmen ruht das Wetter. |
+| [Target Picker](https://github.com/simonjacknine/next/blob/af59d24d70a632cd87a169d36b72e475286cf927/QuestTargets/TargetPicker.lua#L428-L562) · `nextpicker` unter `next` | `QuestTargets-Picker-Header-268x31` nutzt die feste obere Linie des gemeinsamen Kopfes von Titel und Kampfhinweis. Suche, persönliche Liste, Seiten und Gamepad verändern die Höhe des Fensters. | Die Auflage reicht von X 6 bis 230 und höchstens 1,61 UI-Einheiten unter die Oberkante. Die Tasten beginnen bei Y 4, das vergrößerte Schließen-Symbol bei X 237,5. Liste und Eingabe bleiben frei. |
+| Kompass und Objective Bar · `nextbar` | `QuestTargets-Compass`, gruppierte horizontale und vertikale Kompasse mit oder ohne Platte. Die Prüfung umfasst Rahmen, Abstand und Trenner. | Freie Zwischenräume der Kompasse und Picker-Pfeile. Die Leiste kann bei geschlossenem Tracker sichtbar bleiben. |
+
+Der [Adapter](../Skycoat/ProfileNext.lua) prüft in lokalen UI-Einheiten. Das [Palettenmodul](../Skycoat_Palettes/NextWeather.lua) verwendet die vorhandenen Metall- und Kantenmotive mit eigenen Ankern und Abmessungen. Die beiden Fenster erhalten je eine mausdurchlässige Ebene unter `UIParent`. Vor dem ersten Öffnen kann der Picker noch ohne Bildschirmposition sein. Skycoat prüft dann den lokalen TOPLEFT-Anker, hält die Ebene verborgen und kann sie während des Kampfes ohne erneute Vermessung einblenden. Bei einem unbekannten Layout wartet Skycoat auf die nächste sichere Prüfung.
+
+**Reproduzierbare Offline-Prüfung.** `python tests/run.py` prüft die Skycoat-Bindungen und die tatsächlichen Paletten. Mit einem lokalen Checkout von Next! v1.9.17 führt `python tests/next_integration.py ../next` zusätzlich dessen 39 Eingabe- und Fenstertests mit eingebautem Skycoat-Adapter aus. Dafür ergänzt der [Test](../tests/next_integration.py) das Next!-Testmodell um fehlende Frame-Methoden und ersetzt die Zeichenwarteschlange durch eine Layoutprüfung.
+
+**Offene Abnahme in WoW Forever.** Die Maße stammen aus dem Quellcode und dem Next!-Testmodell. Pixelreferenzen aus Forever UI Studio und die Prüfung im Spiel stehen aus.
+
+1. Ohne Next! nach `/reload` den Blizzard-Tracker und die übrigen HUD-Flächen prüfen. Mit Next! und `/skycoat test night snow heavy` bei UI-Skala 0,75 und 1,00 wiederholen.
+2. Tracker verschieben, skalieren, in der Größe ändern, transparent schalten und schließen. Auf Deckung, Doppelbilder und freie Griffe achten.
+3. Picker jeweils vor und erstmals im Kampf öffnen. Suchfeld, persönliche Liste, Gamepad, Seitenwechsel, Zielklick, Tastenkürzel, Escape und Schließen prüfen. Die Auflage muss sofort mit dem Fenster verschwinden.
+4. Mit `/skycoat module next off`, `/skycoat module nextbar on` und `/skycoat module next on` die Belegung über `/skycoat status` prüfen. Nach `/reload` wiederholen, dann `/skycoat live`.
 
 Die Bindung prüft die benannte Originalgrafik und ihre Maße bei einer Layoutänderung. Bei mehrdeutiger Zuständigkeit bleibt die Auflage ausgeblendet. Weder Bewegungen der Minimap-Buttons noch normale Änderungen am Porträtinhalt erfordern eine Profilauflösung. Mehrere Strukturänderungen im selben Spielbild teilen sich einen Aufruf des Treibers. Geometrie und Aussparungen der späteren Wettergrafik werden in der Grafikproduktion festgelegt. [Spielerrahmen](../Skycoat/ProfilePlayer.lua) · [Minimap](../Skycoat/ProfileMinimap.lua) · [XP-Leiste](../Skycoat/ProfileBindings.lua) · [Addon-Layouts](../Skycoat/ProfileSkins.lua)
 
@@ -323,33 +342,28 @@ A.registerEffect({
 
 ### Vertrag für externe UI-Adapter
 
-Der logische Schlüssel (z. B. `tracker`) verbindet Effekte mit einem UI-Ziel. Der Adapter kennt die konkreten Frames seines Add-ons. Er meldet, wem ein Ziel gehört, welche Dekoration tatsächlich sichtbar ist und welche Flächen frei bleiben müssen. Eine spätere Integration besteht aus einer internen Adapterdatei mit Add-on-Ordnernamen, unterstützten Zielschlüsseln, `inspect(key)` und optionalen An- und Abmeldefunktionen für Layoutsignale. Effektmodule müssen den Namen des UI-Add-ons nicht kennen. [Vorhandene Schnittstelle](../Skycoat/UIAdapters.lua) · [Implementierungsbeispiel DaylightUI](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/DaylightUI.lua)
+Der [Modullader](../Skycoat/AddonModules.lua) prüft pro Addon-Ordner einmal `C_AddOns.IsAddOnLoaded` oder die globale Funktion `IsAddOnLoaded`. Bei noch ausstehender Initialisierung wartet er auf `ADDON_LOADED`. Mehrere Module können denselben Ordner abonnieren. Jede Registrierung läuft einmal. Der Treiber benötigt dafür weder weitere Addon-Namen noch eine regelmäßige Abfrage.
 
-| Ergebnis von `inspect(key)` | Entscheidung des Layouts |
-|---|---|
-| Keine Zuständigkeit | Den nächsten für diesen Schlüssel registrierten Anbieter prüfen. Meldet sich keiner, den vorhandenen Blizzard-Pfad verwenden, sofern er ein gültiges Ziel findet. |
-| Ziel beansprucht, Dekoration verborgen oder noch nicht lesbar | Ziel reservieren und vorhandene Zeichnung dort ausblenden. Sicher lesbare Hindernisse und abgesetzte Bedienelemente weiter an benachbarte Ziele melden. Bei Sichtbarkeits- oder Layoutänderung erneut prüfen. |
-| Sichtbare Dekoration erkannt | Besitzer, Anker, Kantenform (Rechteck, Kreisbogen oder explizite Segmente), Sperrflächen und abgesetzte Bedienelemente liefern. Der Layoutcode rechnet in lokale Einheiten des Ankers um. Effekte erhalten nur die daraus abgeleiteten nutzbaren Kanten, Masken und gegebenenfalls Abflussrouten. |
-| Mehrere Anbieter beanspruchen dasselbe Ziel oder eine Inspektion schlägt fehl | Dieses Ziel vorsorglich sperren. Bekannte Hindernisse der beteiligten Anbieter berücksichtigen. Unabhängige Ziele laufen weiter. |
-
-Die bisherigen Adapter können schrittweise wechseln. Ihre Rückgabe `geometry, claimed, occupied, attachments` lässt sich direkt abbilden. Geometrie bedeutet ein nutzbares Ziel, `claimed` ohne Geometrie eine Reservierung. `occupied` und `attachments` bleiben für die Nachbarn relevant, auch bei dort deaktiviertem Wetter. Alte und neue Registrierung speisen dieselbe Konfliktauflösung. Bei `registerUIAdapter(name, inspect)` fehlen Paketname und Zielschlüssel. Solche Einträge behalten bis zur Umstellung die bisherige Suche bei einer Layoutaktualisierung. Das Überspringen abwesender Anbieter setzt deklarierte Paketnamen voraus. [Adaptersammlung](../Skycoat/UIAdapters.lua) · [Konflikt- und Hindernistests](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/ui_adapters.lua)
-
-Der vorhandene Next!-Adapter verwendet die schlüsselbezogene Registrierung. Die Anzeige heißt „Next!“, der tatsächliche Add-on-Ordner `QuestTargets`. `inspectNext` steht hier für die bereits vorhandene Inspektion der beiden Ziele. Ein späterer Anbieter kann zusätzlich `subscribe(invalidate)` anbieten. Die Registrierung ruft sie einmal bei Aktivierung auf und hält die zurückgegebene Abmeldefunktion für einen Profil- oder Anbieterwechsel. [Heutige Next!-Erkennung](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Next.lua)
+**Neue eigenständige Fenster** erhalten eine Adapterdatei in der Skycoat-TOC und eine Palettendatei in der Paletten-TOC. Beide verwenden den tatsächlichen Addon-Ordner. Das folgende Beispiel zeigt die Registrierung des Pickers in den beiden getrennten Dateien.
 
 ```lua
-A.registerUIAdapter({
-    id = "Next!",
-    addons = { "QuestTargets" },
-    keys = { "next", "nextbar" },
-    inspect = inspectNext,
-})
+-- Skycoat/ProfileNext.lua
+A.whenAddonLoaded("QuestTargets", function()
+    A.registerBuiltinWeatherTarget("nextpicker", picker)
+end)
+
+-- Skycoat_Palettes/NextWeather.lua
+SkycoatWeatherProfiles.WhenAddonLoaded("QuestTargets", function()
+    palette.RegisterProfile("nextpicker", "QuestTargets-Picker-Header-268x31", {
+        width=268, height=31, detached=true, layers=palette.fitSill(6,224),
+    })
+end)
 ```
 
-**Erkennung und Geometrie-Cache.** Beim Login bereits geladene Add-ons feststellen, danach `ADDON_LOADED` anhand der registrierten Ordnernamen filtern. Für ein geladenes Modul nur dessen deklarierte Zielschlüssel einreihen. Ein Profilwechsel, Ein-/Ausblenden, Verschieben oder Skalieren markiert die betroffenen Ziele. Anzeigen ohne verlässliches Layoutsignal bekommen eine langsame Kontrollprüfung für ihre bekannten Anker. Auch ein reserviertes Ziel, dessen Rahmen verzögert entsteht, kann dadurch wieder aufwachen. Abwesende Anbieter brauchen keinen laufenden Timer. [Ladezustand in WoW Forever][addonload]
-
-Bei einer Änderung zunächst die alten und neuen Bildschirmflächen des Ziels und seiner Hindernisse betrachten. Dann das Ziel und überlappende Nachbarn einschließlich des möglichen Effektüberstands neu auswerten. Bei 17 Zielschlüsseln genügt dafür zunächst ein Vergleich der gespeicherten Rechtecke. Ein globaler UI-Skalierungswechsel entwertet alle registrierten Geometrien. Anbieterbeschreibung und fertige Geometrie getrennt halten. `A.resolveEdges` ergänzt beim Aufbau Sperren und Segmentgruppen. Würde dieselbe Anbietertabelle mehrfach hineingegeben, könnten sich Einträge ansammeln. Nur der fertige, für Effekte schreibgeschützte Stand erhält eine Versionsnummer. Ändern sich Anker, Maßstab, sichtbarer Ausschnitt, Kanten oder Hindernisse, werden die betroffenen Pfade und Trefferflächen erneuert. [Geometrieaufbau und Vergleich](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/EdgeLayout.lua) · [Abflussrouten](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/RunoffPaths.lua)
-
-**Kampf und Eingabe.** Skycoat zeichnet auf eigenen Ebenen. Im Lockdown Geometrieänderungen vormerken und nach `PLAYER_REGEN_ENABLED` gebündelt auflösen. Bei verbotenen, geheimen oder nicht verlässlich lesbaren Werten die betroffene Zeichnung aussetzen. Die Sichtbarkeitsprüfung, der bestehende Zielrahmen für den Kampf und der Schutz vor dem rotierenden Minimap-Kompass gehören zur Abnahme. [Kampf und Layout](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/combat_layout.lua) · [Forever-Lockdown-API][lockdown]
+- Für ein zusätzliches Fenster den Schlüssel einem Schalter über `A.edgeSettings` zuordnen oder einen eigenen Schalter definieren. Ein Resolver liefert Layout-ID, Besitzer, Anker, Breite und Höhe. Bei unbekannter Geometrie liefert er kein Ziel. Pro Schlüssel ist immer nur ein Resolver aktiv. Ein expliziter Anbieter behält Vorrang, auch wenn der eingebaute Adapter später lädt.
+- **Ersetzungen von Blizzard-Flächen** laufen über [ProfileSkins.lua](../Skycoat/ProfileSkins.lua) und [ProfileSkinSurfaces.lua](../Skycoat/ProfileSkinSurfaces.lua). FlareUI benötigt sein geladenes Hauptaddon, DaylightUI zusätzlich das zur Fläche gehörige Untermodul. Ein zufällig vorhandener globaler Name genügt nicht. Bei unklarer oder mehrfacher Zuständigkeit bleibt die Fläche frei. Die ältere [Adapterregistrierung](../Skycoat/UIAdapters.lua) nutzt dieselbe Ladeprüfung und reserviert beanspruchte Schlüssel.
+- Nur die betroffenen Flächen bei Erzeugung, Sichtbarkeitswechsel und Layoutänderungen neu prüfen. Im Kampf bereits vorbereitete Ebenen ein- oder ausblenden. Bei einem neuen Besitzer die bisherige Bindung aussetzen und nach `PLAYER_REGEN_ENABLED` prüfen. Keine geschützten Eingaben, Klickflächen, Attribute oder Tastenzuweisungen verändern.
+- [Ladereihenfolge und Besitzwechsel](../tests/addon_modules.lua), [Tracker](../tests/next_adapter.lua), [Picker](../tests/next_picker.lua) und [Kompassleiste](../tests/next_bar.lua) sind Referenztests. Die [Medienprüfung](../dev/audit_weather_assets.py) aktiviert offline alle optionalen Module, damit ihre Grafiken im Inventar bleiben.
 
 **EllesmereUI als späteres Beispiel.** In der untersuchten Version v10.0.7 werden unter anderem Tracker und Minimap als eigene Add-ons ausgeliefert. Der Tracker kann den Blizzard-Rahmen gestalten oder einen eigenen Rahmen samt separat verankerten Gegenstandsschaltflächen aufbauen. Außerdem meldet der Unlock-Modus sein Ende, bevor sämtliche Anker wiederhergestellt sind. Ein späterer Adapter muss deshalb die Zuständigkeit pro Modul prüfen, abgesetzte Bedienelemente als Hindernisse erfassen und das Layout nach einer Meldung im nächsten sicheren Durchlauf lesen. Eine EllesmereUI-Anbindung ist erst für eine spätere Phase vorgesehen. [Paketaufteilung][eui-pack] · [Tracker-Modi][eui-tracker] · [Separater Button-Layer][eui-items] · [Reihenfolge beim Schließen][eui-unlock]
 

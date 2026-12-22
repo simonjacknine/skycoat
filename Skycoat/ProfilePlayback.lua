@@ -1020,7 +1020,7 @@ end
 
 local function bindFrame(self, parent, anchor, width, height, side, profile)
     local frame = self.frame
-    local detached=(A.nativeBarHosts and A.nativeBarHosts[parent]) or (profile.chatExterior and profile.detached)
+    local detached=(A.nativeBarHosts and A.nativeBarHosts[parent]) or profile.detached
     local owner=detached and UIParent or parent
     if not frame then
         frame = CreateFrame("Frame", nil, owner)
