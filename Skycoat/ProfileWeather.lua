@@ -57,7 +57,7 @@ local function freezeFilm(old,source,drain,freeze,dt)
     return min(1,film),frozen
 end
 
-function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
+function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient,power)
     s.coldShelter=kind=="indoors" and type(air)=="number" and air<0
     if s.kind~=kind then
         s.kind,s.age,s.episode=kind,0,s.episode+1
@@ -67,7 +67,7 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
     if dt<=0 then return end
     if A.countBenchmark then A.countBenchmark("Weather model steps",1) end
     s.age=s.age+dt
-    local input=A.weatherInputs(minute,day,kind,level,gain)
+    local input=A.weatherInputs(minute,day,kind,level,gain,power)
     A.updateWeatherTemperature(s,air,kind,input.sun,dt)
     local freeze,warmth,sticking=A.profileWeatherPhase(s)
     if s.surfaceC and not s.climateMemory then s.cold=min(1,max(0,-s.surfaceC/12)) end
@@ -84,7 +84,10 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient)
     if input.sand>0 then s.sandWest=s.windX<0
     elseif s.blow==0 then s.sandWest=nil end
     s.charge=approach(s.charge,input.storm,1,dt)
-    s.mist=approach(s.mist,input.mist,.6,dt)
+    -- A location supplies a floor for the same H02 layer. Do not stack
+    -- opacity or feed fog back into wetness, wind or precipitation.
+    local fog=ambient and (kind~="indoors" or ambient.indoorFog) and ambient.fog or 0
+    s.mist=approach(s.mist,max(input.mist,fog),.6,dt)
 
     local thawRate=.10*warmth
     local retain=exp(-thawRate*dt)
