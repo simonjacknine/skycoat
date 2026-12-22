@@ -2,6 +2,8 @@
 
 Ausgehend von `1bc0df4` wurden 309 überholte TGA-Dateien mit insgesamt 61.281.722 Byte (58,44 MiB) aus dem Addon entfernt. Die verbleibenden Grafiken sind bytegleich. Die Löschung verringert die Installationsgröße. Die gemessene Zahl der Lua-Instruktionen in der laufenden Wiedergabe blieb gleich.
 
+In einem weiteren Schritt für [Issue #34](Palettenkomprimierung.md) sind 272 separate Westwindblätter entfallen. Der aktuelle Stand enthält 4.756 registrierte Palettenmedien. Die folgende Tabelle dokumentiert die frühere Bereinigung.
+
 ## Medien und geladene Dateien
 
 | Ordner | Lua-Dateien laut TOC / vorhanden | Referenzierte Medien vor der Bereinigung | Referenzierte Medien danach |

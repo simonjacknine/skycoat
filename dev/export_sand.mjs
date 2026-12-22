@@ -68,21 +68,19 @@ for(const [id,s] of Object.entries(master.profiles)) {
         if(version) for(const [name,image] of Object.entries(books)) saveMotion('Sand',name+suffix,version,image)
         else store(suffix,books)
     }
-    if(alternate){
-        // Keep all wind/density pairs and XP halves on the same streamline.
-        for(let v=2;v<=(s.motionOnly?6:4);v++){
-            const air={...s,seed:s.seed+7919*(v-1)}
-            for(const west of s.winds?[false,true]:[false]) for(const [strength,suffix] of ['Light','Medium','','Gale'].entries()){
-                book((west?'D01West':'D01')+suffix,t=>s.motionOnly
-                    ?grains(id,air,strength,t,tracks):wind(id,air,strength,t,west),v)
-            }
+    // West plays the same horizontal cells backwards. Falling grains always run forward.
+    function densities(source,version) {
+        for(const [strength,suffix] of ['Light','Medium','','Gale'].entries()) {
+            book('D01'+suffix,t=>s.motionOnly
+                ?grains(id,source,strength,t,tracks):wind(id,source,strength,t),version)
         }
+    }
+    if(alternate){
+        // Keep all densities and XP halves on the same streamline.
+        for(let v=2;v<=(s.motionOnly?6:4);v++) densities({...s,seed:s.seed+7919*(v-1)},v)
         continue
     }
-    for(const west of s.winds?[false,true]:[false]) for(const [strength,suffix] of ['Light','Medium','','Gale'].entries()) {
-        book((west?'D01West':'D01')+suffix,t=>s.motionOnly
-            ?grains(id,s,strength,t,tracks):wind(id,s,strength,t,west))
-    }
+    densities(s)
     if(separate) for(const [motif,letter] of ['A','B','C','D','E','F'].entries()) {
         // The second take is a lighter release from the same three contacts.
         const source=motif<3?s:{...s,seed:s.seed+15331}

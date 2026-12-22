@@ -172,8 +172,7 @@ local function validBanks(layer)
         end
         return true
     end
-    return check(layer.phases) and check(layer.thaw) and
-        (not loop.west or check(loop.west.phases) and check(loop.west.thaw))
+    return check(layer.phases) and check(layer.thaw)
 end
 
 local function validLayer(layer)
@@ -208,10 +207,10 @@ local function validLayer(layer)
                     and layer.loop.once==nil and layer.loop.byAmount==nil
                 or layer.loop.gust==nil and (layer.loop.byAmount==true or layer.loop.byAmount==nil and #layer.phases==1))
             and layer.frameSeconds==nil
-            and readable(layer.loop.west) and (layer.loop.west==nil or layer.class=="sandstorm"
-                and layer.loop.byAmount==true and type(layer.loop.west)=="table"
-                and validSequence(layer.loop.west.phases) and #layer.loop.west.phases==#layer.phases
-                and validSequence(layer.loop.west.thaw) and #layer.loop.west.thaw==#layer.phases)
+            -- Gravity-bound side lanes and detached grains always fall down.
+            and readable(layer.loop.reverseWest) and (layer.loop.reverseWest==nil
+                or layer.loop.reverseWest==true and layer.class=="sandstorm" and layer.loop.byAmount==true
+                    and layer.loop.support==nil and layer.loop.frames>1)
             and layer.fall==nil and readable(layer.fracture) and layer.fracture==nil
             -- A sand gust can use an alternate density bank on bare rims.
             -- Both sets share the exact same native grid and playback clock.
@@ -284,10 +283,14 @@ local function prepareRepeat(row, layer, height, scale)
         end
         row.repeatMode=mode
     end
+    row.reverse=nil
     if row.motion then
         local binding=row.motion
         row.repeatGroup:SetScript("OnLoop",function()
             if binding==row.motion and repeats[row] and row.shown and flightRate>0 then
+                -- The initial reverse offset crosses a seam after cell zero.
+                -- That single cell must not consume a ProfileMotion draw.
+                if row.leadWrap then row.leadWrap=nil; return end
                 advanceLoop(row)
             end
         end)
@@ -324,6 +327,34 @@ local function setBookWindow(row,right,bottom)
     if row.mix then row.mix.texture:SetTexCoord(0,right,0,bottom) end
 end
 
+local function playBook(row,rate)
+    local group=row.repeatGroup
+    if row.reverse then
+        -- West[i] = East[-i mod N]. Enter just inside cell 0, then wrap
+        -- to N-1. Set the offset at unit speed even on a reused clock.
+        local loop=row.loop
+        group:SetAnimationSpeedMultiplier(1)
+        row.leadWrap=true
+        -- Leave a tiny margin inside the cell for native float rounding.
+        group:Play(true,loop.seconds*(1-.99999/loop.frames))
+        group:SetAnimationSpeedMultiplier(rate)
+    else
+        group:SetAnimationSpeedMultiplier(rate)
+        group:Play()
+    end
+end
+
+local function setDirection(row,reverse)
+    if row.reverse==reverse then return end
+    row.reverse=reverse
+    if repeats[row] and flightRate>0 then
+        -- As in Blizzard's spellbook, turn the running group in place.
+        -- Never reseek on a turn or restart the independent alpha blend.
+        row.leadWrap=nil
+        row.repeatGroup:Play(reverse)
+    end
+end
+
 local function startRepeat(row)
     if repeats[row] then return end
     repeats[row]=true
@@ -331,8 +362,7 @@ local function startRepeat(row)
         setBookWindow(row,1/row.loop.columns,1/row.loop.rows)
         row.firstCell=true
     else
-        row.repeatGroup:SetAnimationSpeedMultiplier(flightRate*(row.motion and row.motion.rate or 1))
-        row.repeatGroup:Play()
+        playBook(row,flightRate*(row.motion and row.motion.rate or 1))
     end
 end
 
@@ -341,7 +371,7 @@ local function stopRepeat(row)
     repeats[row]=nil
     if not row.firstCell then row.repeatGroup:Stop() end
     stopEnvelope(row)
-    row.firstCell=nil
+    row.firstCell,row.leadWrap=nil,nil
     setBookWindow(row,1,1)
 end
 
@@ -694,12 +724,14 @@ function A.stopProfileFlights()
     for flight in pairs(flights) do stopFlight(flight) end
 end
 
-local function applyRate(group,rate)
+local function applyRate(group,rate,reverse)
     if rate==0 then
         group:Pause()
     else
         group:SetAnimationSpeedMultiplier(rate)
-        if flightRate==0 then group:Play() end
+        if flightRate==0 then
+            if reverse~=nil then group:Play(reverse) else group:Play() end
+        end
     end
 end
 
@@ -713,11 +745,15 @@ function A.setProfileFlightRate(rate)
     end
     for row in pairs(repeats) do
         if rate==0 then stopEnvelope(row) end
+        local speed=rate*(row.motion and row.motion.rate or 1)
         if row.firstCell then
             row.firstCell=nil
             setBookWindow(row,1,1)
+            playBook(row,speed)
+        else
+            if row.leadWrap and not row.reverse then row.leadWrap=nil end
+            applyRate(row.repeatGroup,speed,row.reverse)
         end
-        applyRate(row.repeatGroup,rate*(row.motion and row.motion.rate or 1))
     end
     flightRate=rate
     if rate==0 then
@@ -1460,9 +1496,8 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
         end
         if broken and selected then paths = selected.after
         elseif broken and row.split and not row.stageSplits then paths = row.split.after
-        elseif west and row.loop and row.loop.west then
-            paths=useThaw and row.loop.west.thaw or row.loop.west.phases
         elseif useThaw then paths = row.thaw end
+        if row.loop and row.loop.reverseWest then setDirection(row,not not west) end
         local rebuild=broken and repair and (selected or not row.stageSplits) and row.split
             and row.split.rebuild and row.split.rebuild[repair]
         if rebuild and row.contact and row.phases then
