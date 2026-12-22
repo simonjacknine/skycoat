@@ -1,6 +1,6 @@
 local C=dofile("tests/client.lua")
 local A={}
-for _,name in ipairs({"Live","Scene","Model","ProfileGeometry","ProfileBindings","ProfileClasses","ProfilePlayback","ProfileDriver"}) do
+for _,name in ipairs({"Live","Scene","Model","ProfileGeometry","ProfileBindings","ProfileClasses","ProfileTextures","ProfileMotion","ProfilePlayback","ProfileDriver"}) do
     assert(loadfile("Skycoat/"..name..".lua"))("Skycoat",A)
 end
 local base="Interface\\AddOns\\Skycoat\\Media\\"

@@ -171,6 +171,7 @@ end
 
 -- Mask entire classes on one surface without moving its frame or restarting
 -- unrelated animations. The shared material clock continues behind the mask.
+local supportedMotion={snow="snowslide",sand="sandstorm"}
 function renderer:setClassMask(key, profile, mask)
     local slot=slots[key]
     if not slot or slot.profile~=profile or slot.blocked==mask then return end
@@ -191,6 +192,12 @@ function renderer:setClassMask(key, profile, mask)
                 elseif active[id] then
                     view.fresh,group.sampleNow,group.deadline=true,true,0
                     scheduled[id],self.nextDue,wake=group,0,true
+                end
+                local motion=supportedMotion[id]
+                local dependent=active[motion]
+                if dependent and dependent.views[slot] then
+                    dependent.views[slot].fresh,dependent.sampleNow,dependent.deadline=true,true,0
+                    scheduled[motion],self.nextDue,wake=dependent,0,true
                 end
             end
         end
@@ -266,6 +273,12 @@ function renderer:classChanged(id, enabled)
         if key==id or group.definition and group.definition.particle and group.definition.material==id then
             toggleGroup(key,group,enabled and A.profileClassEnabled(key))
             changed=true
+        elseif active[key] and (key=="sandstorm" and (id=="snow" or id=="sand")
+            or id=="sand" and group.definition.particle and group.definition.material=="snow") then
+            -- A hidden deposit can expose the one underneath. Re-evaluate
+            -- only dependent lanes without restarting airborne gusts.
+            group.at,group.sampleNow,group.deadline=0,true,0
+            scheduled[key],self.nextDue,changed=group,0,true
         elseif group.definition and group.definition.splitControl==id and active[key] then
             toggleGroup(key,group,false)
             toggleGroup(key,group,true)
@@ -323,6 +336,15 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     -- Suppress the draw only, keeping the sampled gust for immediate resume.
     if id=="sandstorm" and (not motion or renderer.reduced) then amount,thaw=0,false end
     if id=="lightning" and not motion then amount=0 end
+    if group.definition.pulse or group.definition.burst then
+        local armed=motion and amount>0 and not renderer.reduced
+        if armed and (not group.armed or group.sampleNow) then
+            for slot,view in pairs(group.views) do
+                if not view.hidden then slot.player:primeImpulse(id) end
+            end
+        end
+        group.armed=armed
+    end
     if group.definition.pulse and amount>0 then
         local seconds
         if not changedWeather and group.darkUntil and clock>=group.darkFrom and clock<group.darkUntil then
@@ -347,7 +369,7 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     local pose = broken and (thaw and "brokenThaw" or "broken") or thaw
     if broken and group.repair then pose=thaw and -group.repair or group.repair end
     if id=="sand" and amount>0 then pose=A.sandFinish(state) end
-    if id=="sandstorm" and amount>0 and state.sandWest then pose=thaw and "westGale" or "west" end
+    if id=="sandstorm" and amount>0 then pose=A.sandStormPose(state,thaw) end
     local coverChanged=id=="snow" and group.coverSeed~=state.coverSeed
     local changed = triggered or coverChanged or stageChanged(group, amount, pose)
     -- Pulse edges have their own deadlines. The cadence limits intermediate frames.
@@ -397,6 +419,7 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
         -- Suspended units also need fresh contacts if both scenes use the same seed.
         for _,slot in pairs(slots) do
             local player=slot.player
+            player:resetMotion()
             if player.snowPoses then player.snowPoses.seed,player.coverSeed=nil,nil end
         end
         for id,group in pairs(active) do

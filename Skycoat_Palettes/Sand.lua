@@ -19,6 +19,9 @@ function palette.sandLayers(name, still)
     end
     if still then return layers end
     local air = palette.winterLayer(media,name.."D01",spec)
+    -- Rails and flanks only carry grains released from the adjacent bank.
+    -- Horizontal D01 gusts can still pass over a completely bare ledge.
+    if spec.stages==0 then air.loop.support="sand" end
     -- The second bank favours wind with fewer falling grains on a light deposit.
     air.thaw = {air.phases[1],air.phases[2],root.."D01Gale.tga"}
     if spec.stages>0 and not air.loop.west then

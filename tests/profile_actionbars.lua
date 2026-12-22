@@ -1,6 +1,6 @@
 local C = dofile("tests/client.lua")
 local A = {}
-for _, module in ipairs({"Live", "Model", "ProfileGeometry", "ProfileBindings", "ProfileActionBars", "ProfilePlayback"}) do
+for _, module in ipairs({"Live", "Model", "ProfileGeometry", "ProfileBindings", "ProfileActionBars", "ProfileTextures", "ProfileMotion", "ProfilePlayback"}) do
     assert(loadfile("Skycoat/"..module..".lua"))("Skycoat", A)
 end
 local horizontal, vertical = "Blizzard-ActionBar-Horizontal", "Blizzard-ActionBar-Vertical"

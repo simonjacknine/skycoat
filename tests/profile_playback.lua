@@ -3,6 +3,9 @@ local A = {}
 assert(loadfile("Skycoat/Live.lua"))("Skycoat", A)
 assert(loadfile("Skycoat/ProfileGeometry.lua"))("Skycoat", A)
 assert(loadfile("Skycoat/ProfileBindings.lua"))("Skycoat", A)
+assert(loadfile("Skycoat/ProfileTextures.lua"))("Skycoat", A)
+assert(loadfile("Skycoat/Model.lua"))("Skycoat", A)
+assert(loadfile("Skycoat/ProfileMotion.lua"))("Skycoat", A)
 assert(loadfile("Skycoat/ProfilePlayback.lua"))("Skycoat", A)
 
 local base = "Interface\\AddOns\\Skycoat\\Media\\Profile\\"

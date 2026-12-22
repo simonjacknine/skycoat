@@ -50,10 +50,12 @@ tile edges. No frame samples live UI geometry.
 | Pause | Current cell | Effect speed reaches zero |
 | Hidden | None | Stop the animation and ignore loop notifications until shown |
 
-The playback group keeps a constant duration per bound ledge, slightly
-offset between surfaces. Weather changes adjust opacity independently.
-No Lua frame timer is added. Normal S01 snowfall still travels at 24 UI/s
-at 100% effect speed.
+[ProfileMotion](../../../Skycoat/ProfileMotion.lua) varies the duration, gain
+and quiet passes for each ledge at native loop boundaries. The next motif
+loads on a spare region. A late sheet costs a gust. A discarded prefetch
+never counts as the last visible motif. The timing and motif streams are
+independent. No Lua frame timer is added. Normal S01 snowfall keeps its
+mean speed of 24 UI/s at 100% effect speed.
 
 ## Rebuild and review
 
