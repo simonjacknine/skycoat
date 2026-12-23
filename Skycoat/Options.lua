@@ -73,10 +73,8 @@ function A.refreshOptions()
     end
 end
 
--- The companion can temporarily replace the active settings after these
--- native controls have been registered.
 local function settingValue(key)
-    return function() return A.profileSettings[key] end
+    return function() return SkycoatDB[key] end
 end
 
 local function checkbox(page, key, label, tip, default, on, off)
@@ -113,7 +111,8 @@ local classTips = {
     wind = "A light breeze from 50% rain or snow intensity. At 80%, wind becomes moderate in snow and strong in rain.",
     sandstorm = "Blowing sand during sandstorms and a faint drift on dry desert ground. The Wind setting is independent.",
     fog = "Slowly drifting mist along unit frames, minimap, action bars, XP bar, chat windows and the quest tracker.",
-    lightning = "Requires Allow lightning flashes on the Skycoat page, normal motion and an effect speed above 0%.",
+    storm = "Preview only. The client does not report a separate thunderstorm signal.",
+    lightning = "Preview only. Requires Allow lightning flashes on the Skycoat page, normal motion and an effect speed above 0%.",
 }
 
 local classControls, lastChild = {}, {}
@@ -141,7 +140,7 @@ local function addExtraEffect(class)
             if row == anchor then
                 local child = classCheckbox(class)
                 setParent(child, parent, function()
-                    return A.profileClassEnabled(material) and (not class.fragments or A.profileSettings.fractures ~= false)
+                    return A.profileClassEnabled(material) and (not class.fragments or SkycoatDB.fractures ~= false)
                 end)
                 if class.fragments and child.AddEvaluateStateCVar then
                     child:AddEvaluateStateCVar("SKYCOAT_fractures")
@@ -261,10 +260,9 @@ end
 
 local function levelOptions()
     local options = Settings.CreateControlTextContainer()
-    if A.runtime.manual.level then
+    if not A.runtime.manual.level then options:Add(0, "None") end
+    if A.weatherHasLevel(A.runtime.manual.kind) then
         for level, name in ipairs(A.levelNames) do options:Add(level, name) end
-    else
-        options:Add(0, "None")
     end
     return options:GetData()
 end
@@ -299,10 +297,10 @@ local function addPresentations(page)
     testDropdown("testWeather", Settings.VarType.String, "Weather", "Changes the weather in the current manual test.",
         weatherOptions, function() return A.runtime.manual.kind end,
         function(value) A.runOptionCommand("weather " .. value) end)
-    local level = testDropdown("testLevel", Settings.VarType.Number, "Weather intensity", "Clear and unknown weather have no intensity level.",
+    local level = testDropdown("testLevel", Settings.VarType.Number, "Weather intensity", "Changes the strength of precipitation, wind, fog or a simulated storm.",
         levelOptions, function() return A.runtime.manual.level or 0 end,
         function(value) if A.levelNames[value] then A.runOptionCommand("intensity " .. A.levelNames[value]:lower()) end end,
-        function() return inTest() and A.runtime.manual.level ~= nil end)
+        function() return inTest() and A.weatherHasLevel(A.runtime.manual.kind) end)
     if level.AddEvaluateStateCVar then level:AddEvaluateStateCVar("SKYCOAT_testWeather") end
 end
 
@@ -341,7 +339,7 @@ local function addGeneral(page)
     section(layout, "Accessibility")
     checkbox(page, "reduced", "Reduce motion", "Holds weather animations and disables lightning reflections.",
         false, "motion reduced", "motion normal")
-    checkbox(page, "blitz", "Allow lightning flashes", "Allow brief reflections during thunderstorms. Requires Lightning under Weather effects and normal motion.",
+    checkbox(page, "blitz", "Allow lightning flashes", "Allow brief reflections during simulated thunderstorms. Requires Lightning under Weather effects and normal motion.",
         false, "lightning on", "lightning off")
 end
 

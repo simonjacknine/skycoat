@@ -211,13 +211,13 @@ local state={coverSeed=28}
 snow(grid,1,false,state)
 local moving=grid:setClass("snowdrift",1,0,false,false,true)
 assert(not moving,"the native wind loop must not schedule Lua draws")
-local writes=0
-A.countBenchmark=function(label) if label=="Profile texture assignments" then writes=writes+1 end end
+local observed=C.observeProfiles(A)
 for i=1,1200 do
     snow(grid,1,false,state)
     grid:setClass("snowdrift",1,i/60,false,false,true)
 end
-assert(writes==0)
+observed.stop()
+assert(observed.assignments==0)
 local subtle=A.newProfilePlayback()
 local bar,art,profile,width,height=A.resolveWeatherProfile("actionbar2")
 assert(subtle:bind(bar,art,profile,width,height,nil,1))

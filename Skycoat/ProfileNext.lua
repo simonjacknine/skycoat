@@ -94,8 +94,8 @@ local function observer(key)
         return true
     end
     local function begin()
-        for region in pairs(current) do current[region] = nil end
         if (InCombatLockdown and InCombatLockdown()) or not supported() then return false end
+        for region in pairs(current) do current[region] = nil end
         observeCreation()
         return true
     end
@@ -327,9 +327,27 @@ local function bareProfile(id,strip,count,vertical,d,gap,w,h)
     return lastFit
 end
 
-local function bar(_,layouts)
-    observedMaster,observedBorder=nil,nil
+-- Every compass is a UIParent sibling, even when a single strip covers
+-- the whole row. A still-visible first button cannot certify the others.
+local preparedMaster,preparedBorder,preparedPlate,preparedMembers
+local function sameGroup()
+    if not preparedMembers or not rawequal(QuestTargetsMaster,preparedMaster)
+        or not rawequal(preparedMaster.barBorder,preparedBorder)
+        or A.actionRegionVisible(preparedBorder)~=preparedPlate then return false end
+    local count=0
+    for _,name in ipairs(buttons) do
+        local b=_G[name]
+        if A.actionRegionVisible(b) then
+            count=count+1
+            if not rawequal(b,preparedMembers[count]) then return false end
+        end
+    end
+    return count==#preparedMembers
+end
+
+local function bar(_,layouts,prepare)
     if not beginBar() then return end
+    observedMaster,observedBorder=nil,nil
     local master=QuestTargetsMaster
     if not watchBar(master,ownerMethods) then return end
     local d=master:GetHeight()
@@ -339,10 +357,14 @@ local function bar(_,layouts)
     local border=master.barBorder
     if not readable(border) or border and not watchBar(border,placement) then return end
     observedMaster,observedBorder=master,border
-    local members={}
+    local members,protected={},false
     for i,name in ipairs(buttons) do
         local b=_G[name]
         if not readable(b) or b and not watchBar(b,i==1 and ownerMethods or placement) then return end
+        if b and b.IsProtected then
+            local locked=b:IsProtected()
+            if not readable(locked) or locked then protected=true end
+        end
         if b and A.actionRegionVisible(b) then
             if i>1 and (not readable(b.inBar) or not b.inBar) then return end
             A.watchWeatherMethods("nextbar",b,faceChanges,barChanged)
@@ -388,6 +410,10 @@ local function bar(_,layouts)
         suffix=dividerStyle(border,count,d,gap,v)
         if not suffix then return end
     end
+    if prepare then
+        preparedMaster,preparedBorder,preparedPlate,preparedMembers=master,border,decorated,members
+        A.protectedNextBar=protected
+    end
     if not band and count==1 then return "QuestTargets-Compass",first,first,d,d end
     local id="QuestTargets-"..(bands[band] or "Bare").."-"..(v and "V" or "H")..count
     if count>1 then id=id.."-"..d.."x"..gap..suffix end
@@ -414,6 +440,7 @@ local function bar(_,layouts)
 end
 
 A.whenAddonLoaded("QuestTargets",function()
+    A.profileVisibilityChecks.nextbar=sameGroup
     A.profileVisibilityChecks.nextpicker=function(panel,header)
         return rawequal(panel,QuestTargetsTargetPicker) and available(panel.title)
             and rawequal(header,panel.title:GetParent())

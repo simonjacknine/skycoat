@@ -27,7 +27,8 @@ class BigWigsWorkflow(unittest.TestCase):
                 (toc, "Skycoat/GazetteProvider.lua", "Skycoat_Palettes/Skycoat_Palettes.toc")}
         game["Skycoat/Media/Onboarding/Art.blp"] = b"BLP2\x00\r\n@project-version@\xff"
         game["Skycoat_Palettes/Media/Snow.tga"] = b"\x00\x01\xff\r\n"
-        extras = {"docs/draft.md": b"", "Skycoat_Benchmark/Test.lua": b"", ".gazette/state.json": b"{}"}
+        game["Skycoat/README.md"] = b"[Guide](https://github.com/simonjacknine/skycoat/blob/main/docs/draft.md)"
+        extras = {"docs/draft.md": b"", "tests/Test.lua": b"", ".gazette/state.json": b"{}"}
         for path, data in {**game, **extras, ".pkgmeta": (ROOT / ".pkgmeta").read_bytes()}.items():
             (root / path).parent.mkdir(parents=True, exist_ok=True)
             (root / path).write_bytes(data)
@@ -50,6 +51,9 @@ class BigWigsWorkflow(unittest.TestCase):
         cli = (sys.executable, Path(GAZETTE).resolve() / "tools/gazette")
         options = ("--packager", "bigwigs", "--toc", toc, "--name", "Skycoat", "--tag", tag)
         run(*cli, "validate", *options)
+        run(sys.executable, ROOT / "dev/package_links.py", "--pin")
+        sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root).strip()
+        game["Skycoat/README.md"] = game["Skycoat/README.md"].replace(b"/main/", b"/" + sha + b"/")
         run("bash", Path(PACKAGER).resolve() / "release.sh", "-d", "-e", "-l", "-u", "-n", "Skycoat")
         run(*cli, "verify-zip", ".release/*.zip", *options, "--require-folder", "Skycoat_Palettes",
             "--locale", "enUS", "--locale", "deDE", "--github-output", "digests")

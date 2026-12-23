@@ -85,14 +85,15 @@ assert(flash.shown)
 SkycoatDB.blitz=false
 driver:update(s,strike+.001,strike+.001,true,1)
 assert(not flash.shown,"disabled lightning remained visible until the next category tick")
-A.profileSettings={effekt=3,blitz=false,profileRates={flash=7},profileClasses={rain=false}}
+local rates=SkycoatDB.profileRates
+SkycoatDB.effekt,SkycoatDB.profileRates,SkycoatDB.profileClasses=3,{flash=7},{rain=false}
 assert(driver:bind("test",true),"changing the active intensity must reevaluate an unchanged binding")
 driver:update(s,strike+2,strike+2,true,1)
 assert(#frame.textures==4 and frame.textures[4].shown and not flash.shown)
-assert(not A.profileClassEnabled("rain") and A.profileCadenceHz("flash")==7 and SkycoatDB.effekt==1)
+assert(not A.profileClassEnabled("rain") and A.profileCadenceHz("flash")==7 and SkycoatDB.effekt==3)
 -- A two-frame strip with quarter-second frames completes exactly one cycle
 -- per tick at 2 Hz (and at 1 Hz with half-speed playback).
-A.profileSettings=nil
+SkycoatDB.effekt,SkycoatDB.profileRates,SkycoatDB.profileClasses=1,rates,nil
 SkycoatDB.blitz=true
 local function checkLoop(hz,rate)
     driver:clear()

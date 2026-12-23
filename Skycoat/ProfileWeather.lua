@@ -8,6 +8,19 @@ local fractions = {"snow","fall","frost","ice","wet","rain","dust","blow","wind"
 local function normalized(n)
     return A.finite(n) and min(1,max(0,n)) or 0
 end
+-- Only known, empty scenes can sleep until the next live poll. A custom
+-- class may depend on elapsed time even when all stock channels are dry.
+function A.weatherAtRest(s,input)
+    if s.kind~="clear" or input.kind~="clear" then return false end
+    for i=A.builtinWeatherClasses+1,#A.profileClasses do
+        if not A.profileClasses[i].idleWhenDry then return false end
+    end
+    local air,ambient=input.thermal,input.ambient
+    if type(air)~="number" or air<=0 or not s.surfaceC or s.climateMemory or math.abs(s.surfaceC-air)>.01
+        or ambient and ((ambient.sand or 0)>0 or (ambient.fog or 0)>0) then return false end
+    for i=1,#fractions do if s[fractions[i]]~=0 then return false end end
+    return true
+end
 function A.newWeatherState(seed)
     local s={seed=seed,kind=false,age=0,episode=0,windX=0,icicleBreaks=0}
     for _,field in ipairs(fractions) do s[field]=0 end
@@ -18,6 +31,34 @@ local recede,thinDeposit,tipRate=A.recede,A.thinDeposit,A.icicleThawRate
 local function thawDuration(mass,rate)
     if mass<=thinDeposit then return mass/(thinDeposit*rate) end
     return (1+math.log(mass/thinDeposit))/rate
+end
+
+-- Convolve the melt flux from recede() with a draining water channel.
+-- A thick layer sheds exponentially, then at a fixed rate until exhausted.
+-- Water released near the start of a long pause has already drained.
+local function retainedWater(mass,rate,dt,drain)
+    if mass<=0 then return 0 end
+    local cross=mass>thinDeposit and math.log(mass/thinDeposit)/rate or 0
+    local untilThin=min(cross,dt)
+    local result=0
+    if untilThin>0 then
+        local delta=drain-rate
+        local remaining=exp(-rate*untilThin)
+        local integral=math.abs(delta)<.000001 and untilThin*remaining
+            or (remaining-exp(-drain*untilThin))/delta
+        result=mass*rate*integral*exp(-drain*(dt-untilThin))
+    end
+    if cross<dt then
+        local flux=thinDeposit*rate
+        local finish=min(dt,cross+min(mass,thinDeposit)/flux)
+        result=result+flux/drain*(1-exp(-drain*(finish-cross)))*exp(-drain*(dt-finish))
+    end
+    return result
+end
+local function runoff(snow,frost,ice,tip,weight,warmth,dt,drain)
+    local rate=.10*warmth
+    return retainedWater(snow,rate,dt,drain)+retainedWater(frost,rate,dt,drain)
+        +retainedWater(ice,rate,dt,drain)+weight*retainedWater(tip,tipRate*warmth,dt,drain)
 end
 
 local function settleSnow(old,snowfall,sticking,thawRate,retain,dt)
@@ -70,10 +111,9 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient,power)
         if kind=="sand" then s.airWind=0 end
     end
     if dt<=0 then return end
-    if A.countBenchmark then A.countBenchmark("Weather model steps",1) end
     s.age=s.age+dt
     local input=A.weatherInputs(minute,day,kind,level,gain,power)
-    A.updateWeatherTemperature(s,air,kind,input.sun,dt)
+    A.updateWeatherTemperature(s,air,kind,input.sun,dt,input.snow)
     local freeze,warmth,sticking=A.profileWeatherPhase(s)
     if s.surfaceC and not s.climateMemory then s.cold=min(1,max(0,-s.surfaceC/12)) end
     s.fall=approach(s.fall,input.snow,1.05,dt)
@@ -108,9 +148,21 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient,power)
     end
     if warmth>0 and s.icicle>0 then thaw=thaw+A.thawIcicle(s,dt,warmth) end
     s.frost=approach(s.frost,1,.032*freeze,dt)
-    if A.advanceProfileEvents then thaw=thaw+(A.advanceProfileEvents(s,dt,freeze,warmth) or 0) end
+    -- A rising strong W01 band is a gust, sustained snowfall is not.
+    local nextAir=approach(s.airWind,input.airWind,1.3,dt)
+    s.snowGust=input.snow>=.8 and s.airWind<.50 and nextAir>=.50 and oldSnow>=.75 and warmth==0 or nil
+    local additional=A.advanceProfileEvents and A.advanceProfileEvents(s,dt,freeze,warmth) or 0
+    thaw=thaw+additional
     local liquid=thaw/dt+.065*input.snow*(1-sticking)
-    s.melt=approach(s.melt,min(1,6*liquid),.55,dt)
+    local weight
+    if dt>1 and input.snow==0 and thawRate>0 and thaw>0 and additional==0 then
+        weight=oldTip>0 and A.icicleWeight(s) or 0
+        local flow=runoff(oldSnow,oldFrost,oldIce,oldTip,weight,warmth,dt,.55)
+        s.melt=min(1,s.melt*exp(-.55*dt)+6*.55*flow)
+        if s.melt<.00025 then s.melt=0 end
+    else
+        s.melt=approach(s.melt,min(1,6*liquid),.55,dt)
+    end
     -- R04 follows the flow. R03 retains some of that water after runoff ends.
     -- Keep it separate from rain and never feed a fading R04 signal back into ice.
     if freeze>0 then
@@ -125,15 +177,9 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient,power)
     end
     if freeze==0 and (s.thawFilm>0 or liquid>0) then
         local drain=.065
-        if dt>1 and input.snow==0 and thawRate>0 then
-            -- Offscreen catch-up: integrate the decaying source, so a long
-            -- absence in warmth cannot leave freshly wet metal on return.
-            local dry=exp(-drain*dt)
-            local delta=drain-thawRate
-            local factor=math.abs(delta)<.000001 and dt*dry or (retain-dry)/delta
-            local frozenBefore=oldSnow+oldFrost+oldIce
-            local extra=max(0,thaw-frozenBefore*(1-retain))
-            s.thawFilm=min(1,s.thawFilm*dry+.55*(frozenBefore*thawRate*factor+extra*exp(-.5*drain*dt)))
+        if weight~=nil then
+            local film=runoff(oldSnow,oldFrost,oldIce,oldTip,weight,warmth,dt,drain)
+            s.thawFilm=min(1,s.thawFilm*exp(-drain*dt)+.55*film)
             if s.thawFilm<.00025 then s.thawFilm=0 end
         else
             s.thawFilm=min(1,approach(s.thawFilm,.55*liquid/drain,drain,dt))
@@ -147,8 +193,15 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient,power)
             local deepest=max(oldSnow,oldFrost,oldIce)
             dryFor=max(0,dt-max(thawDuration(deepest,thawRate),thawDuration(oldTip,tipRate*warmth)))
         end
-        s.thawFilm=max(0,s.thawFilm-.035*dryFor)
-        s.melt=max(0,s.melt-.025*dryFor)
+        -- Drying and drainage act together. Sum the ordinary 0.1 s
+        -- deductions with their own decay rather than subtracting them twice.
+        if dryFor>.1 then
+            s.thawFilm=max(0,s.thawFilm-.0035*(1-exp(-.065*dryFor))/(1-exp(-.0065)))
+            s.melt=max(0,s.melt-.0025*(1-exp(-.55*dryFor))/(1-exp(-.055)))
+        else
+            s.thawFilm=max(0,s.thawFilm-.035*dryFor)
+            s.melt=max(0,s.melt-.025*dryFor)
+        end
     end
     if s.ice==0 and (s.snow==0 or s.frost==0) then
         s.iceplateStage,s.iceplateLow=nil,nil
@@ -165,7 +218,7 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient,power)
         or (kind=="rain" or kind=="snow") and input.power==0)
     local drift=desert and ground>0 and input.sand==0 and .20 or input.sand
     s.blow=input.airWind>0 and 0 or approach(s.blow,drift,1.12,dt)
-    s.airWind=(desert or kind=="sand") and 0 or approach(s.airWind,input.airWind,1.3,dt)
+    s.airWind=(desert or kind=="sand") and 0 or nextAir
     if drift>0 then s.sandWest=s.windBearing<0
     elseif s.blow==0 then s.sandWest=nil end
     local sand=max(input.sand,ground)
@@ -178,7 +231,9 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient,power)
     if desert and ground>0 then settling=max(settling,.04*ground/sand) end
     s.dust=approach(oldDust,sand,oldDust<sand and settling or erosion,dt)
     -- Keep the stacking order through weather changes until material lands.
-    if s.dust==0 or s.snow>oldSnow or (s.snow==0 and input.sand==0 and s.frost+s.ice>oldFrost+oldIce) then
+    -- Fresh flakes still bury grit when the bank is already at its cap.
+    if s.dust==0 or s.snow>oldSnow or (s.snow==1 and input.snow>0 and sticking>0)
+        or (s.snow==0 and input.sand==0 and s.frost+s.ice>oldFrost+oldIce) then
         s.sandOnTop=nil
     elseif s.dust>oldDust and s.snow+s.frost+s.ice>0 then
         s.sandOnTop=true
@@ -262,6 +317,9 @@ function A.restoreWeatherState(data,seed)
     s.surfaceC=A.finite(data.surfaceC) and data.surfaceC or nil
     s.climateMemory=A.finite(data.climateMemory) and normalized(data.climateMemory) or nil
     s.icicleBreaks=restoreCounter(data.icicleBreaks,0)
+    if s.icicleBreaks>0 and (data.icicleRestCleared==true or s.icicle==0 or s.icicle>=.15) then
+        s.icicleRestCleared=true
+    end
     if s.icicle==1 and A.finite(data.icicleHold) and data.icicleHold>0 and data.icicleHold<=A.icicleMaxHold then
         s.icicleHold=data.icicleHold
     end

@@ -26,7 +26,6 @@ ignore:
   - CHANGELOG.md
   - CHANGELOG.de.md
   - README.md
-  - Skycoat_Benchmark
   - dev
   - docs
   - tests

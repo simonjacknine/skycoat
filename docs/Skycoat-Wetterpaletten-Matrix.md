@@ -4,63 +4,78 @@
 
 [Immersive und die neuen Innenflächen](art/Immersive.md) · [Winterpaletten vom 15. Dezember 2026](art/WinterHarmony/Winterpaletten.md) mit Konzeptvergleich, Profilen, Bewegungsphasen und Leistungsmessung.
 
-**Auftrag:** Für jede freigegebene UI-Form eine reproduzierbare Auswahl passender, transparenter Effektbilder erstellen. Die Original-UI bleibt unverändert. Dieses Dokument ist der Produktionsplan, keine Aussage über bereits vorhandene oder im Client freigegebene Assets.
+Die Matrix legt fest, welche passiven Wetterauflagen das native WoW-Forever-HUD und optional [Next!](effect-architecture.md#next-und-questtargets) verwenden. Die Original-UI bleibt unverändert. Wärme steuert Tauen und Trocknen. Luftfeuchte ist ein Klimawert. Eigene Hitze-, Tauperlen- und Lichtpaletten L01/L02 gehören nicht zum Umfang von [Renderer #7](https://github.com/simonjacknine/skycoat/issues/7).
 
-**Aktiver Umfang nach [Renderer #7](https://github.com/simonjacknine/skycoat/issues/7):** Regen, Schnee, kältebedingtes Eis, Sturm, Sand und Sandsturm, Nebel sowie Gewitter/Blitze. Wärme bleibt ein Auslöser fürs Tauen und Trocknen, hat aber keine eigene Effektpalette. Keine durch tropische Luftfeuchtigkeit erzeugten Perlen. Standalone-Licht (L01/L02) bleibt außerhalb dieser Produktionswelle. Blitz L03 bleibt aktiv. Die Wetterauflagen bleiben dauerhaft passiv. Nur Wetter, Materialzustand und physikalische Ablösung verändern den Belag. Die fertigen Paletten stehen noch aus.
+**Stand der Prüfung**
 
-**Reihenfolge:** Original in Forever UI Studio erfassen → Schutz- und Ankerkarte freigeben → Familie gestalten → Phasen aus derselben Variante ableiten → transparent exportieren → Übergang in der UI abnehmen. Ohne verifiziertes Forever-Profil wird für dieses Element kein passgenaues Asset produziert.
+Der [Lua-Test der Matrix](../tests/profile_weather_contract.lua) vergleicht 161 Kombinationen aus Ziel und Basislayout mit den tatsächlichen Registrierungen. Er prüft außerdem die Klassensignale anhand simulierter Clientmeldungen und der Vorschau. Der [Palettentest](../tests/profile_palette_residency.lua) prüft Varianten und das Nachladen einzelner Ebenen. **Die Sicht-, Eingabe- und Leistungsprüfung in WoW Forever ist für alle Zeilen offen**, insbesondere bei UI-Skalierung 0,75 und 1,00. Die Arbeitsschritte und Referenzen stehen in Abschnitt 5.
 
-Für den Renderer aus [Issue #7](https://github.com/simonjacknine/skycoat/issues/7) gilt eine engere Auswahl aus dieser Produktionsliste. Regen und Schmelzwasser haben eigene Auslöser. Hitzeeffekte und allein durch Luftfeuchtigkeit entstehende Wasserperlen entfallen. Jedes Element benötigt ein freigegebenes Profil und die zugehörigen Texturen aus [Issue #5](https://github.com/simonjacknine/skycoat/issues/5).
+## 1. Sollmatrix nach Layout und Zeichenklasse
 
----
+Jede Zeile fasst nur gleich ausgestattete Layouts zusammen. Angegeben ist die Vereinigung ihrer Varianten einschließlich Immersive. Ein Strich bedeutet, dass dafür keine Klasse vorgesehen ist. Einzelne Motive, Effektstufe, Schalter, reduzierte Bewegung, belegte Kanten und die tatsächlich erkannte Geometrie können die Auswahl einschränken. Bei unbekannter Form bleibt die Fläche frei.
 
-## 1. UI-Matrix: Welche Elemente welche Paletten brauchen
+- **Schnee** umfasst Bank (`snow`), Fall (`snowfall`), loses Rutschen (`snowslide`) und den Abriss der Lippe (`snowlip`).
+- **Eis** umfasst Reif (`ice`), Saum (`icefringe`), Glasur samt Plattenabriss (`glaze`, `iceplate`), Zapfen samt Bruch (`icicle`) und Splitter (`icechips`). Die beiden Abrisse verwenden die Bruchbilder ihrer jeweiligen Auflage.
+- **Wasser** bündelt unter „Regen“ den Fall (`rain`), den Film (`rainfilm`) und Regentropfen (`runoff`). „Film“ allein umfasst nur `rainfilm`. „Schmelze“ bezeichnet `meltwater`.
+- **Wind** trennt W01 (`wind`), W02 für Schneeverwehungen (`snowdrift`) und Eiswind (`icewind`). **Sand** trennt Flug D01 (`sandstorm`) vom trockenen und nassen Belag D02/D03 (`sand`). H02 ist `fog`.
+- **Nur Vorschau** führt Sturmregen (`storm`, W02-Regenbilder) und L03 (`lightning`). Die übrigen Klassen sind durch Live-Wetter, Klima oder vorhandenes Material erreichbar.
 
-Für die erste Veröffentlichung sind das native WoW-Forever-HUD und optional [Next!](effect-architecture.md#next-und-questtargets) vorgesehen.
-**P** = passgenaue Auflage für dieses Formprofil; **S** = gemeinsames vorbereitetes Set mit elementbezogenem Anker; **K** = nur außen an freigegebener Kante / hinter dem Inhalt; **–** = absichtlich nicht anwenden. **P/S** = passgenaue Kontaktfläche plus gemeinsames Bewegungsset. Rechte und linke Konturen nur teilen, wenn die Referenzen das bestätigen.
-
-| Welle | Element bzw. Geometrieprofil | Schnee / Eis | Regen / Schmelze | Nebel / Dunst | Wind / Sand | Blitz | Anker und Schutzflächen |
+| Layout | Schnee | Eis | Wasser | Wind | Sand | H02 | Nur Vorschau |
 |---|---|---|---|---|---|---|---|
-| 1 | PlayerFrame, native Forever-Form | P/S | P/S | K | P/S | P | Portrait, Name, Level, Lebens-/Ressourcenbalken sowie dynamische Buffs schützen. Oberkante, freie Außenlippe und Unterkante separat. |
-| 1 | Minimap, Standardring | P/S | P/S | K | P/S | P | Ring in Bögen segmentieren. Kartenscheibe und Kompass schützen. Zoom-, Tracking- und angedockte Minimap-Buttons beeinflussen weder die Profilwahl noch die Wetterspur (#7). |
-| 2 | TargetFrame, Normal / Elite als getrennte Profile | P/S | P/S | K | P/S | P | Portrait, Titel, Level, Elite-Ornament, Status- und Cast-Anzeigen schützen. Eigenes Profil statt PlayerFrame zu spiegeln. |
-| 2 | Nativer Quest Tracker | P/S | P/S | K | P/S | P | Kopfzeile und Randsegmente; Questzeilen, Icons, Buttons, Scrollfläche und Ein-/Ausklappen schützen. |
-| 2 | Hauptaktionsleiste: MainActionBar | P/S | P/S | – | P/S | P | Durchgehende Auflage an der Oberkante der Leiste. Immersive ergänzt Auflagen auf den Tastenrändern, dem Mikromenü und den Taschen. Symbolmitten, Hotkeys, Zähler und Beschriftungen freihalten. |
-| 2 | Mehrfachleisten 2–8: MultiBarBottomLeft, MultiBarBottomRight, MultiBarRight, MultiBarLeft, MultiBar5/6/7 | P/S je Formtyp | P/S je Formtyp | – | P/S je Formtyp | P je Formtyp | Alle sieben separat zuordnen und testen. Waagerecht ein durchgehender Streifen, senkrecht Kopf und beide Außenseiten. Mehrreihige Layouts benötigen ein eigenes Profil. |
-| 2 | Linkes und rechtes Action-Bar-Endstück | P/S | P/S | – | P/S | P | Zwei getrennte Geometrien. Nur rendern, wenn das native Endstück sichtbar ist. |
-| 2 | XP-Leiste | P/S | P/S | – | P/S | P | Ohne Zusatzreihe trägt die gesamte XP-Kante Wetter. Leiste 2 lässt rechts die XP-Kante frei, Leiste 3 links. Bei beiden sichtbaren Reihen ruht das XP-Wetter. Bei sichtbarer XP-Leiste bleibt die Außenkante der Leiste 1 frei. Immersive belegt die Tasten weiterhin. Leisten 2 und 3 behalten ihr eigenes Wetter. In Immersive reichen feine Eisspitzen von der freien Kante in die XP-Leiste. |
-| 2 | Chatfenster, neu | P/S, außen | P/S, außen | K, optional | S, außen | P, Rahmen | Nachrichten, Links, Tabs, Eingabezeile, Caret, Scrollleiste und Resize-Griff schützen. Varianten: primär/abgedockt, mit/ohne Eingabefokus, unterschiedliche Breiten/Höhen. In Immersive liegen Flocken, Eis und Schmelzwasser hinter dem Text. Die Filterzeile des Kampflogs bleibt frei. |
-| 3 | Next! Target Tracker, optional | P/S | P/S | – | Wind | P | Unteres Metallsegment der sichtbaren NineSlice. Keine Auflage im transparenten Modus. |
-| 3 | Next! Target Picker, optional | P/S | P/S | – | P/S | P | Feste Kopfkante 268 × 31. Titel, Kampfhinweis, Tasten, Suchfeld und Zielzeilen schützen. |
-| 3 | Next! Master Button, optional | P/S, außen | P/S, außen | – | S, außen | P, Rand | Symbol, Picker-Pfeil und Klickfläche nicht überdecken. |
-| 3 | Next! Objective Bar, optional | P/S | P/S | – | P/S | P | Tatsächliche Button-Anordnung, Enden und Zwischenräume; horizontal und vertikal prüfen. Schutzbereiche in der Vorlage definieren; keine dynamischen Sperrflächen vermessen. |
+| Spieler PortraitOn und normales Ziel PortraitOn C60 | Bank, Fall, Rutschen, Abriss | Reif, Saum, Glasur, Zapfen, Splitter | Regen, Schmelze | W01, W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
+| Minimap, Standardring | Bank, Fall, Rutschen, Abriss | Reif, Saum, Glasur, Zapfen | Regen, Schmelze | W01, W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
+| Minimap, Gebietsleiste | Bank, Fall | Reif, Saum | Regen, Schmelze | W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
+| Minimap, Tracking, Kalender und Addon-Anzeige | Bank, Fall | Reif, Saum | Regen | W02, Eiswind | – | – | Sturmregen |
+| Questtracker, primärer Kopf mit und ohne C60 | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
+| XP, ganz, links oder rechts | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
+| Aktionsleisten 1–8, waagerechte und senkrechte Außenkanten | Bank, Fall, Rutschen | Reif | Regen | W01, W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
+| Tastenflächen im passenden Raster, nur Immersive | Bank, Fall | – | Regen, Schmelze | – | – | – | Sturmregen |
+| Greif und Wyvern, C60 links und rechts | Bank, Fall, Rutschen | Reif | Regen | W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
+| Mikromenü und Taschenleiste, nur Immersive | Bank, Fall | – | Regen, Schmelze | – | – | ja | Sturmregen |
+| Chat 1–10, rechte Kante mit oder ohne Innenfläche | Bank, Fall, Rutschen | Reif, Saum | Regen, Schmelze | W02, Eiswind | D01 | ja | Sturmregen |
+| Chat 1–10, Oberkante | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02 | D01–D03 | ja | Sturmregen, L03 |
+| Chat mit Eingabefokus, rechte Kante | Bank | Reif, Saum | – | – | – | – | – |
+| Chat mit Eingabefokus, Oberkante | Bank | Reif, Saum | Film | – | D02/D03 | – | – |
+| Next! Tracker, unteres Metallsegment | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02, Eiswind | – | ja | Sturmregen, L03 |
+| Next! Picker, Kopf 268 × 31 | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02 | D01–D03 | ja | Sturmregen, L03 |
+| Next! Master oder einzelner Kompass | Bank, Fall | Reif, Saum | Regen, Schmelze | W02, Eiswind | – | ja | Sturmregen, L03 |
+| Next! Objective Bar, waagerecht | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02, Eiswind | – | ja | Sturmregen, L03 |
+| Next! Objective Bar, senkrecht | Bank, Fall, Rutschen mit Platte | Reif, Saum | Regen, Schmelze | W01, W02, Eiswind | – | ja | Sturmregen, L03 |
 
-Für die Oberkante hinter den Reitern und die rechte Außenkante der zehn nativen Chatfenster ist [Winter V01](art/ChatFrame1-RightRail/Winter/README.md) als Testfassung eingebunden. Die Ingame-Freigabe steht aus. Bei unbekannter Geometrie bleibt die Fläche frei. Weitere native Frames wie Taschen, Gruppen-/Raidframes, Menü, Karte und Tooltips sind **nicht** Teil dieses Produktionslaufs; sie können später eigene Karten erhalten.
+### Geometrie und Schutzflächen
 
----
+- Spieler und Ziel schützen Porträt, Name, Level, Balken, Auren und Zauberanzeigen. Für Elite- und seltene Ziele fehlen eigene Referenzen. Bei der Minimap bleiben Kartenscheibe und Kompass frei. Die drei kleinen Buttonprofile sind unabhängig vom Ring. Für Rotation und C60 fehlen eigene Messvorlagen.
+- Der Questtracker belegt den primären Kopf und lässt Questzeilen, Icons, Schalter und Scrollfläche frei. Beim [Chat](art/ChatFrame1-RightRail/Winter/README.md) gelten die Zeilen für angedockte und abgedockte Fenster. Links, Tabs, Eingabe, Cursor, Scrollleiste, Größenänderung und die Filterzeile des Kampflogs schützen.
+- Sichtbare XP verdrängt die Außenkante der Hauptleiste. Leiste 2 lässt rechts Platz für XP, Leiste 3 links. Beide zusammen unterdrücken das XP-Profil. Der XP-Eissaum und das Schmelzwasser innen benötigen Immersive. Tastenränder bleiben unabhängig von der Außenkante. Symbolmitten, Hotkeys und Zähler freihalten. Endstücke benötigen sichtbare native Ornamente. Die senkrechten Raster 4 und 4 + 5 sind Entwürfe.
+- [Next!](../Skycoat/ProfileNext.lua) lässt das transparente Trackerfenster frei. Beim Picker bleiben Titel, Kampfhinweis, Tasten, Suchfeld und Zielzeilen frei. Nur der Picker trägt Sand. Ein einzelner Kompass nutzt auch mit Zierplatte die Einzelgeometrie. Mehrere Kompasse ohne Platte teilen sich die Windspuren, die Beläge bleiben auf den einzelnen Flächen. Nur die senkrechte Leiste mit Platte hat zusätzlich loses Rutschen. Symbol, Picker-Pfeil und Klickflächen bleiben geschützt.
 
-## 2. Zustände: Welche Schichten in welchem Wetter aktiv sind
+## 2. Auslöser und Grenzen
 
-| Wetter-/Lichtzustand | Sichtbarer Aufbau | Im Ruhezustand | Abgang / Nachwirkung |
-|---|---|---|---|
-| Klar / trocken | Keine neuen Wettereffekte | Vorhandene Auflagen halten, tauen oder trocknen je nach Zustand | Restmaterial kontrolliert auslaufen lassen |
-| Regen | R01 + R02 → R03, W01 bei Wind | Wasserfilm, Ablauf bei Sättigung | Neue Tropfen stoppen; Perlen und Rinnsale laufen aus, Flächen trocknen |
-| Schnee | S01 → S02 + S03, an freien Kanten S04 | erreichte Auflage hält ohne Animation | Bei Wärme tauen; bei Kälte halten; Wind trägt nur lose Schicht ab |
-| Frost / gefrierender Zustand | I01 + I02, wenn Wasser/Kante vorhanden I03 | Reif, Glasur oder Eiszapfen bleiben stabil | Tauen; Zapfenbruch (I04) oder an freigegebener Kante Eisplattenabriss (I05), danach Nässe |
-| Nebel / Dunst | H02 | niedrige Deckkraft, langsame Bewegung | sanft ausdünnen, keine Ablagerung allein |
-| Wind | W01; bei losem Material W02 | Böen mit Pausen | lose Partikel auslaufen lassen, haftende Ablagerungen bleiben |
-| Sandsturm / Staub | D01 + W01 + H02 → D02 | Windschatten und ungleichmäßige Ablagerung | Sand setzt sich, wird abgetragen oder bildet bei Regen Schlamm |
-| Sturm | W01/W02, ggf. Niederschlag je nach Wetter | Böen mit Pausen, lose Partikel in Bewegung | Böen abklingen lassen; Materialreste halten |
-| Gewitter | Vorhandene Regenschichten + W01 + L03 | Niederschlag und Böen; einzelne Blitze | Blitzimpulse stoppen; Nässe kontrolliert weiterführen |
-| Unknown / nicht erkannt / Innenraum | Keine neue unbekannte Ablagerung; innen kein neuer Außen-Niederschlag | bekannte Materialreste gemäß Klima weiterführen | sicher halten oder kontrolliert ausblenden; Rückkehr ohne neuen Zufalls-Seed pro Frame |
+**Live-Eingang**
 
-**Intensität:** Leicht / Mittel / Stark definieren Zieldeckung, Partikeldichte und Häufigkeit; Effektintensität, Effektgeschwindigkeit, Simulationsgeschwindigkeit und Kategorie-Hz getrennt behandeln. Jede Effektklasse ist separat abschaltbar. Keine drei komplett getrennten Bildsätze, außer wenn sich die Silhouette tatsächlich ändert. Blitz abschaltbar, reduzierte Bewegung ohne Verlust der Lesbarkeit. Welche Zustände live vom Client, über Klima oder nur in der Demo abgeleitet werden, getrennt dokumentieren; die Matrix postuliert keine konkreten Live-Ereignisse.
+[Live.lua](../Skycoat/Live.lua) liest `Clear`, `Rain`, `Snow`, `Sandstorm` und `Miscellaneous` aus `C_Weather.GetCurrentWeather()`. Die Automatik verwendet die Stärke kontinuierlich von 0 bis 1. Diese Endpunkte sind eine Annahme und im Client noch zu prüfen. Die Drittel leicht, mittel und stark dienen der Anzeige. Bei aktivem Niederschlag und fehlenden, geschützten oder im Automatikmodus unplausiblen Werten gelten 32 %. Drei geordnete manuelle Referenzen je Art schalten auf 32, 62 und 100 % um. Relative Vorschauen zu Zeit und Klima übernehmen die kontinuierliche Stärke aus der Automatik.
+
+| Quelle | Aufbau und Grenzen |
+|---|---|
+| Klar oder 0 % in der Automatik | Kein neuer Niederschlag. Bei 0 % Schnee ohne Ortsklima entsteht kein neuer Kälteimpuls. Frühere Temperatur wirkt vorübergehend nach. Ein bekanntes kaltes Klima kann weiterhin Reif und Zapfen bilden. Ortsnebel und Bodenstaub bleiben möglich. |
+| Regen | Fall speist Regenfilm und Tropfen. Schmelzwasser hat einen eigenen Zulauf. Der sichtbare Film verwendet das Maximum aus Regen- und Schmelzfilm. |
+| Schnee | Fall speist die Bank. Ohne Tauen kann auch leichter Schnee langfristig volle Deckung erreichen. Die Stärke steuert das Tempo. Lose Partikel setzen einen freiliegenden Belag voraus. |
+| Frost und Schmelze | Reif, Eissaum, Zapfen und kurze Eiswindstöße sind auch bei trockener Kälte möglich. Glasur und Platte brauchen gefrorenes Wasser oder Schnee mit Reif. Beim Tauen entstehen Schmelzwasser und Restfilm. |
+| W01 und Schneeverwehung | Ab 50 % Regen oder Schnee beträgt der W01-Zielwert 32 %. Ab 80 % steigt er bei Regen auf 100 %, bei Schnee auf 62 %. W02 verweht freiliegenden, nicht tauenden Schnee bei Windkraft über 0,40. Bei Schneefall erreicht die Windkraft höchstens 0,60. |
+| Schneeabriss S04 | Bei mindestens 80 % Schneefall muss das W01-Signal von unter 0,50 auf mindestens 0,50 steigen. Eine bereits bruchbereite, freiliegende Bank von mindestens 75 % darf dabei nicht tauen. Mit freigeschaltetem Bruch löst sich die Lippe einmal je Belag. Dauerhaft starker Schneefall ab leerer Fläche genügt nicht. |
+| H02 | Maximum aus Ortsnebel und Wetterdunst durch Regen, Schnee oder Sandsturm. Dämmerwald 75 %, Tirisfal 50 %, Scharlachrotes Kloster nur bei erkanntem Friedhof 50 %, Ruinen von Lordaeron in Instanz 2999 50 %. Unterstadt hat keinen eigenen Nebel. H02 erzeugt keine Nässe. |
+| Sandsturm und trockener Boden | D01 übernimmt den Sandwind allein. Ein Sandsturm kann H02 und D02 ergänzen. Trockener Sandboden liefert höchstens ⅛ Grundbelag. Ab einem Sandwert von 50 % kann bei klarem Wetter oder 0 % eine leichte D01-Drift mit 20 % auftreten, ohne eigenen Dunst oder W01. Regen stoppt den Bodennachschub, verdunkelt und erodiert den Sand. |
+| Innen, Ortswechsel und Neustart | Unter Dach endet die Zufuhr von Außenwetter. Normale Innenräume haben mindestens +20 °C. Erkannte eisige Passagen schützen vor Schmelze. Nur ausgewiesener Innennebel bleibt möglich. Beim Ortswechsel wirkt vorhandenes Material weiter. Login und Reload starten mit leeren Flächen. |
+| Miscellaneous oder unbekannt | Kein neuer Niederschlag und kein Gewitter. Vorhandenes Material reagiert weiter auf das verfügbare Klima. |
+| Vorschau | Nur `storm` liefert Ladung für Sturmregen und L03, etwa mit `/skycoat test night storm heavy`. Blitze brauchen zusätzlich aktivierte Blitze und normale Bewegung. Die Periode beträgt 11,3 s mit Startversatz je Seed. Die Testarten `wind`, `fog` und `frost` können auch unabhängig vom Ort Szenen auslösen. |
+
+Für [Klima](../Skycoat/Zonenklima.md), [Intensität](../tests/live_intensity.lua), [relative Vorschau](../tests/live_relative.lua), [Windschwellen](../tests/live_wind.lua), [Schneedecke und Abriss](../tests/live_snow_cover.lua) und [Ortsnebel](../tests/local_fog.lua) gibt es eigene Beispiele und Offline-Prüfungen.
 
 ---
 
 ## 3. Effektklassen und Paletten-Aufträge
 
-Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Performance. Varianten gelten **pro freigegebener Formfamilie** bei P, **pro gemeinsamem Set** bei S. Eine Variante umfasst alle zusammenhängenden Phasen. Kleine statische Sets und kurze Loops sind besser als ein großer Atlas mit kaum unterscheidbaren Bildern.
+Die **Startbudgets** sind Planwerte für die Produktion. Abschnitt 1 nennt die registrierten Klassen. P steht für passgenaue Auflagen je Formfamilie, S für gemeinsame Sets mit eigenen Ankern, P/S für die Kombination. Eine Variante umfasst alle zusammenhängenden Phasen. Kleine statische Sets und kurze Loops sind besser als ein großer Atlas mit kaum unterscheidbaren Bildern.
 
 | ID | Effektklasse / Effekt | Form | Start → Ziel | Bilder / Zustände pro Variante | Abnahmepunkt |
 |---|---|---|---|---|---|
@@ -74,19 +89,19 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 | I04 | Übergang · Eisbruch, splitterndes Eis und fallende Zapfen | S, gekoppelt | 4 → 8 | 6–8: Bruch, Fall, Ausblenden | Fragment-IDs an I03 koppeln; kein fremder Zapfen beim Bruch |
 | I05 | Übergang · Eisplattenabriss mit rutschender Scholle und verbleibender Bruchkante | P/S, an I02 gekoppelt | 2 → 4 | 4 Zustände: geschlossen, angerissen, gelöst/rutschend, verbleibende Restkante (danach I02-Taufolge) | Scholle und Rest aus derselben I02-Variante ableiten; entlang des vordefinierten Wegs gleiten und abgehen lassen. Nur an freigegebenen Außenkanten. |
 | R01 | Partikel · Regen, schräge Tropfen, Einschlag | S | 4 → 8 | 4–6 Fallbilder; 4–6 Spritzbilder | Bewegungsrichtung stimmt; dezent am UI, keine Vollbildwand |
-| R02 | Auflage · Tropfenperlen aus Regen oder Schmelzwasser | P/S | 3 → 6 | 5: Ansatz, klein, groß, Ablauf, Rest | Entstehen nur durch Regen oder Schmelzwasser; nie durch Luftfeuchtigkeit |
+| R02 | Auflage · Tropfenperlen aus Regen | P/S | 3 → 6 | Ansatz, klein, groß, Ablauf, Rest | R02 und R04 für Regentropfen nutzen `runoff`. Schmelzwasser hat eine eigene Klasse. |
 | R03 | Auflage · Wasserfilm, nasser Rand, Pfütze | P | 3 → 6 | 5: erste Nässe, Film, Pool, trocknender Rand, trocken | Nässe bleibt nach dem Wetterwechsel sichtbar; keine Textverdeckung |
 | R04 | Ablauf · Rinnsal, Schmelzwasser, Überlauf | P/S | 3 → 6 | 6–8 je Bahn; 4 Ring-/Ripplebilder | Austritt und Laufbahn bleiben auf der definierten Kontur |
 | R05 | Übergang · Antauen und Schneereste | P, gekoppelt | wie S02 | 6: volle Auflage → nasser Rand → Inseln → Restfilm | Startform identisch zum passenden S02-Landepunkt; Endbild passt zu R03 |
 | H02 | Atmosphäre · Nebelschwaden, Dunst, Staubhauch | S | 4 → 8 | 128 Phasen je Schleife mit weichem Dichtewechsel | Nahtloser Übergang zwischen Varianten, Schutzflächen bleiben transparent |
 | W01 | Atmosphäre · Windstreifen, Wirbel, Böen | S | 4 → 8 | 6–8 mit Links-/Rechts-Variante | Böen haben Anstieg und Abklingen; Spiegelung nur bei neutralen Assets |
-| W02 | Partikel · Verwehung und Materialtransport | S | 3 → 6 pro Material | 4–6: abheben, treiben, absetzen | Schnee, Sand und Spritzwasser visuell unterscheidbar |
+| W02 | Partikel · Schneeverwehung oder Sturmregen | S | 3 → 6 pro Material | Anheben, Verwehen und Absetzen bei Schnee | Sturmregen nur in der Vorschau. Sandwind läuft über D01. |
 | D01 | Partikel · Sandkorn, Aufprall, Abpraller, Sandfahne | S | 4 → 8 | 4–6 Flugbilder, 4 Aufprallbilder | windabhängige Richtung, Windschatten respektieren |
-| D02 | Auflage · Sandbank, Kamm, Saum, nasser Sand | P | 4 → 8 | 6: Ansatz, leicht, mittel, voll, nass, Rest | Nass/Trocken behalten zusammengehörige Kontur |
-| D03 | Übergang · Sandspülung, Schlamm, Rinnen | P/S | 3 → 6 | 5–7: Benetzen, Abdunkeln, Abfluss, Rückstand | Regen entschärft Staub; trocknender Schlamm bleibt zunächst sichtbar |
-| L03 | Lichtimpuls · Blitzreflex und Sturmlicht | S mit P-Maske | 3 → 5 | 3–5: Anstieg, Spitze, Abklang | Keine schnellen Dauerschleifen; Option „aus“ und reduzierte Bewegung |
+| D02 | Auflage · Sandbank, Kamm, Saum | P | 4 → 8 | 8 Massenstufen | Trocken und nass behalten dieselbe Kontur |
+| D03 | Übergang · nasser Sand | P | wie D02 | 8 passende Nässebilder | Abdunkeln, allmählicher Abtrag bei Regen und Aufhellen beim Trocknen. Kein eigener Schlammfluss. |
+| L03 | Lichtimpuls · Blitzreflex in der Vorschau | S mit P-Maske | 3 → 5 | Anstieg, Spitze, Abklang | Abschalten und reduzierte Bewegung prüfen |
 
-**Produktionsregel I05:** Die volle I02-Auflage, Rissmaske, ablösbare Platte und Restkante erhalten denselben Ursprung und dieselbe transparente Leinwand. Am Ablösepunkt ergänzen sich Platte und Restkante pixelgenau zur vorher sichtbaren Eisauflage. Bahn und Skalierung sind pro Layout vorgegeben. Die Bahn muss beim Erstellen frei von geschützten Bereichen sein; passt sie nicht, wird I05 dort ausgelassen. Kein Nachmessen, keine Live-Kollisionen. I05 ist separat schaltbar. Am nativen PlayerFrame und am festen Minimap-Ring liegt jeweils eine eigene Variante an der rechten Außenkante vor. Die Sichtprüfung im Client steht aus.
+**Produktionsregel I05:** Die volle I02-Auflage, Rissmaske, ablösbare Platte und Restkante erhalten denselben Ursprung und dieselbe transparente Leinwand. Am Ablösepunkt ergänzen sich Platte und Restkante pixelgenau zur vorher sichtbaren Eisauflage. Bahn und Skalierung sind pro Layout vorgegeben. Die Bahn muss beim Erstellen frei von geschützten Bereichen sein; passt sie nicht, wird I05 dort ausgelassen. Kein Nachmessen, keine Live-Kollisionen. I05 ist separat schaltbar. Spieler, normales Ziel C60 und Minimap-Ring besitzen eigene Bruchbilder. Die Sichtprüfung im Client steht aus.
 
 **Verbindliche Kennung:** `<build>/<ui-profil>/<effekt-id>/<variante>/<phase>`. Zu jedem Paket: Original-Screenshot, Quellen-/Buildreferenz, normierte Anker, Schutzmaske, gemeinsame transparente Leinwand, Phasenfolge mit Dauer, Kontaktbild der Folge, Test-Loop, RGBA-Master und WoW-Textur-Export. Produktionsdatei zeigt nur den Effekt, nie den Rahmen oder einen Hintergrund. Passgenaue Teilbilder werden nicht bei jeder Skalierung neu generiert.
 
@@ -105,23 +120,23 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 | Regen → Schnee | Tropfen nehmen ab; Wasserfilm bleibt oder friert; Schnee baut darauf auf | R01 ↓, R03 → optional I02, S01/S02 ↑ |
 | Regen → klar / trocken | Film und Pfützen trocknen nach | R01 aus, R04/R03 auslaufen lassen |
 | Regen → Frost | Wasserperlen und Wasserfilm gefrieren am gleichen Ort | R02/R03 → I02; I03 nur an gültiger Kante |
-| Frost → Regen / warm | Eis wird nass; an freigegebener Kante kann eine Platte anreißen, sich lösen und abrutschen. Die Bruchkante taut danach weiter. | I01 taut, I02 → optional I05 mit Restkante → R03/R04; I03 taut oder bricht über I04; R01 setzt ein |
-| Frost → trocken / warm | Reif zieht sich zurück; eine geeignete Eisauflage kann abrutschen. Bruchkante und dünne Restnässe gehen sanft in trocken über. | I01 taut direkt; bei I02 optional I05 mit Restkante, dann R02/R03 → trocken |
+| Frost → Regen / warm | Eis wird nass. An einer geeigneten Kante kann sich eine Platte lösen. Zapfen tauen ab. | I01 taut, I02 → optional I05 mit Restkante → R03/R04. R01 setzt ein. |
+| Frost → trocken / warm | Reif zieht sich zurück, eine geeignete Eisauflage kann abrutschen. | I01 taut. Bei I02 optional I05 mit Restkante, dann R04-Schmelzwasser und R03 → trocken. |
 | Klar ↔ Nebel | einziehen und sanft ausdünnen, keine Kantenablagerung | H02 |
-| Schneefall ↔ Schneesturm | Wind nimmt zu/ab, lose Schneeschicht driftet; Auflage bleibt | W01/W02, S03/S04; S02 nicht neu würfeln |
-| Ruhig ↔ Wind | Windkurve verändert Richtung und Dichte; vorhandene Auflage nur bei lockerem Material verändern | W01, optional W02/S04 |
-| Klar → Sandsturm | erste Körner, Böen und danach Ablagerung an windgeschützten Kanten | D01/W01/H02 → D02 |
-| Sandsturm → klar | Körner und Staub legen sich; Saum bleibt liegen oder erodiert langsam | D01/H02 aus, D02 bleibt |
-| Sandsturm → Regen | Regen dämpft Staub; Sand dunkelt nach, Schlamm fließt ab | D02 → D03 + R01/R04 |
-| Regen → Sand | anfangs feuchter Sand, später trockener Staub, keine harte Überblendung zu trockenem Material | R03 + D02 nass → D02 trocken/D01 |
+| Schneefall ↔ starker Schneefall | Lose Schneeschicht driftet. Die Lippe kann beim Eintritt ins starke Windband einmal abreißen. | W01 und W02, S04 nach Abschnitt 2. S02 behält sein Motiv. |
+| Ruhig ↔ Wind in der Vorschau | Böen bewegen loses Material. | W01, optional W02/S04 |
+| Klar → Sandsturm | Körner, Böen und danach Ablagerung an windgeschützten Kanten | D01 und H02 → D02. Kein W01. |
+| Sandsturm → klar | Körner und Staub legen sich. Der Saum erodiert langsam. | H02 sinkt auf den Ortswert, D01 und D02 auf den jeweiligen Bodenwert. |
+| Sandsturm → Regen | Regen dämpft Staub, Sand dunkelt nach und wird abgetragen. | D02 → D03 mit R01 und R03 |
+| Regen → Sand | Feuchter Sand trocknet auf der gleichen Kontur. | R03 mit D03 → D02, bei Sandwind D01 |
 | Sand ↔ Schnee/Frost | Altauflage als eigener Rest erhalten; keine spontane Umfärbung; neue Schicht baut darüber auf | D02 plus S02/I01, getrennte Schichten |
-| Regen → Gewitter → Regen | Sturm und Blitz dazuschalten und wieder herausnehmen, laufende Nässe beibehalten | W01 und L03 ein/aus; R01–R04 fortsetzen |
+| Regen → Gewitter → Regen in der Vorschau | Sturmregen und gegebenenfalls Blitze wechseln mit normalem Regen. | W01 abhängig von der Stärke, Sturmregen und L03 nur bei Gewitter. Regenfilm erhalten. |
 | Außen → Innen → Außen | Außenpartikel stoppen, Schicht bleibt oder trocknet/taut; beim Austritt aktuelles Wetter übernehmen | Ausgangsschichten erhalten; keine neue Außenablagerung innen |
 | Jedes Wetter → Unknown → bekannt | keine fremde Palette erzwingen; sicheren Grundzustand und Materialkontinuität wahren | neue Emission stoppen; zuletzt gültiges Material kontrolliert behandeln |
 | Gleicher Zustand, Intensität steigt/sinkt | Zieldichte pendelt sich ein, sichtbare Phase läuft weiter | keine neue Variante, keine sofortige Leerung |
 | Zweiter Wetterwechsel mitten im Übergang | von tatsächlich angezeigter Phase zum neuen Ziel verzweigen | keine Rückkehr zum Startbild, Variante und Anker behalten |
 
-**Für jede nicht einzeln aufgeführte Kombination:** Quelle in ihren beschriebenen Halte-/Abgangszustand überführen und die Zielschichten aus Abschnitt 2 einblenden. Bei Frost-/Schmelz-/Schlammbedingungen die passenden Materialübergänge ausdrücklich anwenden. Keine globalen „alles weg“-Fades. Prüfe jede Richtung separat. Auch Zustandskombinationen (z. B. Regen + Wind) werden als Schichten gelegt, nicht als neues Vollbild pro Kombination erzeugt.
+Bei weiteren Kombinationen gelten die Auslöser aus Abschnitt 2. Prüfe jede Richtung separat. Schichten dürfen parallel auslaufen und einsetzen. Vorhandenes Material reagiert auf die neue Temperatur und Nässe. Das Motiv bleibt bis zum Abbau erhalten.
 
 ---
 
@@ -133,7 +148,7 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [ ] Für sämtliche Elemente in Abschnitt 1 Originalaufnahme, Mess-JSON, zulässige Innen-/Außenform und Schutzmaske anlegen; Adapter und Chat eindeutig kennzeichnen.
 - [ ] Profile und Ordnerkonvention festlegen; billige Fallbacks definieren: kein Asset bei nicht verifizierter Form, kein Wetter auf geschützten Regionen.
 - [ ] Zwei Referenzskalen plus native Referenzgröße vergleichen. Anker und Kontur müssen bei gleicher Layoutform passen.
-- [ ] In der Wiedergabe keine Laufzeitgeometrie oder UI-Abfragen; bei fehlendem Profil Effekt auslassen. Minimap-Buttons bei der Asset-Erstellung und zur Laufzeit ignorieren, Klickbarkeit prüfen.
+- [ ] Die Wiedergabe bleibt von laufenden Geometrieabfragen frei. Bei fehlendem Profil die Fläche auslassen. Ring und separate Minimap-Buttonprofile auf Klickbarkeit prüfen.
 
 ### Welle 1 · Erste Produktionswelle für den kompletten Zyklus
 - [x] PlayerFrame V01–V05 und normaler TargetFrame C60 V01–V04 · [Gemeinsame Schneekanten, Eis und Tauübergänge](Schnee-Eis-Uebergaenge.md) offline geprüft. Der Testbuild enthält die motivgebundene Innenlippe für Target V02 und den stufenweisen Wiederaufbau der Player-Schneelippe. Die Ingame-Abnahme bleibt offen.
@@ -141,15 +156,15 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [x] PlayerFrame · I05 V01 an der rechten Außenkante mit Einmalclip, Kontaktbogen, Abtauen und Wiederaufbau aus der Restkante offline geprüft.
 - [ ] PlayerFrame · Ingame-Abnahme aller Welle-1-Schichten und native CPU-/FPS-Messung mit demselben Seed auf beiden UI-Skalierungen durchführen.
 - [x] Minimap · [Standardring V01](art/Minimap-Standardring/Winter/README.md) mit S01/S02/S03, I01/I02/I03/I04 und R03/R04/R05 produziert und offline geprüft.
-- [x] Minimap · [Konzept](art/concepts/skycoat_minimap_concept.jpg) in V01 umgesetzt. Die obere Gebietsleiste trägt S02, I01, I03, R03, R04 und R05. Der Ring erhält stärkere untere Schneetaschen und W02. Die fünf Wettersituationen nutzen dieselbe Ablagerung. Die Icons bleiben unverändert.
+- [x] Minimap · [Konzept](art/concepts/skycoat_minimap_concept.jpg) in V01 umgesetzt. Die obere Gebietsleiste trägt S02, I01, I03, R03, R04 und R05. Der Ring erhält stärkere untere Schneetaschen und W02. Die fünf Wettersituationen nutzen dieselbe Ablagerung. Tracking, Kalender und Addon-Anzeige haben eigene Profile.
 - [x] Minimap · [S02 und S04 an den Ringschultern](art/Minimap-Standardring/Winter/README.md#vier-schneedecken-und-abriss-s04) für den Testbuild vorbereitet. Je Motiv drei Bruchstufen, eine freie Bahn, anhaftender Rest, Wiederaufbau und Abtauen. Beide Skalen offline geprüft.
 - [x] Welle 1 · Mindestens vier Schneesilhouetten pro Profil offline umgesetzt. Der PlayerFrame hat fünf. Ring und obere Gebietsleiste haben vier abgestimmte Paare. Das Motiv bleibt bis zum vollständigen Abtauen erhalten.
-- [ ] Minimap · Referenz V01 in WoW Forever bei 0,75 und 1,00 abnehmen, danach V02–V04 prüfen. Kartengelände, Nordmarke, Gebietsname, Abgang an beiden Seiten, Klicks und Mouseover im Kampf, Reload, Rückkehr zur Kälte und Umschaltung auf drehende Karte prüfen. Die Icons bleiben ausgenommen.
+- [ ] Minimap · Referenz V01 in WoW Forever bei 0,75 und 1,00 abnehmen, danach V02–V04 prüfen. Kartengelände, Nordmarke, Gebietsname, Abgang an beiden Seiten, Klicks und Mouseover im Kampf, Reload, Rückkehr zur Kälte und Umschaltung auf drehende Karte prüfen. Tracking, Kalender und Addon-Anzeige separat prüfen.
 - [x] Minimap · I05 V01 am rechten Außenbogen mit freier Bahn, Kontaktbogen, Abtauen und Wiederaufbau aus derselben Restkante offline geprüft.
 - [ ] I05 im Client auf zwei UI-Skalierungen prüfen: kein Sprung beim Ablösen, Restkante bleibt liegen und taut; kein zweiter Abriss derselben Platte beim Wetterwechsel, Schutzflächen bleiben frei. Mit I05 aus muss I02 ohne Abriss normal abtauen.
 - [x] Minimap · [Offline-Tests](../tests/profile_minimap_variants.lua) für Schneefall, Wind, kalten Ruhezustand, Tauen, Wiederaufbau und Regen. [Zapfenbruch, Eisabriss und Trocknen](../tests/profile_minimap_winter.lua) mit aktivem PlayerFrame geprüft.
 - [ ] Beide Profile in WoW Forever vom klaren Wetter über Schnee und kalten Ruhezustand bis zum Abtauen in der Sonne und Trocknen prüfen. Zusätzlich Schnee → Regen sowie Wachstum und Bruch desselben Zapfens testen.
-- [ ] Mit identischer Szene Alt/Neu messen: CPU-Zeit im Mittel und P95, Layout-/Koordinatenabfragen, Texture-/UV-Schreibvorgänge, Textur- und Speicherbudget, FPS separat. Sichtbarer Schnee, sichtbare eingefrorene Effekte und versteckte Effekte getrennt messen. Kein Zielwert aus Tests ohne WoW-Client ableiten.
+- [ ] CPU-Zeit im externen Addon Profiler und FPS separat messen. Szene, Seed, UI-Skalierung und Effektstufe für den Vergleich festhalten. Sichtbaren Schnee, ruhende Auflagen und ausgeblendete Effekte getrennt prüfen. Skycoat enthält keinen internen Benchmark.
 
 ### Welle 2 · Abdeckung aller nativen Ziele und Wetterfamilien
 - [x] TargetFrame · [Winter V01 für den normalen C60-Rahmen](art/TargetFrame-PortraitOn-C60/Winter/README.md) produziert und offline geprüft. S01–S04, I01–I05, W02 und R03–R05 mit Abriss am rechten Porträtbogen und am linken Leistenende. Zielwechsel und belegte Unterkante im Lua-Test geprüft.
@@ -162,18 +177,18 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [x] ActionBar · [Lose Schneeklumpen V01](art/ActionBar-Schneerutschen/README.md) an beiden Greifen und den Flanken der Hauptleiste, der waagerechten Zusatzleisten und der senkrechten Leisten 4/5. Drei wettersensitive Häufigkeitsstufen, Pulverzerfall und Schutzbereiche offline geprüft. Ingame-Abnahme bei beiden Skalen offen.
 - [ ] ActionBar · Originalaufnahmen und Mess-JSON für 4 allein sowie 4 + 5 nachreichen. Innenkanten, Tasten, Hotkeys, Procs, Klicks und Wechsel der Leisten im Client bei 0,75 und 1,00 prüfen. Keine Freigabe auf Basis des Rasters.
 - [x] ActionBar · [Horde-Wyvern links und rechts](art/ActionBar-Horde-Wyvern/README.md) aufgenommen. Originalbild, Messaufnahme, Studio-JSON und zwei getrennte SVG-Vorlagen für die C60-Anker sind vorhanden.
-- [x] ActionBar · [Beide Horde-Wyvern](art/ActionBar-Horde-Wyvern/README.md) mit eigenen Konturen produziert und offline geprüft. I01, S02/R05 V01–V04, S01, S04 mit je zwei Rutschbahnen, W01 und W02 A–C. Gemeinsames Schneemotiv mit Haupt- und EXP-Leiste.
+- [x] ActionBar · [Beide Horde-Wyvern](art/ActionBar-Horde-Wyvern/README.md) mit eigenen Konturen produziert und offline geprüft. I01, S02/R05 V01–V04, S01, S04 mit je zwei Rutschbahnen, Eiswind und Schneeverwehung. Gemeinsames Schneemotiv mit Haupt- und EXP-Leiste.
 - [ ] ActionBar · Beide Wyvern im vollständigen HUD bei 0,75 und 1,00 prüfen. Zuerst V01, dann V02–V04. Flügelöffnungen, Augen, Seitenwechsel, erste Taste und Abstände zu EXP, Zusatzleisten, Menü und Taschen prüfen.
 - [ ] ActionBar · Für weitere senkrechte Leisten, kürzere, mehrreihige und unvollständige Raster fehlen native Bild- und Messreferenzen. Die dynamische Anpassung der Streifen ist im Lua-Test abgedeckt.
 - [x] Chatfenster · [Winter V01](art/ChatFrame1-RightRail/Winter/README.md) für die native rechte Kante mit I01, S02/R05, S01, W02 und losem S04. Die obere Auflage bleibt hinter den Reitern, die Unterkante bleibt frei. An- und abgedockt sowie mit Eingabefokus im Lua-Test geprüft.
 - [ ] Chatfenster · Andockzustand und Eingabefokus in getrennten Studio-Aufnahmen vermessen. Alpha-Kontur, Filterleiste, Links, Tabs, Scrollen und Größenänderungen bei 0,75 und 1,00 im Client abnehmen.
 - [x] Quest Tracker · [C60-Kopf „All Objectives“](art/QuestTracker-PrimaryHeader-C60/README.md) allein und mit einer Zielzeile aufgenommen.
-- [ ] Quest Tracker · Weitere Ansichten laut [Vorlagenübersicht](art/README.md) prüfen und Wetterfamilien gemäß Abschnitt 1 ergänzen. Weitere Wetterfamilien für PlayerFrame, Minimap, Zielrahmen, Aktionsleisten, Endstücke und EXP-Leiste ergänzen.
+- [ ] Quest Tracker · Weitere Ansichten laut [Vorlagenübersicht](art/README.md) prüfen. Die Klassen des primären Kopfes an beiden Layouts im Client abnehmen.
 - [x] [H02 Nebel und Dunst V01–V03](art/Fog/README.md) für Spieler, Ziel, Minimap mit Kopfzeile, Aktionsleisten, Endstücke, XP, Chat, Tracker-Hauptkopf und optionale QuestTargets-Flächen offline geprüft. 21 Konturen mit je 128 nativen Phasen. Abnahme im Client offen.
 - [x] [Sand und Sandsturm V01](art/Sand/README.md) für Spieler, normales Ziel C60, Minimap und Kopfzeile, Tracker-Hauptkopf, Chatkanten, Aktionsleisten, EXP und beide Endstückpaare produziert. D02/D03 mit je acht Massenstufen ausschließlich auf tragenden Oberkanten. D01 zeigt Böen, Abrutschen und freien Fall. Die Seiten bleiben bei Windstille frei. Fünf Ansichten der Konzepttafeln und Windstille offline geprüft.
 - [ ] Sand V01 bei 0,75 und 1,00 im Client abnehmen. Lesbarkeit, Fokus im Chat, Zielauren, beide Fraktionen, EXP-Teilung, Regen, Innenräume und CPU prüfen. Senkrechte Leisten bleiben bis zur Studio-Messung ein Entwurf.
-- [ ] Reihenfolge pro Profil: Schnee/Eis → Regen/Schmelze → Wind/Sand → Nebel/Dunst → Blitz.
-- [ ] Pro Profil in der UI-Matrix **jede P-Zelle** mit eigenem, freigegebenem Formpaket belegen; **jede S-/K-Zelle** mit Set-ID plus gültigen Platzierungsankern verknüpfen; **jede –-Zelle** absichtlich leer lassen.
+- [ ] Je Profil Schnee/Eis, Regen/Schmelze, Wind, Sand und Nebel getrennt prüfen. Sturmregen und Blitz in der Vorschau abnehmen.
+- [ ] Für jede Klasse in Abschnitt 1 das Formpaket oder gemeinsame Set mit Ankern und Schutzmaske abgleichen. Auch Layouts ohne die jeweilige Klasse gezielt prüfen.
 - [ ] Chat separat testen: laufende Nachrichten und Links, Tabs, Eingabe, Scrollen, Resize, abgedockter Chat, transparenter Hintergrund; keine Beeinträchtigung der Lesbarkeit oder Eingabe.
 - [ ] Alle definierten gerichteten Übergänge prüfen; Demo-Seed und Intensität im Testprotokoll festhalten. Zusätzlich einen schnellen Wetterwechsel mitten im Übergang und Innenraumwechsel prüfen.
 

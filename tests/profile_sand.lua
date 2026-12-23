@@ -104,19 +104,15 @@ A.setProfileClassEnabled("sandstorm",true)
 C.run(220)
 assert(air.shown and book.playing and bank.path=="Dry8")
 
-local previous=A.countBenchmark
-local writes,plays=0,book.plays
-A.countBenchmark=function(key,n)
-    if key=="Profile model samples" or key=="Profile texture assignments"
-        or key=="Profile playback updates" then writes=writes+n end
-end
+local plays=book.plays
+local observed=C.observeProfiles(A)
 for _,hz in ipairs({1,60}) do
     A.setProfileCadenceHz("fast",hz)
     A.setProfileCadenceHz("material",hz)
     C.run(3)
 end
-A.countBenchmark=previous
-assert(writes==0 and book.plays==plays,"steady sand kept waking up")
+observed.stop()
+assert(observed.samples==0 and observed.updates==0 and observed.assignments==0 and book.plays==plays,"steady sand kept waking up")
 
 -- A motion switch must apply immediately, even twice within a single
 -- fast cadence interval with a steady storm and a stopped model clock.

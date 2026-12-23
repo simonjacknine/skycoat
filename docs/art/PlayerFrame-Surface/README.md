@@ -39,7 +39,7 @@ python tests/run.py
 node --test tests/particles.mjs tests/player_surface.mjs
 python dev/proof_playerframe_snow.py
 node dev/preview_playerframe_winter.mjs /tmp/skycoat-surface 6257 --surface --movie
-python dev/benchmark_playerframe.py /pfad/zum/Skycoat-Partikel-Testbuild.zip
+python dev/replay_playerframe.py /pfad/zum/Skycoat-Partikel-Testbuild.zip
 ```
 
 Der Export verarbeitet die vorhandenen S02- und S04-Texturen als Eingabe. Er schreibt die Bindungsdaten und 165 TGA-Dateien nach `Skycoat_Palettes/Media/PlayerFrame/Surface`. 245 Tauzuordnungen teilen 125 verschiedene R05-Dateien. Die 15 neuen S04-Anschlussbilder benötigen zusammen rund 1,88 MiB im unkomprimierten Paket. Die Lua-Registrierung bindet diese R05-Dateien direkt ein. `--fit` beim Export baut die editierbaren PNG-Ebenen aus den hinterlegten Formen neu auf und überschreibt manuelle Änderungen. Der normale Export liest die gespeicherten Ebenen.
@@ -56,7 +56,7 @@ Referenz ist der Partikel-Testbuild mit SHA-256 `8ab6b61b0e7465b7814f53d51c11786
 | Ruhendes Eis mit Schnee | 11,15 → 12,64 | 11 → 13 | 0 → 0 | 4 → 6 | 0,875 → 1,438 |
 | PlayerFrame abgemeldet | 1,54 → 1,56 | 2 → 2 | 0 → 0 | 0 → 0 | 0 → 0 |
 
-In allen sechs Fällen gab es im Messfenster null abgefragte oder gesetzte Geometrien und null UV-Schreibzugriffe. Der Speicherwert zählt die unkomprimierten sichtbaren Bilddaten einmal pro Pfad. Der zusätzliche I05-Atlas belegt beim Abriss 2 MiB. GPU-Kosten, Client-Cache, tatsächlicher Speicherverbrauch, FPS und die native CPU-Anzeige bleiben im Spiel zu messen.
+In allen sechs Fällen gab es im Messfenster null abgefragte oder gesetzte Geometrien und null UV-Schreibzugriffe. Der Speicherwert zählt die unkomprimierten sichtbaren Bilddaten einmal pro Pfad. Der zusätzliche I05-Atlas belegt beim Abriss 2 MiB. GPU-Kosten, Client-Cache, tatsächlicher Speicherverbrauch und FPS bleiben im Spiel zu prüfen. Die [CPU-Zeit im Spiel](../../effect-architecture.md#ingame-messen) mit einem externen Addon wie Addon Profiler messen.
 
 ## Abnahme im Spiel
 

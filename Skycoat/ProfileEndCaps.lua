@@ -36,9 +36,9 @@ local function attached(art, cap)
     return true
 end
 
-local function opaque(region)
+local function opaque(region,localOnly)
     if not available(region) then return false end
-    local opacity = (region.GetEffectiveAlpha or region.GetAlpha)(region)
+    local opacity = (not localOnly and region.GetEffectiveAlpha or region.GetAlpha)(region)
     if not A.finite(opacity) or opacity <= .002 then return false end
     if region.GetVertexColor then
         local _,_,_,vertex = region:GetVertexColor()
@@ -47,8 +47,9 @@ local function opaque(region)
     return true
 end
 
-local function child(region, owner)
-    return available(region) and rawequal(region:GetParent(), owner) and A.edgeVisible(region)
+local function child(region, owner, prepare)
+    return available(region) and rawequal(region:GetParent(), owner)
+        and (A.edgeVisible(region) or prepare and A.transparentBar(region))
 end
 
 local function unwarped(art)
@@ -80,6 +81,7 @@ local function register(side)
     end
     local function faded(region)
         if observed[region] == nil or not interested() then return end
+        if A.profileRenderer then A.profileRenderer:syncBarAlpha(key) end
         local ok, visible = pcall(opaque, region)
         visible = ok and visible
         if visible ~= observed[region] then
@@ -96,19 +98,20 @@ local function register(side)
         A.watchWeatherMethods(key,region,alpha,faded)
     end
 
-    local function resolve()
+    local function resolve(_,_,prepare)
         if not interested() then return end
         for region in pairs(observed) do observed[region] = nil end
         local bar = MainActionBar
         if not available(bar) then return end
         watch(bar)
-        if not child(bar,UIParent) or A.specialActionMode() then return end
+        if not child(bar,UIParent,prepare) or A.specialActionMode() then return end
         local caps = bar.EndCaps
         watch(caps,parent)
-        if not child(caps,bar) then return end
+        if not child(caps,bar,prepare) then return end
         local cap = caps[field]
         watch(cap,parent)
-        if not child(cap,caps) then return end
+        if not child(cap,caps,prepare) then return end
+        local transparent=prepare and A.transparentBar(cap)
         local selection = cap.Selection
         if not readable(selection) then return end
         if selection then
@@ -119,7 +122,8 @@ local function register(side)
         watch(art,placement)
         if not available(art) then return end
         A.watchWeatherMethods(key,art,artwork,changed)
-        if not child(art,cap) or art:GetObjectType() ~= "Texture" or not observed[art] then return end
+        if not child(art,cap,transparent) or art:GetObjectType() ~= "Texture"
+            or not (observed[art] or transparent and opaque(art,true)) then return end
         local id = forms[A.edgeAtlas(art)]
         if not id or not A.hasWeatherProfile(key,id) or not classicSheet(art) or not unwarped(art) then return end
 
@@ -132,7 +136,11 @@ local function register(side)
         if not (A.finite(scale) and scale > 0 and near(scale,art:GetEffectiveScale()) and attached(art,cap)
             and near(cw,154) and near(ch,95) and near(x,cx) and near(y,cy) and near(w,cw) and near(h,ch)) then return end
         A.nativeBarHosts[cap]=true
-        return id, cap, art, w, h
+        return id, cap, art, w, h, nil, nil, transparent and "transparent"
+    end
+    A.profileVisibilityChecks[key]=function(cap,anchor)
+        return rawequal(MainActionBar.EndCaps[field],cap) and rawequal(cap.Texture,anchor)
+            and not A.specialActionMode()
     end
     A.registerBuiltinWeatherTarget(key,resolve)
 end

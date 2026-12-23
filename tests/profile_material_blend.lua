@@ -127,7 +127,7 @@ assert(mix.group.playing and (mix.group.rate or 1)==1)
 finish(row)
 -- Timeout, disabling and a late timer cannot publish stale art.
 snow(.13,true)
-for _=1,80 do poll() end
+for _=1,160 do poll() end
 assert(not pending and row.path==layer.phases[8] and row.texture.shown and not mix.texture.shown)
 snow(.13,true)
 view:clearClass("snow")

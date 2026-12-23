@@ -1,4 +1,4 @@
-local _,A=dofile("tests/player_winter_fixture.lua")(6257,true,true)
+local C,A=dofile("tests/player_winter_fixture.lua")(6257,true,true)
 local parent,anchor,profile,w,h=A.resolveWeatherProfile("player")
 local function run(seed,key)
     local p=A.newProfilePlayback(key)
@@ -19,48 +19,44 @@ local function run(seed,key)
         assert(row.path==initial and row.texture.alpha>0)
     end
     local path=row.path
-    local writes=0
-    local count=A.countBenchmark
-    A.countBenchmark=function(name)
-        if name=="Profile texture assignments" then writes=writes+1 end
-    end
+    local observed=C.observeProfiles(A)
     for i=1,1200 do draw(i%2==0 and 1 or .36) end
-    assert(writes==0 and row.path==path and g.plays==1,"weather opacity restarted a gust")
+    assert(observed.assignments==0 and row.path==path and g.plays==1,"weather opacity restarted a gust")
     local rate=g.rate
     A.setProfileFlightRate(0)
     loop(g)
-    assert(row.path==path and writes==0,"paused gust advanced")
+    assert(row.path==path and observed.assignments==0,"paused gust advanced")
     A.setProfileFlightRate(2)
     assert(g.rate==rate*2 and g.plays==2,"resume should play the current loop")
     local seq={path}
     local seen={}
     for i=1,48 do
-        local before=writes
+        local before=observed.assignments
         loop(g)
         assert(g.plays==2 and g.rate==row.motion.rate*2)
         if row.motion.rest then
-            assert(row.texture.alpha==0 and row.path==seq[i] and writes==before)
+            assert(row.texture.alpha==0 and row.path==seq[i] and observed.assignments==before)
         else
-            assert(row.path~=seq[i] and writes==before+1,"gust repeated or failed to advance")
+            assert(row.path~=seq[i] and observed.assignments==before+1,"gust repeated or failed to advance")
         end
         seq[i+1]=row.path
         seen[row.path]=true
     end
     for _,file in ipairs(row.phases) do assert(seen[file]) end
-    assert(writes>0 and writes<48)
-    local total=writes
+    assert(observed.assignments>0 and observed.assignments<48)
+    local total=observed.assignments
     rate=g.rate/2
     p.frame:Hide()
     path=row.path
     loop(g)
     A.setProfileFlightRate(1)
-    assert(row.path==path and writes==total and not g.playing,"hidden gust still active")
+    assert(row.path==path and observed.assignments==total and not g.playing,"hidden gust still active")
     p.frame:Show()
     p.frame.scripts.OnShow()
-    assert(g.playing and g.rate==rate and row.path==path and writes==total)
+    assert(g.playing and g.rate==rate and row.path==path and observed.assignments==total)
     draw(0)
     loop(g)
-    assert(not row.shown and not g.playing and writes==total)
+    assert(not row.shown and not g.playing and observed.assignments==total)
     draw(.4)
     assert(row.shown and g.playing)
     p:bind(nil)
@@ -70,7 +66,7 @@ local function run(seed,key)
     assert(p:bind(parent,anchor,profile,w,h,nil,1))
     assert(not p.classes.snowdrift and p.classes.snowfall)
     p:bind(nil)
-    A.countBenchmark=count
+    observed.stop()
     A.setProfileFlightRate(1)
     return table.concat(seq,"|")
 end
