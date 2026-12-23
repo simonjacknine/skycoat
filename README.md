@@ -18,6 +18,8 @@ Run `python dev/audit_weather_assets.py --csv /tmp/skycoat-media.csv` to check t
 
 The [pull request check](.github/workflows/checks.yml) runs these checks and the media audit. Configure **Lua, Node and weather assets** as a required status check in the repository rules for main. During release builds, the packaged guides link to the exact source commit.
 
+The [Next! integration workflow](.github/workflows/next-integration.yml) tests the adapter against Next! 1.9.17, 1.9.18 and the current Next! `main` branch. To reproduce a run, check out the corresponding revision of [Next!](https://github.com/simonjacknine/next) alongside Skycoat and run `python tests/next_integration.py ../next` from Skycoat.
+
 For in-game CPU comparisons, measure both addon folders with an external tool such as Addon Profiler. Use the same HUD, seed, weather and UI scale across runs. [Test procedure](docs/effect-architecture.md#ingame-messen)
 
 Use the public registration API to add artwork or a UI layout. The architecture guide lists layout IDs, reference sizes, tested Next! versions, phase definitions and event routing. The legacy contour previews and CPU replays require their original checkout. [Renderer architecture](docs/effect-architecture.md) · [Historical tests](tests/historical/README.md)
