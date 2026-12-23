@@ -1,8 +1,8 @@
--- QuestTargets v1.9.17 TargetPicker.lua. No enumeration of the protected
+-- QuestTargets TargetPicker.lua. No enumeration of the protected
 -- child buttons, target rows or macros is needed to identify the header.
 local C=dofile("tests/client.lua")
 dofile("tests/native_flight_fixture.lua")()
-local version="1.9.17"
+local version="1.9.19"
 C_AddOns={IsAddOnLoaded=function(name) return name=="QuestTargets" end,
     GetAddOnMetadata=function(name,key)
         assert(name=="QuestTargets" and key=="Version")
@@ -144,12 +144,15 @@ assert(not bound())
 C.command("module next on")
 run()
 assert(bound()==id)
-for _,v in ipairs({"1.9.0","1.9.18","2.0.0"}) do
+for _,v in ipairs({"1.9.0","1.9.19-beta","1.9.20","2.0.0"}) do
     version=v
     assert(not A.resolveWeatherProfile("nextpicker"))
 end
-version="1.9.17"
-assert(A.resolveWeatherProfile("nextpicker"))
+for _,v in ipairs({"1.9.17","1.9.18","1.9.19"}) do
+    version=v
+    local host,edge=A.resolveWeatherProfile("nextpicker")
+    assert(host==panel and edge==header,"missing picker header on Next! "..v)
+end
 header.x=header.x+3
 header:fire("OnSizeChanged")
 run()

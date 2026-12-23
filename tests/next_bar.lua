@@ -3,7 +3,8 @@ SkycoatDB={effectSetupComplete=true}
 function IsAddOnLoaded(name) return name=="QuestTargets" end
 local A=C.load()
 assert(A.weatherTargets.nextbar,"Next! must bind the actual targeting bar")
-C_AddOns={GetAddOnMetadata=function() return "1.9.4" end}
+local version="1.9.4"
+C_AddOns={GetAddOnMetadata=function() return version end}
 local deferred={}
 C_Timer={After=function(delay,fn) assert(delay==0); deferred[#deferred+1]=fn end}
 function hooksecurefunc(owner,key,fn)
@@ -141,7 +142,13 @@ deferred={}
 assert(notifications==signalCount+1,"a first plate created without changing the existing master must signal")
 layout({1,2,3,4},60,10,false,0,"DividerWindrose")
 local horizontal="QuestTargets-Plate-H4-60x10-DividerWindrose"
-expect(horizontal,plate,270,60)
+for _,v in ipairs({"1.9.17","1.9.18","1.9.19"}) do
+    version=v
+    expect(horizontal,plate,270,60)
+end
+version="1.9.20"
+assert(not A.resolveWeatherProfile("nextbar"),"an unverified release must leave the bar clear")
+version="1.9.19"
 CreateFrame("Frame",nil,UIParent)
 assert(#deferred==0,"unrelated frames must not schedule plate discovery after Next creates its singleton")
 local divider=plate.dividers[1]
@@ -200,7 +207,7 @@ for tick=1,150 do
     A.profileRenderer:update(state,tick/10,tick/10,true,true)
 end
 assert(checks==before,"playback must never read bar geometry")
-C_AddOns.GetAddOnMetadata=function() return "1.9.7-preview.20261212-153205-488Z" end
+version="1.9.7-preview.20261212-153205-488Z"
 C.loadAddon("Skycoat_Palettes")
 for _,v in ipairs({true,false}) do
     for _,band in ipairs({0,false}) do
