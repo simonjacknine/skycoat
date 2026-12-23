@@ -66,7 +66,7 @@ Mit `node dev/rain_study.mjs` entstehen der [Kontaktbogen auf der Studioaufnahme
 
 ### Messung am 16. Dezember 2026 vor der Aufteilung der Tropfenbahnen
 
-Die Lua-5.1-Messung mit `dev/benchmark_playerframe.lua` verwendet 12.000 Modellschritte nach 600 Schritten Vorlauf bei 12 °C. Werte in Mikrosekunden je Schritt, Median aus drei Durchläufen. Das HUD umfasst Spieler, Ziel, Karte und Zonenkopf. Die separate Leistenmessung nutzt die Testanordnung mit Leiste 3, linker XP-Hälfte, Hauptleiste, Endstücken, Menü und Taschen.
+Für die damalige Messung mit Lua 5.1 liefen bei 12 °C nach 600 Schritten Vorlauf weitere 12.000 Modellschritte. Werte in Mikrosekunden je Schritt, Median aus drei Durchläufen. Das HUD umfasst Spieler, Ziel, Karte und Zonenkopf. Die separate Leistenmessung nutzt die Testanordnung mit Leiste 3, linker XP-Hälfte, Hauptleiste, Endstücken, Menü und Taschen.
 
 | Szene | Immersive vorher in µs | Immersive neu in µs | Sichtbare Texturen vorher / neu |
 |---|---:|---:|---:|
@@ -77,13 +77,15 @@ Die Lua-5.1-Messung mit `dev/benchmark_playerframe.lua` verwendet 12.000 Modells
 
 Die Vergleichsmessung verwendet den Stand unmittelbar vor den neuen Konzepten und die neuen Paletten mit der Standardeinstellung für Blitz. Bei konstantem Regen oder Sturm gab es im Messabschnitt keine Geometriezugriffe, Texturzuweisungen oder UV-Änderungen. Die zusätzlichen sichtbaren Texturen kosten Zeichenarbeit. Die Messung erfasst weder die GPU noch die Bildrate des Spiels.
 
-### Stand mit getrennten Tropfenbahnen
+### Historischer Vergleich mit getrennten Tropfenbahnen
 
-Bei 12.000 Modellschritten mit konstantem Regen bzw. Sturm blieben die Zähler für Geometriezugriffe, Texturzuweisungen und UV-Änderungen jeweils bei null. Die HUD-Testszene zählt nun 86 eingeblendete Texturregionen bei Regen und 93 bei Sturm. Die Messung schließt die native Wiedergabe und die Kosten der einzelnen Schleifenwechsel aus.
+Bei 12.000 Modellschritten mit konstantem Regen bzw. Sturm blieben die Zähler für Geometriezugriffe, Texturzuweisungen und UV-Änderungen jeweils bei null. Die damalige HUD-Testszene zählte 86 eingeblendete Texturregionen bei Regen und 93 bei Sturm. Die Messung schließt die native Wiedergabe und die Kosten der einzelnen Schleifenwechsel aus.
 
 **Refs #5 · Offline geprüft.** 84 Lua-5.1-Programme und 124 Node-Tests bestanden. Der Texturtest prüft alle Phasen, jede Schutzfläche, transparente Ränder, ansteigende Regendichte und die vollständig abgeklungene Blitzphase. Die senkrechten Aktionsleisten basieren auf dem bisherigen technischen Raster. Bei Next! gelten die vorhandenen Adaptermaße. Die Sichtprüfung im Client bei UI-Skalierung 0,75 und 1,00 bleibt offen.
 
 ### Im Client vergleichen
+
+Für den [Leistungsvergleich im Spiel](../../effect-architecture.md#ingame-messen) die CPU-Zeit mit einem externen Addon wie Addon Profiler bei gleicher Szene, gleichem Seed und gleicher UI-Skalierung messen.
 
 1. Nach dem Laden mit `/skycoat effect immersive` und `/skycoat motion normal` bei laufender Effektzeit beginnen.
 2. `/skycoat test night rain light`, `/skycoat test night rain moderate` und `/skycoat test night rain heavy` nacheinander ansehen. Beim Wechsel die Restnässe berücksichtigen.

@@ -38,10 +38,14 @@ local function sized(region,w,h,scale)
     return near(width,w) and near(height,h) and near(region:GetEffectiveScale(),scale)
 end
 
-local function resolve()
+local function resolve(_,_,_,ordered)
     if not begin() or not A.builtinWeatherTargetActive("minimap",fixed) then return end
-    local host,ring,_,_,_,id=A.resolveWeatherProfile("minimap")
-    if id~=fixed or host~=MinimapBackdrop or ring~=MinimapCompassTexture then return end
+    if ordered then
+        if not A.profileRenderer:matchesAnchor("minimap",fixed,MinimapBackdrop,MinimapCompassTexture) then return end
+    else
+        local host,ring,_,_,_,id=A.resolveWeatherProfile("minimap")
+        if id~=fixed or host~=MinimapBackdrop or ring~=MinimapCompassTexture then return end
+    end
     -- Camelot/MinimapZoneTextButton.xml, above the map only. No button
     -- enumeration, text content, icon locations or cluster bounds needed.
     local label=MinimapZoneText
@@ -69,7 +73,7 @@ local function control(id,suffix,h,owner)
     local resource="ui-hud-minimap-"..suffix
     local start,observe,shown=art.observer(id,{resource})
     local texture=artwork(id,resource,observe,shown,23,h)
-    A.registerBuiltinWeatherTarget(id,function()
+    A.registerBuiltinWeatherTarget(id,function(_,_,_,ordered)
         if not start() or not A.availableWeatherRegion(MinimapCluster) then return end
         local button,parent=owner(observe,shown)
         if not A.availableWeatherRegion(button) then return end
@@ -80,7 +84,10 @@ local function control(id,suffix,h,owner)
         if not bg then return end
         local scale=button:GetEffectiveScale()
         if not A.finite(scale) or scale<=0 or not sized(button,23,h,scale) or not sized(bg,23,h,scale)
-            or not A.builtinWeatherTargetActive(key,layout) or not A.resolveWeatherProfile(key) then return end
+            or not A.builtinWeatherTargetActive(key,layout) then return end
+        if ordered then
+            if A.profileRenderer:boundLayout(key)~=layout then return end
+        elseif not A.resolveWeatherProfile(key) then return end
         return resource,button,bg,23,h
     end)
 end

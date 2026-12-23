@@ -40,15 +40,11 @@ for _,def in ipairs(A.profileClasses) do
     end
 end
 local playCalls = {}
-local newPlayback = A.newProfilePlayback
-A.newProfilePlayback = function()
-    local player = newPlayback()
-    local set = player.setClass
-    player.setClass = function(self, id, ...)
-        playCalls[id] = (playCalls[id] or 0) + 1
-        return set(self, id, ...)
-    end
-    return player
+local playback=getmetatable(A.newProfilePlayback())
+local set=playback.setClass
+function playback:setClass(id,...)
+    playCalls[id]=(playCalls[id] or 0)+1
+    return set(self,id,...)
 end
 A.registerWeatherProfile("xp","test-skin",profile)
 C.run(1,120)
@@ -73,14 +69,13 @@ end
 A.setProfileCadenceHz("fast",5)
 C.event("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW",1)
 local rainCalls, snowCalls = playCalls.rain, playCalls.snow
-local counters = {}
-A.countBenchmark=function(name,n) counters[name]=(counters[name] or 0)+n end
+local observed=C.observeProfiles(A)
 C.run(2,120)
+observed.stop()
 assert(resolutions==reads and legacy==0,"playback must never resolve an anchor or run the old XP layout")
 assert(playCalls.rain-rainCalls==10 and playCalls.snow==snowCalls,"ten rain ticks, zero static snow ticks")
-assert(counters["Profile playback updates"]==10 and counters["Profile model samples"]>0)
-assert(not counters["Profile resolutions"] and counters["Profile texture assignments"]==writes.rain)
-A.countBenchmark=nil
+assert(observed.updates==10 and observed.samples>0)
+assert(observed.resolutions==0 and observed.assignments==writes.rain)
 assert(geometryReads==0,"profile-only playback must put the legacy layout poller to sleep")
 assert(writes.snow==0 and writes.rain>0 and writes.rain<=10,"5 Hz must bound only the moving family")
 local held=playCalls.snow

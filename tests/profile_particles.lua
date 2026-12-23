@@ -144,18 +144,17 @@ assert(driver:isBound("player") or driver:bind("player",true))
 assert(driver:isBound("minimap") or driver:bind("minimap",true))
 s.kind="snow"
 draw()
-local samples,writes,restarts=0,0,0
+local samples,restarts=0,0
 for _,def in ipairs(A.profileClasses) do
     if def.id=="snowslide" then
         local sample=def.sample
         def.sample=function(state) samples=samples+1; return sample(state) end
     end
 end
-A.countBenchmark=function(name,n)
-    if name=="Profile texture assignments" or name=="Profile playback updates" then writes=writes+n end
-end
+local observed=C.observeProfiles(A)
 for _,g in ipairs(groups) do restarts=restarts-g.plays end
 for _=1,1200 do draw() end
 for _,g in ipairs(groups) do restarts=restarts+g.plays end
-assert(samples==1200 and writes==0 and restarts==0)
+observed.stop()
+assert(samples==1200 and observed.updates==0 and observed.assignments==0 and restarts==0)
 print("Particles: 2 layouts, 1200 stable samples, one snow-slide sample per step, zero playback updates or restarts.")

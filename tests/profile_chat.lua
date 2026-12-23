@@ -167,5 +167,5 @@ for i=1,180 do A.profileRenderer:update({snow=.7},i/60,i/60,true) end
 assert(reads.geometry==before and reads.content==0,"playback must never query chat geometry or private content")
 assert(A.profileRenderer:visibleRegionCount()==1,"a visible registered layer plays on the stock border")
 assert(A.profileRenderer:visibleRegionCount("chat")==0 and A.profileRenderer:visibleRegionCount("chat10")==1,
-    "a per-target benchmark must count only the requested visible target")
+    "a per-target count must include only the requested visible target")
 print("Prepared chat windows follow native dock selection, resize and typing while preserving chat controls.")

@@ -191,6 +191,7 @@ for _,file in ipairs({"Chip","Remainder"}) do
     view:setClass("slab",1,0,false,true,false,nil,true,1)
     assert(row.flight.pending)
     poll(80)
+    assert(A.profileTextures.lastFailure:find(file,1,true))
     assert(not tick and not row.holding and not row.flight.shown and not row.flight.pending)
     assert(row.shown and row.texture.path=="Solid" and row.texture.alpha==1)
     media.cold[file]=nil

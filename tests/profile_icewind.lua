@@ -58,13 +58,10 @@ for _,g in ipairs(groups) do
     end
 end
 assert(count()==0)
-local writes,previous=0,A.countBenchmark
-A.countBenchmark=function(name)
-    if name=="Profile playback updates" or name=="Profile texture assignments" then writes=writes+1 end
-end
+local observed=C.observeProfiles(A)
 for _=1,1200 do driver:update(s,time,time,true,2) end
-A.countBenchmark=previous
-assert(writes==0 and count()==0,"idle wind touched a visible layer")
+observed.stop()
+assert(observed.updates==0 and observed.assignments==0 and count()==0,"idle wind touched a visible layer")
 step(60)
 assert(count()==0,"no backlog after a long sleep")
 for i=1,240 do

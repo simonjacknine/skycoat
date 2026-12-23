@@ -22,14 +22,14 @@ Die Aufnahmen zeigen vorbereitete Ebenen auf Referenzbildern. Bei den Tasten zei
 
 Die Standardreihe, die Standardspalte und jede der beiden Bedienleisten verwenden jeweils eine Auflage und zwei native Animationsfolgen. Ein unvollständiges Raster erhält pro belegter Zelle ein statisches Motiv, mit Flocken oder Tropfen an ausgewählten Stellen. Skycoat berechnet die Anordnung beim Binden des Layouts. Keine der neuen Ebenen benötigt ein eigenes OnUpdate oder Mausereignisse.
 
-Messung mit Lua 5.1 und nachgebildeten WoW-Rahmen. Fünf Durchläufe zu je 12.000 Wetterschritten, Seed 6257. Die Zeiten geben den Median der mittleren Dauer eines Modell- und Renderer-Schritts bei starkem Schneefall an. Die Texturgröße zählt die zu diesem Zeitpunkt sichtbaren, unterschiedlichen RGBA-Bilder ohne Treiber- oder Cachekosten.
+Historische Messung mit Lua 5.1 und nachgebildeten WoW-Rahmen. Fünf Durchläufe zu je 12.000 Wetterschritten, Seed 6257. Die Zeiten geben den Median der mittleren Dauer eines Modell- und Renderer-Schritts bei starkem Schneefall an. Die Texturgröße zählt die zu diesem Zeitpunkt sichtbaren, unterschiedlichen RGBA-Bilder ohne Treiber- oder Cachekosten.
 
 | Testszene | Bisheriges Immersive | Balanced | Neues Immersive | Sichtbare Ebenen Balanced → Immersive | Bilddaten Balanced → Immersive |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Spieler, Ziel, Minikarte und Zonenleiste | 19,75 µs | 20,65 µs | 19,36 µs | 45 → 54 | 51,73 → 66,23 MiB |
 | Hauptleiste, Leiste 3, freie XP-Hälfte, Greifen, Mikromenü und Taschen | 11,93 µs | 11,85 µs | 15,39 µs | 24 → 35 | 30,81 → 38,06 MiB |
 
-Zeitunterschiede im Mikrosekundenbereich schwanken zwischen Läufen. Das sind keine Messungen von Bildrate, GPU-Zeit oder realem Grafikspeicher. Bei 1.200 konstanten Tauwetter-Schritten auf Hauptleiste, Mikromenü und Taschen gab es keine Geometrieschreibvorgänge, Texturwechsel, UV-Änderungen oder Animationsneustarts. Der Client-Test mit `/skybench` und **Current scene** steht aus.
+Zeitunterschiede im Mikrosekundenbereich schwanken zwischen Läufen. Das sind keine Messungen von Bildrate, GPU-Zeit oder realem Grafikspeicher. Bei 1.200 konstanten Tauwetter-Schritten auf Hauptleiste, Mikromenü und Taschen gab es keine Geometrieschreibvorgänge, Texturwechsel, UV-Änderungen oder Animationsneustarts. Für den noch offenen [Vergleich im Client](../effect-architecture.md#ingame-messen) die CPU-Zeit mit einem externen Addon wie Addon Profiler bei gleicher Szene und gleichem Seed messen.
 
 ## Reproduktion
 

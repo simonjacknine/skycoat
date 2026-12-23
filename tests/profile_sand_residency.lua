@@ -153,7 +153,7 @@ for _,name in ipairs({"Player","Ring","Grid","Main"}) do
 
     cold(bank.phases[6],true)
     draw(.75,0)
-    for _=1,80 do poll() end
+    for _=1,160 do poll() end
     check(5,.04)
     assert(not pending)
     draw(.75,0)

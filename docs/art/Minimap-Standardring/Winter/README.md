@@ -65,12 +65,12 @@ node dev/export_minimap_winter.mjs
 node --test tests/particles.mjs tests/minimap_winter.mjs
 python tests/run.py
 node dev/preview_minimap_winter.mjs /tmp/skycoat-minimap 6257 --movie
-python dev/benchmark_playerframe.py /pfad/zum/Skycoat-Minimap-Testbuild.zip --with-minimap
+python dev/replay_playerframe.py /pfad/zum/Skycoat-Minimap-Testbuild.zip --with-minimap
 ```
 
 Der Winterexport erzeugt 190 Ringtexturen und 91 Texturen für die Gebietsleiste unter `Skycoat_Palettes/Media/Minimap/StandardRing` und die Bindungsdaten in `MinimapWinterData.lua`. Der normale Lauf liest die PNG-Ebenen. `--fit` beim Export baut die Ebenen neu auf und überschreibt manuelle Änderungen. Die Vorschau liefert den vollständigen Zyklus, beide Anschlüsse im Direktvergleich, alle vier Abrisse bei halbem Tempo, drei Kontaktbögen und ein Overlay. Die beschleunigten Wetterwerte laufen durch den Lua-Treiber. Der Offline-Player emuliert die Zeit der nativen Gruppen.
 
-## Offline-Vergleich mit aktivem PlayerFrame
+## Historischer Offline-Vergleich mit aktivem PlayerFrame
 
 Die Basis ist der erste Minimap-Testbuild ohne Gebietsleiste und W02, SHA-256 `4ae4b3cb96f33a9017c8c241b903e9bf0afbb6d06b5f891dd850e5a76a9220e8`. Alle Szenen verwenden Seed 6257, Effektstufe 3, −12 °C und 0,25 s Modellzeit je Schritt. Nach 600 Schritten Vorlauf folgen je sieben abwechselnde Läufe zu 12.000 Schritten. Die CPU-Werte sind die Mediane der Laufmittel bzw. P95 für Wettermodell und Lua-Treiber. Die native Animation und GPU sind nicht Teil der Zeitmessung.
 
@@ -80,7 +80,7 @@ Die Basis ist der erste Minimap-Testbuild ohne Gebietsleiste und W02, SHA-256 `4
 | Ruhender Schnee und Eis | 12,71 → 12,78 | 13 → 13 | 0 → 0 | 12 → 15 | 2,969 → 3,312 |
 | Alle abgemeldet | 1,53 → 1,52 | 2 → 2 | 0 → 0 | 0 → 0 | 0 → 0 |
 
-Ring und Gebietsleiste teilen sich die Wetterabfragen. Für den eingeschwungenen Zustand lag die Zahl der Texturzuweisungen in beiden Versionen gleichauf. Alle Läufe zeigten null Geometrie- und UV-Zugriffe im Messfenster. Der Speicherwert zählt die unkomprimierten sichtbaren Texturen je Pfad einmal. Die tatsächliche GPU-Last, FPS und die native WoW-CPU-Anzeige bleiben offen.
+Ring und Gebietsleiste teilen sich die Wetterabfragen. Für den eingeschwungenen Zustand lag die Zahl der Texturzuweisungen in beiden Versionen gleichauf. Alle Läufe zeigten null Geometrie- und UV-Zugriffe im Messfenster. Der Speicherwert zählt die unkomprimierten sichtbaren Texturen je Pfad einmal. GPU-Last, Bildrate und CPU-Zeit im Spiel bleiben offen.
 
 ### Vier Motive und S04 gegenüber V01 mit Gebietsleiste
 
@@ -92,7 +92,7 @@ Der zweite Vergleich verwendet denselben Ablauf und den Testbuild mit Gebietslei
 | Ruhender Schnee und Eis | 12,71 → 12,90 | 13 → 13 | 0 → 0 | 15 → 15 | 3,312 → 3,312 |
 | Alle abgemeldet | 1,54 → 1,56 | 2 → 2 | 0 → 0 | 0 → 0 | 0 → 0 |
 
-Für den S04-Abriss nutzt der Ring kurzzeitig eine zusätzliche sichtbare Region mit einem 2-MiB-Atlas. Die übrigen Varianten bleiben ausgeblendet. In den drei Messfenstern traten keine Geometrie- und UV-Zugriffe auf. Die Lua-Mittelwerte lagen geringfügig höher. Für eine Aussage über die Spielleistung fehlen die Messungen im Client.
+Für den S04-Abriss nutzt der Ring kurzzeitig eine zusätzliche sichtbare Region mit einem 2-MiB-Atlas. Die übrigen Varianten bleiben ausgeblendet. In den drei Messfenstern traten keine Geometrie- und UV-Zugriffe auf. Die Lua-Mittelwerte lagen geringfügig höher. Für eine Aussage über die Spielleistung fehlen die [Messungen im Client](../../../effect-architecture.md#ingame-messen). Die CPU-Zeit mit einem externen Addon wie Addon Profiler bei gleichem HUD und Seed vergleichen.
 
 ## Abnahme in WoW Forever
 

@@ -17,6 +17,16 @@ function A.profileAnchorVisible(key,parent,anchor,profile)
 end
 
 local readable, available = A.readableProfileValue, A.availableWeatherRegion
+-- A shown, transparent bar may return to full opacity without another
+-- layout notification. Keep its verified panel ready across rebinds.
+function A.transparentBar(bar)
+    if not available(bar) then return false end
+    local shown=bar:IsVisible()
+    if not readable(shown) or not shown then return false end
+    local alpha=(bar.GetEffectiveAlpha or bar.GetAlpha)(bar)
+    return A.finite(alpha) and alpha<=.002
+end
+
 local function name(value)
     return readable(value) and type(value) == "string" and value ~= ""
 end
@@ -34,7 +44,7 @@ function A.hasWeatherProfile(key, layout)
 end
 
 function A.builtinWeatherTargetActive(key, layout)
-    local db = A.profileSettings or SkycoatDB
+    local db = SkycoatDB
     if type(db) == "table" and (db.enabled == false or db[A.moduleSettingKey and A.moduleSettingKey(key) or key] == false) then
         return false
     end
@@ -102,7 +112,7 @@ function A.watchWeatherMethods(key, region, methods, callback)
     -- whole stack during PLAYER_REGEN_DISABLED. On protected hosts use
     -- only the script notifications below, never install method wrappers
     -- (including the Show/Hide fallback when a script is unavailable).
-    if (key=="xp" or key=="nextpicker" or A.actionBarNames and A.actionBarNames[key]
+    if (key=="xp" or key=="nextpicker" or key=="nextbar" or A.actionBarNames and A.actionBarNames[key]
         or A.actionCaps and A.actionCaps[key] or A.actionUtilities and A.actionUtilities[key])
         and region.IsProtected then
         local protected=region:IsProtected()
@@ -399,7 +409,7 @@ function A.registerWeatherTarget(key, resolver)
     changed(key, membershipChanged)
 end
 
-local function resolve(key, resolver, layouts, prepare)
+local function resolve(key, resolver, layouts, prepare, ordered)
     local layout, parent, anchor, w, h, span, blocked, fitted, dormant
     if prepare and key=="actionbar" and resolver==builtins[key] then
         -- Track native XP visibility even when both rows cover the rim
@@ -416,7 +426,7 @@ local function resolve(key, resolver, layouts, prepare)
     end
     if resolver == nativeXP and not A.hasWeatherProfile(key, xpLayout .. xpSuffix[span]) then return end
     if resolver == builtins[key] then
-        layout, parent, anchor, w, h, blocked, fitted, dormant = resolver(key, layouts, prepare)
+        layout, parent, anchor, w, h, blocked, fitted, dormant = resolver(key, layouts, prepare, ordered)
     else
         layout, parent, anchor, w, h = resolver(key)
     end
@@ -433,9 +443,9 @@ local function resolve(key, resolver, layouts, prepare)
     return parent, anchor, profile, w, h, layout, nil, blocked, dormant
 end
 
-function A.resolveWeatherProfile(key,prepare)
+function A.resolveWeatherProfile(key,prepare,ordered)
     if not name(key) or not profiles[key] or not targets[key] then return end
     local ok, parent, anchor, profile, w, h, layout, span, blocked, dormant =
-        pcall(resolve, key, targets[key], profiles[key], prepare)
+        pcall(resolve, key, targets[key], profiles[key], prepare, ordered)
     if ok and parent then return parent, anchor, profile, w, h, layout, span, blocked, dormant end
 end

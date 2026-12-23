@@ -323,9 +323,9 @@ local artChanges = {"SetParent", "SetScale", "SetPoint", "ClearAllPoints", "SetA
     "SetAtlas", "SetTexture", "SetColorTexture", "SetTexCoord", "SetRotation", "SetVertexOffset", "ClearVertexOffsets",
     "AddMaskTexture", "RemoveMaskTexture"}
 local alpha = {"SetAlpha", "SetVertexColor"}
-local function shownAlpha(region)
+local function shownAlpha(region,localOnly)
     if not available(region) then return false end
-    local ok, value = pcall(region.GetEffectiveAlpha or region.GetAlpha, region)
+    local ok, value = pcall(not localOnly and region.GetEffectiveAlpha or region.GetAlpha, region)
     if not ok or not A.finite(value) or value <= .002 then return false end
     if region.GetVertexColor then
         local success, _, _, _, opacity = pcall(region.GetVertexColor, region)
@@ -365,7 +365,8 @@ local function stockBorder(art, bar, w, h)
     return true
 end
 local function framed(binding, bar, art, x, y, w, h, factor, dormant)
-    if not binding.observed[art] or checked(art:IsShown())~=true or not dormant and not A.edgeVisible(art)
+    if not (binding.observed[art] or dormant=="transparent" and shownAlpha(art,true))
+        or checked(art:IsShown())~=true or not dormant and not A.edgeVisible(art)
         or checked(art:GetParent()) ~= bar or checked(art:GetObjectType()) ~= "Texture"
         or A.edgeAtlas(art) ~= "ui-hud-actionbar-frame" then return end
     local barScale, artScale = bar:GetEffectiveScale(), art:GetEffectiveScale()
@@ -395,6 +396,7 @@ local function resolve(binding, layouts, prepare)
     -- InCombat bars are hidden precisely when the layout is safe to bind.
     -- Prepare their panel without subscribing it to any weather class.
     local dormant=prepare and checked(bar.visibility)=="InCombat" and checked(bar:IsVisible())==false
+    if prepare and not dormant and A.transparentBar(bar) then dormant="transparent" end
     if not dormant and not A.edgeVisible(bar)
         or checked(bar:GetParent()) ~= UIParent or checked(bar:GetObjectType()) ~= "Frame"
         or checked(bar.buttonTemplate) ~= binding.template or checked(bar.isNormalBar) ~= true
@@ -463,6 +465,10 @@ for key in pairs(A.actionBarNames) do
             binding.observed[region] = visible
             A.weatherProfileChanged(key)
         end
+    end
+    A.profileVisibilityChecks[key]=function(bar,anchor)
+        return rawequal(bar,_G[A.actionBarNames[key]]) and not A.specialActionMode()
+            and rawequal(anchor,main and not checked(bar.hideBarArt) and bar.BorderArt or bar)
     end
     A.registerBuiltinWeatherTarget(key, function(_, layouts, prepare) return resolve(binding, layouts, prepare) end)
 end

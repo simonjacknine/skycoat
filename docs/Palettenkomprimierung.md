@@ -2,9 +2,11 @@
 
 [Issue #34](https://github.com/simonjacknine/skycoat/issues/34) · Ausgangspunkt [41108f0](https://github.com/simonjacknine/skycoat/tree/41108f05dfeee3b3c3165f8de2d01483fd776e2b) · WoW Forever
 
-## Ergebnis der Umstellung
+## Ergebnis der Umstellung für Issue #34
 
 Alle 17 horizontalen Profile verwenden für D01 dieselben Texturen in beiden Windrichtungen. Die 68 TGA- und 204 BLP-Dateien für den separaten Westwind sind entfernt. **Das verifizierte BigWigs-ZIP ist um 31,84 MiB (24,15 %) kleiner.** Die native Darstellung in WoW Forever ist noch offen.
+
+Die Messwerte beziehen sich auf die beiden damaligen Builds. Der [aktuelle Medienbestand](Effektbestand.md#medien-und-geladene-dateien) umfasst auch spätere Ergänzungen.
 
 | Messgröße | Vorher auf `41108f0` | Nachher |
 | --- | ---: | ---: |
@@ -79,7 +81,7 @@ Bei einer Windwende ändert `Play(reverse)` die Laufrichtung der gemeinsamen Uhr
 
 1. Mit normaler Bewegung und laufender Simulation aus dem Live-Modus `/skycoat seed 6257` und `/skycoat test day sandstorm heavy` aufrufen. Bei frischem Wetterzustand erzeugt der Seed Westwind. Für die Gegenrichtung mit `/skycoat live` zurückkehren und den Test mit Seed 24 wiederholen.
 2. Bei UI-Skala 0,75 und 1,00 Kaltstart, Reload und mindestens zwei Umläufe je Richtung prüfen. Über `/skycoat speed 25`, `/skycoat speed 100` und `/skycoat speed 150` die Geschwindigkeiten vergleichen. Auf falsche Startzellen, Richtungsumkehr nach dem ersten Umlauf, Flackern und Sprünge bei Dichtewechseln achten. Mit `/skycoat speed 0` ausblenden und wieder auf 100 stellen. Mit `/skycoat test day clear` den Ausklang prüfen.
-3. Beide XP-Hälften, Umschalten der Aktionsleisten, vertikale Köpfe, Chatfokus und Next!-Auswahl kontrollieren. Für den Vergleich mit dem ursprünglichen Paket den gleichen Seed und dieselbe Szene verwenden. Die Laufzeit mit `/skycoat benchmark detail 30` prüfen. Danach Einstellungen wiederherstellen und mit `/skycoat live` beenden.
+3. Beide XP-Hälften, Umschalten der Aktionsleisten, vertikale Köpfe, Chatfokus und Next!-Auswahl kontrollieren. Für den Vergleich mit dem ursprünglichen Paket den gleichen Seed und dieselbe Szene verwenden. Die [CPU-Zeit im Spiel](effect-architecture.md#ingame-messen) je Stand 30 Sekunden lang mit einem externen Addon wie Addon Profiler messen. Danach Einstellungen wiederherstellen und mit `/skycoat live` beenden.
 
 ## Qualitätsgrenzen für BC3 auf dem Ausgangsstand
 

@@ -1,8 +1,8 @@
-# Skycoat-Effektarchitektur und Ingame-Benchmark
+# Skycoat-Effektarchitektur und Leistungsmessung
 
 ## Vorbereitete Wetterprofile · Issue #7
 
-Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrenderer. Der Treiber bindet eine Fläche erst, wenn ein Grafikanbieter ein passendes Layout registriert hat. Fehlt es, bleibt die Fläche frei. Der Zweig enthält die Bindungen und den optionalen Benchmark mit eigenem Teststreifen. Skycoat unterstützt das native WoW-Forever-HUD und optional [Next!](#next-und-questtargets). Die Freigabe und Auslieferung der Grafiken für das Spiel-HUD erfolgt in Issue #5. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md) · [Teststreifen und Messergebnis](performance-0.19.0.md) · [Code-Review und Regressionstests](code-review-0.19.0.md)
+Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrenderer. Der Treiber bindet eine Fläche erst, wenn ein Grafikanbieter ein passendes Layout registriert hat. Fehlt es, bleibt die Fläche frei. Skycoat unterstützt das native WoW-Forever-HUD und optional [Next!](#next-und-questtargets). Die Freigabe und Auslieferung der Grafiken für das Spiel-HUD erfolgt in Issue #5. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md) · [Historischer Schneevergleich](performance-0.19.0.md) · [Code-Review und Regressionstests](code-review-0.19.0.md)
 
 | Oberfläche | Layout-ID für die Grafikproduktion | Anker |
 | --- | --- | --- |
@@ -139,7 +139,9 @@ Die Oberkante läuft unabhängig von der rechten Kante. Beim Tippen bleiben die 
 
 **Taktung und Messung.** Unter *Performance* lassen sich die vier Aktualisierungsgrenzen für `material`, `gentle`, `fast` und `flash` von 1 bis 60 Hz einstellen. Sie beginnen bei 10, 5, 15 und 33 Hz. Die beiden Prozentregler auf der Hauptseite steuern die Entwicklung der Ablagerungen und die Bewegung der Animationen. Weitere Klassen melden sich mit `RegisterClass({id=…, label=…, category=…, sample=…})` an. Die reine Modellfunktion `sample(state)` liefert eine Menge von 0 bis 1 und optional ein Taukennzeichen. Alle gebundenen Ziele einer Klasse teilen sich dieses Ergebnis. Ruhende Phasen brauchen keinen Animationstermin. [Scheduler](../Skycoat/ProfileDriver.lua) · [Klassen und Wetterkanäle](../Skycoat/ProfileClasses.lua)
 
-Mit dem Benchmark-Addon erfasst `/skycoat benchmark detail 30` die Profilauflösungen, Modellabfragen, Wiedergabeaufrufe und tatsächlichen Texturzuweisungen getrennt. Der Detailbericht enthält auch die Zeit für Profilbindung und Wiedergabe. Die Spitzenzahl sichtbarer Regionen zählt die angezeigten Palettentexturen mit. Für einen Vergleich im Client müssen beide Messungen dieselbe Szene, sichtbare Effektstärke, UI-Skalierung und Laufzeit verwenden. Der Lua-Integrationstest verwendet Testgrafiken und zählt bei 5 Hz in zwei Sekunden zehn Regen-Updates, null zusätzliche Wiedergabeaufrufe für ruhenden Schnee und null Layoutabfragen im alleinigen Profilbetrieb. Die CPU-Abnahme mit freigegebenen Grafiken auf zwei UI-Skalierungen steht aus. [Treiber-Test](../tests/profile_driver.lua)
+Die [Treibertests](../tests/profile_driver.lua) beobachten Aufrufe im Testclient. Messungen im Spiel erfolgen mit einem externen Profiler. [Prüfablauf und vorläufige Budgets](#ingame-messen)
+
+**Sichtbarkeit und Layout.** Der Treiber löst Ring, Kopf und drei Minimap-Knöpfe in Abhängigkeitsreihenfolge auf. Bei einer Änderung am gesamten Ring ergeben sich fünf Auflösungen. Im Kampf pausieren ungültige Flächen bis zur sicheren Neubindung. Für Auflagen ohne geerbte Sichtbarkeit prüft derselbe Treiber die Deckkraft spätestens nach nominell 200 ms. Während einer erkannten Überblendung verkürzt sich das Intervall für das betroffene Panel auf 50 ms. Eine gemeinsame Frist vermeidet Timer pro Leiste. [Sichtbarkeit](../tests/profile_action_fades.lua) · [Kompassgruppe](../tests/next_combat.lua) · [Minimap](../tests/profile_minimap_order.lua)
 
 ### Zufällige Bewegungsabläufe für Wetterpaletten
 
@@ -173,7 +175,7 @@ Die [Wiedergabe](../Skycoat/ProfilePlayback.lua) wählt den Ladeweg beim Binden 
 | Blitz, `loop.once` und einzelner Fall ohne Rest | Sobald das Wetter die Impulse zulässt, fordert der Renderer die Blätter für Blitz und Eiswind verdeckt an. Wenn die Datei beim Auslöser fehlt, entfällt dieser Impuls. Ein neuer Auslöser kann die inzwischen geladene Datei verwenden. |
 | `fracture` | Rest und Fragment starten gemeinsam. Fehlt eine Datei, bleibt die letzte vollständige Pose stehen. Nach Ablauf der Wartezeit startet dieselbe Anforderung keine neue Warteschleife. |
 
-[ProfileTextures.lua](../Skycoat/ProfileTextures.lua) zählt die Texturzuweisungen und verwaltet einen gemeinsamen Timer für ausstehende Anforderungen. Er prüft alle 25 ms, höchstens 80-mal je Anforderung. Bereits geladene Dateien werden sofort freigegeben. Bei ruhender geladener Auflage gibt es keine laufenden Prüfungen. Abschalten, Abbau auf null und Neubindung verwerfen ausstehende Bilder. Auch die drei [Onboarding-Vorschauen](Skycoat-Onboarding.md) warten gemeinsam auf ihre Dateien. Ohne `IsObjectLoaded` oder `C_Timer.After` bleibt die bisherige direkte Wiedergabe als Kompatibilitätsweg erhalten. Für diesen Weg gibt es keine Zusage zur Ladebereitschaft.
+[ProfileTextures.lua](../Skycoat/ProfileTextures.lua) prüft ausstehende Anforderungen mit einem gemeinsamen Timer. Bereits geladene Dateien werden sofort freigegeben. Die ersten 80 Prüfungen laufen nominell alle 25 ms. Noch gültige Dauerebenen erhalten zwei weitere Gruppen zu je 40 Prüfungen im Abstand von 50 und 100 ms. Eine fehlende erste Böe darf die nächste zugelassene Variante anfordern. Nach der letzten erfolglosen Prüfung bleibt die vorherige vollständige Pose stehen. `/skycoat status` nennt die zuletzt ausgefallene Datei. Eine neue Anforderung oder Bindung kann wieder laden. Die tatsächliche Wartezeit hängt vom Client ab. Brüche, zeitgebundene Impulse und Onboarding werden nicht nachträglich als laufendes Wetter wiederholt. Abschalten, Abbau auf null und Neubindung verwerfen ausstehende Bilder. Ohne `IsObjectLoaded` oder `C_Timer.After` gilt die direkte Wiedergabe ohne Ladegarantie. [Regressionsfälle mit 79, 80 und 120 Prüfungen](../tests/profile_late_load.lua)
 
 **Prüfung für neue Paletten.** `python tests/run.py` führt den [palettenweiten Test](../tests/profile_palette_residency.lua) mit verzögerter und sofortiger Bereitstellung aus. Er liest die Registrierung des ausgelieferten Grafikpakets einschließlich Varianten, Leisten, kompakter Ebenen und Bruchstufen. [Neue Klassen und Lebensdauer](../tests/profile_texture_lifecycle.lua), [Schnee und Eis](../tests/profile_material_blend.lua) und [Sand](../tests/profile_sand_residency.lua) prüfen zusätzlich Abbruch, Pause, Ausfall und wiederverwendete Plätze.
 
@@ -182,6 +184,12 @@ Die [Wiedergabe](../Skycoat/ProfilePlayback.lua) wählt den Ladeweg beim Binden 
 Im Client bei 0,75 und 1,00 zunächst mit frischer Sitzung auf einer leeren Oberfläche starten. Dieselbe Szene nach dem Abbau wiederholen. Auf Spielerrahmen, Ziel, Minimap, Leisten, Tracker und Chat den Aufbau einmal mit und einmal ohne bewegte Partikel ansehen. Wetterwechsel, 0 % Effektgeschwindigkeit, 0 % Simulation und das Aus- und Einschalten der Klasse getrennt prüfen. Zurück mit `/skycoat live`. Die Offline-Tests messen weder die Dateiladezeit in WoW noch das gerenderte Bild.
 
 ### Gemeinsames Wetter und Lebensdauer
+
+**Wetterdaten.** Regen, Schnee und Sandsturm nutzen im Automatikmodus die kontinuierliche Stärke 0 bis 1. Bei aktiver Wetterart und unlesbarer oder unplausibler Stärke gelten 32 %. Mit `/skycoat measure reset` lässt sich die Kalibrierung der aktuellen Wetterart löschen. Relative Änderungen von Uhrzeit, Temperatur, Ort und Feuchte erhalten den Messwert einschließlich null. Schnee mit Stärke null erzeugt ohne Ortsklima keinen neuen Kälteimpuls. Ein kaltes Ortsprofil kann auch bei klarem Himmel Reif erzeugen. Gewitter und Blitz sind Vorschauereignisse. [Ortsregeln](../Skycoat/Zonenklima.md) · [Eingangstests](../tests/live_relative.lua)
+
+**Zeit und Pausen.** Nach einer Pause integriert der Treiber bei wechselnder Temperatur die ersten höchstens 32 Modellsekunden in kleinen Chargen. Er teilt den Schritt am Gefrierpunkt und verwendet für den stabilen Rest die Materialkurven. Während der Nachberechnung bleiben Zwischenposen unsichtbar. Für das Abtauen nach Ende des Schneefalls berücksichtigt das Modell den exponentiellen Abbau dicker Schichten und den gleichmäßigen Abbau der letzten 10 %. Die beiden Wasserkanäle gewichten jedes Zeitintervall mit ihrer eigenen Abflussrate. Kartenabfragen dürfen am Ende des Zeitbudgets unterbrechen und mit dem nächsten Elternknoten fortfahren. Ortsänderungen verwerfen den Cursor. [Wetter- und Klimamatrix](../tests/live_weather_matrix.lua) · [Pausenvergleich](../tests/live_thermal_gap.lua) · [Kartenbudget](../tests/zone_budget.lua)
+
+**Leerlauf.** Warme, trockene und ausgeglichene Flächen bei klarem Wetter schlafen bis zur nächsten Eingabe, Wetterabfrage oder fälligen Anzeigeänderung. Die Abfrage bleibt alle vier Sekunden aktiv. Zusatzklassen können bei trockenem, klarem Wetter über `idleWhenDry=true` ausdrücklich auf regelmäßige Modellproben verzichten. Bei langsamer Simulation erhält der Renderer nur neue Modellproben, notwendige Aktualisierungen und eigene Wiedergabetermine. Einzelne durchgehende FlipBooks ohne Varianten oder Deckkraftwechsel berechnen am Schleifenende nur den nächsten zufälligen Tempo-Wert. Wasserfilmspuren behalten ihre eigenen Uhren. [Leerlauf](../tests/live_idle.lua) · [Folge von 1.000 Tempowechseln](../tests/profile_rate_only.lua)
 
 Bei Tauwetter schmilzt das letzte Zehntel einer Auflage ohne weiteren Schneefall mit gleichbleibender Geschwindigkeit bis auf null. Die Schmelzrate hängt von der Oberflächentemperatur ab. Der letzte Wasserfilm trocknet ab, sobald der Nachschub versiegt. Beim Nachholen einer Ladepause zählt dafür die Zeit seit dem Verschwinden der letzten Auflage. Bei Frost kann das Wasser wieder gefrieren.
 
@@ -207,7 +215,7 @@ Eine bruchfähige Klasse liefert mit `sample(state)` die Werte `amount, thaw, se
 
 Bei trockener Kälte bildet sich zuerst Reif. Ab 12 % Reif wächst die Eiskante I03 bis zur vollen Ausprägung bei 77 %. Ab Effektstufe 2 wächst zusätzlich der lange Zapfen in zehn Stufen. Spielerrahmen, Zielrahmen und fester Minimapring teilen sich das Bruchereignis I04. Bei voller Länge bestimmen Seed und Bruchnummer einmalig eine Haltezeit von 6 bis 18 Simulationssekunden. `/skycoat fractures off` pausiert die Haltezeit. Wärme lässt den Zapfen abtauen. Ein Reload beendet seinen Zyklus. Nach einem Bruch wächst die Spitze aus dem Rest nach. Für eine trockene Probe aus dem Live-Modus zuerst `/skycoat test night clear` und dann `/skycoat climate Dun Morogh` eingeben. [Test für trockenen Frost](../tests/profile_dry_frost.lua)
 
-I05 und S04 werden ab 75 % Belag bruchbereit. Eine Eisplatte löst sich beim Einsetzen der Tauphase, eine Schneelippe bei Wind- oder Sturmwetter ab Windstärke 0,4 auf der Modellskala von 0 bis 1. Bei S04 erlischt die Bruchbereitschaft unter 75 %. Nach dem Abriss speichern S04 und I05 die geringste verbliebene Menge. Bei erneutem Vollaufbau ist die Kante wieder geschlossen und bleibt bis zum Verbrauch der Auflage gegen einen zweiten Abriss gesperrt. [Modell](../Skycoat/ProfileClasses.lua) · [Integrationstest](../tests/profile_fractures.lua)
+I05 und S04 werden ab 75 % Belag bruchbereit. Eine Eisplatte löst sich beim Einsetzen der Tauphase, eine Schneelippe bei Wind- oder Sturmwetter ab Windstärke 0,4 auf der Modellskala von 0 bis 1. Bei natürlichem Schneefall kann der Übergang zu mindestens 80 % Intensität eine bereits tragfähige, freiliegende, kalte Kante lösen. Dazu muss der geglättete W01-Wert von unten 0,50 erreichen. Gleichbleibender Schneefall erneuert die Kante nicht automatisch. Frischer haftender Schnee überdeckt Sand auch auf einer vollen Bank. Bei S04 erlischt die Bruchbereitschaft unter 75 %. Nach dem Abriss speichern S04 und I05 die geringste verbliebene Menge. Bei erneutem Vollaufbau ist die Kante wieder geschlossen und bleibt bis zum Verbrauch der Auflage gegen einen zweiten Abriss gesperrt. [Modell](../Skycoat/ProfileClasses.lua) · [Integrationstest](../tests/profile_fractures.lua)
 
 **Minimap S02/S04.** Der Ring und die obere Gebietsleiste verwenden dieselbe Reihenfolge von `snowCover`-Schichten und denselben optionalen `snowCoverSalt`. Der Renderer mischt den Ablagerungsseed für die Motivauswahl einmal zusätzlich. Damit sind bei jedem Paar beide Ergebnisse des Windwurfs möglich. Profile ohne diesen Wert behalten ihre bisherige Auswahl. Die Klasse `snow` reagiert über `splitControl` auf `snowlip`. Nur der Ring besitzt eine Bruchbahn. Seine Einträge in `fracture.stages` verweisen auf die zur sichtbaren Wachstumsstufe passende Restkontur. Die letzten drei Wachstumsstufen teilen sich ein fertiges Fragment und ein natives FlipBook. Der sechste Rückgabewert von `sample` steuert die drei vorbereiteten Bilder aus `fracture.rebuild` bei Neuschnee in der höchsten Wachstumsstufe. [Minimap-Master](art/Minimap-Standardring/Winter/README.md) · [Tests](../tests/profile_minimap_variants.lua)
 
@@ -217,7 +225,7 @@ I05 und S04 werden ab 75 % Belag bruchbereit. Eine Eisplatte löst sich beim Ein
 
 1. Mit `/skycoat test night snow heavy` und `/skycoat temperature cold` warten, bis Eisplatte und Schneelippe ihre volle Kontur zeigen. Beim wachsenden Eiszapfen den Ablösepunkt beobachten.
 2. Mit `/skycoat weather wind` die Schneelippe lösen. Danach mit `/skycoat weather clear` und `/skycoat temperature mild` das Abrutschen der Eisplatte auslösen. Ansatz, verbleibende Kante, Abbau und Bedienbarkeit des darunterliegenden Rahmens prüfen.
-3. Bei UI-Skalierung 0,75 und 1,00 mit gleichem Seed und gleicher Szene wiederholen. Mit dem Benchmark-Addon je einen eigenen Lauf über eine ruhende Auflage und über den ausgelösten Bruch erfassen (`/skycoat benchmark detail 10`). Spitzenzeit, Texturzuweisungen und Layoutauflösungen getrennt protokollieren. Mit `/skycoat live` die Vorschau beenden.
+3. Bei UI-Skalierung 0,75 und 1,00 mit gleichem Seed und gleicher Szene wiederholen. Ruhende Auflage und Bruch im externen Profiler getrennt messen. Eine pausierte Eisspitze muss beim nächsten Materialwechsel die aktuelle Pose zeigen. Nach vollständigem Abtauen beginnt ein neuer Zyklus. [Lebensdauer der Bruchstücke](../tests/profile_fracture_lifecycle.lua)
 
 Die Testgrafiken dienen der Funktionsprüfung. Produktionspaletten und visuelle Freigabe werden in [Issue #5](https://github.com/simonjacknine/skycoat/issues/5) geführt.
 
@@ -230,230 +238,21 @@ Die Testgrafiken dienen der Funktionsprüfung. Produktionspaletten und visuelle 
 | Wetterwechsel, Innenraum, Tauwasser, Rückkehr zur Kälte, Eiszapfenbruch | Automatisierte Modell- und Wiedergabetests. Produktionsgrafiken im Spiel bei raschem Wechsel visuell abnehmen. |
 | CPU und Spitzen bei vergleichbarer sichtbarer Belegung | Offline-A/B für die obere Schneekante abgeschlossen. Die Abnahme des vollständigen HUD und des 1–2-%-Ziels in der nativen WoW-Anzeige ist offen. |
 
-Das Messprotokoll nennt Referenzcommit, Seed, sichtbare Schneemenge, getrennte Spitzen während des Übergangs und die Schritte für den Ingame-Vergleich. [Messprotokoll für 0.19.0](performance-0.19.0.md)
-
-<details>
-<summary>Historischer Entwurf und Messverfahren für den Konturrenderer bis 0.18.4</summary>
-
-> **Historischer Abschnitt bis „Ingame messen“.** Die folgenden Phasen dokumentieren den abgelösten Konturpfad. Für aktuelle Erweiterungen gilt der [Profilvertrag](#vorbereitete-wetterprofile--issue-7). Die ausführbaren historischen Komponenten und der passende Checkout für die frühere Gesamtsuite stehen im Testarchiv. [Testarchiv](../tests/historical/README.md)
-
-## Aktualisierungsklassen ab 0.18.2
-
-| Klasse | Normale Frist | Beispiele |
-| --- | --- | --- |
-| `resting` | Bis zur nächsten relevanten Änderung | Ausgewachsener Eiszapfen, gefrorenes Becken, gesetzte Düne |
-| `material` | 2 ms bei Simulation 100 % | Schneeaufbau, Frost, feuchte Oberflächen und Wachstum an der Tropfkante |
-| `gentle` | 200 ms (5 Hz) | Nebel, Dampf, Luftwirbel und wechselndes Licht |
-| `fast` | 1/15 s (rund 66,7 ms, 15 Hz) | Fallender Schnee und Eis, Regentropfen, gleitender Sand und Ringe |
-
-Ein neuer Materialzustand kann nach 2 ms gezeichnet werden, sobald ein Spielbild zur Verfügung steht. Zwischen zwei Materialständen kann der Treiber bis zur nächsten fälligen Animation oder Modellaktualisierung schlafen.
-
-Die Fristen gelten für sichtbare Bewegung. Eine Materialänderung oder neue Geometrie kann einen früheren Zeichenaufruf auslösen. Blitzanfang und Blitzende haben eigene Termine. Ein wachsender und ein fallender Eiszapfen können dieselbe Stelle belegen. Ihr Zustand bestimmt, welche Zeichenarbeit fällig ist. Die vollständige Zuordnung für Innenflächen und Außenkanten steht in der Familientabelle. [Zuordnung und Fristen](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/RenderCadence.lua)
-
-Ein neues Kantenmodul registriert sich mit `A.registerEffect`, nennt seine Eingänge und setzt `cadence="gentle"` für eine feste Klasse. Bei wechselndem Zustand kann `cadence` eine Funktion sein, die aus Modellzustand, Geometrie und Optionen den Klassennamen liefert. Ein ruhendes Modul behält seine Texturen und wird bei einer Änderung seiner Eingänge erneut aufgerufen. Ein ausführbarer Test zeigt alle vier Zustände mit demselben Modul. [Beispiel](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/module_cadence.lua)
-
-Materialzeit steuert die Menge des Belags und die Häufigkeit seiner Aktualisierung. Effektzeit steuert die Bewegung bereits sichtbarer Teilchen. Ein auf 0 % gestellter Simulationsregler kann einen laufenden Fall beenden lassen. Die Landung bleibt dem ursprünglichen Becken zugeordnet, bis das Modell das Material wieder verbucht. Die 129 Sekunden lange Wetterreise verwendet eine dritte Uhr für die Kapitelwahl. [Reglermatrix](../tests/independent_clocks.lua) · [Wetterreise](../Skycoat/WeatherJourney.lua)
-
-Seit 0.17.6 teilen sich Live-Wetter und Vorschauen die Materialsimulation und beide Zeichenpfade. Der Treiber ermittelt Licht und Wetter zentral. Sichtbare Module lesen denselben Zustand. Bei der Rückkehr eines zuvor ausgeblendeten Rahmens werden seine Kontur und sein aktueller Belag neu gebunden. [Messung für 0.17.6](wetter-performance-0.17.6.md)
-
-Ein registriertes Kantenmodul benennt seine Eingänge in `channels` und seine Aktivierungsbedingungen in `activation`. Bei einer gemeinsamen Zeichnung ermittelt die Registry geänderte Kanäle einmal für alle Rahmen. Neu gebundene Module bekommen den vollständigen aktuellen Zustand. `context.phases` beschreibt den sichtbaren Verlauf von Material und Licht mit `inactive`, `building`, `stable` und `decaying`. Für diese Einordnung werden die globalen Mengen in Schritten von 1/1024 verglichen. Die Texturausgabe und die Simulation verwenden weiterhin ihre eigenen genauen Eingänge. Ein bewegter Effekt fordert über seinen nächsten Termin ein Update an. Ein statischer Effekt behält seine letzte Pose bis zur nächsten relevanten Änderung. Bei Innenflächen dienen die getrennten Eingänge für Licht, Ablagerungen und bewegte Partikel als Vorlage. [Registry](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/EffectRegistry.lua) · [Innenflächen](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Surface.lua) · [Test für ausgeblendete Abonnenten](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/weather_publication.lua)
-
-Ziel ist eine modulare Effektpipeline mit begrenzten Kosten pro Frame. Neue Wetter- und UI-Effekte sollen Arbeit nur auf sichtbaren, betroffenen Rahmen auslösen. Materialübergänge, die rotierende Minimap und die Regeln für geschützte UI im Kampf bleiben Teil der Funktionsprüfung.
-
-**Implementierungsstand.** Alle Außenkanten verwenden das gemeinsame modulare Lua-Schneefallmodul. Pro sichtbarer Kante verwaltet es die Flugphasen und Texturen. Der frühere Vergleich der Tracker-Renderer ist in den Messberichten dokumentiert. Aktuelle Builds werden über dieselbe Schneeszene in `/skybench` verglichen. [Schneefallmodul](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/EffectSnowfall.lua) · [Historischer Vergleich](schnee-performance-0.17.2.md)
-
-**Simulationsgeschwindigkeit.** `/skycoat simulation <0-200>` steuert, wie oft das gemeinsame Materialmodell Schnee, Nässe, Windstärke und Abfluss fortschreibt. 100 % ist die bisherige Schrittfolge. Im Live-Betrieb sammelt der Treiber bei kleineren Werten Bruchteile eines Schritts. Bei einem Wetter- oder Zonenwechsel rechnet er die Restzeit mit den zuvor gültigen Eingaben ab. Neue Effekte verwenden für den Materialaufbau die Modellzeit und für frei fliegende Partikel die Flugphase `flow` bzw. `sandTravel`. Bei 0 % laufen diese Flugphasen mit der zuletzt berechneten Windstärke weiter. [Modell](../Skycoat/Model.lua) · [Treiber](../Skycoat/Skycoat.lua)
-
-Im Lua-5.1-Test mit 60 Bildern/s und zehn Sekunden aktivem Schneefall ergab jede Erhöhung um zehn Prozentpunkte zehn zusätzliche Live-Modellaufrufe, von 0 bis 200. Der manuelle Regentest ergab unter denselben Bedingungen 0 bis 400 Aufrufe in Schritten von 20. Bei konstanten Wind- und Niederschlagswerten stimmten die gemessenen Texturpositionen von Flocken, Tropfen und Sandkörnern über alle 21 Stufen überein. Für einen Vergleich im Client baut der Benchmark **Visible snow** den Schnee zuerst bei 100 % Simulationsgeschwindigkeit auf und verwendet im Messfenster den gewählten Wert. [Messreihe](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/simulation_speed.lua) · [Pausieren und Reload](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/simulation_pause.lua)
-
-| Offline-Prüfung | Ergebnis im Entwicklungsstand |
-|---|---|
-| Zehn Zielwechsel vor einem Frame in der Unitframe-Fixture | Eine UI-Suche und zwei Aufrufe der Kantenauflösung, einschließlich des vorbereiteten Zielrahmens. |
-| Zehn Skalierungsmeldungen vor einem Frame | Eine gemeinsame UI-Suche. Die 17 Rahmen und die Vorbereitung des Zielrahmens verteilen sich auf mehrere Frames. Pro Frame beginnen höchstens zwei Auflösungen. Sobald die Uhr mindestens 0,65 ms meldet, wartet die nächste Auflösung auf das nächste Bild. |
-| Texturen der beiden Blizzard-Innenflächen in der trockenen Mittagsszene | Zusammen 12 angelegte Bildtexturen nach sechs Sekunden. Die frühere Implementierung legte beim Binden 228 an. Masken sind getrennt gezählt. |
-| 120 Sekunden Pause im Live-Pfad | Höchstens zwei äußere Nachholschritte pro Frame. Die Warteschlange bewahrt die ursprünglichen Wetterdaten bis zum Ende der laufenden UI-Sitzung. |
-
-[Layoutbudget](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/layout_budget.lua) · [Oberflächen](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/surface.lua) · [Materialzeit](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/live_catchup.lua)
-
-## Ausgangslage
-
-Im WoW-Client meldete die native Performance-Anzeige für Skycoat 5–30 %. WoW Forever 1.60.1 (Build 71309) berechnet den relativen Add-on-Wert als `Addonzeit / (Anwendungszeit − Zeit aller Add-ons + Addonzeit)`. Für die aktuelle Anzeige verwendet Blizzard die letzten 60 Profiler-Ticks. Für Vergleiche brauchen wir zusätzlich absolute Millisekunden und dieselbe Szene. [Blizzard-Implementierung][profiler] · [Definition der Profiler-Metriken][profiler-metrics]
-
-Skycoat hat bereits einen gemeinsamen Treiber, wiederverwendete Texturen und Vergleiche vor Textur-Updates. Bei aktivem Wetter zeichnet der Treiber trotzdem alle sichtbaren Oberflächen und Rahmenkanten im selben Durchlauf. Ein Offline-Lauf mit dem simulierten Client zählte bei zehn Sekunden im Live-Pfad für Schnee rund 9.900 Positions- und 10.400 Größenänderungen. Bei klarem Wetter gab es im selben Aufbau keine Draw-Aufrufe, aber weiterhin Layout-Scans. Diese Zahlen sind Aufrufmengen und liefern noch keine Ingame-Zeit pro Teilbereich. [Treiber](../Skycoat/Skycoat.lua) · [Kantenrenderer](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Overhang.lua) · [Client-Fixture](../tests/client.lua)
-
-## Zielarchitektur
-
-| Baustein | Aufgabe | Auslöser und Begrenzung |
-|---|---|---|
-| UI-Adapter | Rahmen, Sichtbarkeit, Sperrzonen, Masken und Kantenpfade beschreiben. | Geometrie bei Layout- oder Adapteränderungen neu aufbauen. |
-| Scheduler | Fällige Module zentral aufrufen und ungenutzte Module schlafen lassen. | Ein aktiver Treiber mit getrennten Fristen. Pro Frame feste Grenzen für Aufholschritte, Emissionen und sichtbare Regionen. |
-| Materialsimulation | Schnee, Flüssigkeit, Eis, Wärme und Abfluss fortschreiben. | Aktive Routen mit festem Zeitschritt. 5–10 Hz als erster Messbereich. Langsame Zustände seltener fortschreiben und nach Ladepausen begrenzt aufholen. |
-| Renderer | Geänderte Beläge anzeigen und kurzlebige Effekte aus Texturpools starten. | Statische Beläge bei geändertem Material oder Layout aktualisieren. Dekorative Animationen beim Spawn konfigurieren. |
-| Interaktion | Kompassrotation und Kampfzustand behandeln. | Nur bei relevanter Eingabe oder aktivem Rahmen. Geometrieänderungen am geschützten UI außerhalb des Lockdowns verarbeiten. |
-
-Ein Effektmodul beschreibt, welche Eingaben es braucht, wann es aktiv ist und welche Darstellung es erzeugt. Es übernimmt einen gemeinsam bereitgestellten Geometrie-Snapshot und meldet seinen nächsten Aktualisierungszeitpunkt. Der Scheduler gibt ihm ein Budget für Starts und aktive Texturen. Bei ausgeschöpftem Budget entfallen zuerst dekorative Spawns. Das Modell führt die Materialmasse weiter.
-
-Zufallsvariation baut auf dem vorhandenen Seed auf. Aus Szenen-Seed, stabiler Modul- und Effekt-ID, zeitbasierter Emissionsnummer und Eigenschaft entsteht beim Spawn eine reproduzierbare Auswahl von Variante, Position und Dauer. Das Abschalten eines Moduls verschiebt dadurch die Zufallsfolge der anderen Module nicht. Tests mit gleichem Seed vergleichen 30, 60 und 144 FPS sowie einen absichtlich langen Frame. Bei einer verspäteten Aktualisierung bleiben Spawnzahl und Aufholarbeit begrenzt. [Seed-Funktionen](../Skycoat/Model.lua)
-
-### WoW-Technik und Reihenfolge
-
-1. **Schneefall in Lua** aus der gemeinsamen Modellphase zeichnen. Pro Kante bleiben Startstationen und Texturen über mehrere Zeichnungen verfügbar.
-2. **Flipbooks und Sprite-Sheets** für Dampf, Spritzer und Wellen vergleichen. Sie können Lua-Aktualisierungen und gleichzeitig aktive Sprites sparen. Große transparente Flächen anhand der Framezeit prüfen.
-3. **Vorberechnete Kantenpfade** für Kollisionen, Haften und Schmelzen verwenden. Geänderte Ergebnisse gezielt an den betroffenen Effekt weitergeben.
-
-Die erste Vergleichsgröße ist die Reduktion der gemessenen Zeichenkosten im Schnee-Prototyp bei gleicher Dichte. 50 % weniger Zeit für den ausgewählten Zeichenpfad ist ein vorläufiges Ziel. Zusätzlich dürfen Framezeitspitzen und Kollisionsverhalten im Ingame-Vergleich nicht schlechter werden.
-
-## Phase 2 · Umsetzung der Performance- und Modularchitektur
-
-Der gemeinsame Treiber, das Materialmodell und die vorhandenen Texturpools bedienen beide Zeichenebenen. Eine Zeicheninstanz wird über `(Zielschlüssel, Zeichenebene, Effekt-ID)` identifiziert. `Surface` zeichnet Flocken innerhalb der maskierten Textur. `Overhang` verwendet das Lua-Schneefallmodul für Flocken an allen Außenkanten. Beide Ebenen sind unabhängig sichtbar. [Innenfläche](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Surface.lua) · [Kante](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Overhang.lua)
-
-### Befunde vor dem Umbau
-
-| Beobachtung im aktuellen Code oder in der Lua-Fixture | Konsequenz für den Umbau |
-|---|---|
-| Außerhalb des Kampfes prüft `paint` die Rahmenmaße frühestens alle 0,20 s. Nach einer Bindung ist die nächste volle UI-Suche regulär nach 0,55 s fällig. Ein aktiver Wetterkanal kann `draw` für sämtliche aktiven Oberflächen und Kanten auslösen. | Layout, Material und Darstellung erhalten eigene Auslöser. Ein geänderter Schneeflug am Tracker weckt nur die dortigen Flocken. |
-| Der frühere Konturrenderer stellte bei einem Vollscan **17** Anfragen pro Adapter, selbst wenn dieser keine Fläche lieferte. Bei den damals drei Adaptern ergab das 51 Inspektoraufrufe je Vollscan. | Adapter nach geladenem Add-on und unterstützten Zielschlüsseln auswählen. So hat ein weiteres, beim Spieler fehlendes UI-Add-on nach der Ladeprüfung keine laufenden Inspektionskosten. |
-| `Overhang:draw` erhöht einen gemeinsamen Durchlaufzähler und versteckt am Ende alle in diesem Durchlauf unbenutzten Sprites. Die Kompassprüfung liest denselben Zähler. | Die Sichtbarkeitsverwaltung zuerst entkoppeln. Sonst kann ein einzelnes Regen-Update stehenden Schnee ausblenden oder eine sichtbare Flocke aus dem Treffertest entfernen. |
-
-[Treiber](../Skycoat/Skycoat.lua) · [Kantenrenderer](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Overhang.lua).
-
-### Vertrag für ein neues Effektmodul
-
-Ein Modul wird beim Laden einmal im privaten Add-on-Namensraum registriert. Die Registry ordnet Materialkanäle und benötigte Geometrie den interessierten Effekten zu. Das folgende Beispiel zeigt die Deklaration für die äußeren Flocken im Tracker-Piloten.
-
-```lua
-A.registerEffect({
-    id = "snowfall",
-    salt = 3109,
-    layer = "edge",
-    clock = "flow",
-    activation = { "fall" },
-    channels = { "fall", "fallSeed", "wind", "windX" },
-    requires = { "top" },
-    isActive = Snowfall.isActive,
-    update = Snowfall.update,
-    release = Snowfall.release,
-})
-```
-
-| Teil des Vertrags | Umsetzung |
-|---|---|
-| `isActive(state)` | `activation` nennt die Größen, die einen ruhenden Effekt wecken dürfen. Beim Wechsel von `fall` über die Sichtbarkeitsschwelle wird einmal für den Effekttyp entschieden, welche sichtbaren Ziele passen. Windänderungen betreffen nur bereits aktive Flocken. Erscheint während des Schneefalls ein neues Ziel, prüft die Registry dessen Kante. Nach Ende des Schneefalls dürfen vorhandene Flüge auslaufen. |
-| `update(instance, context)` | Der Kontext enthält die gemeinsame Szenenuhr, lesbaren Materialzustand, Geometrie mit Versionsnummer, Änderungsgrund sowie Zugriff auf Pool und Restbudget. Die Instanz schreibt ausschließlich ihre eigenen Regionen und gibt den nächsten fälligen Zeitpunkt zurück. `nil` bedeutet, bis zu einer Änderung von Material, Layout, Option oder Eingabe zu schlafen. Sichtbare ruhende Regionen dürfen dabei bestehen bleiben. |
-| `release(instance)` | Beim Abschalten, Verlust des Ziels oder Wechsel des Besitzers Frist streichen, Animationen stoppen, Regionen zurückgeben und Trefferflächen austragen. Mehrfache Freigabe ist zulässig. Eine verspätete Animationsrückmeldung darf eine inzwischen neu vergebene Region nicht freigeben. |
-| Zufall und Zustand | Die bestehende `A.hash`/`A.unit`-Folge aus Episoden-Seed, `A.moduleSalts[key]`, festem Effekt-Salt und logischer Emissionsnummer ableiten. Die Nummer folgt der Szenenzeit und läuft auch bei ausgelassener Dekoration weiter. Poolgröße und Bildrate ändern die Materialbilanz nicht. Bei einem Adapterwechsel darf eine neue Kantenlänge die Reisedauer des Wassers ändern. Vorhandenes Wasser, Eis und Schnee gehören weiterhin zum selben logischen Ziel. |
-
-**So kommt ein Kanteneffekt hinzu.** Die Effektdatei wird nach `EffectRegistry.lua` und vor dem Treiber in die `.toc` eingetragen. Im aktuellen Vertrag gilt `layer = "edge"`. Ein optionales `key = "tracker"` begrenzt die Ziele. Neue skalare Modellkanäle werden vor der Effektregistrierung mit `A.registerEffectChannel(name)` deklariert. Das Modul erhält den lesbaren Modellzustand und die Geometrie in `context.state` und `context.geometry`. Mit `instance:quad(index, layer, asset, x, y, nx, ny, width, height, alpha, red, green, blue)` fordert es eine geprüfte Region seiner eigenen Familie an. Eine endliche Rückgabefrist von `update` ist ein absoluter `GetTime()`-Wert. Ohne Frist bleibt die zuletzt gezeichnete Pose bis zur nächsten relevanten Änderung bestehen. Im Lockdown pausiert die generische Ausgabe. Die vorhandenen inneren Oberflächen und der native Kampf-Zielrahmen behalten ihre eigenen Renderer. [Registry](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/EffectRegistry.lua) · [Schneefall](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/EffectSnowfall.lua) · [Beispiel mit regulärer Aktivierung und Freigabe](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/effect_registry.lua)
-
-### Treiber, Texturen und WoW-Animationen
-
-1. **Arbeit einreihen.** Wetterwechsel, Materialänderung, Layout und Qualität markieren die betroffenen Instanzen. Mehrere Meldungen vor dem nächsten Durchlauf werden je Ziel zusammengeführt. Der Treiber berechnet den gemeinsamen Materialzustand einmal je Simulationsschritt. Er bearbeitet dann fällige Instanzen in einer kompakten Liste. Bei nahen Fristen oder rotierendem Kompass bedient ein gemeinsamer `OnUpdate` die nötigen Prüfungen. Liegt nur eine entfernte Frist an, kann ein einzelner abbrechbarer `C_Timer.NewTimer` den Treiber wecken. Auch das nächste Lesen des Live-Wetters muss ihn wecken können. [Aktueller Treiber](../Skycoat/Skycoat.lua) · [Forever-Timer-API][timer]
-2. **Kosten begrenzen.** Pro Effekt und Ziel die Zahl gleichzeitig aktiver Regionen deckeln, treiberweit zusätzlich die Gesamtzahl aktiver Regionen sowie die Starts pro Frame und pro Sekunde. Die Anfangswerte aus der gleich dichten Referenzszene ableiten. Bei Konkurrenz wechselnd mit einem anderen Ziel beginnen. Überfällige dekorative Starts nach einem langen Frame überspringen. Restmaterial und aktive Abflussrouten anhand der verstrichenen Zeit in begrenzten Schritten nachführen. Die Live-Simulation, die 20-Hz-Demonstrationen und die direkt auf einen Zeitpunkt springende Loop-Vorschau behalten ihre jeweiligen Zeitregeln. [Materialmodell](../Skycoat/Model.lua) · [Treiber](../Skycoat/Skycoat.lua)
-3. **Texturen je Effekt verwalten.** Jede Instanz führt Buch über ihre aktiven Sprites. Bei der Migration zeichnet und räumt pro Familie genau ein Renderer auf. Treffertests und Kompass lesen denselben aktiven Bestand. Elterngebundene Pools und vorhandene Vergleiche vor `SetPoint`, `SetSize` und Alpha-Änderungen weiterverwenden. Kontext, Arbeitslisten und Animationen wiederverwenden, damit im laufenden Zeichenpfad keine kurzlebigen Tabellen und Rückruffunktionen je Partikel entstehen. Bei Rückgabe Animationen, Masken, UVs, Eckversatz, Farbe, Alpha und Trefferzuordnung zurücksetzen. Nach dem Aufwärmen darf die Wiederholung derselben Szene keine weiteren Texturen anlegen. [Oberflächenrenderer](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Surface.lua) · [Kantenrenderer](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Overhang.lua) · [Blizzards Texturpool mit Reset-Funktion][pool]
-4. **Schneeflug aus der Modelluhr ableiten.** Seed und Station bestimmen Grafik und Flugparameter. Jeder Zeichenlauf übernimmt die aktuelle Phase und prüft das vollständige Viereck gegen die Geometrie. Bei reduzierter Bewegung behält die Kante die ruhige Pose und zeichnet sie bei relevanten Material- oder Geometrieänderungen erneut. [Schneefallmodul](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/EffectSnowfall.lua)
-
-### Reihenfolge und Abnahme
-
-| Schritt | Änderung beim späteren Umbau | Prüfkriterium |
-|---|---|---|
-| 1. Referenz erfassen | Mit dem vorhandenen `/skycoat benchmark 60` klare Szene, Regen, Schnee und Sand auf demselben Layout messen. Zusätzlich eine Referenz mit allein aktiviertem Blizzard-Tracker erfassen. Den Lua-Anteil der Tracker-Flocken bereits im alten Zeichenpfad separat instrumentieren. | Je Szene Seed, Dichte, Optionen, sichtbare Ziele, Build, ms/s und längsten Frame festhalten. Referenz und Pilot müssen dieselbe Arbeit bei gleicher Bildratenbegrenzung messen. |
-| 2. Layout absichern | Ereignisse bündeln, die Geometrieversion einschließlich der Sperrflächen bestimmen und zunächst einen vorhandenen Adapter umstellen. Alte und neue Auflösung mit derselben Fixture vergleichen. | Der mit Paketnamen registrierte, abwesende Testanbieter erhält nach der Ladeprüfung 0 statt 17 Anfragen je voller Layoutaktualisierung. Eine Meldungsserie hinterlässt höchstens einen ausstehenden Neuaufbau je betroffenem Ziel. Ein verschobener Nachbar sperrt seine neue Position auch bei dort abgeschaltetem Wetter und gibt die alte frei. |
-| 3. Registry und Pool trennen | Die äußeren Flocken je Kante als Lua-Instanz mit eigenem Startbudget verwalten. | Ein Update eines zweiten Effekts lässt sichtbare Flocken und gültige Trefferflächen intakt. Das Ausblenden einer Kante gibt ihre Flocken frei. |
-| 4. Builds im Spiel vergleichen | Dieselbe Schneeszene auf beiden Builds mit festem Seed aufnehmen. | Sichtbare Dichte, Bildzeiten und Skycoat-ms/s vergleichen. Masken und Kampf separat prüfen. |
-
-Die schlanke Messung erfasst die äußersten Treiber- und Ereignisrückrufe. Im Detaillauf erscheinen zusätzlich inklusive Teilzeiten, Adapteraufrufe und tatsächliche Texturänderungen. Die Referenzläufe für historische Versionen müssen mit dem jeweiligen Build erfolgen. [Benchmark-Implementierung](../Skycoat_Benchmark/Profiler.lua)
-
-Das 95. Perzentil der Client-Framezeit über alle im Messfenster beobachteten Frameintervalle erheben, auch wenn der Effekt schläft. Zähler und Zeitmessung ausschließlich während eines Laufs aktivieren. Vorher/Nachher nach Möglichkeit abwechselnd messen und den Median aus mindestens drei Läufen je Variante zusammen mit der Spannweite ausweisen. Sichtbare Flockenzahl bzw. Starts pro Sekunde mitprotokollieren, damit geringere Effektdichte den Vergleich nicht verfälscht.
-
-Die vorhandenen Lua-Fixtures decken Anbieterwechsel, Kampf, Materialerhalt und Schneeverläufe ab. Ergänzende Regressionstests beim Umbau prüfen das Aufwachen ohne Vollscan, die getrennte Lebensdauer zweier Effekte sowie die Emissionsfolge bei verschiedenen Bildraten und erschöpftem Budget. Für diesen Architekturstand liegen Quellcodebefunde und Offline-Aufrufzahlen vor. Die Zeitersparnis und die Darstellungsqualität sind mit dem folgenden Ingame-Protokoll zu prüfen. [Adapter und Material](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/adapter_material.lua) · [Schneezyklen](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/snow_cycles.lua) · [Benchmark-Tests](../tests/benchmark.lua)
-
-## Phase 3
-
-### Ist die Architektur bereit zur Entwicklung?
-
-Die folgenden Fragen dokumentieren die Entscheidungen der Entwurfsprüfung. Die Darstellung auf geschützter UI und die Gesamtzeit im realen Client bleiben Teil der Freigabe.
-
-Die folgenden Referenzversuche liefen vor dem Umbau auf Basis von Skycoat 0.17.1. Die Lua-5.1-Client-Fixture lud die Module aus der `.toc`. Gezählt wurden Aufrufe und Regionen in der Simulation.
-
-| Prüffrage | Ergebnis | Entscheidung |
-|---|---|---|
-| Fasst Skycoat mehrere Layoutmeldungen bereits zusammen? | Zehn `PLAYER_TARGET_CHANGED` vor dem nächsten Frame lösten außerhalb des Kampfes **10 UI-Suchen und 180 Aufrufe von `resolveEdges`** aus, jeweils für 17 Schlüssel und den vorbereiteten Zielrahmen. Zehn `UI_SCALE_CHANGED` ergaben vor dem nächsten Frame 0 Suchen, danach 1. | Den verzögerten Pfad auch für Zielwechsel verwenden. Die alte Zielzeichnung beim Wechsel sofort ungültig machen. Im Kampf nur den bereits sicher vorbereiteten Zielrahmen verwenden, die Geometrie nach dem Kampf neu lesen. |
-| Reicht `A.sameEdges` als Cache-Schlüssel? | Zwei synthetische Geometrien mit identischen Segmenten und Rechtecken, aber unterschiedlicher Kreissperre, ergaben `sameEdges == true`. `A.edgeClear` erlaubte dieselbe Flocke nur in der ersten. | Vor Aktivierung des Caches alle Felder einbeziehen, die Ausgabe, Kollision oder Routen beeinflussen. |
-| Sind Speicher- und Frame-Spitzen schon begrenzt? | Beim ersten Binden zählte die Fixture **114 gewöhnliche Texturen je Innenfläche** für Minimap und Tracker, zusätzlich zu den Masken. Ein simulierter Live-Zeitsprung von 120 s löste in einem Frame **80 positive Materialschritte** aus. | Sowohl die Anzahl neu angelegter Regionen als auch die Aufholarbeit pro Frame begrenzen. Aktuell sichtbare Partikel allein erklären keine dieser Spitzen. |
-| Verwendet die Demo dieselbe Uhr wie der Live-Client? | Im manuellen Schneetest bewirkten 0,5 s Verzögerung zehn Modellschritte. Bei 2,5 s pausierte die Demo und führte null Schritte aus. Der Fünf-Sekunden-Loop kann direkt auf seine aktuelle Phase springen. | Die bestehende Zeitsemantik pro Modus im Test festhalten. |
-
-[Fixture und Ereignisse](../tests/client.lua) · [Treiber und Zeitregeln](../Skycoat/Skycoat.lua) · [Geometrievergleich und Kollisionsprüfung](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/EdgeLayout.lua) · [Texturanlage](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Surface.lua) · [Loop-Sampling](../Skycoat/Model.lua)
-
-### Was muss der Treiber in WoW und Lua 5.1 garantieren?
-
-- **Ein Weckzeitpunkt je Treiber.** Fristen gelten als absolute Sekunden der WoW-Laufzeituhr (`GetTime()`). Materialphase und Wiedergabezeit stehen separat im Kontext. `nil` erlaubt Schlafen. Eine bereits abgelaufene Frist kommt frühestens im nächsten Frame wieder an die Reihe. Bei einer früheren Meldung den ausstehenden Timer ersetzen. Beim Abschalten, Szenenwechsel oder Verlassen der Welt seine Generation ungültig machen. Ein alter Rückruf darf den neuen Lauf nicht wecken. Wenn `NewTimer` fehlt, prüft derselbe Frame die nächste Frist. Die Kompassprüfung läuft bei der betroffenen rotierenden Karte. [Timer-API][timer]
-- **Arbeit auf mehrere Frames verteilen.** Pro Durchlauf zuerst ungültige Treffer und Zeichnungen sperren, dann Layout, Material und fällige Zeichnung bedienen. Meldungen je Ziel zusammenfassen. Während des Durchlaufs eingehende Meldungen bleiben in einem zweiten wiederverwendbaren Puffer. Nach einem globalen Skalierungswechsel zunächst höchstens zwei vollständige Zielgeometrien je Frame neu aufbauen. Sichtbare Ziele zuerst bedienen. Noch ungeprüfte Flächen bleiben gesperrt. Für 17 Schlüssel genügen numerische Listen mit expliziter Länge und fester Reihenfolge. Eine beim Durchlauf freigegebene Instanz darf ihren Nachfolger nicht überspringen. Das Budget wird vor einer Texturanlage geprüft.
-- **Modellzeit nachführen.** Zunächst höchstens zwei der bisherigen äußeren Nachholschritte je Frame ausführen. Verbleibende Schritte mit ursprünglicher Schrittweite und damals gültigen Wetterdaten in zeitlicher Reihenfolge weiterführen. Auch die inneren Schritte von `advanceRunoff` messen. Beim Ausloggen oder Neuladen der UI endet die Simulation einschließlich der noch offenen Schritte. [Live-Treiber](../Skycoat/Skycoat.lua) · [Nachholen während der Sitzung](../tests/live_catchup.lua) · [Neustart](../tests/surface_reload.lua)
-- **Allokationen kontrollieren.** Die vorhandenen elterngebundenen Pools bei Bedarf erweitern. Ein Limit für insgesamt angelegte Texturen und Animationsgruppen gilt auch für gerade freie Objekte. Der erste Start einer Familie und die Rückkehr zur schon aufgewärmten Szene werden getrennt gemessen. In Blizzards Forever-Pool reserviert eine endliche `capacity` beim Anlegen den ganzen Vorrat durch `Acquire` und `ReleaseAll`. Ein großer Pool je Effekt und Rahmen würde die Arbeit auf den ersten Bindevorgang verlagern. [Pool-Reservierung im Client][pool-reserve]
-
-### Kann man einen neuen Effekt oder UI-Adapter isoliert ergänzen?
-
-**Kosten zusätzlicher Module.** Beim Laden zwei Indizes bilden, einen vom Materialkanal zu seinen Effekten und einen von der benötigten Zeichenebene zu den sichtbaren Zielen. Die Änderung eines Materialwerts wird einmal je Modellschritt ermittelt. Für die Darstellung kann sie mit dem zuletzt veröffentlichten Wert verglichen werden, damit auch viele kleine Änderungen sichtbar werden. `flow` ist eine abfragbare Uhr für fällige Instanzen. Er weckt keine schlafenden Effekte. Ein Skalierungstest registriert 100 inaktive Effektbeschreibungen. In der anschließenden klaren Szene müssen ihre `update`-Aufrufe und neu angelegten Regionen bei null bleiben.
-
-**Effekte.** Die Registry prüft beim Laden ID, Salt, Zeichenebene, Kanäle und benötigte Funktionen. Schneefall benutzt pro Außenkante eine eigene Instanz mit bis zu zwölf Stationen. Die Kantenzeichnung ruft sie gemeinsam mit dem Kompasspfad auf. Die Flocken behalten dadurch dieselben Clipping- und Sichtbarkeitsregeln wie die übrigen Kanteneffekte.
-
-**Schnee im Modellzeitmaß.** `s.flow` hängt im Live-Modell vom Wind ab und läuft im Loop periodisch. Lua ermittelt die sichtbare Phase daraus und prüft jede bewegte Flocke gegen die gemessene Geometrie. [Modelluhr](../Skycoat/Model.lua) · [Schneefall](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/EffectSnowfall.lua)
-
-**UI-Adapter.** Alle geladenen Anbieter eines betroffenen Schlüssels prüfen, damit zwei Ansprüche auffallen. Nur sicher lesbare WoW-Werte vergleichen, als Tabellenschlüssel verwenden oder in Koordinaten umrechnen. Für die neue Geometrieversion neben Anker, Maßstab, Segmenten und Rechtecken auch Kreissperren (`disks`), Ausschnitt/Masken, freien Abstand eines Segments (`room`) sowie Rand- und Kapselform berücksichtigen. Ein Test ändert jeweils **nur ein Feld** und prüft das Ergebnis von Kollision, Treffer oder Abflussroute. Neue Geometrie und zugehörige Treffer gemeinsam veröffentlichen. Nach einem Anbieterfehler den Schlüssel beim nächsten relevanten Signal oder der langsamen Kontrollprüfung erneut inspizieren. Dauerhafte Hooks je Besitzer einmal anlegen und nach dem Abmelden inaktiv schalten. [Wertprüfung](../Skycoat/Live.lua) · [Abhängigkeiten der Routen](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/RunoffPaths.lua) · [Kampf und Edit Mode](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/combat_layout.lua)
-
-Bei einem verschobenen Fenster zuerst seine alten und neuen Hindernisrechtecke in derselben Bildschirmkoordinate erfassen, dann davon betroffene Ziele einreihen. Ein fertig berechneter Zielstand darf nur veröffentlicht werden, wenn seine Hindernisse noch dieselbe Version haben. Bei globalem Skalierungswechsel erst die Hindernisdaten erneuern. Damit zeichnet ein schon neu berechneter Nachbar nicht kurzzeitig über eine noch ausstehende Fremdfläche.
-
-**Abfluss auf ausgeblendeten Rahmen.** `recordRunoffTimes` nimmt entdeckte Routen in eine gemeinsame Liste auf. Bei aktivem Abfluss durchläuft das Modell die bekannten Ziele. Die neue Verwaltung unterscheidet pro Modellzustand zwischen bekannter Route und tatsächlich nötigem Rechenschritt. Zufluss, Restwasser, Eis, Sand oder eine ausstehende Bewegung halten die Route aktiv. Eine ausgeglichene Route darf schlafen und wird durch neue Eingaben geweckt. Der Layoutwechsel ersetzt nur die Wegbeschreibung. Ein Test mit belasteter Route schaltet den Adapter aus und wieder ein und vergleicht Mengen und Fortschritt mit der Referenz. [Routenaktivierung und Materialzustand](https://github.com/simonjacknine/skycoat/blob/488c1918755851f40168da9a1002f7dceb39935c/Skycoat/Runoff.lua) · [Material auf Adaptern](https://github.com/simonjacknine/skycoat/blob/a656028479320fd90991d432f812e94382e7dfe6/tests/adapter_material.lua)
-
-### Wann gilt die Performance als tragbar?
-
-Die folgenden **vorgeschlagenen Budgets für das gesamte Add-on** werden ab dem ersten Piloten auf derselben dokumentierten Maschine bei 60 FPS Zielrate, gleicher Auflösung, UI-Skalierung und Effektstufe erfasst. Sie sind vorläufig, bis Referenzläufe im Client vorliegen. Die gemeldeten 5–30 % der WoW-Anzeige liefern dafür keine absolute Zeitbasis.
-
-| Messgröße | Vorläufiges Freigabekriterium |
-|---|---|
-| Gesamte Skycoat-Laufzeit in einer klaren, ausgeglichenen Szene | Höchstens **3 ms/s**, entsprechend 0,05 ms je Frame bei tatsächlich 60 FPS. Nach dem Aufwärmen 0 Flocken-Updates, 0 Inspektionen abwesender Anbieter und 0 neue Texturen. |
-| Gesamte Skycoat-Laufzeit in starkem, stetigem Wetter | Höchstens **12 ms/s**, entsprechend 0,20 ms je Frame bei tatsächlich 60 FPS. Schnee, Regen und Sand getrennt mit allen im Testlayout sichtbaren Zielen messen. Für den Vergleich am Tracker sichtbare Flockenzahl und Starts/s protokollieren. |
-| Framezeit des gesamten Clients | Das p95 der Frameintervalle darf im Median der Wiederholungen höchstens **1 ms über der `/skycoat off`-Referenz** liegen. Maximum und Zahl der langen Frames daneben ausweisen. Streuen schon die Referenzläufe stärker als diese Toleranz, bleibt die Beurteilung offen. |
-| Einzelne Spitzen und wachsende Pools | Wenn verfügbar, Differenzen der nativen `CountTimeOver1Ms`- und `CountTimeOver5Ms`-Zähler für Skycoat zwischen Anfang und Ende melden. Wiederkehrende Skycoat-Ticks über 5 ms im stationären Test vor Freigabe erklären und beseitigen. Nach identischer Wiederholung der aufgewärmten Szene darf die Zahl angelegter Regionen und Animationsgruppen nicht weiter wachsen. [Profiler-Metriken][profiler-metrics] |
-
-**Messung und Entscheidung.** Zuerst eine schlanke Messung ohne Detail-Wrapper implementieren. Sie summiert die Laufzeit der jeweils äußersten Ereignis-, Timer- und Frame-Aufrufe genau einmal und teilt die Millisekunden durch die Messdauer in Sekunden. Ein unabhängiger Frame-Sampler sammelt vollständige Intervalle in einem vorab reservierten Histogramm, etwa mit 0,25-ms-Klassen und einem Überlaufzähler, auch wenn Skycoat schläft. Detaillierte Familien- und Setter-Zähler in einem zweiten Lauf erheben. Den heutigen Befehl und sein `report`-Verhalten beibehalten. Fehlende oder zurückgesetzte native Zähler als „nicht verfügbar“ melden. Beginnt ein Ladebildschirm, die Teilmessung als unterbrochen kennzeichnen. [Heutiger Benchmark](../Skycoat_Benchmark/Profiler.lua) · [Tests zum Messfenster](../tests/benchmark.lua)
-
-Auf derselben Szene jeweils `off`, den Referenzbuild und den aktuellen Build vergleichen. Nach 30 s Aufwärmen mindestens drei abwechselnde Läufe zu je 60 s auswerten. Danach separat Kaltstart, zehn Zielwechsel, Edit Mode, Kampfbeginn und -ende sowie die rotierende Minimap prüfen. Bei 30 und 144 FPS sowie nach einem langen Frame die deterministische Emissionsfolge und die Eingabe vergleichen. Seed und Uhr lassen sich im manuellen Test fixieren. Im Live-Modus den aktuellen Materialzustand und das beobachtete Wetter protokollieren.
-
-Überschreitet bereits die klare Szene ihr Budget, zuerst Weckvorgänge und Layoutaufbauten untersuchen. Liegt nur starkes Wetter darüber, die gemessene teuerste Effektfamilie oder Materialroute bearbeiten. Die Standardfreigabe setzt die absoluten Budgets und die korrekte Darstellung in allen Referenzszenen voraus.
-
 ## Ingame messen
 
-**Sichtbarer Schnee.** Den Blizzard-Questtracker einblenden und in `/skybench` **Visible snow** wählen. Das Menü verwendet Seed 1729 und wärmt die Szene zehn Sekunden auf. Für die Funktionsprüfung im manuellen Test `/skycoat test 19:30 snow heavy` verwenden. Kampf, Edit Mode und einen bewegten Nachbarrahmen separat prüfen.
+Für den Nachweis im WoW-Forever-Client einen externen Profiler wie **Addon Profiler** verwenden. Skycoat liefert keine eigene Zeitmessung und benötigt keine Profiler-Abhängigkeit. Die folgenden Grenzen sind vorläufige Ziele für dasselbe HUD bei 60 FPS. Die CPU-Anzeige in Prozent separat festhalten.
 
-
-| Befehl | Wirkung |
+| Messung | Ziel |
 |---|---|
-| `/skycoat benchmark` | Misst 30 Sekunden lang Gesamtlaufzeit und Frameintervalle in der aktuellen Szene. |
-| `/skycoat benchmark 60` | Misst 60 Sekunden. Ganze Zahlen von 5 bis 120 sind zulässig. |
-| `/skycoat benchmark detail 60` | Erhebt zusätzlich Detailzeiten und Zähler. Ohne Sekundenangabe dauert der Lauf 30 Sekunden. |
-| `/skycoat benchmark stop` | Beendet die Messung frühzeitig und zeigt die bis dahin erfassten Werte. |
-| `/skycoat benchmark report` | Zeigt das letzte Ergebnis dieser Sitzung erneut. |
+| Klar, warm, trocken und eingeschwungen | höchstens 3 ms CPU-Zeit pro Sekunde |
+| Starkes Dauerwetter, je ein Lauf mit Regen, Schnee und Sand | höchstens 12 ms CPU-Zeit pro Sekunde |
+| Zusätzliche Framezeit am 95. Perzentil gegenüber ausgeschaltetem Skycoat | höchstens 1 ms |
 
-Die Messbefehle für die aktuelle Szene behalten Wetter und Modus bei. **Visible snow** in `/skybench` verwendet eine temporäre Simulation. Der Benchmark misst nur während eines Laufs und entfernt danach die temporären Messfunktionen. Beim Verlassen der Spielwelt endet die Messung mit einem Hinweis auf die Unterbrechung. Der Bericht steht im Chat und wird beim Reload verworfen.
+1. Clientbuild, Commit, Hardware, Auflösung, sichtbare Flächen, Next!-Status und Effektstufe festhalten. Beide Addon-Ordner einbeziehen. Den Profiler auch im Vergleichslauf mit `/skycoat off` aktiv lassen.
+2. Mit `/skycoat on`, `/skycoat seed 1729`, `/skycoat simulation 100` und `/skycoat speed 100` beginnen. Bei UI-Skalierung 0,75 und 1,00 je drei Läufe von 60 Sekunden durchführen. Erstladung und warmen Cache separat dokumentieren.
+3. Beispielsweise `/skycoat test night rain heavy` wählen. Aufgewärmte Dauerlast getrennt von Aufbau, Ortswechsel, Kampf, Fahrzeugwechsel und Abbau messen. Bei Regen auch die Kosten der nativen Schleifenenden erfassen. Nur bei belegter Last eine gemeinsame Taktung untersuchen. Zufall, Pausen und Übereinstimmung der Übergänge müssen erhalten bleiben.
+4. CPU-Zeit je Sekunde, Median der Läufe, Spitzen, sichtbare Belegung und die native Anzeige festhalten. Framezeiten mit einer geeigneten Framezeitaufzeichnung separat vergleichen, falls der Profiler sie nicht liefert. Mit `/skycoat live` abschließen.
 
-Die Gesamtlaufzeit zählt die äußersten Frame-, Ereignis- und Timer-Aufrufe des Treibers sowie die Adapter-Layoutsignale jeweils einmal. Der Bericht weist Aufrufanzahl, Millisekunden pro Sekunde, Mittelwert und Maximum pro Aufruf aus. Ein eigener Sampler erfasst vollständige Frameintervalle auch bei `/skycoat off`. Er meldet das 95. Perzentil in 0,25-ms-Klassen, das längste Intervall und die Zahl der Intervalle über 33,33 ms. Intervalle über 250 ms zählen zum Überlauf. WoW-Ticks über 1 ms und 5 ms erscheinen als Differenz der nativen Zähler zwischen Anfang und Ende. Fehlende oder zurückgesetzte Zähler erscheinen als nicht verfügbar. Die Momentaufnahme am Ende zeigt zusätzlich den aktuellen Wert sowie Mittel und Spitze der gesamten Sitzung.
+**Offline-Gegenprobe.** In einer 60-s-Simulation nach 180 s Vorlauf mit Player, normalem Target, Minimap und Kopfzeile sanken die Renderer-Aufrufe gegenüber `6ad8e08` im warmen, leeren Klarwetter von 600 auf 0. Das Modell lief 15-mal zum Wetterabruf. Bei 25 % Simulation und Dauerregen, Schnee oder Sand sanken die Aufrufe von 600 auf 150. Dabei sank die Zahl der Treiberaufrufe einschließlich Abfragen von 615 auf 165. Der [Regressionstest](../tests/live_idle.lua) zählt Aufrufe und prüft das Aufwachen. Aussagen über CPU-Zeit oder FPS erfordern die Clientmessung.
 
-Der Detaillauf zählt Modellschritte, Profilauflösungen, Modellproben, Aktualisierungen der Wiedergabe und Texturzuweisungen. Die Detailzeiten sind **inklusiv**. Für die Laufzeit des gesamten Add-ons die Zeile `Skycoat total (outermost callbacks)` aus der schlanken Messung heranziehen. [Messcode](../Skycoat_Benchmark/Profiler.lua)
-
-**Vergleichsablauf**
-
-1. Gebiet, Kamera, UI-Skalierung, Add-ons, FPS-Limit und sichtbare Module konstant halten. Effektstufe, Bewegung und Simulationsgeschwindigkeit dokumentieren.
-2. Für manuelle Tests den Seed setzen, etwa `/skycoat seed 1729`. Je Szene etwa 30 Sekunden aufwärmen, dann 60 Sekunden messen. Beispiele sind `/skycoat test 19:30 clear`, `/skycoat test 19:30 rain moderate`, `/skycoat test 19:30 snow heavy` und `/skycoat test day sandstorm heavy`. Für einen frischen manuellen Materialzustand zwischen Szenen erst `/skycoat live` wählen und dann den nächsten Test starten. Live-Messungen zusätzlich im tatsächlich gemeldeten Wetter durchführen. Bei Rückkehr aus einer Vorschau übernimmt der Live-Modus den während der Sitzung fortgeschriebenen Zustand.
-3. Eine Referenz mit `/skycoat off` und demselben FPS-Limit messen. Danach `/skycoat on` verwenden. Je Szenario mindestens drei Durchläufe vergleichen. Detailzeiten und Zähler in einem eigenen Lauf mit `/skycoat benchmark detail 60` erheben. Wetter- oder Layoutwechsel, Kampf und längere Unterbrechungen als eigene Testfälle behandeln.
-4. CPU-Zeilen und Framezeit gemeinsam bewerten. Der Lua-Timer misst verstrichene Zeit im Aufruf, einschließlich synchroner Client-Aufrufe und möglicher Messkosten. Asynchrone Grafikarbeit, UI-Overdraw und Kosten nativer Animationen lassen sich darüber allein nicht beziffern. Deshalb FPS und Framezeiten zusätzlich mit und ohne Instrumentierung vergleichen.
-
-[profiler]: https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_AddOnList/AddonList.lua#L704
-[profiler-metrics]: https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_APIDocumentationGenerated/AddOnProfilerConstantsDocumentation.lua#L26
-[timer]: https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_APIDocumentationGenerated/UITimerDocumentation.lua#L55
-[pool]: https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_SharedXMLBase/Pools.lua#L740
-[pool-reserve]: https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_SharedXMLBase/Pools.lua#L22
-[addonload]: https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_APIDocumentationGenerated/AddOnsDocumentation.lua#L322
-[lockdown]: https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_APIDocumentationGenerated/RestrictedActionsDocumentation.lua#L45
-
-</details>
+Der [historische Entwurf des Konturrenderers](https://github.com/simonjacknine/skycoat/blob/6ad8e08dc9b7224438ae26b004293ea3a1cb26d3/docs/effect-architecture.md#aktualisierungsklassen-ab-0182) und der [frühere Schneevergleich](performance-0.19.0.md) dokumentieren ältere Stände.

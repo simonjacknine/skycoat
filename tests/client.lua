@@ -251,5 +251,29 @@ function C.load()
     C.runtime=A.runtime
     return A
 end
+
+-- Observe actual method calls only for the duration of a test window.
+-- The playback metatable also covers views bound before the window opened.
+function C.observeProfiles(A)
+    local calls={steps=0,resolutions=0,samples=0,updates=0,assignments=0}
+    local restore={}
+    local function observe(owner,key,counter,filter)
+        local original=assert(owner[key])
+        owner[key]=function(...)
+            if not filter or filter(...) then calls[counter]=calls[counter]+1 end
+            return original(...)
+        end
+        restore[#restore+1]=function() owner[key]=original end
+    end
+    observe(A,"advanceWeather","steps",function(_,_,_,_,_,dt) return dt>0 end)
+    observe(A,"resolveWeatherProfile","resolutions")
+    for _,def in ipairs(A.profileClasses) do observe(def,"sample","samples") end
+    observe(getmetatable(A.newProfilePlayback()),"setClass","updates")
+    observe(A.profileTextures,"assign","assignments")
+    function calls.stop()
+        for _,undo in ipairs(restore) do undo() end
+    end
+    return calls
+end
 function C.command(msg) SlashCmdList.SKYCOAT(msg) end
 return C
