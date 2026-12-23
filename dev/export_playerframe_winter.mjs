@@ -10,12 +10,15 @@ import {rime} from './winter_rime.mjs'
 import {connectSnow,fringe,lowerRim,rimFrost} from './ice_contact.mjs'
 import {balanceSnow} from './winter_layers.mjs'
 import {crownContact,seatPocket,snowGrain,snowStep,iceStep} from './unit_snow.mjs'
+import {endBevel,fringeEnd} from './unit_ice.mjs'
 
 const art = 'docs/art/PlayerFrame-Winter'
 const out = 'Skycoat_Palettes/Media/PlayerFrame/Winter'
 const writeTGA = (name, image) => save(out,name,image)
 const master = JSON.parse(readFileSync(art + '/master.json'))
 const { layers, protected: zones } = master
+const {contact}=JSON.parse(readFileSync(art+'/../PlayerFrame-Surface/master.json'))
+const outerRail={end:contact.end,top:contact.contacts[0],bottom:contact.contacts.at(-1)}
 const edgeIce=fringe(lowerRim(...master.contacts.lowerRim),master.contacts.iceBanks,master.contacts.ice,{deep:true})
 const brushes = JSON.parse(readFileSync('dev/particle_brushes.json'))
 const emitters = JSON.parse(readFileSync(art + '/particles.json'))
@@ -71,7 +74,7 @@ function bank(sample, x, y, deposit) {
         if (y > 56) return
         across = 14.5 - hypot(x - 15, y - 59)
     }
-    if (edgeType === 'lower' || edgeType === 'right') across *= -1
+    if (edgeType === 'lower') across *= -1
     const v = .70 + across / depth
     if (v < 0 || v > 1) return
     const edge = clamp(Math.min(t, 1 - t) * 8)
@@ -102,6 +105,7 @@ function fit(id, source) {
         const rim = Math.abs(ring - 31.7)
         const level = Math.abs(hypot(x - 15, y - 59) - 14.6)
         const rail = Math.min(Math.abs(y - 12), Math.abs(y - 30), Math.abs(y - 58.6))
+        const bend=endBevel(outerRail,x,y)
         const corner = Math.max(exp(-(((x - 71)/13)**2)), exp(-(((x - 193)/11)**2)))
         if (id === 'S03') {
             for (const sample of master.contacts.snow) bank(sample, x, y, deposit)
@@ -116,15 +120,16 @@ function fit(id, source) {
             // Only the ice fringe owns the small needles. Keep the matching
             // snow soft and rounded where it rolls onto the inside bevel.
             if(y<19 && x>=span[0]) seatPocket(full.bytes,i,y,crown(x),grain)
+            full.bytes[i+3]=Math.round(full.bytes[i+3]*fringeEnd(bend))
         } else if (id === 'I01') {
-            const side = y > 11 && y < 59 ? Math.abs(x - 194) : 100
-            const edge = Math.min(side, rim, level, x > 60 && x < 195 ? rail : 100)
+            const edge = bend.blend ? Math.abs(bend.distance) : Math.min(rim, level, x > 60 ? rail : 100)
             const feather = clamp(1 - edge / (1.7 + 4 * corner + 2 * wave))
             const shoulder = clamp(1 - Math.abs(x-37)/27)
             over(full.bytes, i, ...rimFrost(x,y,edge,Math.max(corner,.62*shoulder),grain))
             threshold = .08 + .48 * (1 - feather) + .18 * (1 - corner)
         } else if (id === 'I03') {
             edgeIce(x,y,deposit)
+            full.bytes[i+3]=Math.round(full.bytes[i+3]*fringeEnd(bend))
         } else {
             // Fixed origin for the hanging, cracked and detached I03 needle.
             deposit(624 + 14 * x, 680 + 8.2 * y, clamp((7.5 - Math.abs(x)) / 3), y / 31)

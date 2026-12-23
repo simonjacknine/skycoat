@@ -5,6 +5,7 @@ import assert from 'node:assert/strict'
 import {over,pixels,randomStream,raster} from './atlas.mjs'
 import {fringe,rimFrost} from './ice_contact.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
+import {snowSurface} from './minimap_snow.mjs'
 
 const dir='docs/art/Minimap-Standardring/Controls/'
 const out='Skycoat_Palettes/Media/Minimap/Controls'
@@ -44,12 +45,14 @@ function fitPlanes(id,spec) {
         }
         if(spec.class==='icefringe') icicles(x,y,paint)
         else if(spec.class==='snow') {
-            // The calendar already owns the seam just above the counter.
-            const crest=name==='Addons'?2:7
-            const taper=clamp(min(x+.5,23.5-x)/3.2)
-            const peak=1-abs(x-(name==='Tracking'?7:15))/15
-            const d=(y-1+.3*sin(u*.07))/(crest*(.37+.65*peak+.1*grain))
-            if(d>=-1 && d<.32) paint(108+9*x,217+124*d,taper,.05+.85*abs(d))
+            // The calendar already owns the upper part of the counter seam.
+            const counter=name==='Addons'
+            const taper=clamp(min(x,23-x)/4)
+            const peak=Math.exp(-(((x-(name==='Tracking'?7:15))/6)**2))
+            const h=(counter?1.1+.44*peak:2.3+3.45*peak)*taper*taper*(3-2*taper)
+            const d=(counter?1.89:.95)-y
+            snowSurface(full.bytes,k,source,108+9*x,d,h,spec.box[3]/full.height,grain,sin(u*.07))
+            threshold=.05+.85*abs(d)/max(1.5,h)
         } else {
             const d=abs(hypot(max(0,abs(x-11.5)-7.6),max(0,abs(y-height/2)-height/2+3.9))-2.25)
             const corner=clamp(.17+.55*sin(.21*x+.32*y+spec.seed)+.3*sin(.46*y+u*.02))

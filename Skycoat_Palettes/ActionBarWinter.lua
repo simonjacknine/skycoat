@@ -71,18 +71,20 @@ local function register(spec,alternate)
         layers[#layers+1]=row
     end
     if spec.target then
-        local light,storm=palette.addWinds(layers,spec.target=="xp" and "XP" or spec.id)
+        local contour=spec.target=="xp" and "XP" or spec.id
+        local light,storm=palette.addWinds(layers,contour)
         palette.addRain(layers,spec.id)
         for _,row in ipairs(palette.sandLayers(spec.id)) do
             if spec.target=="xp" then row.point,row.y="BOTTOMLEFT",row.y-row.height end
             layers[#layers+1]=row
         end
+        local fog=palette.addFog(layers,contour)
         if spec.target=="xp" then
-            for _,wind in ipairs({light,storm}) do
-                wind.width=spec.width
-                wind.point,wind.y="BOTTOMLEFT",wind.y-wind.height
-                wind.height=wind==storm and 16 or 9
+            for _,edge in ipairs({light,storm,fog}) do
+                edge.width=spec.width
+                edge.point,edge.y="BOTTOMLEFT",edge.y-edge.height
             end
+            light.height,storm.height=9,16
         end
         api.RegisterProfile(spec.target,spec.layout,{
             width=spec.width, height=spec.height, layers=layers, snowCoverSalt=3491,
@@ -96,6 +98,7 @@ local function register(spec,alternate)
         local surface=alternate and "GridB" or spec.id
         palette.addBarRain(layers,surface)
         palette.addBarSand(layers,surface,spec.flanks)
+        palette.addBarFog(layers,spec.id)
         if alternate then
             for i=3,7,2 do api.RegisterActionBarPalette(spec.layout,layers,"actionbar"..i,true,palette.buttonWeather) end
         else

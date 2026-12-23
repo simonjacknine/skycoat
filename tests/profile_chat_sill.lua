@@ -15,7 +15,7 @@ local function resolve()
             found[r.class]=true
         else found.side=true end
     end
-    assert(found.snow and found.ice and found.snowfall and found.icefringe and found.rain)
+    assert(found.snow and found.ice and found.snowfall and found.icefringe and found.rain and found.fog)
     return found
 end
 assert(resolve().side,"both exposed edges should draw together")
@@ -48,7 +48,7 @@ for _,f in ipairs(C.frames) do if f.anchor==chat then panel=f end end
 assert(panel and panel.parent==UIParent and not panel.mouse)
 local found={}
 for _,t in ipairs(panel.textures) do if t.shown then found[t.path:match("/([^/]+)$")]=true end end
-assert(found.SillS01 and found.RailI01Full and found.RailS02Full,"weather did not reach independent rim")
+assert(found.SillS01 and found.SillH02 and found.RailI01Full and found.RailS02Full,"weather did not reach independent rim")
 local n=reads.geometry
 C.run(3,60)
 assert(reads.content==0 and reads.geometry==n)

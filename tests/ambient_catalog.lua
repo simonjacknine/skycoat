@@ -25,7 +25,7 @@ for name, id in pairs(c.zoneNames) do assert(c.ambientByName[name] == c.ambientB
 for _, pair in ipairs({
     {1434, "Schlingendorntal"}, {1434, "Stranglethorn Vale"}, {1434, "Stranglethorn"},
     {1449, "Un'Goro Crater"}, {1449, "Un'Goro-Krater"}, {1449, "Un'Goro"}, {1449, "Ungoro"},
-    {1455, "Ironforge"}, {1455, "Eisenschmiede"},
+    {1455, "Ironforge"}, {1455, "Eisenschmiede"}, {1446, "Gadgetzan"},
 }) do
     assert(c.ambientByName[pair[2]] == c.ambientByMap[pair[1]] and c.names[pair[2]] == c.maps[pair[1]], pair[2])
 end
@@ -44,7 +44,7 @@ assert(c.ambientByMap[1428].sand == 0 and c.ambientByMap[1426].sand == 0, "Volca
 local current, zone, sub, instanceName, instanceID
 local kind = "none"
 local mapNames = {[1455]="Forgefer", [1449]="Cratère d'Un’Goro", [1459]="Vallée d'Alterac"}
-local areaNames = {[25]="Mont Rochenoire", [1445]="Mont Rochenoire", [254]="Mont Rochenoire",
+local areaNames = {[25]="Mont Rochenoire", [1445]="Mont Rochenoire", [254]="Mont Rochenoire", [976]="Gadgetzan local",
     [214]="Grande mer", [332]="Grande mer", [2339]="Grande mer"}
 C_Map = {
     GetBestMapForUnit = function(unit) if unit == "player" then return current end end,
@@ -80,6 +80,16 @@ current, zone, sub = 1426, "Dun Morogh", "Forgefer"
 match(c.ambientByMap[1455], "name")
 current, zone = 1452, "Winterquell"
 match(c.ambientByMap[1452], "map")
+-- A desert town keeps Tanaris's sand even when only the town label is available.
+current, zone, sub = nil, "Gadgetzan", nil
+match(c.ambientByMap[1446], "name")
+current, zone, sub = 1446, "Tanaris", "Gadgetzan local"
+assert(select(2, A.readZoneClimate()) == sub)
+match(c.ambientByMap[1446], "name")
+sub = "Caverns of Time"
+match(c.ambientByName[sub], "name")
+current, zone, sub = 1426, "Dun Morogh", "Gadgetzan"
+match(c.ambientByMap[1426], "map")
 current, zone, sub = 1427, "Searing Gorge", "Mont Rochenoire"
 match(c.ambientByName["Blackrock Mountain"], "name")
 current, zone, sub = nil, sub, nil

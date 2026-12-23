@@ -111,7 +111,7 @@ for _,sample in ipairs(samples) do
         for _,tex in ipairs(order[key]) do
             -- The wet proof isolates the sand layer from other water effects.
             if tex.shown and (tex.path:match("^Sand/") or tex.path:match("^Fog/")) then
-                local side=tex.path:match("Flank") or tex.path:match("^Sand/Rail")
+                local side=tex.path:match("^Sand/%a*Flank") or tex.path:match("^Sand/Rail")
                 if anim[tex] then
                     advance(anim[tex],tick)
                     -- D01 on a column head turns too. Its flanks and all

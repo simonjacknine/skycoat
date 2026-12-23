@@ -4,7 +4,7 @@ Refs #5 · Refs #12 · Die vier Schneedecken für den normalen C60-Zielrahmen si
 
 ## Motiv und Referenz
 
-Das Profil `target` / `UI-HUD-UnitFrame-Target-PortraitOn-C60` legt eine flache Schneebank über den Namen. Am linken Leistenende und zum Porträt hin wird die Decke dicker. Rechts folgt der Überhang dem Porträtbogen. Die Schneetaschen an der Unterkante, die Zapfen und der vereiste linke Abschluss haben eigene Wachstumsphasen. Die [Materialvorlage](../../PlayerFrame-Winter/material.png) liefert die Schneestruktur. Anker, Bögen, Aussparungen und Abrisskanten sind für das Ziel neu angelegt.
+Das Profil `target` / `UI-HUD-UnitFrame-Target-PortraitOn-C60` legt eine flache Schneebank über den Namen. Am linken Leistenende und zum Porträt hin wird die Decke dicker. Rechts folgt der Überhang dem Porträtbogen. Die Schneetaschen an der Unterkante, die Zapfen und der vereiste linke Abschluss haben eigene Wachstumsphasen. Die [gemeinsame Schneekontur](../../WinterHarmony/UnitContacts.md) bestimmt die obere Decke. Die [Materialvorlage](../../PlayerFrame-Winter/material.png) liefert die Struktur der unteren Schneetaschen. Anker, Bögen, Aussparungen und Abrisskanten sind für das Ziel neu angelegt.
 
 Die [Originalaufnahme](../WoWScrnShot_121026_201627.jpg) und der [Studio-Export](../studio-export.json) stammen aus WoW Forever 1.60.1, Build 71346, 3840 × 2160, effektive UI-Skala 0,640, Vorschau 100 %. Der [Adapter](../../../../Skycoat/ProfileTarget.lua) bindet das 194 × 68 große `TargetFrame.TargetFrameContainer.FrameTexture` im 232 × 100 großen Container. Die linke obere Ecke liegt in der Aufnahme bei (1743,60 / 1010,70) px. Das entspricht 1,8 px je UI-Einheit. Im [Master](master.json) zählt Y nach unten. Beim Export nach Lua wird das Vorzeichen umgekehrt.
 
@@ -16,10 +16,10 @@ Die Porträtmaske hat den Mittelpunkt (157,5 / 32,5) und den Radius 28,5. Der si
 |---|---:|---|---|
 | [V01](master.json) | 6257 | Flache Mitte und kräftige rechte Schulter | [Porträtbogen rechts, 47°–79°](S04-path-ui.json) · (+25,73 / −40,92) |
 | [V02](V02/master.json) | 6258 | Hohe linke Wechte, Lücke über dem Namen, schmaler Bogen | [Linkes Leistenende](V02/S04-path-ui.json) · (−20,25 / −42,61) |
-| [V03](V03/master.json) | 6264 | Zwei Spitzen über der Leiste und eine zweiteilige Krone am Porträt | [Porträtbogen rechts, 40°–68°](V03/S04-path-ui.json) · (+25,73 / −45,98) |
+| [V03](V03/master.json) | 6264 | Zwei flache Kuppen über der Leiste und eine hohe Schulter am Porträt | [Porträtbogen rechts, 40°–68°](V03/S04-path-ui.json) · (+25,73 / −45,98) |
 | [V04](V04/master.json) | 6269 | Breite Decke mit hoher Auflage am Übergang zum Porträt | [Linkes Leistenende](V04/S04-path-ui.json) · (−27,84 / −49,78) |
 
-Die drei zusätzlichen Master übernehmen Anker, Schutzflächen, Zeichenreihenfolge und Zustandsraster von V01. Je Variante liegen sechs ausgerichtete Ebenen mit 512 × 256 px vor. `banks` steuert die Verteilung entlang der Leiste, `arcs` die des Porträts und `corner` den Überhang links. `lip` definiert die Bruchstelle. Der Export spiegelt bei der linken Kante nur die Richtung der Flugparameter. Beide linken Bahnen führen an der Eisplatte vorbei. Die Platte hat ihren eigenen Auslöser bei Tauwetter.
+Die drei zusätzlichen Master übernehmen Anker, Schutzflächen, Zeichenreihenfolge und Zustandsraster von V01. Je Variante liegen sechs ausgerichtete Ebenen mit 512 × 256 px vor. Unter `crown` steuert `banks` die Leiste und `arc` den Porträtbogen. Beide bilden eine zusammenhängende Kontur mit einem abgerundeten Überhang links. `lip` definiert die Bruchstelle. Der Export spiegelt bei der linken Kante nur die Richtung der Flugparameter. Beide linken Bahnen führen an der Eisplatte vorbei. Die Platte hat ihren eigenen Auslöser bei Tauwetter.
 
 Der bestehende Renderer wählt mit `snowCoverSalt=2261` einmal je Ablagerung aus den vier Formen. Der erste Schneefall mit Seed 6257 behält V01. Nur die aktive Form wird gezeichnet. I01–I05, S01, S03, lose Partikel, Wind und Tauwasser bleiben gemeinsame Schichten. Die Entscheidung, ob die Schneelippe im Live-Modus abbricht, erfolgt separat. Im manuellen Test löst eine ausreichende Böe den Bruch bei aktivierten Schaltern für jede Form aus.
 

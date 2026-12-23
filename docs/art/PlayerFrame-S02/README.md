@@ -15,7 +15,7 @@ Refs #5
 
 ## Varianten und Übergabe
 
-Alle fünf Varianten verwenden die gewählte Bildreferenz **A · Gemalter Winterschnee**. Jede Auflage reicht ohne Unterbrechung vom oberen Porträtbogen über die Namensleiste. Die beiden gemalten Bereiche überlappen auf derselben Kontaktkante. Die Masken für Wachstum und Tauen entstehen aus der zusammengefügten Auflage.
+Alle fünf Varianten verwenden die gewählte Bildreferenz **A · Gemalter Winterschnee**. Jede Auflage reicht ohne Unterbrechung vom oberen Porträtbogen über die Namensleiste. Der [gemeinsame Export für Spieler und Ziel](../WinterHarmony/UnitContacts.md) berechnet eine Oberfläche mit einem Lichtsaum. Wachstum und Tauen folgen derselben Kontaktkante.
 
 | Master | Silhouette |
 | --- | --- |
@@ -33,9 +33,9 @@ Mit `python dev/proof_playerframe_snow.py` (Pillow und `lupa.lua51`) lassen sich
 
 ## Bildquellen V01 bis V05
 
-Jeder Variantenordner enthält das hochauflösende, transparente KI-Original als `imagegen-source.png` und die eingepasste Fassung unter dem in `master.json` angegebenen Materialnamen. Der Abschnitt `sourceFit` in der jeweiligen `master.json` enthält den vollständigen ImageGen-Prompt, den Quellausschnitt und die Platzierung in Masterpixeln. V01 verwendet das gewählte KI-Original. V02 bis V05 sind vier mit diesem Bild als Stilreferenz generierte Motive.
+Jeder Variantenordner bewahrt die Bildreferenz als `imagegen-source.png` und die ursprüngliche Platzierung unter `sourceFit` auf. Die aktuelle Kontur wird über `crown` in der jeweiligen `master.json` gesteuert. Die Materialbilder und beide Masken bleiben als PNG editierbar.
 
-Zur erneuten Einpassung im Repository `python dev/fit_playerframe_snow.py` mit Pillow ausführen. Dieser Offline-Schritt schreibt die fünf Materialbilder und ihre Wachstums- und Taumasken neu. Danach die beiden Exporte in der unten angegebenen Reihenfolge ausführen. Der Seed wählt im Spiel weiterhin unter den vorbereiteten Decken.
+Bei geänderter Kontur `node dev/fit_playerframe_crown.mjs` im Repository ausführen. Dieser Offline-Schritt schreibt die fünf Materialbilder und ihre Wachstums- und Taumasken neu. Danach die beiden Exporte in der unten angegebenen Reihenfolge ausführen. Der Seed wählt im Spiel weiterhin unter den vorbereiteten Decken.
 
 ## Normaler Verlauf
 

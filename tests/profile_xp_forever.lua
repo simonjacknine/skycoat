@@ -43,20 +43,26 @@ local function expect(span)
         assert(panel.anchor==art and panel.parent==UIParent and not panel.mouse)
         assert(panel.w==(full and 1192 or 596) and panel.h==17)
         if not full then assert(panel.point==span:upper()) end
-        local snow,flakes,ice=false,false,false
+        local snow,flakes,ice,fog,wind=false,false,false,false,false
         for _,t in ipairs(panel.textures) do
             if t.shown then
                 assert(t.x==0 and t.w==panel.w,"XP weather must stop at the seam")
-                assert(t.point=="BOTTOMLEFT" and t.relative=="TOPLEFT" and t.y==-.75,
-                    "the XP band should touch the rim and clear the fill by .25 units")
+                if t.path=="Rain/XP"..(full and "" or span).."W01" then
+                    assert(t.point=="TOPLEFT" and t.relative=="TOPLEFT" and t.y==30.5)
+                    wind=true
+                else
+                    assert(t.point=="BOTTOMLEFT" and t.relative=="TOPLEFT" and t.y==-.75,
+                        "the XP band should touch the rim and clear the fill by .25 units")
+                end
                 if t.path:find("S02",1,true) then assert(t.h>=12,"XP snow is still a hairline") end
                 if t.path:find("S01",1,true) then assert(t.h>=26,"no falling room on XP") end
                 snow=snow or t.path:find(prefix.."S02Full",1,true)
                 ice=ice or t.path:find(prefix.."I01Full",1,true)
+                fog=fog or t.path=="Fog/XPH02"
                 flakes=flakes or t.path:find("XP"..(full and "" or span).."S01",1,true)
             end
         end
-        assert(snow and ice and flakes,"incomplete XP palette "..span)
+        assert(snow and ice and flakes and fog and wind,"incomplete XP palette "..span)
     end
     assert(MainActionBar:IsVisible() and not driver:isBound("actionbar") and driver:visibleRegionCount("actionbar")==0,
         "weather below the visible XP track in "..span)

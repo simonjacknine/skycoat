@@ -7,7 +7,8 @@ local function check(count,range)
         local tex=g.texture
         if tex.path and tex.path:match("^Fog/") then
             if tex.shown then
-                assert(g.playing and g.looping=="REPEAT" and g.FlipBook.frames==8)
+                assert(g.playing and g.looping=="REPEAT" and g.FlipBook.frames==128)
+                assert(g.FlipBook.duration>=6 and g.FlipBook.duration<=7.5)
                 assert(g.scripts.OnLoop and not g.scripts.OnUpdate)
                 local rate,starts,alpha=g.rate,g.plays,tex.alpha
                 g.scripts.OnLoop(g)
@@ -27,20 +28,20 @@ for _,tier in ipairs({"1","2","3"}) do
     assert(SkycoatDB.effekt==tonumber(tier))
     C.command("test day fog heavy")
     C.run(35)
-    check(5)
+    check(6)
     A.setProfileClassEnabled("fog",false)
     check(0)
     A.setProfileClassEnabled("fog",true)
     C.run(.5)
-    check(5)
+    check(6)
     C.command("test day clear")
     C.run(1)
-    check(5,true)
+    check(6,true)
     C.run(15)
     check(0)
 end
 for _,kind in ipairs({"snow","rain","sandstorm"}) do
     C.command("test day "..kind.." heavy")
     C.run(10)
-    check(5,true)
+    check(6,true)
 end

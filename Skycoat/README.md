@@ -20,7 +20,11 @@ To slow snow buildup and melting, lower **Simulation speed**. To slow falling fl
 
 ## Profiles and artwork
 
-[Fog and haze](../docs/art/Fog/README.md) follow the upper rims of the player, standard C60 target, minimap, zone label and primary tracker header. Try `/skycoat test day fog heavy`, then `/skycoat weather clear`. The client has no separate fog signal. Humidity is a climate readout. Rain and melting deposits supply visible water.
+Skycoat simulates a light breeze from 50% rain or snow intensity. At 80% the wind becomes moderate in snow and strong in rain. The Wind switch controls these gusts. Lightning still requires a thunderstorm and the separate lightning setting.
+
+The Sandstorm switch controls both blowing sand and the faint drift over dry ground in Tanaris, Gadgetzan and Silithus. These effects use the sand animation alone. Clear weather leaves at most a thin dusting from the ground. To try it from a clean surface, enter `/skycoat live`, then `/skycoat test day clear` and `/skycoat climate Gadgetzan`. Wait a few seconds. Use `/skycoat live` to return to the game weather.
+
+[Fog and haze](../docs/art/Fog/README.md) drift along unit frames, the minimap and zone label, action bars and end caps, exposed XP sections, chat windows and both edges of the primary quest tracker header. Chat motion pauses while typing. Immersive also covers the menu and bag strips. Try `/skycoat test day fog heavy`, then `/skycoat weather clear` and `/skycoat live`. The client has no separate fog signal. Humidity is a climate readout. Rain and melting deposits supply visible water.
 
 [Sand and sandstorms](../docs/art/Sand/README.md) use the matching `Skycoat_Palettes` package. Sand rests only on upward-facing ledges and shallow curves. Grains slide down steep rims and fall away from the sides. Strong wind produces denser showers once the ledge is more than half full. Rain darkens and washes away deposits. Reduced motion and zero effect speed hide airborne grains. Typing hides them in that chat window. Try `/skycoat sandstorm` or hold `/skycoat test day sandstorm heavy` for a minute, then use `/skycoat weather rain` and `/skycoat live`.
 

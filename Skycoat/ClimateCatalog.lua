@@ -283,6 +283,8 @@ outdoor(330, {[1417]=880, [1437]=881}, 12, ambient(83, 0), "Thandol Span", "Than
 outdoor(377, {[1411]=814, [1413]=815, [1447]=878, [1440]=879}, 25, ambient(83, 0), "Southfury River", "Der Südstrom", "Südstrom")
 outdoor(457, {[1438]=2322, [1444]=2323, [1443]=2324, [1440]=2325, [1439]=2326, [1451]=2477},
     15, ambient(92, 0), "The Veiled Sea", "Das verhüllte Meer")
+-- Gadgetzan is a town within Tanaris and shares its desert climate.
+outdoor(976, {[1446]=976}, c.maps[1446], c.ambientByMap[1446], "Gadgetzan")
 outdoor(1941, {[1446]=2300}, 19, ambient(54, 12), "Caverns of Time", "Höhlen der Zeit", "Die Höhlen der Zeit")
 outdoor(3478, {[1451]=3478}, 38, ambient(16, 88), "Gates of Ahn'Qiraj", "Tore von Ahn'Qiraj")
 outdoor(16876, {[1437]=118}, 17, ambient(81, 0), "Whelgar's Excavation Site", "Whelgars Ausgrabungsstätte")

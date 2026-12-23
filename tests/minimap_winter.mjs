@@ -90,6 +90,46 @@ test('deep snow forms separate lower banks outside the metal at both shoulders',
     }
     assert(left>20 && right>20,'missing overhangs at 5 and 7 o’clock')
 })
+test('the side pockets meet the crown without repainting its crest or the released snow',()=>{
+    const side=texture('S03Full')
+    const [sx,sy,sw,sh]=layers.S03.box
+    const [left,top,w,h]=layers.S02.box
+    for(const {variant} of motifs) {
+        const crown=texture('S02Full'+suffix(variant))
+        const rest=texture('S04'+variant+'Rest9')
+        let contact=0
+        for(let j=0;j<crown.height;j++) for(let i=0;i<crown.width;i++) {
+            const k=4*(i+j*crown.width)+3
+            if(crown.bytes[k]<60) continue
+            const x=left+(i+.5)*w/crown.width,y=top+(j+.5)*h/crown.height
+            const u=Math.floor((x-sx)*side.width/sw),v=Math.floor((y-sy)*side.height/sh)
+            if(side.bytes[4*(u+v*side.width)+3]<60) continue
+            assert(y>master.ring.center[1]-master.ring.contact*.5,variant+' double crest')
+            assert.equal(rest.bytes[k],crown.bytes[k],variant+' side underneath a loose lip')
+            contact++
+        }
+        assert(contact>0,variant+' disconnected side pockets')
+    }
+})
+
+test('both ends of the intact ice plate return to the edge of the compass',()=>{
+    const full=texture(plate.id+'Intact')
+    const [left,top,w,h]=plate.box,[cx,cy]=master.ring.center
+    const depths=[]
+    for(let j=0;j<full.height;j++) {
+        let depth=0
+        for(let i=0;i<full.width;i++) {
+            if(full.bytes[4*(i+j*full.width)+3]<100) continue
+            const x=left+(i+.5)*w/full.width,y=top+(j+.5)*h/full.height
+            depth=Math.max(depth,Math.hypot(x-cx,y-cy)-master.ring.contact)
+        }
+        if(depth>0) depths.push(depth)
+    }
+    assert(depths[0]<1.5&&depths.at(-1)<1.5)
+    assert(Math.max(...depths)>4,'lost the curved ice shoulder')
+    for(let i=1;i<depths.length;i++)
+        assert(Math.abs(depths[i]-depths[i-1])<1.4,'step in the outer ice contour')
+})
 test('the header accumulates on both edges while clearing the entire zone label',()=>{
     const header=files.filter(f=>f.startsWith('Header'))
     assert(header.includes('HeaderS02Full.tga') && header.includes('HeaderI03Full.tga'))

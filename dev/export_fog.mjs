@@ -1,81 +1,111 @@
 // Fit builds the editable, transparent H02 planes. Normal exports preserve edits.
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
-import {lane,allowed} from './wind_paths.mjs'
-import {raster,writeTGA,pasteCell,over} from './atlas.mjs'
+import {lane,zones} from './wind_paths.mjs'
+import {raster,writeTGA,pasteCell} from './atlas.mjs'
 import {saveMotion} from './motion_art.mjs'
 
 const dir='docs/art/Fog/', out='Skycoat_Palettes/Media/Fog'
 const read=file=>JSON.parse(readFileSync(dir+file))
 const {profiles,anchors,columns,rows}=read('master.json')
 const {tracks}=read(anchors)
-const {min,max,sin,cos,exp,PI}=Math
+const {min,max,sin,cos,exp,PI,hypot}=Math
 const tau=PI*2
-const ramp=x=>min(1,max(0,x))**2*(3-2*min(1,max(0,x)))
+const ramp=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
 
-// Three depths of rolling vapour along each measured rim. Integer temporal
-// frequencies close the seam. The sampling grid never moves with the vapour.
-function mist(id,track,phase,frame,depth=0) {
-    const {box:[x0,y0,w,h],cell:[cw,ch],spread}=track
-    const tile=raster(track.cell),point=lane(track)
-    const t=tau*frame/(columns*rows)
-    for(let i=0;i<=120;i++) {
-        const u=i/120
-        const [x,y,nx,ny]=point(u)
-        const edge=ramp(min(u,1-u)*7)
-        for(let band=0;band<3;band++) {
-            const wave=u*tau*(2.5+band+depth*.28)+phase+band*(2.7+.31*depth)-t
-            const curl=sin(wave)+.42*cos(2*wave+.8)+.22*sin(59*u+phase-t)
-            const radius=spread*(band===0?2.45:band===1?1.12:.53)
-            const height=spread*(.7+band*.37+(.71+.11*depth)*curl)
-            const cx=x+height*nx,cy=y+height*ny
-            const length=radius*2.3
-            const weight=edge*(.68+.21*cos(wave+.4)+.11*sin(37*u-t))*(track.arc ? .089 : .064)*w/(120*length)
-            const dx=2.3*(Math.abs(ny)*length+Math.abs(nx)*radius)
-            const dy=2.3*(Math.abs(nx)*length+Math.abs(ny)*radius)
-            for(let j=max(1,Math.floor((cy-dy-y0)*ch/h));j<min(ch-1,(cy+dy-y0)*ch/h);j++)
-                for(let k=max(1,Math.floor((cx-dx-x0)*cw/w));k<min(cw-1,(cx+dx-x0)*cw/w);k++) {
-                    const a=x0+(k+.5)*w/cw-cx,b=y0+(j+.5)*h/ch-cy
-                    const d=((a*nx+b*ny)/radius)**2+((a*ny-b*nx)/length)**2
-                    if(d<5) over(tile.bytes,(j*cw+k)*4,166+band*23,192+band*17,210+band*15,exp(-d)*weight)
-                }
-        }
+// Keep a transparent gutter at lettering and ease into the mask, especially
+// at the two shoulders of the north marker and behind curved portraits.
+function clearance(id,x,y,limit) {
+    let fade=ramp((limit-1-y)/2)
+    for(const [a,b,c,d] of Object.values(zones[id]||{})) {
+        const distance=d===undefined?hypot(x-a,y-b)-c-2:
+            hypot(max(a-1-x,0,x-c-1),max(b-1-y,0,y-d-1))
+        fade=min(fade,ramp(distance/(id==='Ring'?11:3)))
     }
-    for(let j=0;j<ch;j++) for(let i=0;i<cw;i++) {
-        const k=(j*cw+i)*4
+    return fade
+}
+
+// A fixed, softly projected coordinate field along the measured ledge. Sample
+// the whole arc length (including tall rails), not just the horizontal span.
+// This also avoids separated dabs and 8-bit compositing noise on thin strips.
+function field(id,track) {
+    const {box:[x0,y0,w,h],cell:[cw,ch],spread,protectBelow=Infinity}=track
+    const point=lane(track),samples=max(cw,ch,128)
+    const path=Array.from({length:samples+1},(_,i)=>point(i/samples))
+    const length=path.slice(1).reduce((d,[x,y],i)=>d+hypot(x-path[i][0],y-path[i][1]),0)
+    const blur=max(spread*1.6,length/samples*1.3)
+    const pixels=[]
+    for(let j=1;j<ch-1;j++) for(let i=1;i<cw-1;i++) {
         const x=x0+(i+.5)*w/cw,y=y0+(j+.5)*h/ch
-        const feather=ramp(min(i,j,cw-i-1,ch-j-1)/5)
-        const safe=allowed(id,x,y)&&y<(profiles[id].protectBelow??Infinity)-1
-        const alpha=safe?Math.round(tile.bytes[k+3]*feather):0
-        if(alpha) tile.bytes[k+3]=alpha
-        else tile.bytes.fill(0,k,k+4)
+        const mask=clearance(id,x,y,protectBelow)
+        if(!mask) continue
+        let u=0,v=0,total=0
+        for(let k=0;k<=samples;k++) {
+            const [px,py,nx,ny]=path[k],a=x-px,b=y-py
+            const d=(a*a+b*b)/(blur*blur)
+            if(d>22) continue
+            const weight=exp(-d)
+            total+=weight
+            u+=k*weight
+            v+=(a*nx+b*ny)*weight
+        }
+        if(!total) continue
+        u/=samples*total
+        v/=spread*total
+        const feather=ramp(min(i,cw-i-1)/min(4,cw*.25))*ramp(min(j,ch-j-1)/min(4,ch*.25))
+        const edge=ramp(min(u,1-u)*10)*feather*mask
+        pixels.push({k:(j*cw+i)*4,u,v,edge})
+    }
+    return {pixels,rolls:max(1.35,length/98)}
+}
+
+// A diffuse base, rolling middle and fine silver crest. Only integer
+// temporal harmonics. All variants meet at the same pose and velocity at
+// the loop boundary, even when the player switches to a different book.
+function mist(track,field,frame,depth) {
+    const tile=raster(track.cell),rgba=tile.bytes
+    const t=tau*frame/(columns*rows),variant=depth*(1-cos(t))*.5
+    for(const {k,u,v,edge} of field.pixels) {
+        const a=tau*u*field.rolls+track.phase-t+variant*.73
+        const b=tau*u*(field.rolls*1.73+.8)-2*t+track.phase*.65-variant*.56
+        const c=tau*u*(field.rolls*3.1+1.4)-2*t+sin(a)+variant
+        const curl=.69*sin(a)+.4*sin(b)+.2*cos(c)
+        const lift=.48+.31*cos(a-.4)+.18*sin(b-.2)
+        const veil=(.52+.23*cos(a)+.13*sin(b))*exp(-(((v+.48-.55*curl)/3.35)**2))
+        const bank=(.51+.32*sin(a+.7)+.15*cos(b))*exp(-(((v-.12-curl)/(1.46+lift))**2))
+        const crest=(.48+.23*cos(b)+.21*sin(c))*exp(-(((v-1.9*lift-1.28*curl-.32*sin(c))/.92)**2))
+        const density=(.128*veil+.199*bank+.114*crest)*edge
+        const alpha=Math.round(255*density)
+        if(alpha<1) continue
+        const light=.42*bank+.55*crest
+        rgba[k]=Math.round(171+57*light)
+        rgba[k+1]=Math.round(196+41*light)
+        rgba[k+2]=Math.round(216+33*light)
+        rgba[k+3]=alpha
     }
     return tile
 }
 
 mkdirSync(out,{recursive:true})
 const lua=['-- Generated by dev/export_fog.mjs','local _,palette=...','palette.fog={']
-const alternate=process.argv.includes('--motion')
-for(const [id,{phase,seconds}] of Object.entries(profiles)) {
-    const track=tracks[id], [w,h]=track.cell
+const fit=process.argv.includes('--fit'),alternate=process.argv.includes('--motion')
+for(const [id,profile] of Object.entries(profiles)) {
+    const track={...tracks[id],...profile},[w,h]=track.cell
     const size=[w*columns,h*rows],file=dir+id+'H02.png'
-    if(alternate) {
-        for(const depth of [-1,1]) {
-            const variant=raster(size)
-            for(let i=0;i<columns*rows;i++) pasteCell(variant,mist(id,track,phase-.85*depth,i,depth),columns,i)
-            saveMotion('Fog',id+'H02',depth<0?2:3,variant)
-        }
-        continue
+    const coords=(fit||alternate)&&field(id,track)
+    function book(depth) {
+        const sheet=raster(size)
+        for(let i=0;i<columns*rows;i++) pasteCell(sheet,mist(track,coords,i,depth),columns,i)
+        return sheet
     }
-    let sheet
-    if(process.argv.includes('--fit')) {
-        sheet=raster(size)
-        for(let i=0;i<columns*rows;i++) pasteCell(sheet,mist(id,track,phase,i),columns,i)
-        execFileSync('magick',['-size',size.join('x'),'-depth','8','rgba:-','-strip','PNG32:'+file],{input:sheet.bytes})
-    } else sheet=raster(size,execFileSync('magick',[file,'-depth','8','rgba:-'],{maxBuffer:4<<20}))
-    writeTGA(out,id+'H02',sheet)
-    const [x,y,width,height]=track.box
-    lua.push('    '+id+'={class="fog",x='+x+',y='+(-y)+',width='+width+',height='+height+
-        ',loop={columns='+columns+',rows='+rows+',frames='+columns*rows+',seconds='+seconds+'}},')
+    if(fit||!alternate) {
+        const sheet=fit?book(0):raster(size,execFileSync('magick',[file,'-depth','8','rgba:-'],{maxBuffer:size[0]*size[1]*4+1024}))
+        if(fit) execFileSync('magick',['-size',size.join('x'),'-depth','8','rgba:-','-strip','PNG32:'+file],{input:sheet.bytes})
+        writeTGA(out,id+'H02',sheet)
+        const [x,y,width,height]=track.box
+        lua.push('    '+id+'={class="fog",x='+x+',y='+(-y)+',width='+width+',height='+height+
+            ',loop={columns='+columns+',rows='+rows+',frames='+columns*rows+',seconds='+track.seconds+'}},')
+    }
+    if(alternate) for(const depth of [-1,1]) saveMotion('Fog',id+'H02',depth<0?2:3,book(depth))
 }
-if(!alternate) writeFileSync('Skycoat_Palettes/FogData.lua',lua.join('\n')+'\n}\n')
+if(fit||!alternate) writeFileSync('Skycoat_Palettes/FogData.lua',lua.join('\n')+'\n}\n')

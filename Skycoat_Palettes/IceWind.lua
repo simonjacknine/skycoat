@@ -29,23 +29,24 @@ function palette.addSillGust(layers,gustIndex)
     return row
 end
 
--- Fit both winds to exposed ledges, including partial rows. Existing bar
+-- Fit wind and fog to exposed ledges, including partial rows. Existing bar
 -- fitting owns padding, safe insets and the height of each column.
-function palette.addBarWind(layers,name,bar,gustIndex)
+function palette.barAirLayer(make,name,bar)
     local function strip(row,depth)
         return {depth=depth or row.height,inset=not depth and row.height-row.y or nil,
             phases=row.phases,loop=row.loop,motion=row.motion,motionVariants=row.motionVariants}
     end
-    local function wind(make)
-        local top=make(name)
-        local row={class=top.class,minEffect=top.minEffect,top=strip(top)}
-        if bar then
-            local flank=make("Flank")
-            row.left=strip(flank,bar.left)
-            row.right=strip(flank,bar.right)
-        end
-        return row
+    local top=make(name)
+    local row={class=top.class,minEffect=top.minEffect,top=strip(top)}
+    if bar then
+        local flank=make("Flank")
+        row.left=strip(flank,bar.left)
+        row.right=strip(flank,bar.right)
     end
-    layers[#layers+1]=wind(breeze)
-    table.insert(layers,gustIndex or #layers+1,wind(gust))
+    return row
+end
+
+function palette.addBarWind(layers,name,bar,gustIndex)
+    layers[#layers+1]=palette.barAirLayer(breeze,name,bar)
+    table.insert(layers,gustIndex or #layers+1,palette.barAirLayer(gust,name,bar))
 end

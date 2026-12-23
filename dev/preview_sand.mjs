@@ -50,7 +50,7 @@ lua=LuaRuntime()
 sys.stdout.write(lua.execute('return assert(loadfile("dev/trace_sand.lua"))(...)',
     sys.argv[1],int(sys.argv[2]),lua.table_from(json.load(sys.stdin),recursive=True),6257))`
     const trace=execFileSync(process.env.PYTHON||'python3',['-c',bridge,scene,String(fps)],
-        {input:JSON.stringify(samples),encoding:'utf8',maxBuffer:8<<20}).split('\n')
+        {input:JSON.stringify(samples),encoding:'utf8',maxBuffer:8<<20}).split(/\r?\n/)
     assert.equal(trace.length,samples.length)
     // Check each ledge separately, before combining the ring with the
     // minimap header or the action bars with their caps.
@@ -158,8 +158,11 @@ function tile(key,w,proof=false) {
     }
 }
 const gold='#ecc28a',paper='#f4f4ef',secondary='#a9bed0'
+const typeface=font=>process.platform==='win32'
+    ? {'Sans-Regular':'Segoe-UI','Sans-Bold':'Segoe-UI-Bold','Serif-Bold':'Georgia-Bold'}[font]
+    : '/usr/share/fonts/truetype/noto/Noto'+font+'.ttf'
 const label=(x,y,size,color,text,font='Sans-Regular')=>[
-    '-font','/usr/share/fonts/truetype/noto/Noto'+font+'.ttf','-pointsize',String(size),
+    '-font',typeface(font),'-pointsize',String(size),
     '-fill',color,'-annotate','+'+x+'+'+y,text]
 const board=(w,h,...labels)=>magick(['-size',w+'x'+h,'xc:#091522',...labels.flat(),'-depth','8','rgb:-'])
 const number=i=>'0'+(i+1)

@@ -54,9 +54,12 @@ palette.buttonWeather={
 -- Each native utility strip follows its first button. The artwork extends
 -- to the last button only while both ends match the Studio measurement.
 local function utility(key,id,first,span,height)
+    local layers=palette.addRain(strip(id,span,height,4,8),id)
+    local fog=palette.addFog(layers,"Main")
+    fog.minEffect,fog.x,fog.y,fog.width,fog.height=3,0,0,span,3.5
     palette.RegisterProfile(key,"Camelot-"..id,{
         width=first,height=height,layers={},buttonFaces=true,
-        immersive=palette.addRain(strip(id,span,height,4,8),id),
+        immersive=layers,
     })
 end
 utility("actionmenu","Menu",32,302,40)

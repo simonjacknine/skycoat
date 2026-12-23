@@ -40,7 +40,7 @@ for _,scale in ipairs({.75,1,1.5}) do
                 else assert(not r.shown and not r.repeatGroup.playing) end
             end
         end
-        for _,class in ipairs({"ice","snow","snowfall","snowdrift"}) do
+        for _,class in ipairs({"ice","snow","snowfall","snowdrift","fog"}) do
             local rows=view.classes[class]
             if class=="snowdrift" and tier==1 then assert(not rows)
             else
@@ -126,7 +126,8 @@ local function loops(panel,expected)
         if g.texture.owner==panel and g.playing and g.looping=="NONE" then
             assert(g.texture.path=="IceWind/Flank" or g.texture.path=="IceWind/Head")
         elseif g.texture.owner==panel and g.playing then
-            local frames=g.texture.path:find("S04Slide",1,true) and 64 or 32
+            local path=g.texture.path
+            local frames=path:find("W01",1,true) and 16 or path:match("^Fog/") and 128 or path:find("S04Slide",1,true) and 64 or 32
             assert(g.FlipBook.frames==frames and g.looping=="REPEAT")
             found=found+1
         end
@@ -136,23 +137,23 @@ end
 local panels=C.actionPanels()
 local right=assert(panels.actionbar4)
 assert(not panels.actionbar5 and count(right,"S02Full")==3)
-loops(right,8)
+loops(right,12)
 MultiBarLeft:SetShown(true)
 C.run(.25,60)
 local left=assert(C.actionPanels().actionbar5)
 assert(count(left,"S02Full")==3 and count(right,"S02Full")==3)
 assert(count(left,"I01Full")==3 and count(right,"I01Full")==3)
-loops(left,8)
+loops(left,12)
 C.command("speed 0")
 loops(left,0)
 loops(right,0)
 C.command("speed 100")
-loops(left,8)
+loops(left,12)
 MultiBarLeft:SetShown(false)
 C.run(.25,60)
 assert(not driver:isBound("actionbar5") and count(left,"Bar5")==0)
 loops(left,0)
-loops(right,8)
+loops(right,12)
 assert(count(right,"S02Full")==3)
 C.verticalBars(true,.75)
 C.run(.3,30)
@@ -163,7 +164,7 @@ A.setProfileClassEnabled("snow",false)
 C.run(.3,30)
 for _,panel in ipairs({left,right}) do
     assert(count(panel,"S02")==0 and count(panel,"W02")==0)
-    loops(panel,3)
+    loops(panel,7)
 end
 A.setProfileClassEnabled("snow",true)
 C.command("weather clear")

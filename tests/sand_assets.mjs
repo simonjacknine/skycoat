@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {readTexture} from './helpers/winter.mjs'
+import {readMotionBLP} from '../dev/motion_blp.mjs'
 import {zones} from '../dev/wind_paths.mjs'
 import {master as action} from '../dev/action_studio.mjs'
 import {gravityPaths,shed} from '../dev/sand_gravity.mjs'
@@ -63,7 +64,8 @@ function supported(id,s,x,y) {
 // Independently classify protected texels once per canvas. No filtering may
 // pull pixels from a neighbouring cell into the HUD.
 function guards(id,s,[w,h],air) {
-    const [left,top,width,height]=s.box
+    const [left,baseTop,width,baseHeight]=s.box
+    const height=air&&s.airHeight||baseHeight,top=baseTop+baseHeight-height
     const blocked=new Uint8Array(w*h)
     const holes=s.protect||Object.values(zones[id]||{})
     for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
@@ -99,6 +101,34 @@ test('every dune grows on its fixed footprint, washing darkens and erodes the sa
             lastDry=dry.bytes
             lastWet=wet.bytes
         }
+    }
+})
+
+test('D02 and D03 have continuous, rounded silhouettes at every stage',()=>{
+    // Sum alpha vertically to measure subpixel coverage. A straight slope
+    // has zero second difference, while saw teeth and blunt cuts spike.
+    for(const id of names) for(const material of ['D02P','D03P']) for(let stage=1;stage<=8;stage++) {
+        const key=id+material+stage
+        const {width,height,bytes}=read(key)
+        const depth=new Float64Array(width)
+        let columns=0,bending=0
+        for(let x=0;x<width;x++) {
+            let previous
+            for(let y=0;y<height;y++) {
+                const alpha=bytes[4*(y*width+x)+3]
+                if(!alpha) continue
+                if(previous!==undefined && previous+1!==y) assert.fail(key+' detached grain at '+[x,y])
+                previous=y
+                depth[x]+=alpha/255
+            }
+            if(depth[x]>0) columns++
+        }
+        for(let x=1;x<width-1;x++) {
+            const change=Math.abs(depth[x-1]+depth[x+1]-2*depth[x])
+            if(change>=2) assert.fail(key+' abrupt step at column '+x)
+            bending+=change
+        }
+        assert(bending/columns<.26,key+' jagged silhouette')
     }
 })
 
@@ -222,6 +252,37 @@ test('side sheets carry grains downwards across successive native frames',()=>{
             }
         }
         assert(down>.5*energy && down>2*Math.abs(up),id+sheet+' should move down')
+    }
+})
+
+test('XP sand plumes use the same vertical range as the adjacent action bars',()=>{
+    // Measure the middle 90% of airborne alpha across the loop, ignoring faint outliers.
+    function span({width,height,bytes},cellHeight,uiHeight) {
+        assert.equal(height,8*cellHeight)
+        const rows=new Float64Array(cellHeight)
+        for(let y=0;y<height;y++) for(let x=0;x<width;x++)
+            rows[y%cellHeight]+=bytes[(y*width+x)*4+3]
+        const total=rows.reduce((a,b)=>a+b,0)
+        assert(total>0)
+        function quantile(p) {
+            let mass=0
+            return rows.findIndex(alpha=>(mass+=alpha)>=p*total)
+        }
+        return (quantile(.95)-quantile(.05)+1)*uiHeight/cellHeight
+    }
+    const {Grid,XP}=master.profiles
+    for(const sheet of sheets) {
+        const reference=span(read('Grid'+sheet),Grid.cell[1],Grid.box[3])
+        for(const id of ['XP','XPLeft','XPRight']) {
+            const key=id+sheet
+            for(let v=1;v<=4;v++) {
+                const tex=v===1?read(key):readMotionBLP('Skycoat_Palettes/Media/Motion/Sand/'+key+'V'+v+'.blp')
+                if(v!==1) tex.bytes=tex.d.subarray(18)
+                assert.equal(tex.width,XP.cell[0]*(id==='XP'?2:1))
+                const ratio=span(tex,XP.cell[1],XP.airHeight)/reference
+                assert(ratio>=.8&&ratio<=1.25,key+' V'+v+' height ratio '+ratio)
+            }
+        }
     }
 })
 

@@ -28,6 +28,7 @@ SkycoatWeatherProfiles.WhenAddonLoaded("QuestTargets",function()
         face.layers[#face.layers+1]=row
     end
     palette.addRain(face.layers,"Compass",filmIndex)
+    palette.addFog(face.layers,"Compass")
     register("nextbar","QuestTargets-Compass",face)
     local horizontal=rails("NextH",270,60,24,222,1,59,.86)
     local vertical={width=60,height=270,layers={}}

@@ -1,18 +1,41 @@
 {
-  "id":"H02",
-  "variant":"V01",
-  "brief":"A soft translucent bank on the exterior crown. Keep the original display and all controls clear. One native loop, no accumulation or fracture.",
-  "anchors":"../IceWind/master.json",
-  "coordinates":"Use the identical track, cell, TOPLEFT and box, in UI units right and down. Same canvas and zero pixel offsets for every frame.",
-  "layers":["H02"],
-  "columns":4,
-  "rows":2,
-  "states":{"clear":"hide at mist=0","in":"opacity follows mist in 32 steps","loop":[0,1,2,3,4,5,6,7],"out":"keep the clock and reduce opacity until clear"},
+  "id": "H02",
+  "variants": ["V01","V02","V03"],
+  "brief": "H02: slow, layered banks curling along the exposed rim. Transparent control and text masks. No accumulation, break or click surface. Three alternatives share the same seam and tangent.",
+  "anchors": "../IceWind/master.json",
+  "coordinates": "TOPLEFT x right, y down, UI units. Each local box and cell overrides its IceWind reference. All three motifs use the same canvas, row-major frames and zero offset. Path coordinates are relative to the UI anchor.",
+  "layers": [
+    "H02"
+  ],
+  "columns": 8,
+  "rows": 16,
+  "states": {
+    "clear": "hide at mist=0",
+    "in": "mist opacity",
+    "loop": "0..127, 3 continuous native books, V01 TGA + V02/V03 BC3",
+    "out": "hold phase and fade to clear"
+  },
   "profiles":{
-    "Player":{"layout":"UI-HUD-UnitFrame-Player-PortraitOn","anchor":"PlayerFrameContainer.FrameTexture","ui":[198,71],"reference":"../PlayerFrame-Winter/master.json","phase":0.4,"seconds":2.4},
-    "Target":{"layout":"UI-HUD-UnitFrame-Target-PortraitOn-C60","anchor":"TargetFrameContainer.FrameTexture","ui":[194,68],"reference":"../TargetFrame-PortraitOn-C60/Winter/master.json","phase":1.8,"seconds":2.6},
-    "Ring":{"layout":"UI-HUD-Minimap-Frame","anchor":"MinimapCompassTexture","ui":[253,253],"reference":"../Minimap-Standardring/Winter/master.json","phase":2.3,"seconds":2.8},
-    "Header":{"layout":"ui-hud-minimap-header-button","anchor":"ZoneTextButton.StateTexture","ui":[152,23],"reference":"../Minimap-Standardring/Winter/master.json","protectBelow":5,"phase":3.4,"seconds":2.3},
-    "Tracker":{"layout":"UI-QuestTracker-Primary-Objective-Header(-C60)","anchor":"ObjectiveTrackerFrame.Header.Background","ui":[300,40],"reference":"../QuestTracker-PrimaryHeader-C60/Weather/master.json","protectBelow":9.6,"phase":4.3,"seconds":2.7}
+    "Player":{"layout":"UI-HUD-UnitFrame-Player-PortraitOn","anchor":"PlayerFrameContainer.FrameTexture","ui":[198,71],"reference":"../PlayerFrame-Winter/master.json","phase":0.4,"seconds":6.5,"cell":[128,32],"box":[-3,-14,204,36]},
+    "Target":{"layout":"UI-HUD-UnitFrame-Target-PortraitOn-C60","anchor":"TargetFrameContainer.FrameTexture","ui":[194,68],"reference":"../TargetFrame-PortraitOn-C60/Winter/master.json","phase":1.8,"seconds":6.9,"cell":[128,32],"box":[-3,-16,200,40]},
+    "Ring":{"layout":"UI-HUD-Minimap-Frame","anchor":"MinimapCompassTexture","ui":[253,253],"reference":"../Minimap-Standardring/Winter/master.json","phase":2.3,"seconds":7.1,"cell":[128,64],"box":[6.5,-4,240,136]},
+    "Header":{"layout":"ui-hud-minimap-header-button","anchor":"ZoneTextButton.StateTexture","ui":[152,23],"reference":"../Minimap-Standardring/Winter/master.json","protectBelow":5,"phase":3.4,"seconds":6.2,"cell":[128,16],"box":[0,-6,152,9]},
+    "Tracker":{"layout":"UI-QuestTracker-Primary-Objective-Header(-C60)","anchor":"ObjectiveTrackerFrame.Header.Background","ui":[300,40],"reference":"../QuestTracker-PrimaryHeader-C60/Weather/master.json","protectBelow":9.6,"phase":4.3,"seconds":6.8,"cell":[128,16],"box":[12,-12,269,21],"spread":3,"path":[[13,5],[64,2],[118,5],[184,2],[245,4],[280,5]]},
+    "TrackerLower":{"layout":"UI-QuestTracker-Primary-Objective-Header(-C60)","anchor":"ObjectiveTrackerFrame.Header.Background","ui":[300,40],"reference":"../QuestTracker-PrimaryHeader-C60/Weather/master.json","protectBelow":44,"phase":2.1,"seconds":7.2,"cell":[128,16],"box":[12,32,269,11],"spread":1.75,"path":[[13,37],[59,36],[152,38],[224,36],[280,37]]},
+    "Main":{"layout":"UI-HUD-ActionBar-Frame-Horizontal","anchor":"MainActionBar.BorderArt","ui":[572,56],"reference":"../ActionBar-Winter/master.json","phase":1.26,"seconds":6.7,"cell":[256,8],"fit":"The inset spans y 1.75 to 5.25. Utility button strips in Immersive use the first 3.5 units.","box":[0,1.75,572,3.5]},
+    "Grid":{"layout":"Blizzard-ActionBar-Horizontal","anchor":"MultiBarBottomLeft or MultiBarBottomRight","ui":[562,45],"reference":"../ActionBar-Winter/master.json","phase":2.61,"seconds":7.2,"cell":[256,16],"box":[0,-15,562,15]},
+    "Left":{"layout":"UI-HUD-ActionBar-Gryphon-Left-C60","anchor":"MainActionBar.EndCaps.LeftEndCap.Texture","ui":[154,95],"reference":"../ActionBar-Winter/master.json","phase":3.96,"seconds":6.2,"cell":[128,32],"box":[0,-10,154,60]},
+    "Right":{"layout":"UI-HUD-ActionBar-Gryphon-Right-C60","anchor":"MainActionBar.EndCaps.RightEndCap.Texture","ui":[154,95],"reference":"../ActionBar-Winter/master.json","phase":5.31,"seconds":6.6,"cell":[128,32],"box":[0,-10,154,60]},
+    "WyvernLeft":{"layout":"UI-HUD-ActionBar-Wyvern-Left-C60","anchor":"MainActionBar.EndCaps.LeftEndCap.Texture","ui":[154,95],"reference":"../ActionBar-Winter/master.json","phase":6.66,"seconds":6.4,"cell":[128,32],"box":[0,-10,154,60]},
+    "WyvernRight":{"layout":"UI-HUD-ActionBar-Wyvern-Right-C60","anchor":"MainActionBar.EndCaps.RightEndCap.Texture","ui":[154,95],"reference":"../ActionBar-Winter/master.json","phase":8.01,"seconds":6.9,"cell":[128,32],"box":[0,-10,154,60]},
+    "XP":{"layout":"UI-HUD-ExperienceBar-Frame","anchor":"BarFrameTexture","ui":[1020,13],"reference":"../ActionBar-Winter/master.json","phase":9.36,"seconds":7.5,"cell":[256,8],"box":[0,-11,1020,9.75],"path":[[4,-4],[215,-5],[510,-4.5],[785,-6],[1016,-4]],"spread":1.95,"fit":"full 1020, left/right 510, bottom edge 1.25 above XP"},
+    "Head":{"layout":"Blizzard-ActionBar-Vertical / UI-HUD-ActionBar-Frame-Vertical","anchor":"vertical top including both corners","ui":[45,562],"reference":"../ActionBar-Vertikal/README.md","phase":1.3,"seconds":6.4,"cell":[64,16],"box":[0,-11,53,11]},
+    "Flank":{"layout":"Blizzard-ActionBar-Vertical / UI-HUD-ActionBar-Frame-Vertical","anchor":"vertical external strips; opposing 2/4 unit insets","ui":[45,562],"reference":"../ActionBar-Vertikal/README.md","phase":3.26,"seconds":7.3,"cell":[8,128],"box":[0,0,4,562]},
+    "Chat":{"layout":"Blizzard-Chat-Docked / Undocked / Exterior","anchor":"ChatFrameNRightTexture","ui":[16,171],"reference":"../ChatFrame1-RightRail/reference.json","phase":2.85,"seconds":6.6,"cell":[16,64],"box":[7,9,8.5,117]},
+    "Sill":{"layout":"Blizzard-Chat-Docked-Top / Undocked-Top","anchor":"ChatFrameN upper sill and scaled QuestTargets picker","ui":[439,32],"reference":"../ChatFrame1-RightRail/reference.json","phase":5.7,"seconds":7.4,"cell":[256,16],"box":[4,12,419,19],"spread":2.85,"path":[[5,26],[80,23],[188,26],[297,22],[378,25],[422,25]]},
+    "NextWindow":{"layout":"QuestTargets-Window-Metal-Bottom","anchor":"NextWindow","reference":"../IceWind/master.json","ui":[256,100],"cell":[128,16],"phase":2.96,"seconds":6.6,"box":[0,88,256,15]},
+    "NextH":{"layout":"QuestTargets-Wind-H","anchor":"NextH","reference":"../IceWind/master.json","ui":[270,60],"cell":[128,16],"phase":0.28,"seconds":7.1,"box":[0,-13,270,14]},
+    "NextV":{"layout":"QuestTargets-Wind-V","anchor":"NextV","reference":"../IceWind/master.json","ui":[60,270],"cell":[16,128],"phase":3.7,"seconds":6.8,"box":[-13,0,14,270]},
+    "Compass":{"layout":"QuestTargets-Compass","anchor":"Compass","reference":"../IceWind/master.json","ui":[60,60],"cell":[64,32],"phase":1.66,"seconds":6.3,"box":[-5,-11,70,34]}
   }
 }

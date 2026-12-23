@@ -56,6 +56,12 @@ Im **Schlingendorntal** beträgt die Luftfeuchte **95 %**, im **Krater von Un'Go
 
 Der Forever-Client meldet über `C_Weather.GetCurrentWeather()` den Wettertyp und seine Intensität. So kann er einen tatsächlichen Sandsturm melden. Für relative Luftfeuchte und verfügbaren Bodensand enthält der geprüfte API-Export keine Messwerte am Spielerstandort. Beide Größen stammen aus dem Ortsprofil. [Wetterabfrage und Felder in Build 71139](https://github.com/reckhou/WoWBlzCode/blob/1b05ef13b99e97474cab1954e97a94ea20376d6d/Forever/BlizzardInterfaceCode/Interface/AddOns/Blizzard_APIDocumentationGenerated/WeatherScriptDocumentation.lua) · [Wettertypen einschließlich Sandsturm](https://github.com/reckhou/WoWBlzCode/blob/1b05ef13b99e97474cab1954e97a94ea20376d6d/Forever/BlizzardInterfaceCode/Interface/AddOns/Blizzard_APIDocumentationGenerated/WeatherConstantsDocumentation.lua)
 
+### Simulierter Wind
+
+Ab 50 % Intensität setzt bei Regen und Schnee leichter Wind ein. Ab 80 % weht bei Schnee mäßiger Wind, bei Regen starker Wind. Skycoat verwendet den Messwert des Clients oder bei manueller Kalibrierung die gewählte Stärke. Die Windanimation blendet beim Wechsel der Stufe sanft über.
+
+Ab 50 Punkten Bodensand zählt der Ort als Sandgebiet. Bei klarem Wetter oder 0 % Niederschlag weht im Freien etwas Sand über trockenen Boden. Auf den Rahmen setzt sich dabei höchstens die erste von acht Sandstufen ab. Sowohl dieser leichte Sandflug als auch Sandstürme verwenden ausschließlich die eigene Animation D01. Beide lassen sich mit der Option **Sandstorm** steuern. Ein vorhandener höherer Belag aus einem Sandsturm baut sich allmählich ab. Bei Regen, Schneefall und in Gebäuden kommt kein neuer Bodensand hinzu.
+
 ## Landschaften
 
 Jede der 44 Landschaften besitzt eine eigene Gebietskarte. Die UI-ID bezeichnet die Karte, die der Client für den Spieler meldet. Der Einzeltest versteht deutsche und englische Namen, etwa „Winterquell“ oder „Winterspring“.
@@ -181,6 +187,8 @@ Diese 18 Ortsnamen besitzen eigenständige Gebietseinträge in der Außenwelt. D
 | Dun Algaz | 269 | +8 | 68 % / 0 | Thoradinswall | 293 | +13 | 64 % / 0 |
 | Gillijims Insel | 408 | +28 | 88 % / 15 | Tore von Ahn'Qiraj | 3478 | +38 | 16 % / 88 |
 | Gilneas | 17065 | +13 | 82 % / 0 | Whelgars Ausgrabungsstätte | 16876 | +17 | 81 % / 0 |
+
+**Gadgetzan** (Gebiets-ID 976) zählt auch innerhalb der Stadtmauern zum Sandgebiet Tanaris. Mit `/skycoat climate Gadgetzan` erhältst du dasselbe Klima wie in Tanaris mit **+38 °C**, **18 %** Luftfeuchte und **96** Punkten Bodensand. In Gebäuden greift weiterhin der Innenraumschutz.
 
 Beim benannten Untergebiet **Dalaran** im Alteracgebirge (Gebiets-ID 279) gelten **+17 °C**, **58 %** Luftfeuchte und **0** Bodensand. Untergebiete ohne eigenes Profil übernehmen Temperatur, Luftfeuchte und Sandangebot der aktuellen Landschaft oder Stadt. Bei einzelnen Kartenetagen sucht das Addon auch in den übergeordneten Karten. Für einen unbekannten Ort ohne verlässliche Zuordnung bleiben alle drei Größen offen.
 

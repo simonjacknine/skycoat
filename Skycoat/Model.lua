@@ -42,6 +42,9 @@ function A.unit(seed, salt) return A.hash(seed,salt)/modulus end
 
 local strength = { .32, .62, 1 }
 function A.levelPower(level) return strength[level] or 0 end
+function A.sandyGround(profile)
+    return profile and A.finite(profile.sand) and profile.sand>=.5
+end
 local function approach(value, target, rate, dt)
     if value==target then return target end
     local v=target+(value-target)*exp(-rate*dt)
@@ -145,6 +148,14 @@ local function weatherTargets(minute,day,kind,level,gain,power)
         targets.sand=kind=="sand" and min(1,max(0,power)) or 0
         targets.storm=kind=="storm" and power or 0
         targets.wind=max(.55*targets.rain,.60*targets.snow,.95*targets.sand,targets.storm,kind=="wind" and power or 0)
+        -- W01 follows the continuous reading, independent of the three
+        -- precipitation labels and the force used to move loose material.
+        if kind=="rain" or kind=="snow" then
+            targets.airWind=power>=.8 and strength[kind=="rain" and 3 or 2]
+                or power>=.5 and strength[1] or 0
+        else
+            targets.airWind=kind=="sand" and 0 or targets.wind
+        end
         targets.mist=max(.13*targets.rain,.16*targets.snow,.65*targets.sand,.23*targets.storm,kind=="fog" and power or 0)
     end
     return targets

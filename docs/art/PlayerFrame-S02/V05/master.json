@@ -9,6 +9,7 @@
     "height": 71
   },
   "variant": "V05",
+  "crown":{"arc":[[6,49,5.5]],"reach":68,"banks":[[70,24,3],[130,30,3.8],[184,14,2]],"floor":2.3},
   "canvas": {
     "widthPx": 256,
     "heightPx": 128,
@@ -55,7 +56,7 @@
         "frames": 32,
         "cellPx": 128,
         "canvasOffsetPx": [
-          -40,
+          -48,
           0
         ],
         "seconds": 0.84,

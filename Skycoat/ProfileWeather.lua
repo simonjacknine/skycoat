@@ -25,13 +25,16 @@ local function settleSnow(old,snowfall,sticking,thawRate,retain,dt)
         local remaining=recede(old,retain,thawRate*dt,thinDeposit)
         return remaining,old-remaining
     end
+    local settling=.065*snowfall*sticking
+    -- Without thaw, even light snowfall can fill the bank. Intensity
+    -- controls how long it takes, including during a long catch-up.
+    if thawRate==0 then return approach(old,1,settling,dt),0 end
     local remaining=old*retain
     if remaining>=snowfall then return remaining,old-remaining end
     -- If the weather lightens, the older bank must thaw down to the new
     -- coverage before incoming flakes can fill it again.
     local start=min(old,snowfall)
     if start<old then dt=dt-math.log(old/start)/thawRate end
-    local settling=.065*snowfall*sticking
     local rate=settling+thawRate
     -- Integrate settling and thaw together even during a long catch-up.
     local final=approach(start,snowfall*settling/rate,rate,dt)
@@ -63,6 +66,8 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient,power)
         s.kind,s.age,s.episode=kind,0,s.episode+1
         s.pattern=A.hash(s.seed,s.episode)
         s.windBearing=2*A.unit(s.pattern,603)-1
+        -- A manual change publishes the new kind before the next tick.
+        if kind=="sand" then s.airWind=0 end
     end
     if dt<=0 then return end
     if A.countBenchmark then A.countBenchmark("Weather model steps",1) end
@@ -73,16 +78,8 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient,power)
     if s.surfaceC and not s.climateMemory then s.cold=min(1,max(0,-s.surfaceC/12)) end
     s.fall=approach(s.fall,input.snow,1.05,dt)
     s.rain=approach(s.rain,input.rain,1.3,dt)
-    s.blow=approach(s.blow,input.sand,1.12,dt)
     s.wind=approach(s.wind,input.wind,.8,dt)
-    -- W01 eases towards its own forcing. Snow and sand carry their own
-    -- gusts and must never lend their accumulated speed to a new shower.
-    local airTarget=kind=="rain" and input.wind*input.wind
-        or (kind=="wind" or kind=="storm") and input.wind or 0
-    s.airWind=approach(s.airWind,airTarget,1.3,dt)
     s.windX=s.wind*s.windBearing
-    if input.sand>0 then s.sandWest=s.windX<0
-    elseif s.blow==0 then s.sandWest=nil end
     s.charge=approach(s.charge,input.storm,1,dt)
     -- A location supplies a floor for the same H02 layer. Do not stack
     -- opacity or feed fog back into wetness, wind or precipitation.
@@ -159,12 +156,27 @@ function A.advanceWeather(s,minute,kind,level,gain,dt,day,air,ambient,power)
     -- Only dry, exposed ground supplies loose dust. A real sandstorm can
     -- still deposit grains on a wet rim as the rain gives way to wind.
     local ground=ambient and kind~="indoors" and kind~="unknown" and kind~="misc"
-        and input.rain==0 and s.wet==0 and s.thawFilm==0
-        and .2*normalized(ambient.sand) or 0
+        and input.rain==0 and input.snow==0 and s.wet==0 and s.thawFilm==0
+        and min(1/8,.2*normalized(ambient.sand)) or 0
+    -- Zero-intensity readings can retain the previous precipitation type.
+    -- Use D01 alone on dry desert ground. Its light drift never contributes
+    -- to precipitation, fog or the mass of a storm deposit.
+    local desert=A.sandyGround(ambient) and (kind=="clear" or kind=="sand"
+        or (kind=="rain" or kind=="snow") and input.power==0)
+    local drift=desert and ground>0 and input.sand==0 and .20 or input.sand
+    s.blow=input.airWind>0 and 0 or approach(s.blow,drift,1.12,dt)
+    s.airWind=(desert or kind=="sand") and 0 or approach(s.airWind,input.airWind,1.3,dt)
+    if drift>0 then s.sandWest=s.windBearing<0
+    elseif s.blow==0 then s.sandWest=nil end
     local sand=max(input.sand,ground)
     local erosion=kind=="indoors" and .04 or .003+.08*input.rain
     local oldDust=s.dust
-    s.dust=approach(oldDust,sand,oldDust<sand and .04*sand or erosion,dt)
+    -- A thin layer becomes visible within seconds but stays below the
+    -- second stage, even over long intervals with no new storm.
+    local settling=.04*sand
+    -- A weak storm must supply at least the same initial flux as dry ground.
+    if desert and ground>0 then settling=max(settling,.04*ground/sand) end
+    s.dust=approach(oldDust,sand,oldDust<sand and settling or erosion,dt)
     -- Keep the stacking order through weather changes until material lands.
     if s.dust==0 or s.snow>oldSnow or (s.snow==0 and input.sand==0 and s.frost+s.ice>oldFrost+oldIce) then
         s.sandOnTop=nil
@@ -241,6 +253,7 @@ function A.restoreWeatherState(data,seed)
     s.pattern=A.hash(s.seed,s.episode)
     s.windBearing=2*A.unit(s.pattern,603)-1
     for _,field in ipairs(fractions) do s[field]=normalized(data[field]) end
+    if s.kind=="sand" or s.blow>0 then s.airWind=0 end
     if s.dust>0 and data.sandOnTop==true then s.sandOnTop=true end
     if s.blow>0 then s.sandWest=data.sandWest==true or data.sandWest==nil and s.windBearing<0 end
     s.snowGrowing=s.snow>0 and data.snowGrowing==true or nil

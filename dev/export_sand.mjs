@@ -17,6 +17,10 @@ for(const [id,s] of Object.entries(master.profiles)) {
     const frames=s.frames||master.frames
     const stages=s.motionOnly?0:master.stages
     const [x,y,w,h]=s.box, [cw,ch]=s.cell
+    // Keep the measured contact and the lower edge of the wind together.
+    // Only the airborne sheet needs the additional space above the rim.
+    const air=s.airHeight?{...s,box:[x,y+h-s.airHeight,w,s.airHeight]}:s
+    const airSize=s.airHeight?',airHeight='+s.airHeight:''
     const columns=cw>256?2:ch>256?8:4
     const rows=frames/columns
     const profilesHere=[id,...s.splits||[]]
@@ -28,7 +32,7 @@ for(const [id,s] of Object.entries(master.profiles)) {
     const spill=separate?',spill={'+grid+',gust=true,support="sand"}':''
     for(const name of profilesHere) {
         const width=name===id?w:w/2
-        lua.push('    '+name+'={class="sandstorm",x='+x+',y='+(-y)+',width='+width+',height='+h+',stages='+stages+
+        lua.push('    '+name+'={class="sandstorm",x='+x+',y='+(-y)+',width='+width+',height='+h+airSize+',stages='+stages+
             ',loop={'+grid+',byAmount=true}'+spill+'},')
     }
     function store(suffix,list,frame) {
@@ -77,10 +81,10 @@ for(const [id,s] of Object.entries(master.profiles)) {
     }
     if(alternate){
         // Keep all densities and XP halves on the same streamline.
-        for(let v=2;v<=(s.motionOnly?6:4);v++) densities({...s,seed:s.seed+7919*(v-1)},v)
+        for(let v=2;v<=(s.motionOnly?6:4);v++) densities({...air,seed:s.seed+7919*(v-1)},v)
         continue
     }
-    densities(s)
+    densities(air)
     if(separate) for(const [motif,letter] of ['A','B','C','D','E','F'].entries()) {
         // The second take is a lighter release from the same three contacts.
         const source=motif<3?s:{...s,seed:s.seed+15331}

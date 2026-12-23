@@ -285,11 +285,23 @@ local function fitFaces(profile,base,row,count,stride,lanes,padding)
         end
     end
     if #layers==0 then return end
+    -- XP owns the outside edge. The framed bar still has six units of metal
+    -- above the buttons. Reuse only mist entirely inside that narrow rim.
+    local covered=layers
+    if base==framedHorizontal then
+        for _,layer in ipairs(profile.layers) do
+            if layer.class=="fog" and layer.point=="BOTTOMLEFT" and layer.relativePoint=="TOPLEFT"
+                and layer.y>=-inset and layer.y+layer.height<=0 then
+                if covered==layers then covered={unpack(layers)} end
+                covered[#covered+1]=layer
+            end
+        end
+    end
     views[profile]={
         full={width=profile.width,height=profile.height,buttonFaces=true,
             layers=profile.layers,immersive=layers,snowCoverSalt=profile.snowCoverSalt},
         covered={width=profile.width,height=profile.height,buttonFaces=true,
-            layers=layers,coveredOnly=true},
+            layers=covered,coveredOnly=true},
     }
 end
 function A.buttonWeatherProfile(profile,covered)

@@ -8,7 +8,9 @@ import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import {over,pasteCell,pixels,randomStream,raster} from './atlas.mjs'
 import {particles} from './particles.mjs'
-import {bakePlate,frostedPlate} from './ice_plate.mjs'
+import {bakePlate} from './ice_plate.mjs'
+import {endBevel,endGlaze,fringeEnd,sideShell} from './unit_ice.mjs'
+import {unitCrown} from './unit_crown.mjs'
 import {connectSnow,fringe,lowerRim,rimFrost} from './ice_contact.mjs'
 import {balanceSnow,winterCompiler,winterBindings} from './winter_layers.mjs'
 import {snowStep,iceStep} from './unit_snow.mjs'
@@ -33,7 +35,7 @@ const {abs,min,max,hypot,sin,cos,floor,round}=Math
 const [cx,cy]=ring.center
 const [lx,ly,lr]=zones.level
 const clamp=n=>max(0,min(1,n))
-const mix=(a,b,t)=>a+(b-a)*t
+const endRail={...rail,end:rail.left}
 function measured(name) {
     const r=region(name).localUI,a=anchor.localUI
     return [r.left-a.left,r.top-a.top,r.right-a.left,r.bottom-a.top].map(v=>round(v*100)/100)
@@ -70,11 +72,11 @@ function fitPlanes(id,spec,motif) {
         const grain=random(),wave=.43*sin(.63*x+.56*y)+.35*sin(.24*x-.39*y)+.21*cos(1.42*x+.3*y)
         const rim=r-ring.contact
         const horizontal=x>=rail.left && x<rail.right
-        const vertical=y>=rail.top && y<=rail.bottom
+        const edge=endBevel(endRail,x,y)
         // On the upper arc frost clings to the metal inside the snow contact.
         const rimInset=id==='I01'?1.65*clamp((cy-y)/16):0
-        const distance=min(abs(rim+rimInset),horizontal?min(abs(y-rail.top),abs(y-rail.bottom)):Infinity,
-            vertical?abs(x-rail.left):Infinity)
+        const distance=edge.blend?abs(edge.distance):
+            min(abs(rim+rimInset),horizontal?min(abs(y-rail.top),abs(y-rail.bottom)):Infinity)
         let threshold=1
         function paint(u,v,alpha,delay) {
             const j=4*(floor(u)+source.width*floor(v))
@@ -83,29 +85,12 @@ function fitPlanes(id,spec,motif) {
             over(full.bytes,k,source.bytes[j],source.bytes[j+1],source.bytes[j+2],a)
             threshold=min(threshold,delay)
         }
-        function drift(banks,coord,d,arc=false) {
-            for(const [a,b,depth,u0,u1,start] of banks) {
-                const t=(coord-a)/(b-a)
-                if(t<=0 || t>=1) continue
-                const edge=clamp(min(t,1-t)*9)
-                // Feather the new crests into the bevel before the name cutout.
-                const profile=arc && motif.arcFade
-                    ? (.18+.82*clamp(min(coord-a,b-coord)/motif.arcFade))*(.2+.8*clamp((coord+66)/33))
-                    : .55+.45*edge
-                const v=.75-(d-.48*wave)/(depth*profile)
-                if(v<0 || v>1) continue
-                paint(mix(u0,u1,t),mix(87,264,v),edge,start+abs(v-.72)*1.12+.09*(1-edge))
-            }
-        }
         if(id==='S02') {
-            drift(motif.banks,x,rail.top-y)
-            drift(motif.arcs,angle,rim,true)
-            // The rolled end of the upper ledge follows the bevel at left.
-            const [root,start,end,radius,u0,u1]=motif.corner
-            if(y>start && y<end && x<5) {
-                const d=(y-start)/(end-start),u=abs(x-root)/(radius-(radius-.8)*d)
-                if(u<1) paint(mix(u0,u1,d),108+144*u,clamp((1-d)*4)*(1-u*u),.1+.57*d+.1*u)
-            }
+            const s=unitCrown(ring,endRail,motif.crown,x,y)
+            if(!s) return
+            over(full.bytes,k,...s.rgb,s.alpha)
+            mask.bytes.set([round(236*s.delay),round(236*s.wet),round(255*grain),full.bytes[k+3]],k)
+            return
         } else if(id==='S03') {
             if(y>58.3 && x<137) return
             const t=clamp(1-abs(x-124)/22)+clamp(1-abs(x-9)/20)
@@ -117,6 +102,7 @@ function fitPlanes(id,spec,motif) {
             if(angle>132 && angle<180 && abs(rim)<3.8) {
                 paint(82+20*(angle-132),203+18*rim,clamp((angle-132)/9)*clamp((180-angle)/10),.12+.17*abs(rim))
             }
+            full.bytes[k+3]=round(full.bytes[k+3]*fringeEnd(edge))
         } else if(id==='I03') {
             longIce(x,y,paint)
         } else if(id==='I03Compact') {
@@ -131,9 +117,11 @@ function fitPlanes(id,spec,motif) {
                 const a=clamp(1.3-distance/(1.94+.5*wave))
                 over(full.bytes,k,66+122*glint,137+90*glint,200+49*glint,a*.75)
                 over(full.bytes,k,221,248,255,clamp(1-abs(distance-.92-.24*wave)*3.1)*glint*.93)
+                if(edge.blend) endGlaze(full.bytes,k,edge,y)
             }
             threshold=.04+.19*distance+.28*(1-glint)
         }
+        if(id==='I03'||id==='I03Compact') full.bytes[k+3]=round(full.bytes[k+3]*fringeEnd(edge))
         const alpha=full.bytes[k+3]
         if(!alpha) return
         const delay=threshold+.08*(grain-.5)
@@ -194,13 +182,8 @@ const seamAt=j=>centerAt()-3.4+.62*sin(.71*j)+.36*cos(1.53*j)
 const intact=plane('Intact',plate.size,()=>{
     const image=raster(plate.size)
     points(image,plate,(x,y,k)=>{
-        const t=(y-16)/28
-        if(t<=0 || t>=1) return
-        const taper=clamp(min(t,1-t)*6)
-        const outside=1.3-taper*(5.3+.68*cos(1.38*y)+.51*sin(.66*y))
-        const inside=3.26+.2*cos(1.7*y)
-        if(x<outside || x>inside) return
-        frostedPlate(image.bytes,k,x-outside,inside-x,t)
+        const [start,end]=plate.span
+        sideShell(image.bytes,k,rail.left-x,(y-start)/(end-start))
     })
     return image
 })

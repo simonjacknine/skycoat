@@ -45,9 +45,10 @@ local drop=assert(has(panel,"PlayerR04"))
 assert(drop.alpha>0 and drop.alpha<.5 and has(panel,"Rain/PlayerR03").alpha==1)
 assert(has(panel,"Rain/PlayerArcR03").alpha==math.ceil(s.wet*32)/32)
 assert(not has(panel,"PlayerW02") and not has(panel,"PlayerR02"))
+assert(not has(panel,"Rain/PlayerW01"))
+step("rain",2,10)
 local wind=assert(has(panel,"Rain/PlayerW01"))
 assert(wind.sublevel==1 and book(wind).looping=="REPEAT")
-step("rain",2,10)
 assert(rain.path=="Rain/PlayerR01Medium")
 step("rain",3,10)
 assert(rain.path=="Rain/PlayerR01" and showers.plays==1,"density changes restarted the native rain clock")
@@ -101,16 +102,20 @@ s.melt,s.thawFilm=1,.7
 driver:update(s,now+1,now+1,true,1)
 assert(has(panel,"Rain/PlayerR03") and has(panel,"Winter/R04") and not has(panel,"Rain/PlayerR01") and not drop.shown)
 
--- Clear-air gusts can run without water. Sand and snow have separate wind art.
+-- Clear-air gusts run beside heavy snowfall. D01 replaces them in sand.
 s=A.newWeatherState(6257)
 step("wind",3,10)
 assert(wind.shown and book(wind).playing and not has(panel,"Rain/PlayerR") and not has(panel,"PlayerW02"))
-for _,kind in ipairs({"snow","sand"}) do
-    step(kind,3,1)
-    if kind=="snow" then assert(wind.shown and wind.alpha>0 and wind.alpha<.4) end
-    step(kind,3,6)
-    assert(s.wind>0 and not wind.shown)
-end
+step("snow",3,1)
+assert(wind.shown and s.airWind>.62 and s.airWind<1)
+step("snow",3,6)
+assert(s.wind>0 and wind.shown and book(wind).playing and s.airWind==.62)
+step("sand",3,.25)
+assert(not wind.shown and not book(wind).playing and has(panel,"Sand/PlayerD01"))
+step("sand",3,10)
+assert(s.wind==.95 and s.airWind==0 and not wind.shown and has(panel,"Sand/PlayerD01"))
+step("rain",2,.25)
+assert(wind.shown and not has(panel,"Sand/PlayerD01"))
 
 -- A strike is opt-in, seeded and independent of both rain intensity and
 -- frame cadence. The client must never hold a bright cell while paused.

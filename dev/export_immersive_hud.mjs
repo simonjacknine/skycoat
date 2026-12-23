@@ -100,8 +100,10 @@ function fitPlanes(id,spec,motif) {
                 const v=clamp(d/depth)
                 // Continue the shadow of the rim. Only the outer bank carries
                 // a full white highlight at a unit-frame contact.
-                const ridge=clamp((contact ? .64 : .93)-.78*v+.15*sin(.43*u+3*v)+relief)
-                paintSnow(full.bytes,k,u,ridge,rim*edge*clamp(mass/2.5)*(.96-.37*v),grain)
+                const inside=contact||p.key==='tracker'
+                const ridge=clamp((inside ? .55 : .93)-.78*v+.15*sin(.43*u+3*v)+relief)
+                const shadow=inside?.45+.55*soft((d+.4)/2.8):1
+                paintSnow(full.bytes,k,u,ridge,rim*shadow*edge*clamp(mass/2.5)*(.96-.37*v),grain)
                 if(rim>0) delay=min(delay,.05+.78*v+.05*sin(.21*u))
             }
         }

@@ -19,8 +19,10 @@ local function start(reload,weather)
     C.advance(12)
     C.event("PLAYER_LOGIN")
     C.event("WEATHER_CHANGED")
+    if reload then C.event("LOADING_SCREEN_DISABLED") end
     C.advance(18)
     C.event("PLAYER_ENTERING_WORLD",not reload,reload)
+    if not reload then C.event("FIRST_FRAME_RENDERED") end
     C.advance(0)
     local s=A.runtime.real
     assert(A.runtime.mode=="live" and not A.runtime.sim)
@@ -73,3 +75,52 @@ local text=toc:read("*a")
 toc:close()
 assert(not text:find("SkycoatSurface",1,true) and text:find("## SavedVariables: SkycoatDB",1,true))
 print("Login and reload start bare, keep settings and discard old weather. Zone changes keep deposits.")
+
+-- PLAYER_ENTERING_WORLD can precede the end of the login screen by many
+-- seconds. An addon loaded partway through may miss LOADING_SCREEN_ENABLED.
+for _,screen in ipairs({"both","end-only","first-frame","no-events"}) do
+    SkycoatDB={effectSetupComplete=true,simulationSpeed=200,effectSpeed=150}
+    C=dofile("tests/client.lua")
+    if screen=="no-events" then
+        C_EventUtils.IsEventValid=function(event)
+            return event~="FIRST_FRAME_RENDERED" and not event:find("^LOADING_SCREEN_")
+        end
+    end
+    C.weather={type=2,intensity=.8}
+    A=C.loadAddon("Skycoat")
+    A.readZoneClimate=function() return -12,"Dun Morogh","map" end
+    dofile("tests/material_profile_fixture.lua")(A)
+    if screen=="both" then C.event("LOADING_SCREEN_ENABLED") end
+    C.event("PLAYER_LOGIN")
+    C.event("PLAYER_ENTERING_WORLD",screen~="end-only",screen=="end-only")
+    s=A.runtime.real
+    assert(s.kind=="snow" and A.runtime.live.thermal==-12)
+    if screen=="both" then C.event("FIRST_FRAME_RENDERED") end
+    if screen~="no-events" then C.advance(0) end
+    C.clock=C.clock+25
+    C.event("WEATHER_CHANGED")
+    assert(s.age==0 and A.effectClock(C.clock)==0 and not A.liveWorkPending(),
+        screen..": weather event aged the loading screen")
+    C.clock=C.clock+25
+    if screen=="first-frame" then C.event("FIRST_FRAME_RENDERED")
+    elseif screen~="no-events" then C.event("LOADING_SCREEN_DISABLED") end
+    C.advance(0)
+    assert(s.age==0 and s.snow==0 and not s.coverSeed and A.effectClock(C.clock)==0,screen)
+    assert(not A.liveWorkPending() and A.profileRenderer:visibleRegionCount("minimap")==0,screen)
+    C.run(1)
+    if screen=="end-only" then C.event("FIRST_FRAME_RENDERED") end
+    C.event("WEATHER_CHANGED")
+    assert(math.abs(s.age-2)<.00001 and s.snow>0 and s.snow<.15,screen)
+    assert(math.abs(A.effectClock(C.clock)-1.5)<.00001,screen)
+    local seed=s.coverSeed
+    C.event("LOADING_SCREEN_ENABLED")
+    C.event("PLAYER_LEAVING_WORLD")
+    C.clock=C.clock+2
+    C.event("PLAYER_ENTERING_WORLD",false,false)
+    C.event("LOADING_SCREEN_DISABLED")
+    C.advance(0)
+    assert(s.coverSeed==seed and s.age>2 and A.effectClock(C.clock)>4,screen..": transfer restarted clocks")
+    C.run(30)
+    assert(s.snow>11/12 and s.coverSeed==seed,screen..": ongoing cold snow did not fill the bank")
+end
+print("Snow starts bare after long loading screens and grows at the chosen speed.")

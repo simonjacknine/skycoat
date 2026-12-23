@@ -48,6 +48,7 @@ local first=pose()
 assert(first[1]>.5 and first[2]>.5,"a freshly selected rain loop needs its authored starting pose")
 C.run(2.5,20)
 local middle=pose()
+assert(close(first[5],.32) and middle[5]==0,"the rain loop should peak at light wind")
 for i=1,#first do assert(not close(first[i],middle[i]),"loop channel did not follow its weather phase") end
 C.run(2.5,20)
 local ending=pose()

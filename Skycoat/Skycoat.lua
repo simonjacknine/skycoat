@@ -71,8 +71,17 @@ local function queueLive(input,steps,dt)
     if last then last.next=entry else first=entry end
     last=entry
 end
+-- World entry publishes the weather immediately. Keep both live clocks
+-- unstarted until the login/reload screen is gone, even across weather events.
+-- nil = no visibility signal yet, true = loading, false = ready.
+local loadingScreen,firstFrameEvent
+local function startLiveClocks(now)
+    if R.realAt or R.outOfWorld or loadingScreen then return end
+    R.realAt,R.clockAt=now,now
+    return true
+end
 local function liveClock(now)
-    if not R.clockAt then return 0 end
+    if not R.realAt then return 0 end
     return R.clockBase+(now-R.clockAt)*R.effectRate
 end
 function A.effectClock(now)
@@ -113,8 +122,8 @@ local function flushLiveRemainder(now)
     liveCredit,liveRemainder=0,0
 end
 local function advanceReal(now,source)
-    local previous=R.realAt or now
-    local elapsed=now-previous
+    if not R.realAt then return end
+    local elapsed=now-R.realAt
     R.realAt=now
     if first then drainPending(now) end
     if not R.live.kind or elapsed<=0 then return end
@@ -238,7 +247,9 @@ local function sampleLoop(state,t,dt)
     local minute,kind,level,rain=A.loopScene(t)
     A.advanceWeather(state,minute,kind,level,rain,dt)
     state.rain,state.wind,state.mist,state.wet=A.loopRainPose(t,rain)
-    state.airWind=state.wind*state.wind
+    -- This five-second recording has a fixed 62% peak and no warm-up.
+    -- Ease the breeze over the same phase on the first and last frame.
+    state.airWind=A.levelPower(1)*A.smooth((state.rain-.5)/(A.levelPower(2)-.5))
     state.windX=state.wind*state.windBearing
 end
 
@@ -376,6 +387,10 @@ local function driverTimer()
 end
 local function schedule(now)
     if R.outOfWorld then stopDriver(); return end
+    if not R.realAt then
+        if loadingScreen or firstFrameEvent then stopDriver() else wakeDriver() end
+        return
+    end
     if R.climatePending or A.liveWorkPending() or next(profileDirty) and not layoutLocked() then
         wakeDriver()
         return
@@ -389,6 +404,9 @@ local function schedule(now)
 end
 local function onUpdate()
     local now=GetTime()
+    -- OnUpdate can run behind the login screen. Use it only as a fallback
+    -- on clients that cannot report their first rendered frame.
+    if not R.realAt and not firstFrameEvent then startLiveClocks(now) end
     if R.layoutPending and not layoutLocked() then
         R.layoutPending=nil
         A.updateMinimapButton(SkycoatDB,requestOptions)
@@ -478,7 +496,7 @@ local function setEffect(level)
 end
 
 -- One request at a time. Only an interrupted setup has a draft to resume.
-local panel,loadingScreen
+local panel
 local function cancelSetup()
     panel=nil
 end
@@ -658,13 +676,14 @@ if EventRegistry and EventRegistry.RegisterCallback then
 end
 for event in pairs(barEvents) do registerOptional(event) end
 weatherEvent=registerOptional("WEATHER_CHANGED")
+firstFrameEvent=registerOptional("FIRST_FRAME_RENDERED")
+if registerOptional("LOADING_SCREEN_DISABLED") then registerOptional("LOADING_SCREEN_ENABLED") end
 registerOptional("ADDON_ACTION_BLOCKED")
 registerOptional("ADDON_ACTION_FORBIDDEN")
 -- Session-only evidence for /skycoat status. Never call back into the
 -- affected frame or print messages from a protected action notification.
 local restrictionCount,firstRestriction,lastRestriction=0
-for _,event in ipairs({"LOADING_SCREEN_ENABLED","LOADING_SCREEN_DISABLED",
-    "PLAYER_TARGET_CHANGED","UNIT_CLASSIFICATION_CHANGED","DIEL_CYCLE_CHANGED","UI_SCALE_CHANGED",
+for _,event in ipairs({"PLAYER_TARGET_CHANGED","UNIT_CLASSIFICATION_CHANGED","DIEL_CYCLE_CHANGED","UI_SCALE_CHANGED",
     "DISPLAY_SIZE_CHANGED","CVAR_UPDATE","EDIT_MODE_LAYOUTS_UPDATED","UPDATE_CHAT_WINDOWS","UPDATE_FLOATING_CHAT_WINDOWS"}) do
     registerOptional(event)
 end
@@ -696,8 +715,10 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
     elseif event=="LOADING_SCREEN_ENABLED" then
         loadingScreen=true
         suspendSetup()
-    elseif event=="LOADING_SCREEN_DISABLED" then
-        loadingScreen=nil
+    elseif event=="LOADING_SCREEN_DISABLED" or event=="FIRST_FRAME_RENDERED" then
+        if event=="FIRST_FRAME_RENDERED" and loadingScreen then return end
+        loadingScreen=false
+        if startLiveClocks(now) then schedule(now) end
         openRequestedPanel()
     elseif event=="PLAYER_LEAVING_WORLD" then
         suspendSetup()
@@ -729,10 +750,10 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
         A.deferLayoutRefresh()
     else
         if event=="PLAYER_ENTERING_WORLD" then
-            -- Start both clocks on first entry, after the login or reload screen.
-            -- Later instance transfers keep the same clock and surface.
+            -- The screen may already have closed before world entry.
             R.clockAt=R.clockAt or now
             R.outOfWorld=false
+            if loadingScreen==false then startLiveClocks(now) end
             R.combat=InCombatLockdown and InCombatLockdown()
             invalidateProfiles()
             A.updateMinimapButton(SkycoatDB,requestOptions)
@@ -771,7 +792,7 @@ local function metalText(celsius)
 end
 local function ambientText(profile)
     if not profile then return "" end
-    local sand=(profile.sand or 0)>=.5 and " · sandy ground" or ""
+    local sand=A.sandyGround(profile) and " · sandy ground" or ""
     local fog=profile.fog and (" · Local fog %d%%"):format(math.floor(profile.fog*100+.5)) or ""
     return (" · Humidity %d%%"):format(math.floor(profile.humidity*100+.5))..sand..fog
 end

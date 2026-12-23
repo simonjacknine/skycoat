@@ -1,9 +1,10 @@
-"""Fit the ImageGen snow sources to the measured PlayerFrame in master pixels.
-Run this offline after changing a source or its placement. Pillow is required.
+"""Offline entry point for the current crown and legacy painted masters.
+Use dev/fit_playerframe_crown.mjs directly for the current player profiles.
 Then run export_playerframe_snow.ps1 to bake the game assets.
 """
 import json
 import math
+import subprocess
 from pathlib import Path
 from PIL import Image, ImageFilter
 
@@ -78,6 +79,9 @@ def coverage_masks(material, fit):
 
 
 def main():
+    if "crown" in json.loads((ART / "master.json").read_text(encoding="utf-8")):
+        subprocess.run(["node", "dev/fit_playerframe_crown.mjs"], cwd=ART.parents[2], check=True)
+        return
     for path in [ART / "master.json", *sorted(ART.glob("V??/master.json"))]:
         master = json.loads(path.read_text(encoding="utf-8"))
         fit = master["sourceFit"]

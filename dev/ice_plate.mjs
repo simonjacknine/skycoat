@@ -69,7 +69,9 @@ export function bakePlate({plate,intact,cut,plane,save,safe,seamAt,centerAt}) {
         const repaired=copy(rest)
         pixels(repaired,(x,y,k)=>{
             if(!intact.bytes[k+3]) return
-            const t=clamp((n*.25-(plate.side || 1)*(x-seamAt(y))/13)*3.3)
+            // A slim side shell must still have a visible last repair pose.
+            const reach=plate.repairWidthPx??13
+            const t=clamp((n*.25-(plate.side || 1)*(x-seamAt(y))/reach)*3.3)
             // TGA stores straight alpha. At a bare seam fade coverage alone,
             // otherwise the returning ice picks up a charcoal band.
             if(!rest.bytes[k+3]) intact.bytes.copy(repaired.bytes,k,k,k+3)

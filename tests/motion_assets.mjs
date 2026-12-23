@@ -21,7 +21,7 @@ test('Motion BC3 sheets match V01, have distinct visible pixels and preserve run
     let tested=0
     for(const file of readdirSync(root,{recursive:true}).sort()){
         if(!file.endsWith('.blp')) continue
-        const base=file.replace(/V\d+\.blp$/,'')
+        const base=file.replaceAll('\\','/').replace(/V\d+\.blp$/,'')
         const {width,height,d}=readMotionBLP(root+file)
         if(!seen.has(base)){
             const original=readFileSync(media+base+'.tga')

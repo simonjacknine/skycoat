@@ -5,6 +5,7 @@ import {execFileSync} from 'node:child_process'
 import {writeFileSync,mkdirSync} from 'node:fs'
 import {copy,pixels,raster,writeTGA} from './atlas.mjs'
 import {fitLip,bakeLip} from './snow_lip.mjs'
+import {ledgeSnow,roundCrown,smoothSnowMask} from './snow_profiles.mjs'
 
 const {min,max,round}=Math
 const clamp=x=>max(0,min(1,x))
@@ -69,9 +70,19 @@ export function winterCompiler({dir,out,fit,master,points,fitPlanes,brushes,deri
         const suffix=motif?.variant && motif.variant!=='V01'?motif.variant:''
         const sheet=(name,size,build)=>plane((suffix?suffix+'/':'')+name,size,build)
         const fitted=fit && fitPlanes(id,spec,motif)
-        const full=sheet(id,spec.size,()=>fitted.full)
-        const cut=id==='S02' && sheet('S04Cut',spec.size,()=>fitLip(full,fitted.mask,spec,ring,motif.lip,points))
+        const painted=sheet(id,spec.size,()=>fitted.full)
+        const cut=id==='S02' && sheet('S04Cut',spec.size,()=>fitLip(painted,fitted.mask,spec,ring,motif.lip,points))
         const mask=sheet(id+'Mask',spec.size,()=>fitted.mask)
+        let full=painted,ledge
+        if(spec.class==='snow' && spec.ledge) {
+            ledge=ledgeSnow(painted,mask,spec)
+            full=ledge(1,false)
+        } else if(spec.class==='snow' && id!=='S03') {
+            // Thin S03 pockets already have paired onset pixels from
+            // connectSnow. Filtering again would separate those pairs.
+            smoothSnowMask(mask,spec.box??master.box,cut)
+            if(cut) full=roundCrown(painted,mask,spec.box,cut,master)
+        }
         if(id.endsWith('I01')) rime(full,mask,spec.box??master.box)
         const mass=safe(full,spec)
         const growth=[],melting=[]
@@ -81,9 +92,9 @@ export function winterCompiler({dir,out,fit,master,points,fitPlanes,brushes,deri
             let lower=0
             for(let stage=1;stage<spec.stages;stage++) {
                 const p=stage/spec.stages
-                const image=copy(full)
+                const image=ledge?ledge(p,thaw):copy(full)
                 if(spec.paintStep) spec.paintStep(image,mask,p,thaw)
-                else pixels(image,(_,__,k)=>{
+                else if(!ledge) pixels(image,(_,__,k)=>{
                     if(!full.bytes[k+3]) return
                     const delay=mask.bytes[k+(thaw?1:0)]/255
                     const wet=thaw?(1-p)*(.6+.4*mask.bytes[k+2]/255):0
@@ -102,7 +113,7 @@ export function winterCompiler({dir,out,fit,master,points,fitPlanes,brushes,deri
         }
         if(cut) {
             const flight=bakeLip({id:motif.variant,lip:motif.lip,release:master.release,spec,
-                full,grow:growth,thaw:melting,cut,plane:sheet,save,safe,brushes})
+                painted,full,grow:growth,thaw:melting,cut,plane:sheet,save,safe,brushes})
             writeFileSync(dir+(suffix?suffix+'/':'')+'S04-path-ui.json',JSON.stringify(flight)+'\n')
             return flight.offset
         }

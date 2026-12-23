@@ -141,9 +141,15 @@ local function surface(panel,name,width,y)
             flanks=flanks+1
         elseif t.shown and t.path:find("Sand/",1,true) then
             assert(t.point=="BOTTOMLEFT" and t.relative=="TOPLEFT" and t.x==0 and t.w==width)
-            if y then assert(t.y==y,"XP sand crossed the rim") end
+            if y then
+                assert(t.y==y,"XP sand crossed the rim")
+                local moving=t.path:find("D01",1,true)
+                assert(t.h==(moving and 33.5 or 13),"XP sand flight and contact need different heights")
+            end
             bank=bank or t.path:find("Sand/"..name.."D02",1,true)
             air=air or t.path:find("Sand/"..name.."D01",1,true)
+        elseif t.shown and t.path:find("W01",1,true) then
+            error("unexpected extra wind during a sandstorm on "..name)
         end
     end
     assert(bank and air,"missing deposit or airborne sand on "..name)

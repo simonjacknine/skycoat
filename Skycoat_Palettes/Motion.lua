@@ -29,7 +29,7 @@ local flow={
     wind={mode="intermittent",speedMin=.76,speedMax=1.24,opacityMin=.58,
         leadMin=.45,leadMax=1.8,pauseMin=.8,pauseMax=2.6,pauseChance=.14,weakPauseChance=.56},
     sandstorm={mode="continuous",speedMin=.88,speedMax=1.12,avoidRepeats=2,blendSeconds=.28},
-    fog={mode="continuous",speedMin=.92,speedMax=1.08,blendSeconds=.38},
+    fog={mode="continuous",speedMin=.97,speedMax=1.03,blendSeconds=.65},
     lightning=triggered,icewind=triggered,
 }
 local drops={mode="intermittent",speedMin=.76,speedMax=1.18,pauseMin=.8,pauseMax=2.4,

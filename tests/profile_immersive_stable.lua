@@ -14,8 +14,8 @@ for _,p in ipairs(C.frames) do
     if p.anchor and wanted[p.anchor] and p.parent==UIParent then
         local key=wanted[p.anchor]
         panels[key]=p
-        -- Three winter layers plus one shared strip per water channel.
-        assert(#p.textures<=7,"per-button animation on a stock strip")
+        -- Three winter layers, four water channels and one shared fog strip.
+        assert(#p.textures<=8,"per-button animation on a stock strip")
     end
 end
 local s=A.newWeatherState(6257)
@@ -34,9 +34,11 @@ local function check(id)
     end
 end
 s.kind,s.snow,s.fall,s.surfaceC="snow",1,1,-10
+s.mist=.16
 draw()
 check("Full")
 check("S01")
+check("Fog/MainH02")
 s.kind,s.snow,s.fall,s.surfaceC,s.melt="clear",.7,0,9,.9
 draw()
 check("Thaw5")
