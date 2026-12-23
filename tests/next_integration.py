@@ -1,7 +1,8 @@
 """Run Next!'s own input tests with the Skycoat picker adapter installed.
 
 Usage from the Skycoat repo: python tests/next_integration.py /path/to/next
-Requires a local source checkout of Next! (tested with v1.9.17) and lupa.lua51.
+Requires a local source checkout of Next! and lupa.lua51. The addon's TOC
+supplies the actual version, including when testing the development branch.
 The Next! mock supplies the secure controls. Skycoat playback is exercised
 separately by next_picker.lua. Neither test runs the WoW client.
 """
@@ -58,9 +59,37 @@ function boot(...)
     local panel=QuestTargetsTargetPicker
     if panel and not InCombatLockdown() then
         local parent,header,_,w,h=A.resolveWeatherProfile("nextpicker",true)
-        assert(parent==panel and header==panel.title.parent and w==268 and h==31, "real Next panel did not resolve")
+        assert(parent==panel and header==panel.title.parent and w==268 and h==31,
+            "Next! "..version.." did not resolve the prepared picker header")
     end
     return unpack(out)
+end
+return A.resolveWeatherProfile
+"""
+
+OPEN_PICKER = r"""
+local resolve=...
+boot()
+local app,picker=NS.app,NS.TargetPicker
+local panel=assert(QuestTargetsTargetPicker,"missing Next! picker")
+local function check(direction,point)
+    app.db.masterOrientation=direction=="down" and "horizontal" or "vertical"
+    app.db.pickerOpenDown=direction=="down"
+    app.db.pickerOpenLeft=direction=="left"
+    app.db.pickerOpenRight=direction=="right"
+    picker.Toggle(app)
+    assert(panel:IsVisible() and panel:GetPoint()==point,"unexpected opening for "..direction)
+    local parent,header,_,w,h=resolve("nextpicker")
+    assert(parent==panel and header==panel.title:GetParent() and w==268 and h==31,
+        "weather lost the open picker header for "..direction)
+    picker.Toggle(app)
+    assert(not resolve("nextpicker"),"weather remained visible after closing the picker")
+end
+check("up","BOTTOMLEFT")
+if picker.SyncDirection then
+    check("down","TOPLEFT")
+    check("left","TOPRIGHT")
+    check("right","TOPLEFT")
 end
 """
 
@@ -77,6 +106,7 @@ def main():
     toc = (root / "QuestTargets/QuestTargets.toc").read_text(encoding="utf-8-sig")
     version = next(line.split(":", 1)[1].strip() for line in toc.splitlines()
                    if line.startswith("## Version:"))
+    print(f"Testing Skycoat with Next! {version}", flush=True)
     sys.path.insert(0, str(root / "tests"))
     import test_quest_targets
 
@@ -86,11 +116,18 @@ def main():
 
     def with_adapter(case):
         setup(case)
-        case.lua.execute(ADAPTER, version)
+        case.resolve_weather = case.lua.execute(ADAPTER, version)
+
+    class PickerWeatherTests(unittest.TestCase):
+        setUp = with_adapter
+
+        def test_weather_follows_open_picker_and_clears_on_close(self):
+            self.lua.execute(OPEN_PICKER, self.resolve_weather)
 
     base.setUp = with_adapter
     try:
         suite = unittest.defaultTestLoader.loadTestsFromNames(SUITES)
+        suite.addTests(unittest.defaultTestLoader.loadTestsFromTestCase(PickerWeatherTests))
         return not unittest.TextTestRunner().run(suite).wasSuccessful()
     finally:
         base.setUp = setup

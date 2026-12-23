@@ -193,7 +193,7 @@ Bei weiteren Kombinationen gelten die Auslöser aus Abschnitt 2. Prüfe jede Ric
 - [ ] Alle definierten gerichteten Übergänge prüfen; Demo-Seed und Intensität im Testprotokoll festhalten. Zusätzlich einen schnellen Wetterwechsel mitten im Übergang und Innenraumwechsel prüfen.
 
 ### Welle 3 · Erweiterungen und Freigabe
-- [x] [Next! Tracker und Picker](effect-architecture.md#next-und-questtargets) mit dem Quellstand 1.9.17 und den vorhandenen Kantenpaletten offline prüfen.
+- [x] [Next! Tracker, Picker und Kompassleiste](effect-architecture.md#next-und-questtargets) mit den vorhandenen Kantenpaletten offline prüfen. Integrationstests mit Next! 1.9.17, 1.9.18 und `main`, zusätzlich 1.9.19 als simulierte Versionsangabe auf dem Stand `d3046ff`.
 - [ ] Für [#25](https://github.com/simonjacknine/skycoat/issues/25) Studio-Aufnahmen ergänzen. Position, Eingabe, Kampf, UI-Skalen sowie Reload im Client abnehmen.
 - [ ] Next! Master Button und Objective Bar in Forever UI Studio vermessen und die Auflagen im Spiel prüfen.
 - [ ] Erweiterte Variantenbudgets erst nach Sichtprüfung erreichen. Varianten nach Silhouette, Ablagerungsrichtung und Material unterscheiden, nicht nur nach Helligkeit.
