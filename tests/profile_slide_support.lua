@@ -40,16 +40,13 @@ draw(true,false)
 state.dust,state.drift=.4,nil
 draw(true,false)
 
-local count,writes=A.countBenchmark,0
-A.countBenchmark=function(key,n)
-    if key=="Profile playback updates" or key=="Profile texture assignments" then writes=writes+n end
-end
+local observed=C.observeProfiles(A)
 for _=1,1200 do
     now=now+.25
     driver:update(state,now,now,true,1)
 end
-A.countBenchmark=count
-assert(writes==0 and driver.nextDue==math.huge,"stable support scheduled extra Lua work")
+observed.stop()
+assert(observed.updates==0 and observed.assignments==0 and driver.nextDue==math.huge,"stable support scheduled extra Lua work")
 
 -- No model sample follows a class switch while simulation is paused.
 A.setProfileClassEnabled("sand",false)

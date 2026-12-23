@@ -64,13 +64,11 @@ end
 pose(0); check(nil)
 pose(.25); check("Grow3")
 pose(1); check("Full")
-local before,writes,was=counts.reads,0,A.countBenchmark
-A.countBenchmark=function(name)
-    if name=="Profile playback updates" or name=="Profile texture assignments" then writes=writes+1 end
-end
+local before=counts.reads
+local observed=C.observeProfiles(A)
 for n=1,1200 do pose(1) end
-A.countBenchmark=was
-assert(writes==0 and counts.reads==before and counts.scans==0,"stable glass did work")
+observed.stop()
+assert(observed.updates==0 and observed.assignments==0 and counts.reads==before and counts.scans==0,"stable glass did work")
 pose(.5,true); check("Thaw6")
 pose(.52); check("Grow7")
 pose(0,true); check(nil)

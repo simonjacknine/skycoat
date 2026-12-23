@@ -119,18 +119,14 @@ A.setProfileClassEnabled("snowfall",true)
 draw()
 assert(snow.playing)
 -- Fixed material and precipitation, independent of the motion clock.
-local old,assignments,updates=A.countBenchmark,0,0
-A.countBenchmark=function(name,n)
-    if name=="Profile texture assignments" then assignments=assignments+n end
-    if name=="Profile playback updates" then updates=updates+n end
-end
+local observed=C.observeProfiles(A)
 local plays=snow.plays
 for _,hz in ipairs({1,60}) do
     A.setProfileCadenceHz("fast",hz)
     for _=1,600 do draw() end
 end
-A.countBenchmark=old
-assert(assignments==0 and updates==0 and plays==snow.plays)
+observed.stop()
+assert(observed.updates==0 and observed.assignments==0 and plays==snow.plays)
 state.icicle,state.icicleBreaks=.02,1
 draw()
 local release=animation("I04Fall")

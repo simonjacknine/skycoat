@@ -221,11 +221,7 @@ end
 world.kind,world.snow,world.snowlipStage="snow",1,nil
 world.surfaceC=-10
 draw()
-local updates=0
-local countBenchmark=A.countBenchmark
-A.countBenchmark=function(name)
-    if name=="Profile playback updates" then updates=updates+1 end
-end
+local observed=C.observeProfiles(A)
 for _,hz in ipairs({1,60}) do
     A.setProfileCadenceHz("material",hz)
     for _=1,120 do
@@ -234,8 +230,8 @@ for _,hz in ipairs({1,60}) do
         assert(drawnCoverCount()==1 and shown(layer.phases[12]))
     end
 end
-A.countBenchmark=countBenchmark
-assert(updates==0,"a settled cover must not schedule recurring playback")
+observed.stop()
+assert(observed.updates==0,"a settled cover must not schedule recurring playback")
 A.setProfileClassEnabled("snow",false)
 assert(drawnCoverCount()==0)
 local hidden=A.restoreWeatherState(A.saveWeatherState(saved),saved.seed)

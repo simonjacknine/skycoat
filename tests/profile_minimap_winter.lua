@@ -131,15 +131,10 @@ s.kind,s.fall="clear",0
 advance(1,-12)
 assert(not visible("S01") and not visible("RingRight") and visible("S02Full"))
 assert(not visible("RingW02") and not drift.playing)
-local updates,writes=0,0
-local old=A.countBenchmark
-A.countBenchmark=function(name,n)
-    if name=="Profile playback updates" then updates=updates+n end
-    if name=="Profile texture assignments" then writes=writes+n end
-end
+local observed=C.observeProfiles(A)
 for _=1,1200 do draw() end
-A.countBenchmark=old
-assert(writes==0 and updates==0 and tip.plays==1)
+observed.stop()
+assert(observed.updates==0 and observed.assignments==0 and tip.plays==1)
 s.kind,s.thawFilm="indoors",.4
 advance(.89,12)
 local plate=animation("I05V01Motion")

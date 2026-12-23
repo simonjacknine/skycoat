@@ -80,13 +80,10 @@ for i,suffix in ipairs({"Light","Medium",""}) do
     end
 end
 -- Steady samples between native callbacks require no Lua texture writes.
-local previous,writes=A.countBenchmark,0
-A.countBenchmark=function(label,n)
-    if label=="Profile texture assignments" or label=="Profile playback updates" then writes=writes+n end
-end
+local observed=C.observeProfiles(A)
 for _=1,1200 do draw() end
-A.countBenchmark=previous
-assert(writes==0 and slide("Left","").plays==plays.Left and slide("Right","").plays==plays.Right)
+observed.stop()
+assert(observed.updates==0 and observed.assignments==0 and slide("Left","").plays==plays.Left and slide("Right","").plays==plays.Right)
 draw(0)
 assert(not slide("Left","").playing and not slide("Right","").playing)
 s.wind,s.kind=0,"clear"

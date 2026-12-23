@@ -1,19 +1,24 @@
 # Skycoat
 
-Skycoat adds weather to the native WoW Forever HUD and, optionally, [Next!](docs/effect-architecture.md#next-und-questtargets). It tracks rain, snow, ice, meltwater, sand, fog, wind and storms. Install both `Skycoat/` and `Skycoat_Palettes/` in `Interface/AddOns` and open `/skycoat options`. Production HUD palettes are tracked in issue #5. Frames acquire weather when matching artwork is registered. [Addon guide](Skycoat/README.md) · [Artwork matrix](docs/Skycoat-Wetterpaletten-Matrix.md)
+Skycoat adds weather to the native WoW Forever HUD and, optionally, [Next!](docs/effect-architecture.md#next-und-questtargets). It tracks rain, snow, ice, meltwater, sand, fog, and wind. Thunderstorms and lightning are preview effects. Install both `Skycoat/` and `Skycoat_Palettes/` in `Interface/AddOns` and open `/skycoat options`. Production HUD palettes are tracked in issue #5. Frames acquire weather when matching artwork is registered. [Addon guide](Skycoat/README.md) · [Artwork matrix](docs/Skycoat-Wetterpaletten-Matrix.md)
 
 ## Development
 
 The Lua 5.1 suite loads the shipped addon from its TOC and exercises the weather clocks, storage, settings, layout bindings and playback. Historical contour-renderer tests can be run from their pinned checkout.
 
 ```sh
-python -m pip install lupa
+python -m pip install lupa Pillow
 python tests/run.py
+node --test tests/*.mjs
+python dev/proof_playerframe_snow.py
+python dev/package_links.py
 ```
 
 Run `python dev/audit_weather_assets.py --csv /tmp/skycoat-media.csv` to check the addon manifests and export any unregistered media paths. Missing files and unregistered media fail the check. See the [asset inventory and export dependencies](docs/Effektbestand.md).
 
-Install the optional sibling `Skycoat_Benchmark/` for measurements. Open `/skybench`, select **Test snow strip** to run a seeded visible sample, or **Current scene** to profile the active HUD. Results include callback time, client frame intervals and detailed counters. Native addon CPU is available when supported and enabled in the client. The benchmark artwork belongs to the companion. [Performance comparison and in-game protocol](docs/performance-0.19.0.md)
+The [pull request check](.github/workflows/checks.yml) runs these checks and the media audit. Configure **Lua, Node and weather assets** as a required status check in the repository rules for main. During release builds, the packaged guides link to the exact source commit.
+
+For in-game CPU comparisons, measure both addon folders with an external tool such as Addon Profiler. Use the same HUD, seed, weather and UI scale across runs. [Test procedure](docs/effect-architecture.md#ingame-messen)
 
 Use the public registration API to add artwork or a UI layout. The architecture guide lists layout IDs, reference sizes, tested Next! versions, phase definitions and event routing. The legacy contour previews and CPU replays require their original checkout. [Renderer architecture](docs/effect-architecture.md) · [Historical tests](tests/historical/README.md)
 

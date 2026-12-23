@@ -68,12 +68,10 @@ state.wind=1
 draw()
 check("")
 assert(left.plays==plays and left.FlipBook.duration==duration)
-local writes=0
-A.countBenchmark=function(label,n)
-    if label=="Profile texture assignments" or label=="Profile playback updates" then writes=writes+n end
-end
+local observed=C.observeProfiles(A)
 for _=1,1200 do draw() end
-assert(writes==0 and left.plays==plays)
+observed.stop()
+assert(observed.updates==0 and observed.assignments==0 and left.plays==plays)
 assert(state.snow==1 and state.coverSeed==6257)
 draw(0)
 check("",0)

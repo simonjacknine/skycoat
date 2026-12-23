@@ -19,7 +19,7 @@ Beim Betreten stoppt die Schneeschmelze sofort. Reif, Eisplatten und Eiszapfen t
 
 Die Zuordnung erfordert eine passende Zone und einen bekannten Ortsnamen. Skycoat liest die lokalisierten Namen mit `C_Map.GetAreaInfo` und kennt zusätzlich deutsche und englische Bezeichnungen. Für Nord- und Südtorpass gilt die Ausnahme nur auf der Seite von Dun Morogh. In anderen oder unerkannten Innenräumen gilt weiter mindestens +20 °C, etwa in der Brauerei Donnerbräu. Eisenschmiede bleibt bei +42 °C.
 
-[Ortsliste mit AreaTable-IDs](ClimateCatalog.lua) · [Gebietszuordnung in Forever](https://github.com/arithmandar/LibBabble-SubZone-3.0/blob/6306fdfc2b800339709f84ce1b9dc1c8de08b6b8/Data/LocalizedNameIndexes_ClassicForever.lua) · [Test der Ortswechsel](../tests/icy_interiors.lua)
+[Ortsliste mit AreaTable-IDs](ClimateCatalog.lua) · [Gebietszuordnung in Forever](https://github.com/arithmandar/LibBabble-SubZone-3.0/blob/6306fdfc2b800339709f84ce1b9dc1c8de08b6b8/Data/LocalizedNameIndexes_ClassicForever.lua) · [Test der Ortswechsel](https://github.com/simonjacknine/skycoat/blob/main/tests/icy_interiors.lua)
 
 ## Native Wetterstärke
 
@@ -46,7 +46,7 @@ Der stärkere Wert aus Ortsnebel und Wetterdunst bestimmt die Zielstärke. Der b
 
 **Scharlachrotes Kloster** hat für alle vier Flügel dieselbe Karte 189. Nur ein erkannter Friedhof erhält Nebel. Bibliothek, Waffenkammer, Kathedrale und ein unbekannter Flügel bleiben frei von Ortsnebel. Der Wechsel zwischen Flügeln aktualisiert das Profil auch bei unveränderter Karten-ID. Mit `/skycoat climate Scharlachrotes Kloster - Friedhof` lässt sich der Effekt mit dem allgemeinen Profil `/skycoat climate Scharlachrotes Kloster` vergleichen.
 
-Skycoat prüft in dieser Instanz zuerst eine zugängliche Spielerposition auf Karte 189. Der Friedhof liegt beim [Eingang](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/areatrigger_teleport.sql) bei rund 1689 / 1053 und reicht bis hinter Thalnos bei rund 1820 / 1416. Fehlt die Position, folgen die optionale [Dungeonkennung](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/lfg_dungeon_template.sql) aus `GetInstanceInfo()` und eindeutige deutsche oder englische Ortsnamen. Die Vergleichsdaten stammen aus der klassischen Klostergeometrie in AzerothCore. Welche Signale der Forever-Client tatsächlich liefert, muss im Spiel geprüft werden. [Tests der Flügelerkennung](../tests/monastery_fog.lua)
+Skycoat prüft in dieser Instanz zuerst eine zugängliche Spielerposition auf Karte 189. Der Friedhof liegt beim [Eingang](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/areatrigger_teleport.sql) bei rund 1689 / 1053 und reicht bis hinter Thalnos bei rund 1820 / 1416. Fehlt die Position, folgen die optionale [Dungeonkennung](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/lfg_dungeon_template.sql) aus `GetInstanceInfo()` und eindeutige deutsche oder englische Ortsnamen. Die Vergleichsdaten stammen aus der klassischen Klostergeometrie in AzerothCore. Welche Signale der Forever-Client tatsächlich liefert, muss im Spiel geprüft werden. [Tests der Flügelerkennung](https://github.com/simonjacknine/skycoat/blob/main/tests/monastery_fog.lua)
 
 ## Luftfeuchte und Bodensand
 
@@ -55,6 +55,8 @@ Die Spalte **Feuchte / Sand** nennt zuerst die relative Luftfeuchte in Prozent. 
 Im **Schlingendorntal** beträgt die Luftfeuchte **95 %**, im **Krater von Un'Goro** **96 %**. Die modellierte Feuchte dient der Klimaanzeige. Sichtbares Wasser entsteht durch Regen oder Schmelze. **Tanaris** hat **18 %** Luftfeuchte und **96** Punkte Bodensand, **Silithus** **15 %** und **90** Punkte. In den heißen Hallen von **Eisenschmiede** liegen die Werte bei **23 %** und **0**. Über dem **Großen Meer** beträgt die Luftfeuchte **91 %**. Das offene Wasser liefert keinen Bodensand.
 
 Der Forever-Client meldet über `C_Weather.GetCurrentWeather()` den Wettertyp und seine Intensität. So kann er einen tatsächlichen Sandsturm melden. Für relative Luftfeuchte und verfügbaren Bodensand enthält der geprüfte API-Export keine Messwerte am Spielerstandort. Beide Größen stammen aus dem Ortsprofil. [Wetterabfrage und Felder in Build 71139](https://github.com/reckhou/WoWBlzCode/blob/1b05ef13b99e97474cab1954e97a94ea20376d6d/Forever/BlizzardInterfaceCode/Interface/AddOns/Blizzard_APIDocumentationGenerated/WeatherScriptDocumentation.lua) · [Wettertypen einschließlich Sandsturm](https://github.com/reckhou/WoWBlzCode/blob/1b05ef13b99e97474cab1954e97a94ea20376d6d/Forever/BlizzardInterfaceCode/Interface/AddOns/Blizzard_APIDocumentationGenerated/WeatherConstantsDocumentation.lua)
+
+Bei 0 % erzeugt die Wetterart Schnee für sich genommen keine neue Kälte. Fehlt der Standort, klingt die gespeicherte Kälte allmählich ab. Ein bekanntes kaltes Ortsprofil lässt weiterhin Reif entstehen. Bei widersprüchlichen Kartenangaben hat ein bestätigter Außenweltort Vorrang vor einer alten Schlachtfeldkarte. Im Alteractal bleibt der Eisschwingenpass auch dann kalt, wenn die Unterzone nur das Schlachtfeld benennt und der Pass auf der Minimap steht.
 
 ### Simulierter Wind
 

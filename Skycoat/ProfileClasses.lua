@@ -19,14 +19,13 @@ function A.registerProfileClass(def)
 end
 
 function A.profileClassEnabled(id)
-    local settings=A.profileSettings or SkycoatDB
+    local settings=SkycoatDB
     local saved=type(settings)=="table" and settings.profileClasses
     return type(saved)~="table" or saved[id]~=false
 end
 
 function A.setProfileClassEnabled(id,enabled)
     assert(byID[id] and type(enabled)=="boolean","invalid profile class setting")
-    if A.interruptBenchmarkPreview then A.interruptBenchmarkPreview() end
     if A.profileClassEnabled(id)==enabled then return end
     if type(SkycoatDB)~="table" then SkycoatDB={} end
     if type(SkycoatDB.profileClasses)~="table" then SkycoatDB.profileClasses={} end
@@ -69,7 +68,7 @@ function A.registerParticleClass(spec)
     assert(not runoff or source,"thaw requires a deposit")
     A.registerProfileClass({
         id=spec.id,label=spec.label,category="fast",fade=true,particle=true,
-        material=spec.material,fragments=spec.fragments==true,
+        material=spec.material,fragments=spec.fragments==true,idleWhenDry=not signals.clear,
         sample=function(s)
             local key=signals[s.kind]
             local signal=key and s[key]
@@ -89,7 +88,7 @@ end
 -- entering the cold or releasing a gust. A sleeping UI has no backlog.
 local function coldAir(s)
     if s.kind=="indoors" then return false end
-    local settings=A.profileSettings or SkycoatDB
+    local settings=SkycoatDB
     if settings and settings.reduced then return false end
     if s.surfaceC then return s.surfaceC<=0 end
     return (s.cold or 0)>.42
@@ -188,9 +187,10 @@ local function advanceSnowLip(s)
         if stage=="armed" then s.snowlipStage=nil end
     elseif stage~="healed" then
         local gust=(s.kind=="wind" or s.kind=="storm") and (s.wind or 0)>=.4
+            or s.snowGust and A.snowSlideReady(s)
         if stage=="armed" and gust then
-            local settings=A.profileSettings or SkycoatDB
-            if settings and settings.fractures==false then
+            local settings=SkycoatDB
+            if not A.profileClassEnabled("snowlip") or settings and settings.fractures==false then
                 -- Consume this gust without leaving a latent gap on re-enable.
                 s.snowlipStage=nil
                 return
@@ -222,9 +222,8 @@ local function snowPose(s)
 end
 A.registerProfileClass({
     id="snow", label="Settled snow", category="material",splitControl="snowlip",
-    advance=function(s)
-        if A.profileClassEnabled("snowlip") then advanceSnowLip(s) end
-    end,
+    -- Healing follows the deposit even while its release is disabled.
+    advance=advanceSnowLip,
     sample=snowPose,
 })
 
@@ -317,7 +316,7 @@ local function advancePlate(s,_,_freeze,warmth)
         s.iceplateLow=min(s.iceplateLow or mass,mass)
         if mass>=1 and s.iceplateLow<1 then s.iceplateStage,s.iceplateLow="healed",nil end
     elseif s.iceplateStage=="armed" and thawing(s) then
-        local settings=A.profileSettings or SkycoatDB
+        local settings=SkycoatDB
         if A.profileClassEnabled("iceplate") and not (settings and settings.fractures==false) then
             s.iceplateStage,s.iceplateLow="broken",mass
             s.iceplateBreaks=(s.iceplateBreaks or 0)+1
@@ -381,16 +380,19 @@ local function growIcicle(s, dt, freeze)
         local grain=A.unit(s.seed,505)
         local rate=supply*freeze*(.009+.012*grain)/(.095+.078*grain)
         s.icicle=min(1,mass+dt*rate)
+        -- Retain the serial for future hold rolls. Once the tip has grown
+        -- out of its socket, thaw cannot uncover a previous break again.
+        if mass<.15 and s.icicle>=.15 and (s.icicleBreaks or 0)>0 then s.icicleRestCleared=true end
         if s.icicle<1 then return end
         dt=max(0,dt-(1-mass)/rate)
     end
-    local settings=A.profileSettings or SkycoatDB
+    local settings=SkycoatDB
     if settings and settings.fractures==false then return end
     s.icicleHold=(s.icicleHold or holdingTime(s))-dt
     if s.icicleHold<=0 then
         -- The authored I04 rest remains attached. Coalesce a long sleep
         -- into one release instead of replaying missed flights on wake.
-        s.icicle,s.icicleHold=.04,nil
+        s.icicle,s.icicleHold,s.icicleRestCleared=.04,nil,nil
         s.icicleBreaks=(s.icicleBreaks or 0)+1
     end
 end
@@ -398,12 +400,14 @@ A.registerProfileClass({
     id="icicle",label="Hanging and falling icicles",category="material",advance=growIcicle,
     sample=function(s)
         local amount = s.icicle or 0
-        return amount, amount>0 and thawing(s), s.icicleBreaks or 0, (s.icicleBreaks or 0)>0 and amount<.15
+        local serial=s.icicleBreaks or 0
+        return amount, amount>0 and thawing(s), serial,
+            serial>0 and not s.icicleRestCleared and amount>0 and amount<.15
     end,
 })
 
 local function lightning(s)
-    local settings=A.profileSettings or SkycoatDB
+    local settings=SkycoatDB
     if s.kind=="storm" and settings and settings.blitz==true and not settings.reduced then
         return min(1,max(0,s.charge or 0)),false
     end
@@ -420,3 +424,5 @@ A.registerProfileClass({
         return false,phase,11.3-phase
     end,
 })
+
+A.builtinWeatherClasses=#A.profileClasses

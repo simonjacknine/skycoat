@@ -28,7 +28,7 @@ Ein separater Lauf zählt direkte Aufrufe an die nachgebildeten UI-Objekte. Die 
 | Schnee → klar | Kontur | 1.664 | 3.873 | 22.502 | 33 |
 | Schnee → klar | Testpalette | 0 | 0 | 144 | 118 |
 
-Für die sichtbare Stärke erfasst der Vergleich 15 Bilder pro Sekunde. Er zeichnet Schneeablagerungen und Flocken oberhalb der Trackerüberschrift mit ihren gemessenen Positionen, Abmessungen, Ausschnitten und Deckkräften in einen 512 × 32 UI-Einheiten großen Streifen. Überlappungen fließen durch Alpha-Compositing ein. Die Summe der Pixeldeckkräfte entspricht einer Fläche in vollständig deckenden Pixeln. [Auswertung](../dev/compare_profiles.py)
+Für die sichtbare Stärke erfasst der Vergleich 15 Bilder pro Sekunde. Er zeichnet Schneeablagerungen und Flocken oberhalb der Trackerüberschrift mit ihren gemessenen Positionen, Abmessungen, Ausschnitten und Deckkräften in einen 512 × 32 UI-Einheiten großen Streifen. Überlappungen fließen durch Alpha-Compositing ein. Die Summe der Pixeldeckkräfte entspricht einer Fläche in vollständig deckenden Pixeln. [Auswertung](https://github.com/simonjacknine/skycoat/blob/6ad8e08dc9b7224438ae26b004293ea3a1cb26d3/dev/compare_profiles.py)
 
 | UI-Skalierung | Wetter | Kontur (Pixel²) | Testpalette (Pixel²) |
 | ---: | --- | ---: | ---: |
@@ -39,19 +39,6 @@ Für die sichtbare Stärke erfasst der Vergleich 15 Bilder pro Sekunde. Er zeich
 
 Der alte Tracker zeichnete im anhaltenden Schnee durchschnittlich 174,43 sichtbare Regionen einschließlich Innenflächen, Beleuchtung und Eis. Die Testpalette enthält zwei Regionen mit drei vorbereiteten Ablagerungsphasen und acht Flockenbildern. Beim Übergang blieb auf dem Teststreifen deutlich mehr Schnee sichtbar. Die Übergangswerte dokumentieren den Aufwand beider Verläufe bei unterschiedlicher sichtbarer Stärke. Formtreue, geschützte Inhalte und gleichwertige Darstellung über das gesamte HUD benötigen die freigegebenen Profile aus #5 und die Prüfung auf WoW Forever. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md)
 
-## Reproduktion
+## Historische Reproduktion
 
-Aus dem Repository mit Python ab 3.11, `lupa.lua51`, Pillow und Git starten. Das Skript extrahiert den alten Kern aus Commit `02fd794082238657e481d35039b8e99667d5f89f` in ein temporäres Verzeichnis. Jeder Lauf startet eine neue Lua-VM mit demselben Testclient. Die Reihenfolge der beiden Renderer wechselt. [Lua-Replay](../dev/compare_profiles.lua) · [Testclient](../tests/client.lua)
-
-```sh
-python dev/compare_profiles.py --runs 5 --seconds 10
-```
-
-Beide Läufe verwenden Seed 1729, 19:30 Uhr, starken Schnee, kalte Luft, Effektstufe 3, normale Bewegung, beide Geschwindigkeiten bei 100 % und 60 simulierte Bilder/s. Nach zehn Sekunden Vorlauf misst ein Lauf weiter Schnee, der andere wechselt bei Messbeginn auf klar. Beim Altstand ist ausschließlich der Tracker als Wetterziel aktiv. Im Palettenlauf folgt der Streifen einem eigenen, nicht interaktiven Frame des optionalen Benchmark-Add-ons. Seine Texturen stammen aus den Schnee-Quads des alten Trackers bei Skalierung 1,0. Sie lassen sich mit `python dev/compare_profiles.py --export-strip /tmp/skycoat-teststreifen` erneut ausgeben. [Testprofil](../Skycoat_Benchmark/SnowScene.lua)
-
-## A/B-Abnahme auf WoW Forever
-
-1. Jeweils Kern und Benchmark-Addon desselben Builds installieren. Clientbuild, CPU-Anzeige mit ihrem Bezugswert, Profiling-Einstellung, übrige Add-ons, Auflösung, Bildratenlimit, UI-Layout und Standort protokollieren. Für den nativen CPU-Fensterwert `scriptProfile` einschalten und die UI neu laden. Falls die CPU-Schnittstelle im Client fehlt, den Eintrag `unavailable` protokollieren. Native CPU, Callback-Zeit und Client-Bildintervalle als getrennte Messgrößen führen.
-2. Für den **Streifentest** auf 0,75 und 1,00 im Altstand den sichtbaren Blizzard-Questtracker als einziges Wetterziel aktivieren. Bei Effektstufe 3 und beiden Geschwindigkeiten auf 100 % `/skycoat seed 1729`, `/skycoat test 19:30 snow heavy` und `/skycoat temperature cold` verwenden. Nach zehn Sekunden Vorlauf **Current scene** für zehn Sekunden starten. Im neuen Build erzeugt **Test snow strip** in `/skybench` die vorbereitete Probe mit zehn Sekunden Vorlauf. Beide Messmodi prüfen während des Streifentests die Sichtbarkeit beider Schneeschichten und kennzeichnen einen unterbrochenen Lauf im Bericht.
-3. Für die **Produktionsabnahme** dieselben nativen und unterstützten Addon-Flächen mit freigegebenen Grafiken einstellen. Bei festem Seed 1729 und gleichem Wetter die sichtbare Belegung und Bewegung an denselben Stellen per Bildpaar prüfen. Nach identischem Vorlauf `/skybench` → **Current scene** verwenden. Auf beiden Skalierungen mehrere gleich lange leichte Läufe abwechselnd aufzeichnen, zusätzlich einen Lauf im normalen Spielbetrieb. Die 1–2 % in der zuvor verwendeten CPU-Anzeige mit identischem Bezugswert ablesen. Der Prozentwert des neuen Benchmarkberichts bezieht sich ausdrücklich auf die verstrichene Zeit des Messfensters.
-4. Für den Übergang die starke Schneeszene jedes Mal neu aufbauen. Nach derselben Vorlaufzeit `/skycoat benchmark 10` und `/skycoat weather clear` mit demselben Tastendruck auslösen. CPU-Fensterwert, P95 und längstes **Client-Bildintervall**, Anzahl langer Bilder sowie sichtbaren Abbau getrennt vom stabilen Schneefall protokollieren. In einem weiteren Detaillauf Modellschritte, Profilauflösungen, Wiedergabeaufrufe und tatsächliche Texturwechsel erfassen. Der Detail-Sampler prüft zusätzlich die Sichtbarkeit der Benchmark-Regionen. [Messcode](../Skycoat_Benchmark/Profiler.lua)
+Die Messung verwendet den [Testaufbau des damaligen Checkouts](https://github.com/simonjacknine/skycoat/blob/6ad8e08dc9b7224438ae26b004293ea3a1cb26d3/docs/performance-0.19.0.md#reproduktion). Für das heutige HUD gilt die [Abnahme mit einem externen Profiler](effect-architecture.md#ingame-messen).

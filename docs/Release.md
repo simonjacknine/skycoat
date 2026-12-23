@@ -1,6 +1,6 @@
 # Skycoat auf CurseForge veröffentlichen
 
-Der [Workflow](../.github/workflows/provider-generate.yml) baut mit [BigWigs Packager 2.7.0](https://github.com/BigWigsMods/packager/tree/01e8631a69c69d7654c788d152630d5fed9e3812) ein ZIP für WoW Forever. In `Interface/AddOns` liegen danach `Skycoat/` und `Skycoat_Palettes/` nebeneinander. Addon Gazette ist auf CurseForge als optionale Abhängigkeit verknüpft. Das Benchmark-Addon und die Entwicklungsdateien bleiben außerhalb des ZIPs.
+Der [Workflow](../.github/workflows/provider-generate.yml) baut mit [BigWigs Packager 2.7.0](https://github.com/BigWigsMods/packager/tree/01e8631a69c69d7654c788d152630d5fed9e3812) ein ZIP für WoW Forever. In `Interface/AddOns` liegen danach `Skycoat/` und `Skycoat_Palettes/` nebeneinander. Addon Gazette ist auf CurseForge als optionale Abhängigkeit verknüpft. Die Entwicklungsdateien bleiben außerhalb des ZIPs.
 
 | Auslöser | Ergebnis |
 | --- | --- |

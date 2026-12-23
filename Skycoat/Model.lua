@@ -67,13 +67,15 @@ A.recede=recede
 A.thinDeposit,A.icicleThawRate=.1,.12
 
 -- Existing tips belong to the surface, even when no palette draws them.
+function A.icicleWeight(s) return .095+.078*A.unit(s.seed,505) end
 function A.thawIcicle(s,dt,warmth)
     local mass=s.icicle or 0
     if mass<=0 or warmth<=0 or dt<=0 then return 0 end
     local exposure=dt*A.icicleThawRate*warmth
     local retained=recede(mass,exp(-exposure),exposure,A.thinDeposit)
     s.icicle,s.icicleHold=retained,nil
-    return (mass-retained)*(.095+.078*A.unit(s.seed,505))
+    if retained==0 and (s.icicleBreaks or 0)>0 then s.icicleRestCleared=true end
+    return (mass-retained)*A.icicleWeight(s)
 end
 
 -- Positive drive melts a deposit. Negative drive freezes it. A fading zone
@@ -102,7 +104,7 @@ function A.profileWeatherPhase(s)
     return freeze,warmth,1
 end
 
-local function updateSurfaceTemperature(s,air,kind,sun,dt)
+local function updateSurfaceTemperature(s,air,kind,sun,dt,snowfall)
     if type(air)=="number" and math.abs(air)<math.huge then
         -- The surface takes time to reach the new air temperature. A legacy
         -- cold cue can carry residual chill into the first modeled zone.
@@ -112,7 +114,7 @@ local function updateSurfaceTemperature(s,air,kind,sun,dt)
         s.climateMemory=nil
         return true
     end
-    local coldAir=air=="cold" or (air~="mild" and (kind=="snow" or kind=="frost"))
+    local coldAir=air=="cold" or (air~="mild" and (kind=="snow" and snowfall~=0 or kind=="frost"))
     s.cold=approach(s.cold,coldAir and 1 or 0,coldAir and .21 or .18+.13*sun,dt)
     if air=="unlocated" and s.surfaceC then
         -- A loading screen removes the air input. Stored heat relaxes

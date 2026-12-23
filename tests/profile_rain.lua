@@ -63,7 +63,6 @@ step("storm",3,1)
 assert(has(panel,"PlayerW02") and rain.path=="Rain/PlayerR01Light")
 assert(s.melt==0 and not has(panel,"Winter/R04"))
 local counts={}
-local updates=0
 for _,g in ipairs(groups) do
     if g.texture.shown and g.texture.path:find("Rain/",1,true) then
         assert(g.playing and g.looping=="REPEAT" and not g.scripts.OnUpdate)
@@ -71,16 +70,13 @@ for _,g in ipairs(groups) do
     end
 end
 assert(next(counts))
-local prev=A.countBenchmark
-A.countBenchmark=function(k,n)
-    if k=="Profile texture assignments" or k=="Profile playback updates" then updates=updates+n end
-end
+local observed=C.observeProfiles(A)
 for _,hz in ipairs({1,60}) do
     A.setProfileCadenceHz("fast",hz)
     step("storm",3,150)
 end
-A.countBenchmark=prev
-assert(updates==0,updates)
+observed.stop()
+assert(observed.updates==0 and observed.assignments==0)
 for g,plays in pairs(counts) do assert(g.plays==plays) end
 A.setProfileClassEnabled("runoff",false)
 assert(not drop.shown and has(panel,"PlayerR01"))

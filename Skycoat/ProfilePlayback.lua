@@ -42,7 +42,7 @@ end
 A.validWeatherPhases = validSequence
 
 function A.profileEffectTier()
-    local settings=A.profileSettings or SkycoatDB
+    local settings=SkycoatDB
     local tier=settings and settings.effekt
     return A.finite(tier) and tier>=1 and tier<=3 and tier or 2
 end
@@ -66,7 +66,7 @@ function A.profileVariant(profile, key, seed)
     if not seed then
         local runtime=A.runtime
         local state=runtime and (runtime.mode=="live" and runtime.real or runtime.sim)
-        local settings=A.profileSettings or SkycoatDB
+        local settings=SkycoatDB
         seed=state and state.seed or settings and settings.seed
     end
     if not A.finite(seed) then seed=1 end
@@ -424,6 +424,26 @@ local function stageGust(row,retry)
     mix.staged=textures.stage(mix.texture,asset) and asset or nil
 end
 
+function materialLoad.failedPath(row)
+    if row.dune then
+        local d=row.dune
+        return d.texture:IsObjectLoaded() and d.wet or d.path
+    end
+    if row.flight and row.flight.pending and not row.flight.texture:IsObjectLoaded() then
+        return row.flight.path
+    end
+    return row.mix.staged
+end
+
+-- A first gust has no running loop to choose an alternative at the seam.
+function materialLoad.retry(row)
+    if row.flight and row.flight.pending then return false end
+    if row.shown or not row.mix or not row.loop or not row.loop.gust then return true end
+    stageGust(row,true)
+    row.mix.target=row.mix.staged
+    return row.mix.staged~=nil
+end
+
 local function finishMaterial(row)
     local mix=row.mix
     blending[row]=nil
@@ -561,6 +581,7 @@ advanceLoop=function(row)
     local old=row.opacity or 1
     motion.advance(row)
     row.repeatGroup:SetAnimationSpeedMultiplier(flightRate*m.rate)
+    if m.rateOnly then return end
     row.opacity=m.strength*m.gain
     if row.loop.gust then
         -- Gusts and spills have transparent end cells and a prefetched next motif.
@@ -631,6 +652,7 @@ end
 -- the native clock when cell one can be displayed. Time-bound flashes and
 -- one-shot gusts skip a missed trigger instead of playing it late.
 local singleLoad={}
+function singleLoad.retry() return true end
 function singleLoad.ready(row)
     return row.texture:IsObjectLoaded()
 end
@@ -688,10 +710,22 @@ paintPhase=function(row, path, event)
     return true
 end
 
+local function stopFlight(flight)
+    if flight and flights[flight] then
+        flight.group:Stop()
+        releaseFlight(flight)
+    end
+end
+
 -- Keep painting the latest model pose into the cache while the attached
 -- rest is visible. The native completion callback publishes that pose once.
 local function basePose(row, asset)
-    if row.holding then row.follow=asset
+    if row.holding then
+        -- A paused fragment can resume until the material moves on. After
+        -- that it has no completion callback to release the old rest.
+        local changed=row.follow~=asset
+        row.follow=asset
+        if changed and flightRate==0 then stopFlight(row.flight) end
     elseif not asset and row.loop then hide(row)
     elseif row.mix then requestMaterial(row,asset)
     elseif asset then return paintPhase(row,asset)
@@ -710,13 +744,6 @@ releaseFlight=function(flight)
         row.holding=false
         basePose(row,row.follow)
         row.follow=nil
-    end
-end
-
-local function stopFlight(flight)
-    if flight and flights[flight] then
-        flight.group:Stop()
-        releaseFlight(flight)
     end
 end
 
@@ -1026,13 +1053,16 @@ local function overlayAlpha(host)
         local root=UIParent:GetEffectiveAlpha()
         local inherited=host:GetEffectiveAlpha()
         if positive(root) and A.finite(inherited) then return math.min(1,inherited/root) end
+        return 0
     end
     return host:GetAlpha()
 end
 
 function Playback:syncBarAlpha()
     local ok,alpha=pcall(overlayAlpha,self.frameParent)
-    if ok and A.finite(alpha) and self.frame:GetAlpha()~=alpha then self.frame:SetAlpha(alpha) end
+    if not ok or not A.finite(alpha) then alpha=0 end
+    if self.frame:GetAlpha()~=alpha then self.frame:SetAlpha(alpha) end
+    return alpha
 end
 
 -- A Blizzard action bar is a ResizeLayoutFrame. Its layout enumerates all
