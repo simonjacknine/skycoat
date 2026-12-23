@@ -1,4 +1,4 @@
-"""Audit shipped profiles, onboarding and the optional benchmark using Lua 5.1.
+"""Audit shipped profiles and onboarding using Lua 5.1.
 
 Run from the repository root with Python and lupa.lua51. Missing or unregistered
 media fail the check. The audit never deletes files.
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from lupa.lua51 import LuaRuntime
 
-ADDONS = ("Skycoat", "Skycoat_Palettes", "Skycoat_Benchmark")
+ADDONS = ("Skycoat", "Skycoat_Palettes")
 
 # Load the actual TOCs. Final registrations matter because layering a newer
 # palette can replace paths that were constructed earlier in the load order.
@@ -62,8 +62,6 @@ function api.RegisterActionBarPalette(layout,strips,key,fit,buttons)
     return assert(ok,layout)
 end
 C.loadAddon("Skycoat_Palettes")
-local B=C.loadAddon("Skycoat_Benchmark")
-B.mountSnowProfile()
 for key,layouts in pairs(final) do
     for layout,rows in pairs(layouts) do
         assert(A.weatherTargets[key] and A.hasWeatherProfile(key,layout),key.."/"..layout)

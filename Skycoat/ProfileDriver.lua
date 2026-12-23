@@ -13,7 +13,7 @@ for _, category in ipairs(A.profileCadences) do rates[category.id] = category en
 function A.profileCadenceHz(id)
     local category = rates[id]
     if not category then return end
-    local settings=A.profileSettings or SkycoatDB
+    local settings=SkycoatDB
     local saved = settings and settings.profileRates
     local hz = type(saved) == "table" and saved[id]
     if A.finite(hz) then return math.max(1, min(60, math.floor(hz + .5))) end
@@ -22,9 +22,27 @@ end
 
 -- Bindings survive between model samples. Only classes used by a bound profile
 -- subscribe, and a class shared by multiple surfaces samples the model once.
-local renderer = {nextDue=huge}
+local renderer = {nextDue=huge,nextAlpha=huge}
 A.profileRenderer = renderer
 local slots, groups, active, scheduled = {}, {}, {}, {}
+
+-- Detached action bars cannot inherit a fade. Protected hosts have no
+-- SetAlpha hook, and an alpha change need not fire OnShow or OnHide.
+-- Share the driver's timer, including when both weather clocks are stopped.
+local fades={}
+local function watchAlpha(slot,watch)
+    local siblings=slot.key=="nextbar" and A.protectedNextBar and A.builtinWeatherTargetActive("nextbar")
+    if watch and (siblings or slot.player.detached and A.nativeBarHosts[slot.parent]) then
+        fades[slot]=true
+        slot.opacity=siblings and 1 or slot.player.frame:GetAlpha()
+        slot.alphaAt=GetTime()+.2
+        renderer.nextAlpha=min(renderer.nextAlpha,slot.alphaAt)
+    elseif fades[slot] then
+        fades[slot]=nil
+        slot.alphaAt,slot.opacity,slot.transparent,slot.fadeUntil=nil,nil,nil,nil
+        if not next(fades) then renderer.nextAlpha=huge end
+    end
+end
 
 local eventGroups = {}
 local function advanceEvents(state, elapsed, freeze, warmth)
@@ -79,6 +97,7 @@ end
 function renderer:unbind(key)
     local slot = slots[key]
     if not slot or not slot.profile then return false end
+    watchAlpha(slot,false)
     if not slot.suspended then unsubscribe(slot) end
     slot.blocked,slot.suspended,slot.atlas=nil,nil,nil
     slot.player:bind(nil)
@@ -101,21 +120,62 @@ end
 local function setVisible(slot,visible)
     if visible then
         if not slot.suspended then return false end
+        slot.transparent=nil
         if slot.player.detached then slot.player:syncBarAlpha() end
         subscribe(slot)
+        watchAlpha(slot,true)
     else
         if slot.suspended then return false end
         unsubscribe(slot)
         slot.suspended=true
         slot.player:hide()
+        if not slot.transparent then watchAlpha(slot,false) end
     end
     return true
+end
+
+local function sampleOpacity(slot)
+    if slot.key~="nextbar" then return slot.player:syncBarAlpha() end
+    -- The bar follows its parent directly. Only the visibility of the
+    -- remaining secure buttons can change without a notification.
+    local ok,same=pcall(A.profileVisibilityChecks.nextbar)
+    return ok and same and 1 or 0
+end
+
+function renderer:pollAlpha(now)
+    local due=huge
+    for slot in pairs(fades) do
+        if now+.000001>=slot.alphaAt then
+            local alpha=sampleOpacity(slot)
+            local changed=alpha~=slot.opacity
+            if changed and slot.key~="nextbar" then slot.fadeUntil=now+.4 end
+            if alpha<=.002 then
+                slot.transparent=true
+                setVisible(slot,false)
+            elseif slot.transparent then
+                slot.transparent=nil
+                self:checkVisibility(slot.key)
+                if slot.suspended then watchAlpha(slot,false) end
+            end
+            if fades[slot] then
+                slot.opacity=alpha
+                slot.alphaAt=now+(slot.fadeUntil and now<slot.fadeUntil and .05 or .2)
+            end
+        end
+        due=min(due,slot.alphaAt or huge)
+    end
+    self.nextAlpha=due
 end
 
 function renderer:checkVisibility(key)
     local slot=slots[key]
     if not slot or not slot.profile then return false end
     local ok,visible=pcall(stillVisible,key,slot)
+    -- A visibility event can beat the next opacity sample. An alpha-only
+    -- hide must keep its wake-up path even when no other weather is active.
+    if fades[slot] and not (ok and visible) and sampleOpacity(slot)<=.002 then
+        slot.transparent=true
+    end
     -- Lockdown can only reuse the currently prepared shape. A change in XP
     -- ownership invalidates the outer lip until the next safe layout pass.
     local covered=A.xpCoversBar(key,slot.parent)
@@ -135,11 +195,10 @@ local function sameBlockedLayers(a,b)
     return true
 end
 
-function renderer:bind(key, enabled)
+function renderer:bind(key, enabled, ordered)
     local parent, anchor, profile, width, height, layout, side, blocked, dormant
     if enabled then
-        if A.countBenchmark then A.countBenchmark("Profile resolutions", 1) end
-        parent, anchor, profile, width, height, layout, side, blocked, dormant = A.resolveWeatherProfile(key,true)
+        parent, anchor, profile, width, height, layout, side, blocked, dormant = A.resolveWeatherProfile(key,true,ordered)
     end
     local slot = slots[key]
     if not profile then return self:unbind(key) end
@@ -148,7 +207,7 @@ function renderer:bind(key, enabled)
     if tier==3 and A.actionBarNames[key] and A.builtinWeatherTargetActive(key) then
         profile=A.buttonWeatherProfile(profile,covered) or profile
     end
-    dormant=dormant or covered and not profile.coveredOnly
+    dormant=covered and not profile.coveredOnly or dormant
     local variant=A.profileVariant(profile, key)
     if variant==nil then return self:unbind(key) end
     local scale=slot and slot.profile==profile and slot.player.snowScale and A.profileSnowScale(parent) or nil
@@ -156,10 +215,12 @@ function renderer:bind(key, enabled)
         and slot.width == width and slot.height == height and slot.side == side and sameBlockedLayers(slot.blocked,blocked) then
         slot.layout = layout
         if slot.player.detached then slot.player:syncBarFrame() end
+        slot.transparent=dormant=="transparent"
+        if dormant then watchAlpha(slot,slot.transparent) end
         return setVisible(slot,not dormant)
     end
     local replaced = self:unbind(key)
-    if not slot then slot = {player=A.newProfilePlayback(key)}; slots[key] = slot end
+    if not slot then slot = {key=key,player=A.newProfilePlayback(key)}; slots[key] = slot end
     if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant, blocked,scale) then return replaced end
     slot.blocked=blocked
     slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height
@@ -167,6 +228,8 @@ function renderer:bind(key, enabled)
     local ok,atlas=pcall(A.edgeAtlas,anchor)
     slot.atlas=ok and atlas or nil
     if dormant then slot.suspended=true else subscribe(slot) end
+    slot.transparent=dormant=="transparent"
+    watchAlpha(slot,not dormant or slot.transparent)
     return true
 end
 
@@ -225,7 +288,13 @@ function renderer:boundLayout(key)
     if self:isBound(key) then return slots[key].layout end
 end
 
--- The companion reads the cached texture state without resolving layout.
+function renderer:matchesAnchor(key,layout,parent,anchor)
+    local slot=slots[key]
+    return self:boundLayout(key)==layout and rawequal(slot.parent,parent) and rawequal(slot.anchor,anchor)
+end
+
+-- Status can inspect a single surface without resolving its layout.
+-- A scheduled lane in a transparent rest still owns an active region.
 local function visibleRegions(slot)
     if not slot or not slot.profile or slot.suspended then return 0 end
     local player=slot.player
@@ -292,7 +361,6 @@ end
 
 function A.setProfileCadenceHz(id, value)
     if not rates[id] or not A.finite(value) or not SkycoatDB then return end
-    if A.interruptBenchmarkPreview then A.interruptBenchmarkPreview() end
     value = math.max(1, min(60, math.floor(value + .5)))
     if value == A.profileCadenceHz(id) then return end
     if type(SkycoatDB.profileRates) ~= "table" then SkycoatDB.profileRates = {} end
@@ -320,7 +388,6 @@ end
 
 local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     if sample then
-        if A.countBenchmark then A.countBenchmark("Profile model samples", 1) end
         local amount, thaw, serial, broken, breakAmount, repair = group.definition.sample(state)
         group.repair=repair
         group.amount = A.finite(amount) and math.max(0, min(1, amount)) or 0
@@ -382,7 +449,6 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
         for slot, view in pairs(group.views) do
             if not view.hidden and (view.fresh or ready and (triggered or stageChanged(view, amount, pose)
                 or coverChanged and slot.player.snowCovers or motion and view.moving)) then
-                if A.countBenchmark then A.countBenchmark("Profile playback updates", 1) end
                 view.moving, view.lower, view.upper = slot.player:setClass(id, amount, phaseClock, thaw,
                     triggered and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval, broken, group.breakAmount,state,group.repair)
                 view.thaw, view.serial, view.fresh = pose, group.serial, false
@@ -410,7 +476,7 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
     -- Accept old boolean callers as well as an explicit effect-clock rate.
     local rate=type(motionRate)=="number" and motionRate or motionRate and 1 or 0
     local changedWeather=self.state~=state or self.episode~=state.episode
-    local settings=A.profileSettings or SkycoatDB
+    local settings=SkycoatDB
     local reduced=settings and settings.reduced==true
     local fracturesOff=settings and settings.fractures==false
     if changedWeather or reduced and not self.reduced or fracturesOff and not self.fracturesOff then A.stopProfileFlights() end

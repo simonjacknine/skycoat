@@ -106,13 +106,11 @@ local dry=A.newWeatherState(38)
 dry.surfaceC,dry.kind,dry.frost=-12,"clear",1
 driver:update(dry,240,240,true,1)
 assert(painted(ChatFrame1,"I01Full") and painted(ChatFrame1,"I03Full") and not painted(ChatFrame1,"S02"))
-local geometry,writes,was=reads.geometry,0,A.countBenchmark
-A.countBenchmark=function(name)
-    if name=="Profile playback updates" or name=="Profile texture assignments" then writes=writes+1 end
-end
+local geometry=reads.geometry
+local observed=C.observeProfiles(A)
 for i=1,1200 do driver:update(dry,240+i/60,240+i/60,true,1) end
-A.countBenchmark=was
-assert(writes==0 and reads.geometry==geometry and reads.content==0,"stable chat frost performed work")
+observed.stop()
+assert(observed.updates==0 and observed.assignments==0 and reads.geometry==geometry and reads.content==0,"stable chat frost performed work")
 ChatFrame1:SetAlpha(0)
 C.run(.3,60)
 assert(not driver:isBound("chat"),"a hidden chat window must release the rail")

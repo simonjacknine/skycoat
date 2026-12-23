@@ -58,14 +58,14 @@ Der Export prüft die Rissbilder mit Rest und Fragment auf hellem und dunklem Gr
 
 Der [Variantentest](../../../../tests/profile_target_variants.lua) prüft 300 Seeds im Live-Modell, alle zwölf Bruchzustände auf beiden Skalen und den echten Befehlsweg des Addons im Lua-Testclient. `--variants` legt Kontaktbögen auf der Studioaufnahme und mit neutralem Hintergrund an. `--clips` ergänzt zwei Videos. Das erste zeigt alle vier Wetterabläufe gleichzeitig. Das zweite stellt für jeweils zwei Motive Neuschnee und Tauwetter gegenüber. Die Szenen wechseln nach 14 Sekunden.
 
-## Messung außerhalb von WoW
+## Historische Messung außerhalb von WoW
 
 ### Erster Stand mit V01
 
-Vergleich mit `Skycoat-Minimap-Winterfinal-Testbuild.zip` (SHA-256 `bd7b031ce2c61bb89be4662338828c2248589417569e4ff5ffbe8726c3a69c13`). Befehl für den [Lua-Vergleich](../../../../dev/benchmark_playerframe.py) mit lokalem Basispaket im aktuellen Verzeichnis.
+Vergleich mit `Skycoat-Minimap-Winterfinal-Testbuild.zip` (SHA-256 `bd7b031ce2c61bb89be4662338828c2248589417569e4ff5ffbe8726c3a69c13`). Mit dem [heutigen Lua-Werkzeug](../../../../dev/replay_playerframe.py) lässt sich der Arbeitsstand mit dem lokalen Basispaket im aktuellen Verzeichnis vergleichen.
 
 ```sh
-python dev/benchmark_playerframe.py Skycoat-Minimap-Winterfinal-Testbuild.zip --with-minimap --with-target
+python dev/replay_playerframe.py Skycoat-Minimap-Winterfinal-Testbuild.zip --with-minimap --with-target
 ```
 
 PlayerFrame, Minimap und Gebietsleiste liefen in beiden Ständen. Der neue Stand zeigte zusätzlich den Zielrahmen mit freier Unterkante. Seed 6257, immersiv, Median aus sieben Läufen mit je 12.000 Modell- und Treiberschritten. Zeiten in µs pro Schritt.
@@ -88,11 +88,11 @@ Ein eigener Durchlauf vergleicht den V01-Testbuild `Skycoat-TargetFrame-Winter-T
 | Gefrorene Ruhe | 12,65 → 12,55 | 13 → 13 | 0 → 0 | 21 → 21 |
 | Ausgeblendet | 1,58 → 1,60 | 2 → 2 | 0 → 0 | 0 → 0 |
 
-Der Unterschied im laufenden Modell liegt im Bereich der Messschwankungen. In beiden Schneeposen blieben 37,60 MiB sichtbare Texturdaten und keine Geometrie- oder UV-Aufrufe nach dem Binden. Die 99 zusätzlichen TGAs erhöhen den entpackten Platzbedarf der Zielgrafiken von 37,35 auf 91,35 MiB. Neu sind auch drei vorbereitete Schichten und ihre Fluggruppen beim Binden. Der Benchmark misst weder diese Einrichtung noch den Speicherbedarf des WoW-Clients.
+Der Unterschied im laufenden Modell liegt im Bereich der Messschwankungen. In beiden Schneeposen blieben 37,60 MiB sichtbare Texturdaten und keine Geometrie- oder UV-Aufrufe nach dem Binden. Die 99 zusätzlichen TGAs erhöhen den entpackten Platzbedarf der Zielgrafiken von 37,35 auf 91,35 MiB. Neu sind auch drei vorbereitete Schichten und ihre Fluggruppen beim Binden. Die damalige Messung erfasste weder diese Einrichtung noch den Speicherbedarf des WoW-Clients.
 
 ## Abnahme im Client
 
 1. Bei 0,75 und 1,00 ein normales Ziel ohne Ornament wählen. Mit `/skycoat module target on`, `/skycoat effect immersive`, `/skycoat fractures on`, `/skycoat seed 6257`, `/skycoat test night snow heavy` und `/skycoat temperature cold` starten. Name, Stufe, Porträt, Ressourcen, Statussymbole und Klicks prüfen.
 2. Die volle Auflage mit `/skycoat weather wind` belasten. An der jeweiligen Außenkante auf den Riss, einen freien Abgang und den verbleibenden Rand achten. Bei `/skycoat weather clear` die Decke kalt halten. Erst mit `/skycoat temperature mild` die linke Platte, Reste, Tropfen und das Trocknen prüfen.
 3. Im zweiten Lauf aus dem Rest mit `/skycoat temperature cold` und `/skycoat test night snow heavy` neu aufbauen. Zwischen normalen, Elite-, seltenen und leeren Zielen wechseln. Auren, Zauberleiste und Ziel des Ziels ein- und ausblenden. Bei Kampfende, Reload und Klassenschaltern auf verwaiste Schichten oder einen zweiten Abriss achten.
-4. CPU-Zeit und FPS im gleichen HUD mit und ohne Zielpalette messen. Zurück mit `/skycoat live`. Nach V01 mit den drei weiteren Seeds aus der Tabelle jeweils aus einer neuen, trockenen Testszene beginnen.
+4. Im gleichen HUD mit und ohne Zielpalette die [CPU-Zeit im Spiel](../../../effect-architecture.md#ingame-messen) mit einem externen Addon wie Addon Profiler messen. Die Bildrate separat vergleichen. Zurück mit `/skycoat live`. Nach V01 mit den drei weiteren Seeds aus der Tabelle jeweils aus einer neuen, trockenen Testszene beginnen.

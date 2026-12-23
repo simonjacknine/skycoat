@@ -118,6 +118,8 @@ jobs:
             } > .release-notes.md
           fi
 
+      - name: Pin packaged guide links to this checkout
+        run: python3 dev/package_links.py --pin
       - name: Build both game folders without publishing
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
         with:

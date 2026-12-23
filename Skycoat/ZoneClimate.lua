@@ -45,14 +45,23 @@ local function remember(index,name,value)
     elseif index[name]~=value then index[name]=false end
 end
 
--- Only catalogued IDs need translation. Retain successful DB reads, and
--- Retry soon after streaming starts, backing off for persistently absent labels.
+-- Keep the published result separate from the lookup in progress. Reuse
+-- three tables so even a cache hit needs no new allocation.
+local last,query,location={},{},{}
+local function samePlace(a,b)
+    return a.catalog==b.catalog and a.api==b.api and a.getMap==b.getMap and a.getArea==b.getArea
+        and a.wing==b.wing and a.inside==b.inside and a.id==b.id and a.instance==b.instance and a.conflict==b.conflict
+        and a.map==b.map and a.zone==b.zone and a.real==b.real and a.sub==b.sub
+        and a.indoors==b.indoors and a.site==b.site
+end
+
+-- Retain successful translations and back off for persistently absent labels.
 local aliases
-local function areaName(a,api,id,retryAt)
+local function areaName(a,api,id)
     if not id or type(api.GetAreaInfo)~="function" then return end
     if a.areaNames[id] then return a.areaNames[id] end
     local name=label(read(api.GetAreaInfo,id))
-    if name then a.areaNames[id]=name else a.retry=retryAt end
+    if name then a.areaNames[id]=name else a.missing=true end
     return name
 end
 local function rememberMap(a,c,name,id)
@@ -65,8 +74,8 @@ local function rememberMap(a,c,name,id)
     elseif prev==nil then a.equivalentMaps[name]=id end
 end
 
--- Missing DB rows may stream in after login. Each cursor advances only
--- after its row has been processed. An incomplete alias index is never used.
+-- Split map and area reads so a missing map name cannot keep consuming
+-- the entire frame on every retry. Never publish a partial alias index.
 local function readAliases(a,c,api,canContinue)
     local profiles=c.ambientByArea or empty
     while not canContinue or canContinue() do
@@ -75,22 +84,27 @@ local function readAliases(a,c,api,canContinue)
             a.cursor=id
             if id then
                 local name=a.mapNames[id] or mapInfo(api,id)
-                local area=areaName(a,api,(c.areaByMap or empty)[id],a.retryAt)
-                a.mapNames[id],a.labels[id]=name,name or area
-                if not name and type(api.GetMapInfo)=="function" then a.retry=a.retryAt end
-                rememberMap(a,c,name,id)
-                rememberMap(a,c,area,id)
-                if (c.cityMaps or empty)[id] or (not c.cityMaps and read(api.IsCityMap,id)==true) then
-                    a.cityIDs[id]=true
-                    remember(a.cities,name,id)
-                    remember(a.cities,area,id)
-                end
+                a.mapNames[id]=name
+                if not name and type(api.GetMapInfo)=="function" then a.missing=true end
+                a.stage="mapArea"
             else a.stage="areas" end
+        elseif a.stage=="mapArea" then
+            local id=a.cursor
+            local name,area=a.mapNames[id],areaName(a,api,(c.areaByMap or empty)[id])
+            a.labels[id]=name or area
+            rememberMap(a,c,name,id)
+            rememberMap(a,c,area,id)
+            if (c.cityMaps or empty)[id] or (not c.cityMaps and read(api.IsCityMap,id)==true) then
+                a.cityIDs[id]=true
+                remember(a.cities,name,id)
+                remember(a.cities,area,id)
+            end
+            a.stage="maps"
         elseif a.stage=="areas" then
             local id,temp=next(c.outdoorAreas or empty,a.cursor)
             a.cursor=id
             if id then
-                local name=areaName(a,api,id,a.retryAt)
+                local name=areaName(a,api,id)
                 remember(a.outdoors,name,temp)
                 remember(a.outdoorAmbient,name,profiles[id])
             else a.stage="shelters" end
@@ -98,19 +112,26 @@ local function readAliases(a,c,api,canContinue)
             local id,host=next(c.shelterAreas or empty,a.cursor)
             a.cursor=id
             if id then
-                remember(a.shelters,areaName(a,api,id,a.retryAt),host)
+                remember(a.shelters,areaName(a,api,id),host)
             else a.stage="subzones" end
         else
             if not a.areas then
                 a.subMap,a.areas=next(c.subzoneAreas or empty,a.subMap)
-                if not a.areas then a.stage=nil; return a end
+                if not a.areas then
+                    a.stage=nil
+                    if a.missing then
+                        local now=read(GetTime)
+                        a.retry=(A.finite(now) and now or 0)+a.delay
+                    end
+                    return a
+                end
                 a.subzones[a.subMap]=a.subzones[a.subMap] or {}
                 a.subzoneAmbient[a.subMap]=a.subzoneAmbient[a.subMap] or {}
             end
             local id,temp=next(a.areas,a.cursor)
             a.cursor=id
             if id then
-                local name=areaName(a,api,id,a.retryAt)
+                local name=areaName(a,api,id)
                 remember(a.subzones[a.subMap],name,temp)
                 remember(a.subzoneAmbient[a.subMap],name,profiles[id])
             else a.areas=nil end
@@ -119,7 +140,7 @@ local function readAliases(a,c,api,canContinue)
 end
 local function localNames(c,api,current,zone,real,sub,canContinue)
     local a=aliases
-    local same=a and a.catalog==c and a.getMap==api.GetMapInfo and a.getArea==api.GetAreaInfo
+    local same=a and a.catalog==c and a.api==api and a.getMap==api.GetMapInfo and a.getArea==api.GetAreaInfo
     if same and a.stage then return readAliases(a,c,api,canContinue) end
     if same and not a.retry then return a end
     local clock=read(GetTime)
@@ -127,13 +148,13 @@ local function localNames(c,api,current,zone,real,sub,canContinue)
     local unchanged=same and current==a.current and zone==a.zone and real==a.real and sub==a.sub
     if unchanged and now<a.retry then return a end
     if not same then
-        a={catalog=c,getMap=api.GetMapInfo,getArea=api.GetAreaInfo,mapNames={},areaNames={},
+        a={catalog=c,api=api,getMap=api.GetMapInfo,getArea=api.GetAreaInfo,mapNames={},areaNames={},
             maps={},equivalentMaps={},labels={},cities={},cityIDs={},outdoors={},shelters={},subzones={},outdoorAmbient={},subzoneAmbient={}}
         aliases=a
     end
     a.delay=unchanged and math.min(60,(a.delay or 1)*2) or 1
     a.current,a.zone,a.real,a.sub,a.retry=current,zone,real,sub,nil
-    a.retryAt,a.stage=now+a.delay,"maps"
+    a.missing,a.stage=nil,"maps"
     return readAliases(a,c,api,canContinue)
 end
 
@@ -169,18 +190,24 @@ local function namedMap(c,a,zone,real)
     return second,real
 end
 
-local visited={}
-local mapIncomplete
-local function mapProfile(c,a,api,id)
-    local leaf
-    for depth=1,12 do
+local function mapProfile(c,a,api,id,canContinue)
+    local leaf=query.leaf
+    if query.depth then id=query.nextID end
+    for depth=query.depth or 1,12 do
         if not id then break end
+        -- A battleground UI map can outlive the instance. Keep the map-only
+        -- fallback during loading, but never override current outdoor evidence.
+        if (c.battlegroundMaps or empty)[id] and (query.zone or query.real or query.instance or query.conflict) then break end
         for i=1,depth-1 do
-            if visited[i]==id then return nil,nil,nil,nil,leaf end
+            if query[i]==id then return nil,nil,nil,nil,leaf end
         end
-        visited[depth]=id
+        if canContinue and not canContinue() then
+            query.depth,query.nextID,query.leaf=depth,id,leaf
+            return nil,nil,nil,nil,nil,nil,true
+        end
+        query[depth]=id
         local name,kind,parent=mapInfo(api,id)
-        if not kind or not name then mapIncomplete=true end
+        if not kind or not name then query.incomplete=true end
         if depth==1 then leaf=name end
         -- Forever UIMapType values 0..2 are Cosmic, World and Continent.
         if kind and kind<3 then break end
@@ -195,7 +222,7 @@ local function mapProfile(c,a,api,id)
         end
         -- A local floor can stream its name before its parent. The outdoor
         -- text is provisional until this hierarchy can identify the climate.
-        if not parent then mapIncomplete=true end
+        if not parent then query.incomplete=true end
         id=parent
     end
     return nil,nil,nil,nil,leaf
@@ -274,7 +301,17 @@ local function insideProfile(c,api,place,id,current,zone,real,canContinue)
     local temp,profile=instanceByName(c,place,not id)
     if temp then return temp,place,"name",profile end
     if not id and (c.battlegroundMaps or empty)[current] then
-        local name=mapInfo(api,current) or label(read(api.GetAreaInfo,(c.areaByMap or empty)[current]))
+        if not query.bgRead then
+            if canContinue and not canContinue() then return nil,nil,nil,nil,true end
+            query.bgName=mapInfo(api,current)
+            query.bgRead=true
+        end
+        if not query.bgName and not query.areaRead then
+            if canContinue and not canContinue() then return nil,nil,nil,nil,true end
+            query.bgName=label(read(api.GetAreaInfo,(c.areaByMap or empty)[current]))
+            query.areaRead=true
+        end
+        local name=query.bgName
         if not place or place==name then
             return degrees(c.maps,current),place or name,"map",(c.ambientByMap or empty)[current]
         end
@@ -306,9 +343,12 @@ end
 
 local function resolveOutdoor(c,api,current,zone,real,sub,canContinue)
     if not (current or zone or real or sub) then return nil,nil,nil,nil end
-    local a=localNames(c,api,current,zone,real,sub,canContinue)
+    -- Keep the same translation index until this parent walk finishes,
+    -- even if a retry deadline passes while the search is suspended.
+    local a=query.depth and aliases or localNames(c,api,current,zone,real,sub,canContinue)
     if not a then return nil,nil,nil,nil,true end
-    local temp,place,source,anchor,leaf,profile=mapProfile(c,a,api,current)
+    local temp,place,source,anchor,leaf,profile,pending=mapProfile(c,a,api,current,canContinue)
+    if pending then return nil,nil,nil,nil,true end
     -- If the UI map drops out, an exact zone label can still identify the
     -- exterior that a capital or named landmark belongs to.
     if not temp then
@@ -346,10 +386,8 @@ local function indoorSite(sub,zone,real)
     return label(read(GetAreaText)) or mini or sub
 end
 
-local last={}
 function A.invalidateZoneClimate()
-    last.catalog=nil
-    if aliases and aliases.retry then aliases.retry=0 end
+    last.catalog,query.catalog=nil,nil
 end
 
 -- Numeric instance/world IDs can resolve without an exterior map or zone text.
@@ -367,27 +405,33 @@ function A.readZoneClimate(canContinue,indoors)
         zone=label(read(GetZoneText))
         real=label(read(GetRealZoneText))
     end
+    if not instance and id and (physicalTemp or inside and not conflict) then instance=label(read(GetRealZoneText,id)) end
     if not physicalTemp and not inside then sub=label(read(GetSubZoneText)) end
     if indoors and (not physicalTemp or physicalTemp<0) then
-        site=indoorSite(inside and label(read(GetSubZoneText)) or sub,zone,real)
+        site=indoorSite(inside and label(read(GetSubZoneText)) or sub,zone or instance,real or instance)
     end
-    if not instance and id and (physicalTemp or inside and not conflict) then instance=label(read(GetRealZoneText,id)) end
     local wing=inside and not conflict and instanceWing(c,id,instance or real or zone,dungeon)
-    local same=last.catalog==c and last.api==api and last.getMap==api.GetMapInfo and last.getArea==api.GetAreaInfo
-        and last.wing==wing and last.inside==inside and last.id==id and last.instance==instance and last.conflict==conflict
-        and last.map==current and last.zone==zone and last.real==real and last.sub==sub
-        and last.indoors==indoors and last.site==site
+    location.catalog,location.api,location.getMap,location.getArea=c,api,api.GetMapInfo,api.GetAreaInfo
+    location.wing,location.inside,location.id,location.instance,location.conflict=wing,inside,id,instance,conflict
+    location.map,location.zone,location.real,location.sub=current,zone,real,sub
+    location.indoors,location.site=indoors,site
+    local same=samePlace(last,location)
+    if not samePlace(query,location) then
+        query,location=location,query
+        query.depth,query.leaf,query.incomplete=nil,nil,nil
+        query.bgRead,query.areaRead,query.bgName=nil,nil,nil
+    end
     if same and not (aliases and aliases.stage) then
         if not last.retry then return last.temp,last.place,last.source,last.profile end
         local now=read(GetTime)
         if A.finite(now) and now<last.retry then return last.temp,last.place,last.source,last.profile end
     end
     local temp,place,source,profile,pending,anchor,leaf
-    mapIncomplete=false
     if physicalTemp then
         temp,place,source=physicalTemp,instance,instanceTemp and "instance" or "world"
         profile=(instanceTemp and (c.ambientByInstance or empty) or (c.ambientByWorld or empty))[id]
     elseif inside and conflict then
+        if canContinue and not canContinue() then return nil,nil,nil,nil,true end
         local name,kind=mapInfo(api,current)
         if kind==4 and name and name==real then
             temp,profile=instanceByName(c,name,true)
@@ -425,13 +469,11 @@ function A.readZoneClimate(canContinue,indoors)
         if same then return last.temp,last.place,last.source,last.profile,true end
         return nil,nil,nil,nil,true
     end
-    last.catalog,last.api,last.getMap,last.getArea=c,api,api.GetMapInfo,api.GetAreaInfo
-    last.wing,last.inside,last.id,last.instance,last.conflict=wing,inside,id,instance,conflict
-    last.map,last.zone,last.real,last.sub=current,zone,real,sub
-    last.indoors,last.site=indoors,site
+    last,query=query,last
+    query.catalog=nil
     last.temp,last.place,last.source,last.profile=temp,place,source,profile
     last.retry=(not physicalTemp or anchor) and aliases and aliases.catalog==c and aliases.retry or nil
-    if mapIncomplete or not temp or not place then
+    if last.incomplete or not temp or not place then
         local now=read(GetTime)
         if A.finite(now) then last.retry=math.min(last.retry or math.huge,now+1) else last.catalog=nil end
     end

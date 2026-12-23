@@ -113,13 +113,11 @@ for _,file in ipairs({8268353,5320671}) do
     s.kind,s.snow,s.fall,s.wind="snow",1,1,.6
     driver:update(s,201,201,true,1)
     assert(painted("S02Full") and painted("S01"),"missing tracker snow")
-    local n,writes,was=reads,0,A.countBenchmark
-    A.countBenchmark=function(name)
-        if name=="Profile playback updates" or name=="Profile texture assignments" then writes=writes+1 end
-    end
+    local n=reads
+    local observed=C.observeProfiles(A)
     for i=1,1200 do driver:update(s,201+i/60,201+i/60,true,1) end
-    A.countBenchmark=was
-    assert(reads==n and scans==0 and writes==0,"steady tracker weather performed work")
+    observed.stop()
+    assert(reads==n and scans==0 and observed.updates==0 and observed.assignments==0,"steady tracker weather performed work")
     s.kind,s.surfaceC,s.snow,s.fall,s.wind,s.melt="clear",12,.38,0,0,.7
     driver:update(s,222,222,true,1)
     assert(painted("R05Thaw") and painted("R04") and not painted("S01"))

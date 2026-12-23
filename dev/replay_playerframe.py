@@ -14,7 +14,7 @@ parser.add_argument("baseline", type=Path)
 parser.add_argument("--with-minimap", action="store_true")
 parser.add_argument("--with-target", action="store_true")
 args = parser.parse_args()
-script = (root / "dev/benchmark_playerframe.lua").read_text()
+script = (root / "dev/replay_playerframe.lua").read_text()
 with tempfile.TemporaryDirectory() as old:
     with ZipFile(args.baseline) as archive:
         for name in archive.namelist():

@@ -49,12 +49,12 @@ Bei sichtbarer XP-Leiste bleibt die Hauptreihe frei. Leiste 2 links lässt die r
 
 ## Leistung und offene Sichtprüfung
 
-[Offline-Benchmark](../../../dev/benchmark_playerframe.lua) mit Spieler, Ziel, Minimap und Kopfzeile. Je fünf abwechselnde Läufe pro Stand mit je 12.000 Wetteraktualisierungen. Median der mittleren Lua-Zeiten in Mikrosekunden pro Aktualisierung. Die Zeitwerte schwanken bei identischem Lua-Code. Die Anzahlen blieben in beiden Ständen gleich.
+Die historische Offline-Messung umfasste Spieler, Ziel, Minimap und Kopfzeile. Je fünf abwechselnde Läufe pro Stand mit je 12.000 Wetteraktualisierungen. Median der mittleren Lua-Zeiten in Mikrosekunden pro Aktualisierung. Die Zeitwerte schwanken bei identischem Lua-Code. Die Anzahlen blieben in beiden Ständen gleich.
 
-| Szene | Vorher | Jetzt | Sichtbare Ebenen am Ende | Texturzuweisungen im Messlauf |
+| Szene | Vorher | Nachher | Sichtbare Ebenen am Ende | Texturzuweisungen im Messlauf |
 | --- | ---: | ---: | ---: | ---: |
 | Schnee | 21,19 µs | 20,00 µs | 45 | 3.675 |
 | Gefroren | 19,46 µs | 20,60 µs | 30 | 2.457 |
 | Ausgeblendet | 2,00 µs | 1,95 µs | 0 | 0 |
 
-In allen drei Szenen gab es während der Messung null Geometrie- und UV-Aufrufe. Die Messung erfasst weder GPU-Zeit noch Bildrate des Clients. Für die Abnahme im Spiel sind insbesondere die hellen Kanten vor Gras und Stein, die Chat-Reiter bei Mausbewegung, der Übergang bei einem Leistenwechsel und der Bruch bei UI-Skala 0,75 und 1,00 zu prüfen. Die senkrechten Aktionsleisten verwenden weiterhin das vorläufige Raster.
+In allen drei Szenen gab es während der Messung null Geometrie- und UV-Aufrufe. Die Messung erfasst weder GPU-Zeit noch Bildrate des Clients. Für den [Leistungsvergleich im Spiel](../../effect-architecture.md#ingame-messen) die CPU-Zeit mit einem externen Addon wie Addon Profiler messen. Für die Abnahme im Spiel sind insbesondere die hellen Kanten vor Gras und Stein, die Chat-Reiter bei Mausbewegung, der Übergang bei einem Leistenwechsel und der Bruch bei UI-Skala 0,75 und 1,00 zu prüfen. Die senkrechten Aktionsleisten verwenden weiterhin das vorläufige Raster.

@@ -102,6 +102,11 @@ function M.bind(view,layer,duplicates)
         if m.count==old.count then m.index=old.index else old=nil end
     end
     local p=m.policy
+    -- A single continuous sheet without an opacity envelope only needs a
+    -- new native playback rate at wrap. Keep its stream identical to the
+    -- full policy, including the minimum difference from the previous rate.
+    m.rateOnly=p.mode=="continuous" and not loop.gust and not m.variants and
+        not p.opacityMin and not p.opacityMax and not p.support
     m.snowfall=p.mode=="calibrated"
     m.burst=p.mode=="intermittent"
     m.support=p.support
@@ -226,6 +231,15 @@ local function hasBank(row)
     return false
 end
 
+local function drawRate(m,p,u)
+    local lo,hi=p.speedMin or 1,p.speedMax or 1
+    local rate=lo+(hi-lo)*u
+    if m.lastRate and math.abs(rate-m.lastRate)<.025 then
+        rate=lo+(hi-lo)*((u+.5)%1)
+    end
+    return rate
+end
+
 -- One draw per event. Vary duration even on continuous, nontransparent
 -- books. Only intermittent lanes can omit a pass. Never edit material mass.
 function M.advance(row,first)
@@ -233,8 +247,13 @@ function M.advance(row,first)
     local draw=nextDraw(m.draw)
     m.draw=draw
     local u=A.unit(draw,8731)
-    local strength=m.strength
     local p=m.policy
+    if m.rateOnly and not first then
+        local rate=drawRate(m,p,u)
+        m.lastRate,m.rate,m.leading,m.quiet=rate,rate,nil,false
+        return
+    end
+    local strength=m.strength
     local rate,gain=1,1
     local chance=p.pauseChance or 0
     chance=chance+((p.weakPauseChance or chance)-chance)*(1-strength)
@@ -250,11 +269,7 @@ function M.advance(row,first)
         gain=0
         rate=row.loop.seconds/(lo+u*(hi-lo)+(p.weakDelay or 0)*(1-strength))
     else
-        local lo,hi=p.speedMin or 1,p.speedMax or 1
-        rate=lo+(hi-lo)*u
-        if m.lastRate and math.abs(rate-m.lastRate)<.025 then
-            rate=lo+(hi-lo)*((u+.5)%1)
-        end
+        rate=drawRate(m,p,u)
         local floor=p.opacityMin or 1
         gain=floor+((p.opacityMax or 1)-floor)*(math.floor(draw/10000)%10000)/10000
     end
