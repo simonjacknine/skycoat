@@ -1,0 +1,45 @@
+name: Next! integration
+
+on:
+  pull_request:
+  merge_group:
+  push:
+    branches: [main]
+  schedule:
+    # Detect upstream changes even when Skycoat itself has no new commits.
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  next:
+    name: Next! ${{ matrix.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - version: '1.9.17'
+            ref: af59d24d70a632cd87a169d36b72e475286cf927
+          - version: '1.9.18'
+            ref: 264e147bd6529fba12c9b8d634d76ed1beb83cfe
+          - version: main
+            ref: main
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          repository: simonjacknine/next
+          ref: ${{ matrix.ref }}
+          path: next-source
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'lupa==2.8'
+      - run: python tests/next_integration.py next-source

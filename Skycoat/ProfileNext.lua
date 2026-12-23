@@ -1,7 +1,7 @@
 local _, A = ...
 local available, readable = A.availableWeatherRegion, A.readableProfileValue
 local versions = {["1.9.3-hotfix"]=true}
-for patch=1,17 do versions["1.9."..patch]=true end
+for patch=1,19 do versions["1.9."..patch]=true end
 local function supported()
     local metadata = C_AddOns and C_AddOns.GetAddOnMetadata or GetAddOnMetadata
     local version = metadata and metadata("QuestTargets", "Version")

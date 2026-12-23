@@ -70,8 +70,14 @@ bound("next",strip,slice,slice.BottomEdge,102,100)
 slice.BottomEdge.x=slice.BottomEdge.x+5
 assert(not A.resolveWeatherProfile("next"),"moved bottom rail is not the measured template")
 slice.BottomEdge.x=slice.BottomEdge.x-5
-ver="2.0"
-assert(not A.resolveWeatherProfile("next"))
+for _,v in ipairs({"1.9.17","1.9.18","1.9.19"}) do
+    ver=v
+    bound("next",strip,slice,slice.BottomEdge,102,100)
+end
+for _,v in ipairs({"1.9.20","2.0"}) do
+    ver=v
+    assert(not A.resolveWeatherProfile("next"))
+end
 ver="1.9.7-preview.20261212-153205-488Z"
 bound("next",strip,slice,slice.BottomEdge,102,100)
 ver="1.9.7-preview.unknown"
