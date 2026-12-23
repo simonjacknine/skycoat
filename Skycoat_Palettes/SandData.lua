@@ -17,8 +17,8 @@ palette.sand = {
     Right={class="sandstorm",x=0,y=14,width=154,height=80,stages=8,loop={columns=4,rows=4,frames=16,seconds=1.72,byAmount=true},spill={columns=4,rows=4,frames=16,seconds=1.72,gust=true,support="sand"}},
     WyvernLeft={class="sandstorm",x=0,y=14,width=154,height=80,stages=8,loop={columns=4,rows=4,frames=16,seconds=1.68,byAmount=true},spill={columns=4,rows=4,frames=16,seconds=1.68,gust=true,support="sand"}},
     WyvernRight={class="sandstorm",x=0,y=14,width=154,height=80,stages=8,loop={columns=4,rows=4,frames=16,seconds=1.72,byAmount=true},spill={columns=4,rows=4,frames=16,seconds=1.72,gust=true,support="sand"}},
-    XP={class="sandstorm",x=0,y=14.25,width=1020,height=13,stages=8,loop={columns=2,rows=8,frames=16,seconds=1.84,byAmount=true}},
-    XPLeft={class="sandstorm",x=0,y=14.25,width=510,height=13,stages=8,loop={columns=2,rows=8,frames=16,seconds=1.84,byAmount=true}},
-    XPRight={class="sandstorm",x=0,y=14.25,width=510,height=13,stages=8,loop={columns=2,rows=8,frames=16,seconds=1.84,byAmount=true}},
+    XP={class="sandstorm",x=0,y=14.25,width=1020,height=13,airHeight=33.5,stages=8,loop={columns=2,rows=8,frames=16,seconds=1.84,byAmount=true}},
+    XPLeft={class="sandstorm",x=0,y=14.25,width=510,height=13,airHeight=33.5,stages=8,loop={columns=2,rows=8,frames=16,seconds=1.84,byAmount=true}},
+    XPRight={class="sandstorm",x=0,y=14.25,width=510,height=13,airHeight=33.5,stages=8,loop={columns=2,rows=8,frames=16,seconds=1.84,byAmount=true}},
     ShortFlank={class="sandstorm",x=0,y=0,width=5,height=50,stages=0,loop={columns=4,rows=8,frames=32,seconds=1.24,byAmount=true}},
 }

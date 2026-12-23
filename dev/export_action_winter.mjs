@@ -137,8 +137,9 @@ for(const [name,spec] of Object.entries(master.surfaces)) {
     const frost={...spec,name,class:'ice',stages:master.stages.I01}
     exportMaterial(name+'I01',frost)
     if(name==='Grid') exportMaterial(name+'I01',frost,motifs[1])
+    const ledge=!spec.contacts && {sigma:name==='Main'?2.5:4}
     for(const motif of motifs) {
-        exportMaterial(name+'S02',{...spec,name,class:'snow',stages:master.stages.S02,thaw:name+'R05'},motif)
+        exportMaterial(name+'S02',{...spec,name,ledge,class:'snow',stages:master.stages.S02,thaw:name+'R05'},motif)
     }
     const movies=[]
     for(const [id,movie] of Object.entries(master.movies)) {

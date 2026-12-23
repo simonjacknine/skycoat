@@ -103,7 +103,8 @@ const rows=master.layers.map(spec=>{
     if(spec.minEffect) fields.push('minEffect='+spec.minEffect)
     if(spec.stages) {
         const thaw=spec.thaw && 'Rail'+spec.thaw
-        exportMaterial('Rail'+spec.id,{...spec,thaw})
+        const ledge={sigma:2.6,inset:spec.box[1]+spec.box[3]-.9}
+        exportMaterial('Rail'+spec.id,{...spec,thaw,ledge})
         fields.push('stages='+spec.stages)
         if(thaw) fields.push('thaw="'+thaw+'"')
     } else {

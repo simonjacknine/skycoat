@@ -102,6 +102,7 @@ for(const bar of master.bars) {
         const prefix=bar.id+part
         for(const layer of master.layers) {
             const spec={...bar[part],part,box:stripBox(bar,part,layer),seed:bar.seed+i*1009,
+                ledge:part==='Head' && {sigma:1.75},
                 class:layer.class,stages:layer.stages,thaw:layer.thaw && prefix+layer.thaw}
             if(layer.stages) exportMaterial(prefix+layer.id,spec)
             else motion(prefix+layer.id,spec,layer)

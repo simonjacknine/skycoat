@@ -9,6 +9,7 @@ import {particles} from './particles.mjs'
 import {bakePlate,frostedPlate} from './ice_plate.mjs'
 import {connectSnow,fringe,rimFrost} from './ice_contact.mjs'
 import {balanceSnow,winterCompiler,winterBindings} from './winter_layers.mjs'
+import {snowSurface} from './minimap_snow.mjs'
 
 const read=file=>JSON.parse(readFileSync(file))
 const dir='docs/art/Minimap-Standardring/Winter/'
@@ -42,6 +43,7 @@ assert.equal(createHash('sha256').update(original).digest('hex'),ref.capture.ori
 const {min,max,sin,cos,hypot,abs,round,floor,sqrt}=Math
 const [cx,cy]=ring.center
 const clamp=n=>max(0,min(1,n))
+const soft=n=>clamp(n)**2*(3-2*clamp(n))
 const mix=(a,b,t)=>a+(b-a)*t
 const baseY=x=>cy+sqrt(ring.contact**2-(x-cx)**2)
 const ringIce=fringe(x=>baseY(x)-.85,master.iceBanks,master.icicles,{deep:true})
@@ -67,8 +69,45 @@ function points(image,spec,visit) {
         visit(x,y,k,radius,blocked,border)
     })
 }
-// Sample a painted bank along a fixed polar arc. The ends taper independently,
-// letting the two shoulders meet the base of the compass without covering it.
+// Measure the painted crest in material space. Grain and little cavities in the
+// brush belong to the lighting, not the silhouette of a 5–12 unit high bank.
+function paintedCrest() {
+    const depth=new Float64Array(source.width)
+    for(let x=0;x<source.width;x++) for(let y=87;y<264;y++)
+        depth[x]+=source.bytes[(y*source.width+x)*4+3]/(255*177)
+    return depth.map((_,x)=>{
+        let sum=0,mass=0
+        for(let i=max(0,x-54);i<=min(source.width-1,x+54);i++) {
+            const weight=Math.exp(-(((i-x)/29)**2))
+            sum+=weight*depth[i]
+            mass+=weight
+        }
+        return sum/mass
+    })
+}
+const crest=fit&&paintedCrest()
+
+// Combine overlapping runs into one rounded cross section before shading.
+// A radial sample on the ring is the equivalent of a column on the header.
+function snowBank(runs,u,onBar,lower) {
+    let height=0,start=1,phase=0,base=0
+    for(const run of runs) {
+        const [a,b]=run
+        if(u<=a || u>=b) continue
+        const i=onBar?3:2
+        if(onBar && (run[2]>10)!==lower) continue
+        const t=(u-a)/(b-a),column=mix(run[i+1],run[i+2],t)
+        const taper=soft(min(t,1-t)*5.5)
+        const h=run[i]*(.14+.79*crest[round(column)])*taper
+        const weight=h/(height+h)
+        phase=mix(phase,column,weight)
+        if(onBar) base=mix(base,run[2],weight)
+        start=min(start,run[i+3]+.19*(1-taper))
+        height=hypot(height,h)
+    }
+    return {height,start,phase,base}
+}
+
 function fitPlanes(id,spec,motif) {
     const full=raster(spec.size),mask=raster(spec.size)
     const onBar=headerLayers.has(spec)
@@ -89,16 +128,19 @@ function fitPlanes(id,spec,motif) {
             over(full.bytes,k,source.bytes[j],source.bytes[j+1],source.bytes[j+2],a)
             threshold=min(threshold,delay)
         }
-        if(onBar) {
-            if(id==='HeaderS02') {
-                for(const [a,b,base,depth,u0,u1,start] of motif.banks) {
-                    if(x<=a || x>=b) continue
-                    const taper=clamp(min(x-a,b-x)/7)
-                    const v=.72+(y-base-.42*wave)/(depth*(.6+.4*taper))
-                    if(v<0 || v>1) continue
-                    pigment(mix(u0,u1,(x-a)/(b-a)),mix(87,264,v),taper,start+1.23*abs(v-.72))
-                }
-            } else if(id==='HeaderI03') {
+        if(spec.class==='snow') {
+            const lower=onBar?y>10:abs(angle)>105
+            const runs=onBar?motif.banks:motif?.arcs||arcs[id]
+            const fade=onBar?1:lower?soft((abs(x-cx)-23)/14):shoulder
+            const bank=snowBank(runs,onBar?x:angle,onBar,lower)
+            const height=bank.height*fade*(lower?.63:.86)
+            if(height<=0) return
+            const d=onBar?bank.base-y:distance
+            const aa=spec.box[2]/spec.size[0]
+            snowSurface(full.bytes,k,source,bank.phase,d,height,aa,grain,wave,lower&&!onBar)
+            threshold=bank.start+.82*abs(d)/max(1.5,height)
+        } else if(onBar) {
+            if(id==='HeaderI03') {
                 headerIce(x,y,pigment)
             } else {
                 const d=min(abs(y-1),abs(y-22),x,152-x)
@@ -106,23 +148,6 @@ function fitPlanes(id,spec,motif) {
                 const light=clamp(.65+.25*wave+.38*(grain-.5))
                 over(full.bytes,k,...rimFrost(x,y,d,clamp((abs(x-76)-20)/35),grain))
                 threshold=.025+.64*lip+.12*(1-light)
-            }
-        } else if(arcs[id]) {
-            for(const [a,b,depth,u0,u1,start] of (motif?.arcs || arcs[id])) {
-                const t=(angle-a)/(b-a)
-                if(t<=0||t>=1) continue
-                const taper=clamp(min(t,1-t)*8)*shoulder
-                const d=distance-wave*.29
-                // Highlights face up on the underside as well. The lower
-                // banks meet the metal first, then build out over the tips.
-                const lower=abs(angle)>105
-                // Tuck the hanging bank into the rim above the roots. Keep
-                // a gap at six o'clock and leave the smaller points exposed.
-                const height=depth*(.41+.59*taper)*(lower ? .76+.07*wave : 1)
-                const v=lower ? .45+d/height : .79-d/height
-                if(v<0||v>1) continue
-                const gap=lower?clamp((abs(x-cx)-23)/14):1
-                pigment(mix(u0,u1,t),mix(87,264,v),gap*taper,start+1.18*abs(v-(lower ? .45 : .76))+.09*(1-taper))
             }
         } else if(id==='I03') {
             ringIce(x,y,pigment)
@@ -132,13 +157,16 @@ function fitPlanes(id,spec,motif) {
             over(full.bytes,k,...rimFrost(x,y,d,bank,grain))
             threshold=.055+.16*d+.22*(1-bank)+.14*(1-grain)
         } else {
-            const d=(distance+1.22)/max(.6,1.94+.42*wave)
-            const opacity=clamp((1.13-abs(d))*3.5)
+            // The same bevel continues under the detachable plate. Vary
+            // its thickness slowly and reserve fine detail for reflections.
+            const swell=sin(.11*angle)+.53*cos(.18*angle)
+            const d=(distance+1.05)/(2.04+.23*swell)
+            const opacity=soft((1.18-abs(d))*2.35)
             if(!opacity) return
             const glint=clamp(.48+.48*sin(.33*x+.29*y)+.33*cos(.81*x-.72*y))
             const highlight=clamp(1-abs(d-.54)*3.1)
             const pool=clamp(.61+.23*wave+.12*cos(frequency))
-            const lit=clamp(.5+.18*sin(1.38*x-.84*y)+.15*cos(1.5*frequency)+.15*wave)
+            const lit=clamp(.64+.12*swell+.08*cos(frequency)+.1*wave)
             over(full.bytes,k,53+114*lit,113+103*lit,183+62*lit,opacity*(.42+.47*pool))
             over(full.bytes,k,214,247,255,opacity*highlight*(.18+.77*glint))
             over(full.bytes,k,169,223,252,opacity*clamp(1-abs(d+.65)*4)*.43*glint)
@@ -209,11 +237,14 @@ const intact=plane('Intact',plate.size,()=>{
         const angle=Math.atan2(x-cx,cy-y)*180/Math.PI
         const progress=(angle-plate.start)/(plate.end-plate.start)
         if(progress<=0||progress>=1) return
-        const edge=clamp(min(progress,1-progress)*5.5)
-        const inner=ring.contact-1.92+.19*cos(y*1.35)
-        const outer=ring.contact+1+edge*(5.2+.65*sin(1.25*y)+.55*sin(.56*y))
+        // A single curved lens grows out of the metal and returns to it at
+        // both ends. Keep the angular seam solely inside the cracked pose.
+        const edge=sin(Math.PI*progress)**2
+        const inner=ring.contact-1.72+.12*cos(.32*y)
+        const outer=ring.contact+.3+edge*(4.7+.42*sin(.37*y))
         if(r<inner||r>outer) return
         frostedPlate(image.bytes,k,outer-r,r-inner,progress)
+        image.bytes[k+3]=round(image.bytes[k+3]*soft((r-inner)/1.1)*soft(min(progress,1-progress)*6))
     })
     return image
 })

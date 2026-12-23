@@ -45,7 +45,7 @@ Der [Lua-Test](../../../tests/profile_sand_residency.lua) simuliert verzögerte 
 
 ## Anker und Referenzen
 
-Die Studio-Referenzen stammen aus Build 71346, die zusätzlichen XP-Aufnahmen aus 71427. Die Spalte Maß nennt die UI-Einheiten des Ankers. Das Feld `box` zählt ab TOPLEFT nach rechts und unten. `size` und `cell` sind Pixelmaße der statischen Ebene und eines Filmbildes. Beide belegen im Spiel dieselbe Box.
+Die Studio-Referenzen stammen aus Build 71346, die zusätzlichen XP-Aufnahmen aus 71427. Die Spalte Maß nennt die UI-Einheiten des Ankers. Das Feld `box` zählt ab TOPLEFT nach rechts und unten. `size` und `cell` sind Pixelmaße der statischen Ebene und eines Filmbildes. Mit `airHeight` erhält D01 über derselben Unterkante mehr Platz für den Sandflug.
 
 | Oberfläche im Master | Layout und Anker | Maß und Schutz |
 |---|---|---|
@@ -57,16 +57,20 @@ Die Studio-Referenzen stammen aus Build 71346, die zusätzlichen XP-Aufnahmen au
 | Main, Grid, GridB, ShortFlank | [UI-HUD-ActionBar-Frame-Horizontal und Blizzard-ActionBar-Horizontal](../ActionBar-Winter/master.json) · BorderArt und Zwölferreihen | 572 × 56 und 562 × 45, durchgehende Leisten mit unterschiedlichen Dünen auf den beiden Zusatzreihen und Rieseln an den Flanken |
 | Head, Flank | [Blizzard-ActionBar-Vertical](../ActionBar-Vertikal/master.json) · MultiBarRight und MultiBarLeft | Technischer Entwurf am Raster 45 × 562. Kopf mit beiden Außenstreifen, links/rechts 2 und 4 Einheiten bzw. umgekehrt. Studio-Messung für 4 und 4 + 5 ausstehend |
 | Left, Right, WyvernLeft, WyvernRight | [Gryphon](../ActionBar-Mit-XP/reference.json) und [Wyvern](../ActionBar-Horde-Wyvern/reference.json) · UI-HUD-ActionBar-{Gryphon,Wyvern}-{Left,Right}-C60 | 154 × 95, getrennte Kontaktlinien für die beiden Seiten und Fraktionen |
-| XP, XPLeft, XPRight | [UI-HUD-ExperienceBar-Frame](../XP-Bar-Varianten/master.json) samt -Left und -Right · BarFrameTexture | 1020 × 13 bzw. 510 × 13. Jede Hälfte stammt aus demselben Vollbild. Bei beiden aktiven Zusatzreihen ruht die XP-Auflage |
+| XP, XPLeft, XPRight | [UI-HUD-ExperienceBar-Frame](../XP-Bar-Varianten/master.json) samt -Left und -Right · BarFrameTexture | Auflage 1020 × 13 bzw. 510 × 13, Sandflug 33,5 hoch. Jede Hälfte stammt aus demselben Vollbild. Bei beiden aktiven Zusatzreihen ruht die XP-Auflage |
 
 ## Produktion und Prüfung
+
+Die D02- und D03-Konturen steigen ausgehend von der Auflagefläche an. Die Körnung verändert die Farbe innerhalb der Düne. Alle acht Höhenstufen nutzen dieselben stetigen Kurven mit weichem Übergang zwischen Luv und Lee. An steilen Abschnitten der Greifen, am Nordzeiger der Minimap und zwischen den XP-Hälften läuft die Auflage getrennt aus. Die Kantenglättung berücksichtigt die Texelhöhe jeder Fläche. D01 filtert jedes bewegte Korn vor dem Zeichnen mit einer Breite von 0,5 Texeln und blendet den fertigen Strom an geschützten Flächen aus. Die Berechnung findet vollständig beim Export statt.
+
+Bei Sand und Sandsturm übernimmt D01 den gesamten Sandflug. W01 bleibt aus. Bei 0 % Intensität in Tanaris, Gadgetzan und Silithus erzeugt trockener Bodensand leichten Sandflug mit 20 % Stärke und höchstens D02 P1. Bei aktivem Sandsturm folgt D01 der gemeldeten Intensität. Der [Modelltest](../../../tests/live_wind.lua) prüft die Schwellen, das Ausblenden in Innenräumen und die Trennung von Wind und Sand.
 
 Die editierbaren Quellen bestehen aus dem [Master](master.json), den Paaren `Full.png` und `Mask.png` je Kontakt und den Windbahnen. Die Maske hält Anlagerungsverzögerung, Rinnen, Schatten und Deckkraft in RGBA. Die vollständige Auflage und alle Abbaustufen teilen sich den Ursprung. Ein normaler Export liest die PNGs. Nur `node dev/export_sand.mjs --fit` berechnet die Ebenen neu und überschreibt Bearbeitungen.
 
 ```sh
 node dev/export_sand.mjs
 node dev/export_motion.mjs sand
-node --test tests/sand_assets.mjs
+node --test tests/sand_assets.mjs tests/sand_motion_edges.mjs
 python tests/run.py
 node dev/preview_sand.mjs /tmp/skycoat-sand
 node dev/preview_sand.mjs /tmp/skycoat-wechsel --transitions
@@ -74,6 +78,6 @@ node dev/preview_sand.mjs /tmp/skycoat-wechsel --transitions
 
 Der Export schreibt [SandData.lua](../../../Skycoat_Palettes/SandData.lua) und [406 TGA-Dateien](../../../Skycoat_Palettes/Media/Sand). Die [Bindung](../../../Skycoat_Palettes/Sand.lua) verwendet an 17 tragenden Flächen je acht trockene und acht nasse Stufen sowie vier Flugtexturen für beide Windrichtungen zusammen. Neun dieser Profile haben je sechs zusätzliche Abwurfmotive. Die drei Seitenprofile besitzen je vier Dichtestufen. Der [Bewegungsexport](../Motion/README.md) ergänzt 264 komprimierte BLP-Blätter. Damit stehen je Dichte vier Flugvarianten bzw. sechs Varianten je Seitenbahn zur Verfügung. Der Offline-Test prüft die Auflageflächen, alle Filmzellen, die Fallrichtung in den Seitenanimationen und den pixelgleichen XP-Zuschnitt. Die Auswahl der Abwürfe läuft beim Start und an den nativen Schleifengrenzen. Die Ingame-Messung für CPU und GPU steht aus.
 
-Für die Vorschau werden ImageMagick, FFmpeg, Noto und Python mit lupa.lua51 benötigt. Der Lua-Treiber setzt die Testzustände mit Seed 6257. Die 24 Sekunden lange Vorschau emuliert die native Uhr und zeigt die fünf Ansichten sowie Windstille bei voller Auflage je vier Sekunden. Der achtsekündige Detailfilm zeigt die rechte Chatkante, einen Greif und die Leistenkante. Vergleich und Film ersetzen das Studiogrün, der zweite Bogen zeigt alle 16 Materialstufen auf dem Original. Die Aufnahmen enthalten keine Karteninhalte, kein Zielporträt und keine Chatnachrichten.
+Für die Vorschau werden ImageMagick, FFmpeg, Noto (unter Windows Segoe UI und Georgia) und Python mit lupa.lua51 benötigt. Der Lua-Treiber setzt die Testzustände mit Seed 6257. Die 24 Sekunden lange Vorschau emuliert die native Uhr und zeigt die fünf Ansichten sowie Windstille bei voller Auflage je vier Sekunden. Der achtsekündige Detailfilm zeigt die rechte Chatkante, einen Greif und die Leistenkante. Vergleich und Film ersetzen das Studiogrün, der zweite Bogen zeigt alle 16 Materialstufen auf dem Original. Die Aufnahmen enthalten keine Karteninhalte, kein Zielporträt und keine Chatnachrichten.
 
-Im Client bei 0,75 und 1,00 mit `/skycoat test day sandstorm heavy` bei 100 % Simulation aus leerem Zustand rund eine Minute laufen lassen. Alle acht Stufen auf Spielerrahmen, Minimap und Aktionsleisten vergleichen. Mit `/skycoat weather rain` den nassen Abbau und mit `/skycoat weather clear` das Trocknen prüfen. Den Aufbau mit bereits geladenen Texturen wiederholen. Für den Vergleich ohne Sandflug `/skycoat motion reduced` verwenden, danach `/skycoat motion normal`. Zusätzlich Zielauren, Chatlinks, Eingabefokus, Sonderleisten, XP-Wechsel und Innenräume kontrollieren. Mit `/skycoat live` zurückkehren. Die automatische Stärke nutzt die vorhandene Kalibrierung, ohne Kalibrierung gilt Stufe 1.
+Im Client bei 0,75 und 1,00 mit `/skycoat test day sandstorm heavy` bei 100 % Simulation aus leerem Zustand rund eine Minute laufen lassen. Alle acht Stufen auf Spielerrahmen, Minimap und Aktionsleisten vergleichen. Mit `/skycoat weather rain` den nassen Abbau und mit `/skycoat weather clear` das Trocknen prüfen. Den Aufbau mit bereits geladenen Texturen wiederholen. Für den Vergleich ohne Sandflug `/skycoat motion reduced` verwenden, danach `/skycoat motion normal`. Zusätzlich Zielauren, Chatlinks, Eingabefokus, Sonderleisten, XP-Wechsel und Innenräume kontrollieren. Mit `/skycoat live` zurückkehren. Die automatische Stärke verwendet den normierten Wetterwert des Clients. Für ungültige Messwerte greift die leichte Stufe.

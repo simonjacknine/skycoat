@@ -229,7 +229,12 @@ A.registerProfileClass({
 })
 
 add("snowfall","Falling snow","fast",channel("fall"),true)
-add("ice","Ice and frost","material",function(s) return frozen(s,max(s.frost or 0,s.ice or 0)) end)
+add("ice","Ice and frost","material",function(s)
+    -- Packed snow has a thin crystalline contact even on a warm bezel.
+    -- It cannot feed meltwater, release a plate or outlive the deposit.
+    local contact=A.profileClassEnabled("snow") and .36*(s.snow or 0) or 0
+    return frozen(s,max(s.frost or 0,s.ice or 0,contact))
+end)
 -- Solid glaze and breakable plates still require frozen water or snow.
 local function frozenLoad(s)
     return max(s.ice or 0,min(s.frost or 0,s.snow or 0))
@@ -255,8 +260,7 @@ A.registerProfileClass({id="snowdrift",label="Blowing snow",category="fast",fade
 add("meltwater","Meltwater","material",channel("melt"),true)
 A.registerProfileClass({id="storm",label="Storm",category="fast",fade=true,sample=channel("charge"),
     steady=function(s,amount) return amount==(s.charge or 0) end})
--- Snow and sand also drive the model's wind channel, but carry their own
--- particles. Keep the clear-air gusts separate from those material banks.
+-- W01 follows rain, snow and explicit wind or storm scenes. D01 owns sand.
 local airWind=channel("airWind")
 A.registerProfileClass({id="wind",label="Wind",category="fast",fade=true,sample=airWind,
     steady=function(s,amount) return amount==airWind(s) end})

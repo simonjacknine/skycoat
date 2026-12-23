@@ -6,6 +6,7 @@ import {particles} from './particles.mjs'
 
 const {abs,atan2,cos,max,min,round,sin}=Math
 const clamp=x=>max(0,min(1,x))
+export const lipDelayLimit=171
 export function fitLip(full,mask,spec,ring,lip,points) {
     const cut=raster(spec.size)
     const [cx,cy]=ring.center
@@ -25,13 +26,16 @@ export function fitLip(full,mask,spec,ring,lip,points) {
             d=r-seam
         }
         if(d<0) return
-        cut.bytes.set([255,round(255*clamp(1.5-d)),round(255*clamp(d/11)),255],k)
-        mask.bytes[k]=min(mask.bytes[k],171)
+        // The small rounded end has a much shorter repair run than a
+        // portrait overhang. Spread the three poses over its own depth.
+        const depth=lip.rail?2.45:11
+        cut.bytes.set([255,round(255*clamp(1.5-d)),round(255*clamp(d/depth)),255],k)
+        mask.bytes[k]=min(mask.bytes[k],lipDelayLimit)
     })
     return cut
 }
 
-export function bakeLip({id,lip,release,spec,full,grow,thaw,cut,plane,save,safe,brushes}) {
+export function bakeLip({id,lip,release,spec,painted,full,grow,thaw,cut,plane,save,safe,brushes}) {
     const [w,h]=spec.size
     const [x,y,width,height]=spec.box
     const unit=width/w
@@ -52,13 +56,15 @@ export function bakeLip({id,lip,release,spec,full,grow,thaw,cut,plane,save,safe,
         })
         return {rest,crack,fragment}
     }
-    const source=split(full)
+    const original=split(painted)
     for(const key of ['Rest','Crack','Fragment']) {
-        const img=source[key.toLowerCase()]
-        const painted=plane('S04'+key,spec.size,()=>img)
-        assert(painted.bytes.equals(img.bytes),id+' inconsistent S04'+key)
-        safe(painted,spec)
+        const img=original[key.toLowerCase()]
+        const master=plane('S04'+key,spec.size,()=>img)
+        assert(master.bytes.equals(img.bytes),id+' inconsistent S04'+key)
+        safe(master,spec)
     }
+    const source=split(full)
+    assert(source.fragment.bytes.equals(original.fragment.bytes),id+' changed S04 fragment')
     const {fragment}=source
     for(let n=1;n<=spec.stages;n++) {
         const mature=release.phases.includes(n)

@@ -19,6 +19,10 @@ function palette.sandLayers(name, still)
     end
     if still then return layers end
     local air = palette.winterLayer(media,name.."D01",spec)
+    if spec.airHeight then
+        -- Extend D01 upwards while keeping the XP contact fixed for both halves.
+        air.y,air.height=spec.y-spec.height+spec.airHeight,spec.airHeight
+    end
     -- Rails and flanks only carry grains released from the adjacent bank.
     -- Horizontal D01 gusts can still pass over a completely bare ledge.
     if spec.stages==0 then

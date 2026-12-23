@@ -29,6 +29,7 @@ function palette.addUprightRail(layers,name,typingLayers)
         palette.addSand(layers,"Rail")
     end
     palette.addRain(layers,quest and name or "Rail",filmIndex)
+    palette.addFog(layers,name)
 end
 
 palette.addUprightRail(normal.layers,"Chat",typing.layers)

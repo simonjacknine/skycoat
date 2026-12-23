@@ -78,7 +78,7 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 | R03 | Auflage · Wasserfilm, nasser Rand, Pfütze | P | 3 → 6 | 5: erste Nässe, Film, Pool, trocknender Rand, trocken | Nässe bleibt nach dem Wetterwechsel sichtbar; keine Textverdeckung |
 | R04 | Ablauf · Rinnsal, Schmelzwasser, Überlauf | P/S | 3 → 6 | 6–8 je Bahn; 4 Ring-/Ripplebilder | Austritt und Laufbahn bleiben auf der definierten Kontur |
 | R05 | Übergang · Antauen und Schneereste | P, gekoppelt | wie S02 | 6: volle Auflage → nasser Rand → Inseln → Restfilm | Startform identisch zum passenden S02-Landepunkt; Endbild passt zu R03 |
-| H02 | Atmosphäre · Nebelschwaden, Dunst, Staubhauch | S | 4 → 8 | 6–8 Loopbilder + Ein-/Ausblendung | Kein sichtbarer Loop-Sprung; Deckkraft an Schutzflächen null |
+| H02 | Atmosphäre · Nebelschwaden, Dunst, Staubhauch | S | 4 → 8 | 128 Phasen je Schleife mit weichem Dichtewechsel | Nahtloser Übergang zwischen Varianten, Schutzflächen bleiben transparent |
 | W01 | Atmosphäre · Windstreifen, Wirbel, Böen | S | 4 → 8 | 6–8 mit Links-/Rechts-Variante | Böen haben Anstieg und Abklingen; Spiegelung nur bei neutralen Assets |
 | W02 | Partikel · Verwehung und Materialtransport | S | 3 → 6 pro Material | 4–6: abheben, treiben, absetzen | Schnee, Sand und Spritzwasser visuell unterscheidbar |
 | D01 | Partikel · Sandkorn, Aufprall, Abpraller, Sandfahne | S | 4 → 8 | 4–6 Flugbilder, 4 Aufprallbilder | windabhängige Richtung, Windschatten respektieren |
@@ -169,7 +169,7 @@ Alle Zahlen sind **Startbudgets**, keine Garantie für Bildqualität oder Perfor
 - [ ] Chatfenster · Andockzustand und Eingabefokus in getrennten Studio-Aufnahmen vermessen. Alpha-Kontur, Filterleiste, Links, Tabs, Scrollen und Größenänderungen bei 0,75 und 1,00 im Client abnehmen.
 - [x] Quest Tracker · [C60-Kopf „All Objectives“](art/QuestTracker-PrimaryHeader-C60/README.md) allein und mit einer Zielzeile aufgenommen.
 - [ ] Quest Tracker · Weitere Ansichten laut [Vorlagenübersicht](art/README.md) prüfen und Wetterfamilien gemäß Abschnitt 1 ergänzen. Weitere Wetterfamilien für PlayerFrame, Minimap, Zielrahmen, Aktionsleisten, Endstücke und EXP-Leiste ergänzen.
-- [x] [H02 Nebel und Dunst V01](art/Fog/README.md) für PlayerFrame, normales Ziel C60, Minimap, Kopfzeile und Tracker-Hauptkopf offline geprüft. Acht native Phasen je Kontur. Abnahme im Client offen.
+- [x] [H02 Nebel und Dunst V01–V03](art/Fog/README.md) für Spieler, Ziel, Minimap mit Kopfzeile, Aktionsleisten, Endstücke, XP, Chat, Tracker-Hauptkopf und optionale QuestTargets-Flächen offline geprüft. 21 Konturen mit je 128 nativen Phasen. Abnahme im Client offen.
 - [x] [Sand und Sandsturm V01](art/Sand/README.md) für Spieler, normales Ziel C60, Minimap und Kopfzeile, Tracker-Hauptkopf, Chatkanten, Aktionsleisten, EXP und beide Endstückpaare produziert. D02/D03 mit je acht Massenstufen ausschließlich auf tragenden Oberkanten. D01 zeigt Böen, Abrutschen und freien Fall. Die Seiten bleiben bei Windstille frei. Fünf Ansichten der Konzepttafeln und Windstille offline geprüft.
 - [ ] Sand V01 bei 0,75 und 1,00 im Client abnehmen. Lesbarkeit, Fokus im Chat, Zielauren, beide Fraktionen, EXP-Teilung, Regen, Innenräume und CPU prüfen. Senkrechte Leisten bleiben bis zur Studio-Messung ein Entwurf.
 - [ ] Reihenfolge pro Profil: Schnee/Eis → Regen/Schmelze → Wind/Sand → Nebel/Dunst → Blitz.

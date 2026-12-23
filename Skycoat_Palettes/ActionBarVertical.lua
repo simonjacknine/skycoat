@@ -32,6 +32,7 @@ for _,bar in ipairs(data.bars) do
     palette.addBarWind(rows,"Head",bar,gustIndex)
     palette.addBarRain(rows,"Head",bar)
     palette.addBarSand(rows,"Head",bar)
+    palette.addBarFog(rows,"Head",bar)
     local register=palette.RegisterActionBarPalette
     if bar.key=="actionbar4" then
         register(data.layout,rows,nil,true,palette.buttonWeather)

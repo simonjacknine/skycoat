@@ -31,7 +31,7 @@ local layers = {
     fracture = {
         x = 0, y = 0, seconds = 0.84, fadeSeconds = 0.21,
         flipbook = { columns = 8, rows = 4, frames = 32,
-            offsetX = -30.9375, offsetY = 0, width = 99, height = 99 },
+            offsetX = -37.125, offsetY = 0, width = 99, height = 99 },
         stages = {
             {
                 phase = 9,
@@ -84,7 +84,7 @@ local layers = {
     fracture = {
         x = 0, y = 0, seconds = 0.84, fadeSeconds = 0.21,
         flipbook = { columns = 8, rows = 4, frames = 32,
-            offsetX = -30.9375, offsetY = 0, width = 99, height = 99 },
+            offsetX = -37.125, offsetY = 0, width = 99, height = 99 },
         stages = {
             {
                 phase = 9,
@@ -137,7 +137,7 @@ local layers = {
     fracture = {
         x = 0, y = 0, seconds = 0.84, fadeSeconds = 0.21,
         flipbook = { columns = 8, rows = 4, frames = 32,
-            offsetX = -30.9375, offsetY = 0, width = 99, height = 99 },
+            offsetX = -37.125, offsetY = 0, width = 99, height = 99 },
         stages = {
             {
                 phase = 9,
@@ -190,7 +190,7 @@ local layers = {
     fracture = {
         x = 0, y = 0, seconds = 0.84, fadeSeconds = 0.21,
         flipbook = { columns = 8, rows = 4, frames = 32,
-            offsetX = -30.9375, offsetY = 0, width = 99, height = 99 },
+            offsetX = -37.125, offsetY = 0, width = 99, height = 99 },
         stages = {
             {
                 phase = 9,
@@ -243,7 +243,7 @@ local layers = {
     fracture = {
         x = 0, y = 0, seconds = 0.84, fadeSeconds = 0.21,
         flipbook = { columns = 8, rows = 4, frames = 32,
-            offsetX = -30.9375, offsetY = 0, width = 99, height = 99 },
+            offsetX = -37.125, offsetY = 0, width = 99, height = 99 },
         stages = {
             {
                 phase = 9,

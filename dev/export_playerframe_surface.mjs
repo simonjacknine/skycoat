@@ -4,11 +4,13 @@ import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {copy,over,pixels,raster,writeTGA} from './atlas.mjs'
-import {bakePlate,frostedPlate} from './ice_plate.mjs'
+import {bakePlate} from './ice_plate.mjs'
+import {endBevel,endGlaze,sideShell} from './unit_ice.mjs'
 
 const art='docs/art/PlayerFrame-Surface', media='Skycoat_Palettes/Media/PlayerFrame', out=media+'/Surface'
 const master=JSON.parse(readFileSync(art+'/master.json'))
 const {contact,glaze,plate,snow,protected:zones}=master
+const rail={end:contact.end,top:contact.contacts[0],bottom:contact.contacts.at(-1)}
 const fit=process.argv.includes('--fit')
 const {abs,min,max,sin,cos,hypot,round,floor}=Math
 const clamp=t=>max(0,min(1,t))
@@ -46,7 +48,7 @@ function safe(image,spec) {
 }
 
 // Water supplies the wet tint of thawing I02. The Rain exporter owns R03.
-function field(x,y) {
+function field(x,y,kind) {
     // Keep a texture-filter footprint clear at the two intersecting bezels.
     for(const [a,b,r] of [zones.portrait,zones.level]) if(hypot(x-a,y-b)<r+.5) return
     for(const [a,b,c,d] of [zones.name,zones.health,zones.resource]) {
@@ -59,9 +61,15 @@ function field(x,y) {
         const d=distance/(width*bulge)
         if(abs(d)<best) { best=abs(d); depth=d; u=t }
     }
-    for (const [cx,cy,r] of [contact.rim,contact.level]) {
+    for (const circle of [contact.rim,contact.level]) {
+        const [cx,cy,r]=circle
         const angle=Math.atan2(y-cy,x-cx)
-        edge(hypot(x-cx,y-cy)-r,r*angle,1.56)
+        // Wrap the texture beneath the level/portrait junction, away from
+        // the exposed outer arc. The original water mask is independent.
+        const portrait=circle===contact.rim
+        const wrap=portrait?angle>2.3:angle<-.8
+        const turn=kind!=='water' && wrap?(portrait?-2:2)*Math.PI:0
+        edge(hypot(x-cx,y-cy)-r,r*(angle+turn),1.56)
     }
     if(x>=62&&x<=195) for(const [i,y0] of contact.contacts.entries()) {
         const start=i===0||i===3 ? 55 : 66
@@ -72,17 +80,22 @@ function field(x,y) {
         edge(x-195,y+79,1.57)
         edge(x-69,y+105,1.28)
     }
-    if(best>1.16) return
+    const bend=kind==='water'?null:endBevel(rail,x,y)
+    if(best>1.16 && !(bend?.blend && abs(bend.distance)<2.6)) return
+    if(bend?.blend && (best>1.16 || kind==='mask')) {
+        depth=bend.distance/1.82
+        u=y+79
+    }
     const light=clamp(.24+.54*sin(u*.22)+.27*sin(u*.87)+.34*sin(u*.119+depth*2.7))
     const pool=clamp(.51+.26*sin(u*.135)+.19*sin(u*.38)+.12*sin(u*.92))
-    return {depth,u,light,pool}
+    return {depth,u,light,pool,bend}
 }
 function surface(kind) {
     const image=raster(contact.size)
     const [left,top,w,h]=contact.box
     pixels(image,(i,j,k)=>{
         const x=left+(i+.5)*w/image.width,y=top+(j+.5)*h/image.height
-        const f=field(x,y)
+        const f=field(x,y,kind)
         if(!f) return
         const {depth:d,u,light,pool}=f
         const rim=clamp(4*(1.08-abs(d)))
@@ -103,6 +116,7 @@ function surface(kind) {
             over(image.bytes,k,34+74*facet,91+82*facet,146+76*facet,.83*rim*thin)
             over(image.bytes,k,181,230,252,clamp(.35-.32*d+.32*shaft)*rim)
             over(image.bytes,k,217,248,255,clamp(glint*.9+bevel*.75+light*shaft)*rim)
+            if(f.bend.blend) endGlaze(image.bytes,k,f.bend,y)
         }
     })
     return image
@@ -147,15 +161,11 @@ function atY(points,y) {
 }
 function makeLip() {
     const result=raster(plate.size)
-    const p=plate.outlinePx
-    const low=p.findIndex(v=>v[1]===max(...p.map(q=>q[1])))
-    const right=p.slice(1,low+1),left=[p[1],p[0],...p.slice(low).reverse()]
     const pitch=plate.box[2]/plate.size[0]
+    const [start,end]=plate.span
     pixels(result,(i,j,k)=>{
-        const x=i+.5,y=j+.5
-        const a=atY(left,y),b=atY(right,y)
-        if(x<a||x>b||b<=a) return
-        frostedPlate(result.bytes,k,(b-x)*pitch,(x-a)*pitch,(y-p[1][1])/(p[low][1]-p[1][1]))
+        const x=plate.box[0]+(i+.5)*pitch,y=plate.box[1]+(j+.5)*pitch
+        sideShell(result.bytes,k,x-rail.end,(y-start)/(end-start))
     })
     return result
 }

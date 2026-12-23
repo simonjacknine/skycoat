@@ -67,7 +67,7 @@ C.run(15)
 assert(air.path=="Air3" and air.alpha==1 and book.plays==1)
 assert(bank.shown and bank.path=="Dry"..math.ceil(s.dust*8))
 C.run(22)
-assert(s.kind=="clear" and not air.shown and not book.playing and bank.shown)
+assert(s.kind=="clear" and air.shown and air.path=="Air1" and air.alpha<.32 and book.playing and bank.shown)
 
 C.command("test day sandstorm heavy")
 C.run(10)
@@ -166,7 +166,7 @@ assert(s.dust==0 and not select(2,sand.sample(s)),"light rain replenished washed
 advance("clear",3)
 assert(s.wet>0 and s.dust==0,"wet ground spawned a fresh dust layer")
 advance("clear",600)
-assert(s.dust>0 and s.dust<=.2 and s.blow==0)
+assert(s.dust>0 and s.dust<=1/8 and s.blow==.2 and s.airWind==0)
 assert(sand.steady(s,s.dust,false))
 s.thawFilm=.4
 assert(not sand.steady(s,s.dust,false) and select(2,sand.sample(s)),"meltwater left a dry sand bank")

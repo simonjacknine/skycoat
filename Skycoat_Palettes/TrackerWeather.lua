@@ -29,10 +29,9 @@ local function rails(name,w,h,x,width,top,bottom,scale)
         if top~=bottom and spec.class=="ice" then strip(trackerLayer(spec),bottom) end
     end
     palette.addWinds(layers,name,true,gustIndex)
-    if name=="Tracker" then
-        palette.addSand(layers,name)
-        palette.addFog(layers,name)
-    end
+    if name=="Tracker" then palette.addSand(layers,name) end
+    palette.addFog(layers,name)
+    if name=="Tracker" then palette.addFog(layers,"TrackerLower") end
     palette.addRain(layers,name)
     return {width=w,height=h,layers=layers}
 end
@@ -75,6 +74,7 @@ local gust=palette.addSillGust(top.layers,gustIndex)
 palette.addSand(top.layers,"Sill")
 palette.addSand(typing.layers,"Sill",true)
 palette.addRain(top.layers,"Sill")
+palette.addFog(top.layers,"Sill")
 gust.y=gust.height+2-top.height
 for id=1,10 do
     local key=id==1 and "chat" or "chat"..id

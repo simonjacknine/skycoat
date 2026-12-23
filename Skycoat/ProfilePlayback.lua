@@ -477,9 +477,9 @@ presentMaterial=function(row)
         if row.loadChecks then discardLoad(row) end
         if asset then motion.present(row.motion,asset) end
         if start==finish then mix.event=nil; return end
-        -- Moving layers already have a stepped opacity envelope. Only crossfade
-        -- different sheets, never queue fades for each opacity sample.
-        if row.loop and not event then
+        -- Only slow mist eases between opacity samples. Other moving layers
+        -- change strength immediately and reserve fades for sheet switches.
+        if row.loop and not event and not mix.opacitySeconds then
             mix.alpha=finish
             row.texture:SetAlpha(finish)
             return
@@ -520,7 +520,7 @@ presentMaterial=function(row)
     -- Thin translucent films need a linear mix instead.
     local overlap=replace and start>0
     local dense=overlap and mix.dense
-    local seconds=mix.seconds
+    local seconds=not replace and not event and mix.opacitySeconds or mix.seconds
     ramp(mix.front,replace and 0 or start,finish,dense and "OUT" or overlap and "NONE" or "IN_OUT",seconds)
     ramp(mix.back,overlap and start or 0,0,dense and "IN" or "NONE",seconds)
     mix.overlap=overlap
@@ -900,6 +900,7 @@ local function prepareMaterial(self,row,layer,crop)
     row.mix=mix
     mix.dense=layer.class=="snow" or layer.class=="snowlip" or layer.class=="icicle" or layer.class=="icefringe"
     mix.seconds=seconds or 0
+    mix.opacitySeconds=layer.class=="fog" and .18 or nil
     mix.alpha=0
     setDepth(mix,layer.class)
     applyTint(mix,layer.tint)

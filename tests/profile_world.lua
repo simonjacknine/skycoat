@@ -44,18 +44,30 @@ local awake,sleeping=warmSnow(.25),warmSnow(900)
 assert(awake.snow<.03 and math.abs(sleeping.snow-awake.snow)<.002
     and sleeping.fall==1 and sleeping.melt>.1 and sleeping.wet==0,
     "catch-up snowfall left a snowbank on a warm surface")
+-- Cold snow builds at the precipitation rate, even after the weather
+-- lightens below the existing depth. Catch-up must give the same deposit.
 local light,heavy=A.newWeatherState(29),A.newWeatherState(29)
+A.advanceWeather(light,720,"snow",1,1,20,true,-12)
+A.advanceWeather(heavy,720,"snow",3,1,20,true,-12)
+assert(light.snow>0 and light.snow<heavy.snow*.8)
+assert(math.abs(heavy.snow-(1-math.exp(-.065*20)))<1e-10,"heavy timing changed")
+local deep,seed=heavy.snow,heavy.coverSeed
+local resumed=A.restoreWeatherState(A.saveWeatherState(heavy),1)
+for _=1,80 do A.advanceWeather(heavy,720,"snow",1,1,.25,true,-12) end
+A.advanceWeather(resumed,720,"snow",1,1,20,true,-12)
+assert(heavy.snow>deep and math.abs(heavy.snow-resumed.snow)<1e-10)
+assert(heavy.coverSeed==seed and heavy.melt==0 and heavy.thawFilm==0)
+local held=heavy.snow
+A.advanceWeather(heavy,720,"snow",1,0,1200,true,-12)
+assert(heavy.snow==held and heavy.fall==0,"zero gain changed the frozen deposit")
 A.advanceWeather(light,720,"snow",1,1,1200,true,-12)
-A.advanceWeather(heavy,720,"snow",3,1,1200,true,-12)
-assert(light.snow>0 and light.snow<heavy.snow*.8,
-    "light snowfall covered the same area as a heavy storm")
-local deep=heavy.snow
-A.advanceWeather(heavy,720,"snow",1,1,1200,true,-12)
-assert(heavy.snow==deep and heavy.melt==0,"lighter snowfall removed a frozen deposit")
+assert(light.snow==1 and light.melt==0,"sustained light snowfall stopped growing")
+A.advanceWeather(light,720,"clear",nil,1,300,true,20)
+assert(light.snow==0 and not light.coverSeed and light.melt==0 and light.thawFilm==0)
 local desert={sand=.96}
 local dune=A.newWeatherState(31)
 A.advanceWeather(dune,720,"clear",nil,1,1800,true,36,desert)
-assert(dune.dust>0 and dune.dust<.25 and dune.blow==0,
+assert(dune.dust>0 and dune.dust<=1/8 and dune.blow==.2 and dune.airWind==0,
     "calm desert weather built a full sandstorm deposit")
 A.advanceWeather(dune,720,"sand",3,1,90,true,36,desert)
 local settled=dune.dust

@@ -110,7 +110,9 @@ local classTips = {
     rainfilm = "A wet surface left by rain or melting snow and ice.",
     runoff = "Drops that run off the frame during rain.",
     meltwater = "Water that drips from thawing snow and ice.",
-    fog = "Light haze along the player and target frames, minimap, zone label and primary tracker header.",
+    wind = "A light breeze from 50% rain or snow intensity. At 80%, wind becomes moderate in snow and strong in rain.",
+    sandstorm = "Blowing sand during sandstorms and a faint drift on dry desert ground. The Wind setting is independent.",
+    fog = "Slowly drifting mist along unit frames, minimap, action bars, XP bar, chat windows and the quest tracker.",
     lightning = "Requires Allow lightning flashes on the Skycoat page, normal motion and an effect speed above 0%.",
 }
 
