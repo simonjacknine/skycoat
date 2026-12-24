@@ -125,6 +125,10 @@ jobs:
         with:
           args: -d -e -l -u -n Skycoat
           pandoc: 'false'
+      - name: Compress weather textures without changing installed files
+        run: |
+          python3 -m pip install --only-binary=:all: --require-hashes -r dev/compression-requirements.txt
+          python3 dev/compress_weather.py
       - name: Verify the provider, manifests and optional Gazette relation
         id: verified
         uses: simonjacknine/addongazette@b569b31f01bc26790e0e7d14327e9489aa2a23f9

@@ -32,7 +32,7 @@ Empfohlen ist eine Tag-Regel für `v*`, die das Anlegen auf Release-Verantwortli
 
 ## Was die Auslieferung prüft
 
-BigWigs läuft immer mit `-d`. Gazette überprüft die verpackten TOCs und den Provider. Zusätzlich vergleicht Skycoat alle Dateien beider Spielordner bytegenau mit dem Checkout. Die englischen und deutschen Texte des Tags liegen außerhalb des Spiel-ZIPs. Die Ingame-Texte lädt Skycoat aus dem Provider.
+BigWigs läuft immer mit `-d`. Anschließend [komprimiert Skycoat die Texturen im ZIP verlustfrei](Palettenkomprimierung.md#verlustfreie-komprimierung-beim-paketbau). Erst danach überprüft Gazette die verpackten TOCs und den Provider und erstellt die Prüfsumme. Zusätzlich vergleicht Skycoat alle Dateien beider Spielordner bytegenau mit dem Checkout. Die englischen und deutschen Texte des Tags liegen außerhalb des Spiel-ZIPs. Die Ingame-Texte lädt Skycoat aus dem Provider.
 
 Der Upload-Job prüft die Tag-Zuordnung und die SHA-256-Prüfsummen von ZIP und Markdown erneut. Er sucht bei CurseForge ausschließlich die genaue Forever-Version aus den beiden TOCs. Für Interface `16001` ist dies `1.60.1` mit dem Versionstyp `88568`. Die Datei-ID im Log bestätigt die Annahme durch CurseForge. Die Freischaltung auf der Plattform kann später erfolgen.
 
@@ -49,9 +49,13 @@ export SKYCOAT_GAZETTE_ACTION_DIR=../skycoat-gazette-action
 export SKYCOAT_PACKAGER_DIR=../skycoat-packager
 git -C "$SKYCOAT_GAZETTE_ACTION_DIR" checkout --detach b569b31f01bc26790e0e7d14327e9489aa2a23f9
 git -C "$SKYCOAT_PACKAGER_DIR" checkout --detach 01e8631a69c69d7654c788d152630d5fed9e3812
+python -m pip install --only-binary=:all: --require-hashes -r dev/compression-requirements.txt
+python tests/weather_zip.py
 python tests/gazette_workflow.py
 python tests/bigwigs_workflow.py
 python tests/curseforge_workflow.py
 ```
 
-Der BigWigs-Test baut ein kleines Beispiel in einem temporären Git-Repository. Der Upload-Test verwendet eine simulierte CurseForge-API.
+Der BigWigs-Test baut und komprimiert ein kleines Beispiel in einem temporären Git-Repository. Der Upload-Test verwendet eine simulierte CurseForge-API.
+
+Mit `python dev/compress_weather.py` lässt sich ein noch ungeprüftes BigWigs-Paket unter `.release/Skycoat.zip` lokal komprimieren. Ein anderer ZIP-Pfad kann als Argument angegeben werden. Für die hashgeprüften Pakete werden Linux oder Windows auf x86-64 unterstützt. Für die Auslieferung immer die endgültige Datei prüfen und deren Prüfsumme verwenden.
