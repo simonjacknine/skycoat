@@ -1,5 +1,6 @@
 // Offline preview of the poses emitted by the Lua 5.1 driver.
 import { readFileSync } from 'node:fs'
+import {readTGA} from './tga.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
@@ -46,9 +47,8 @@ function load(path) {
             textures.set(path,sheet)
             return sheet
         }
-        const d=readFileSync('Skycoat_Palettes/Media/'+path+'.tga')
+        const d=readTGA('Skycoat_Palettes/Media/'+path+'.tga')
         const width=d.readUInt16LE(12),height=d.readUInt16LE(14)
-        if (d[2]!==2 || d[16]!==32 || d[17]!==40 || d.length!==18+4*width*height) throw Error(path)
         textures.set(path,{width,height,d})
     }
     return textures.get(path)

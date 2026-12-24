@@ -11,13 +11,10 @@ end
 local driver=A.profileRenderer
 assert(driver:isBound("minimap") or driver:bind("minimap",true))
 local layers,files={},{}
+local checkTGA=dofile("tests/helpers/tga.lua")
 local function check(path)
     if files[path] then return end
-    local f=assert(io.open(path:gsub("^Interface\\AddOns\\",""):gsub("\\","/"),"rb"))
-    local b={f:read(18):byte(1,18)}
-    local width,height=b[13]+256*b[14],b[15]+256*b[16]
-    assert(b[3]==2 and b[17]==32 and b[18]==40 and f:seek("end")==18+4*width*height,path)
-    f:close()
+    checkTGA(path)
     files[path]=true
 end
 for _,row in ipairs(profile.layers) do

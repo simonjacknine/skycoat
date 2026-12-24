@@ -41,6 +41,7 @@ jobs:
             echo "$RUNNER_TEMP/imagemagick" >> "$GITHUB_PATH"
           fi
       - run: python tests/run.py
+      - run: node dev/tga.mjs --check
       - run: node --test tests/*.mjs
       - run: python dev/audit_weather_assets.py
       - run: python dev/proof_playerframe_snow.py

@@ -9,10 +9,13 @@ The Lua 5.1 suite loads the shipped addon from its TOC and exercises the weather
 ```sh
 python -m pip install lupa Pillow
 python tests/run.py
+node dev/tga.mjs --check
 node --test tests/*.mjs
 python dev/proof_playerframe_snow.py
 python dev/package_links.py
 ```
+
+The weather exporters write [lossless RLE textures](docs/Palettenkomprimierung.md). Run `node dev/tga.mjs --write` after importing raw 32-bit weather TGAs. This keeps the original dimensions, colors and alpha. The check above validates the on-disk files and their decoded pixels.
 
 Run `python dev/audit_weather_assets.py --csv /tmp/skycoat-media.csv` to check the addon manifests and export any unregistered media paths. Missing files and unregistered media fail the check. See the [asset inventory and export dependencies](docs/Effektbestand.md).
 
