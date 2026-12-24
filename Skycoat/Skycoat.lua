@@ -657,7 +657,7 @@ local function initialize()
     if not A.finite(db.seed) or db.seed<1 or db.seed>2147483646 then db.seed=1729 end
     if type(db.calibration)~="table" then db.calibration={} end
     -- Drop obsolete account preferences without touching the player's profile.
-    db.snowfallBackend,db.wischen=nil,nil
+    db.snowfallBackend,db.wischen,db.profileRates=nil,nil,nil
     -- Deposits, fracture timers and queued weather belong to this UI session.
     R.real=A.newWeatherState(newSeed())
     for _,key in ipairs(A.moduleKeys) do

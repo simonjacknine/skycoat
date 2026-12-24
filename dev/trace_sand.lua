@@ -16,12 +16,12 @@ else
     keys={"player","target","tracker","minimap","minimapHeader"}
     dofile("tests/tracker_fixture.lua")(C,8268353)
 end
-C.command("test night sandstorm heavy")
-C.run(.5,60)
 -- The transition ramps change support on individual captured frames.
 -- Sample the fast category on the same ticks as those inputs.
 local transitions=samples[1][4]~=nil
-if transitions then A.setProfileCadenceHz("fast",fps) end
+if transitions then A.profileRenderer.intervals.fast=1/fps end
+C.command("test night sandstorm heavy")
+C.run(.5,60)
 if scene=="action" then panels=C.actionPanels()
 elseif scene=="chat" then panels={chat=C.primaryPanel()}
 else

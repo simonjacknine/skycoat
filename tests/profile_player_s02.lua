@@ -223,7 +223,7 @@ world.surfaceC=-10
 draw()
 local observed=C.observeProfiles(A)
 for _,hz in ipairs({1,60}) do
-    A.setProfileCadenceHz("material",hz)
+    A.profileRenderer.intervals.material=1/hz
     for _=1,120 do
         A.advanceWeather(world,0,"snow",3,1,.25,false,-10)
         draw()

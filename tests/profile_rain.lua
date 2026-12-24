@@ -72,7 +72,7 @@ end
 assert(next(counts))
 local observed=C.observeProfiles(A)
 for _,hz in ipairs({1,60}) do
-    A.setProfileCadenceHz("fast",hz)
+    A.profileRenderer.intervals.fast=1/hz
     step("storm",3,150)
 end
 observed.stop()
@@ -115,7 +115,7 @@ assert(wind.shown and not has(panel,"Sand/PlayerD01"))
 
 -- A strike is opt-in, seeded and independent of both rain intensity and
 -- frame cadence. The client must never hold a bright cell while paused.
-A.setProfileCadenceHz("flash",1)
+A.profileRenderer.intervals.flash=1
 s=A.newWeatherState(6257)
 local strike=22.6-A.unit(s.seed,17)*13
 local function flashAt(offset,sample,rate)

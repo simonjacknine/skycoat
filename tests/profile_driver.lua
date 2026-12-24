@@ -2,7 +2,7 @@ local C=dofile("tests/client.lua")
 SkycoatDB={minimap=false,tracker=false,player=false,target=false,actionbar=false,xp=true,next=false,nextbar=false}
 local A=C.load()
 local R=A.runtime
-assert(A.registerWeatherProfile and A.profileCadenceHz,"prepared profiles must be wired into the live addon")
+assert(A.registerWeatherProfile and A.profileRenderer.intervals,"prepared profiles must be wired into the live addon")
 
 -- Keep the regular XP driver, skin resolver and renderer. These two test paths
 -- stand in for approved artwork, which is tracked separately in #5.
@@ -46,6 +46,7 @@ function playback:setClass(id,...)
     playCalls[id]=(playCalls[id] or 0)+1
     return set(self,id,...)
 end
+A.profileRenderer.intervals.fast=1/5
 A.registerWeatherProfile("xp","test-skin",profile)
 C.run(1,120)
 local frame
@@ -66,7 +67,6 @@ A.inspectUI=function(...)
     geometryReads=geometryReads+1
     return legacyLayout(...)
 end
-A.setProfileCadenceHz("fast",5)
 C.event("SPELL_ACTIVATION_OVERLAY_GLOW_SHOW",1)
 local rainCalls, snowCalls = playCalls.rain, playCalls.snow
 local observed=C.observeProfiles(A)
@@ -101,12 +101,12 @@ assert(rain.shown and calls.rain>samples)
 C.command("speed 0")
 local still=writes.rain
 C.run(.8,120)
-assert(rain.shown and writes.rain==still and A.profileCadenceHz("fast")==5)
+assert(rain.shown and writes.rain==still and A.profileRenderer.intervals.fast==1/5)
 C.command("speed 200")
 rainCalls=playCalls.rain
 C.run(1,120)
 assert(playCalls.rain-rainCalls==5,"double playback speed must retain five scheduled updates per second")
-assert(writes.rain>still and writes.rain-still<=6 and A.profileCadenceHz("fast")==5)
+assert(writes.rain>still and writes.rain-still<=6 and A.profileRenderer.intervals.fast==1/5)
 C.command("off")
 assert(not rain.shown and not snow.shown)
 C.command("on")
@@ -143,7 +143,7 @@ api.RegisterTarget("runeLeft",nil)
 -- Binding a second HUD surface between category ticks should draw only its
 -- new strip and preserve the deadline shared by the existing subscribers.
 local joined={width=100,height=20,layers={layer("rain",.09)}}
-A.setProfileCadenceHz("fast",1)
+A.profileRenderer.intervals.fast=1
 api.RegisterTarget("runeLeft",function() return "one",owner,anchor,100,20 end)
 api.RegisterProfile("runeLeft","one",joined)
 api.RegisterTarget("runeRight",function() return "one",extra,extraArt,100,20 end)

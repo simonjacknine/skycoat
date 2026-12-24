@@ -196,25 +196,6 @@ local function addWeatherEffects(page)
     end
 end
 
-local function addPerformance(page)
-    local layout = page.layout
-    local examples = {
-        material = "snow buildup, ice and wet surfaces",
-        gentle = "slow effects such as fog",
-        fast = "falling snow, rain and wind",
-        flash = "lightning reflections",
-    }
-    section(layout, "Maximum updates per second")
-    for _, cadence in ipairs(A.profileCadences) do
-        local id = cadence.id
-        local setting = proxy(page, "hz_"..id, Settings.VarType.Number, cadence.label.." (Hz)", cadence.hz,
-            function() return A.profileCadenceHz(id) end, function(value) A.setProfileCadenceHz(id, value) end)
-        local tip = "Limits updates for %s. Lower values can save CPU time. Simulation and animation speeds stay the same. Default %d Hz."
-        layout:AddInitializer(Settings.CreateSliderInitializer(setting, Settings.CreateSliderOptions(1, 60, 1),
-            tip:format(examples[id] or cadence.label, cadence.hz)))
-    end
-end
-
 local function profileOptions()
     local options = Settings.CreateControlTextContainer()
     local tips = {"Show the base layers of the registered palette.",
@@ -382,7 +363,6 @@ function A.registerOptions()
     addGeneral(page)
     addFrames(createPage(page, "Frames"))
     if A.profileClasses then addWeatherEffects(createPage(page, "Weather effects")) end
-    if A.profileCadences then addPerformance(createPage(page, "Performance")) end
     addPresentations(createPage(page, "Demos"))
     Settings.RegisterAddOnCategory(page.category)
     root = page.category

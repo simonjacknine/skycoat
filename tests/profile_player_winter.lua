@@ -122,7 +122,7 @@ assert(snow.playing)
 local observed=C.observeProfiles(A)
 local plays=snow.plays
 for _,hz in ipairs({1,60}) do
-    A.setProfileCadenceHz("fast",hz)
+    driver.intervals.fast=1/hz
     for _=1,600 do draw() end
 end
 observed.stop()

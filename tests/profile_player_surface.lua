@@ -228,7 +228,7 @@ assert(snowPose(1).path==cover.phases[12] and snowState.snowlipStage=="healed")
 player:hide()
 
 for _,hz in ipairs({1,60}) do
-    A.setProfileCadenceHz("material",hz)
+    A.profileRenderer.intervals.material=1/hz
     world=A.restoreWeatherState(armed,123)
     draw()
     clock=clock+1

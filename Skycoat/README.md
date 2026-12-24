@@ -13,10 +13,9 @@ On a new account the two-step guide compares Subtle, Balanced and Immersive, the
 | **Skycoat** | Turn weather on or off, choose the effect profile, show the minimap button, adjust both speeds, reduce motion or allow lightning flashes. |
 | **Frames** | Choose where weather appears. Player and target come first, followed by action and experience bars, minimap, quest tracker, chat and Next! windows. The minimap weather switch leaves the settings button alone. |
 | **Weather effects** | Choose snow, frost and icicles, breaks and fragments, rain and meltwater, wind, fog, storms or sand. **Material fractures** controls breakage. Switching off a parent leaves each dependent preference saved. |
-| **Performance** | Limit updates for surface deposits, slow motion, fast motion and lightning. Defaults are 10, 5, 15 and 33 Hz respectively. Each group accepts 1–60 Hz. |
 | **Demos** | Select **Live**, **Manual test** or a preset and choose whether to randomize the demo seed. Manual tests let you set time, weather and intensity. |
 
-To slow snow buildup and melting, lower **Simulation speed**. To slow falling flakes and sliding snow, lower **Effect speed**. Both default to 100%. The **Performance** limits control how often active effects update. For lightning, allow flashes on the main page and enable **Lightning** under **Weather effects**. Reduce motion and 0% effect speed both suppress flashes.
+To slow snow buildup and melting, lower **Simulation speed**. To slow falling flakes and sliding snow, lower **Effect speed**. Both default to 100%. For lightning, allow flashes on the main page and enable **Lightning** under **Weather effects**. Reduce motion and 0% effect speed both suppress flashes.
 
 ## Profiles and artwork
 
