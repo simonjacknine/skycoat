@@ -1,0 +1,4 @@
+# libdeflate wheels for the Python 3.12 release runner and local Windows builds (x86-64).
+deflate==0.9.0 \
+    --hash=sha256:cfca14731727716ca0a112e26911a5a94998d31bb04eb5cc4bc268a5a308ba8a \
+    --hash=sha256:f45b4362d4481317111b1bb5ffedf9f3c8741654095dba51a56ceea170cdb9a9
