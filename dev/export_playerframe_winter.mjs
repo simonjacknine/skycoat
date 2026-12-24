@@ -4,6 +4,7 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import {randomStream, raster, writeTGA as save, over, pasteCell} from './atlas.mjs'
+import {readTGA} from './tga.mjs'
 import {particles} from './particles.mjs'
 import {playerFlurries} from './player_flurries.mjs'
 import {rime} from './winter_rime.mjs'
@@ -272,9 +273,8 @@ writeFileSync('Skycoat_Palettes/PlayerFrameWinterData.lua', data)
 
 // Validate the actual BGRA files, including every individual atlas cell.
 function exported(name) {
-    const data = readFileSync(out + '/' + name + '.tga')
+    const data = readTGA(out + '/' + name + '.tga')
     const width=data.readUInt16LE(12), height=data.readUInt16LE(14)
-    if (data[2]!==2 || data[16]!==32 || data[17]!==40) throw Error(name)
     return raster([width,height],data.subarray(18))
 }
 

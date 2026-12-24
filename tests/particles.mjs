@@ -3,6 +3,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {raster} from '../dev/atlas.mjs'
+import {readTGA} from '../dev/tga.mjs'
 import {particles} from '../dev/particles.mjs'
 import {playerFlurries} from '../dev/player_flurries.mjs'
 import {readTexture} from './helpers/winter.mjs'
@@ -116,7 +117,7 @@ for (const layout of [player,map]) {
             const [columns,rows,frames,period]=layer.loop
             const [cw,ch]=layer.size
             const [left,top,w,h]=layer.box
-            const data=readFileSync('Skycoat_Palettes/Media/Particles/'+id+'.tga')
+            const data=readTGA('Skycoat_Palettes/Media/Particles/'+id+'.tga')
             assert.equal(data.readUInt16LE(12),cw*columns)
             assert.equal(data.readUInt16LE(14),ch*rows)
             assert.equal(data.length,18+4*cw*ch*rows*columns)

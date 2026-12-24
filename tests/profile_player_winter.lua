@@ -3,13 +3,10 @@ local C,A,groups=loadWinter(6257)
 local parent,anchor,profile,w,h=A.resolveWeatherProfile("player")
 assert(profile.width==198 and profile.height==71 and #profile.variants==3)
 local checked={}
+local checkTGA=dofile("tests/helpers/tga.lua")
 local function verify(path)
     if checked[path] then return end
-    local f=assert(io.open(path:gsub("^Interface\\AddOns\\",""):gsub("\\","/"),"rb"))
-    local header={f:read(18):byte(1,18)}
-    local width,height=header[13]+256*header[14],header[15]+256*header[16]
-    assert(header[3]==2 and header[17]==32 and header[18]==40 and f:seek("end")==18+4*width*height,path)
-    f:close()
+    checkTGA(path)
     checked[path]=true
 end
 local seen={}

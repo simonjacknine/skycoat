@@ -22,13 +22,11 @@ assert(parent==units.player.PlayerFrameContainer and anchor==parent.FrameTexture
 local layer=profile.layers[1]
 assert(layer.class=="snow" and #layer.phases==12 and #layer.thaw==12)
 assert(layer.phases[12]==layer.thaw[12],"full snow must meet the first thaw frame")
+local checkTGA=dofile("tests/helpers/tga.lua")
 for _,series in ipairs({layer.phases,layer.thaw}) do
     for _,path in ipairs(series) do
-        local file=assert(io.open(path:gsub("^Interface\\AddOns\\",""):gsub("\\","/"),"rb"))
-        local header={file:read(18):byte(1,18)}
-        file:close()
-        assert(header[3]==2 and header[13]==0 and header[14]==1 and header[15]==128
-            and header[16]==0 and header[17]==32 and header[18]==40,"expected a 256x128 TGA with alpha")
+        local width,height=checkTGA(path)
+        assert(width==256 and height==128,"expected a 256x128 TGA with alpha")
     end
 end
 C.command("test night snow heavy")

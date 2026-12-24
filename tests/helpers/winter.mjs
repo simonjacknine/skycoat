@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
+import {readTGA} from '../../dev/tga.mjs'
 
 export function readTexture(name,folder) {
-    const data=readFileSync(folder+name+'.tga')
+    const data=readTGA(folder+name+'.tga')
     const width=data.readUInt16LE(12),height=data.readUInt16LE(14)
     assert.equal(data[2],2)
     assert.equal(data[16],32)

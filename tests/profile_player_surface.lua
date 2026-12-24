@@ -110,13 +110,10 @@ print("PlayerFrame: wet film, glaze, anchored split, melt and refreeze with no r
 -- mid-flight option switch, and no blocked paths when motion is paused.
 local layer
 local files={}
+local checkTGA=dofile("tests/helpers/tga.lua")
 local function verify(path)
     if not path:find("Surface",1,true) or files[path] then return end
-    local f=assert(io.open(path:gsub("^Interface\\AddOns\\",""):gsub("\\","/"),"rb"))
-    local b={f:read(18):byte(1,18)}
-    local width,height=b[13]+256*b[14],b[15]+256*b[16]
-    assert(b[3]==2 and b[17]==32 and b[18]==40 and f:seek("end")==18+4*width*height,path)
-    f:close()
+    checkTGA(path)
     files[path]=true
 end
 for _,row in ipairs(profile.layers) do
