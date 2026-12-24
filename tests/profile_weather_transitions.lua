@@ -65,19 +65,17 @@ for i=1,10 do driver:update(s,t+i*.1,t+i*.1,false,1) end
 assert(pulses==0,"rain-only playback ticks repeatedly queried a sleeping strike")
 driver:update(s,t+1.1,t+1.1,true,1)
 assert(pulses==0,"a model sample unnecessarily recalculated the authored dark interval")
--- A static strip at 1 Hz need not wake for a rate change, but its next
--- genuine model change must observe the newly selected interval.
-A.setProfileCadenceHz("material",1)
+-- Even stale account data cannot throttle a material change past the fixed interval.
+SkycoatDB.profileRates={material=1,flash=7}
 s.snow=.25
 driver:update(s,t+3,t+3,true,1)
 assert(bank.path=="Trace")
-A.setProfileCadenceHz("material",20)
 s.snow=.75
 driver:update(s,t+3.1,t+3.1,true,1)
-assert(bank.path=="Bank","a static strip retained its obsolete one-second throttle")
+assert(bank.path=="Bank","obsolete Hz settings slowed the material clock")
 -- The separate lightning preference must immediately extinguish a strike,
 -- even when the flash category is limited to one update per second.
-A.setProfileCadenceHz("flash",1)
+A.profileRenderer.intervals.flash=1
 local strike=t+5
 while not oldPulse(s,strike) do strike=strike+.05 end
 driver:update(s,strike,strike,true,1)
@@ -85,19 +83,18 @@ assert(flash.shown)
 SkycoatDB.blitz=false
 driver:update(s,strike+.001,strike+.001,true,1)
 assert(not flash.shown,"disabled lightning remained visible until the next category tick")
-local rates=SkycoatDB.profileRates
-SkycoatDB.effekt,SkycoatDB.profileRates,SkycoatDB.profileClasses=3,{flash=7},{rain=false}
+SkycoatDB.effekt,SkycoatDB.profileClasses=3,{rain=false}
 assert(driver:bind("test",true),"changing the active intensity must reevaluate an unchanged binding")
 driver:update(s,strike+2,strike+2,true,1)
 assert(#frame.textures==4 and frame.textures[4].shown and not flash.shown)
-assert(not A.profileClassEnabled("rain") and A.profileCadenceHz("flash")==7 and SkycoatDB.effekt==3)
+assert(not A.profileClassEnabled("rain") and driver.intervals.flash==1 and SkycoatDB.effekt==3)
 -- A two-frame strip with quarter-second frames completes exactly one cycle
 -- per tick at 2 Hz (and at 1 Hz with half-speed playback).
-SkycoatDB.effekt,SkycoatDB.profileRates,SkycoatDB.profileClasses=1,rates,nil
+SkycoatDB.effekt,SkycoatDB.profileClasses=1,nil
 SkycoatDB.blitz=true
 local function checkLoop(hz,rate)
     driver:clear()
-    A.setProfileCadenceHz("fast",hz)
+    A.profileRenderer.intervals.fast=1/hz
     assert(driver:bind("test",true))
     local state={seed=123,kind="rain",episode=1,rain=1}
     driver:update(state,0,0,true,rate)
@@ -115,7 +112,7 @@ checkLoop(1,.5)
 SkycoatDB.reduced=true
 local paused={seed=123,kind="rain",episode=1,rain=.9}
 driver:clear()
-A.setProfileCadenceHz("fast",10)
+A.profileRenderer.intervals.fast=1/10
 assert(driver:bind("test",true))
 driver:update(paused,0,0,true,0)
 local held=drops.path
@@ -127,7 +124,7 @@ driver:update(paused,.61,.61,true,1)
 driver:update(paused,.91,.91,false,1)
 assert(drops.path~=held,"rain failed to resume after reduced motion ended")
 
--- The 1 Hz preference limits intermediate drawings inside a flash. A storm
+-- A 1 Hz interval limits intermediate drawings inside a flash. A storm
 -- still begins and ends each 450 ms strike at its authored pulse boundaries.
 driver:clear()
 assert(driver:bind("test",true))
@@ -143,7 +140,7 @@ assert(not flash.shown,"a 1 Hz strike remained visible past its authored end")
 
 -- Selecting a different preview starts an independent weather state and
 -- effect clock. It must paint the new scene even halfway to the next tick.
-A.setProfileCadenceHz("material",1)
+A.profileRenderer.intervals.material=1
 local scene={kind="snow",episode=1,snow=1,rain=1}
 driver:update(scene,2,.3,true,1)
 assert(bank.shown and drops.path=="Far")

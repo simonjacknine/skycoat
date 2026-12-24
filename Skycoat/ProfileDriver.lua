@@ -1,28 +1,12 @@
 local _, A = ...
 local min, huge = math.min, math.huge
 
-A.profileCadences = {
-    {id="material", label="Surface deposits", hz=10},
-    {id="gentle", label="Slow motion", hz=5},
-    {id="fast", label="Fast motion", hz=15},
-    {id="flash", label="Lightning", hz=33},
-}
-
-local rates = {}
-for _, category in ipairs(A.profileCadences) do rates[category.id] = category end
-function A.profileCadenceHz(id)
-    local category = rates[id]
-    if not category then return end
-    local settings=SkycoatDB
-    local saved = settings and settings.profileRates
-    local hz = type(saved) == "table" and saved[id]
-    if A.finite(hz) then return math.max(1, min(60, math.floor(hz + .5))) end
-    return category.hz
-end
+-- Fixed minimum intervals for Lua draws. Native FlipBooks run on the client clock.
+local intervals = {material=1/10, gentle=1/5, fast=1/15, flash=1/33}
 
 -- Bindings survive between model samples. Only classes used by a bound profile
 -- subscribe, and a class shared by multiple surfaces samples the model once.
-local renderer = {nextDue=huge,nextAlpha=huge}
+local renderer = {nextDue=huge,nextAlpha=huge,intervals=intervals}
 A.profileRenderer = renderer
 local slots, groups, active, scheduled = {}, {}, {}, {}
 
@@ -60,7 +44,7 @@ end
 
 local function activate(id, group)
     for _, def in ipairs(A.profileClasses) do
-        if def.id == id and rates[def.category] and A.profileClassEnabled(id) then
+        if def.id == id and intervals[def.category] and A.profileClassEnabled(id) then
             group.definition = def
             if def.particle and def.material and not A.profileClassEnabled(def.material) then return end
             group.sampleNow = true
@@ -359,27 +343,6 @@ function renderer:classChanged(id, enabled)
     return changed
 end
 
-function A.setProfileCadenceHz(id, value)
-    if not rates[id] or not A.finite(value) or not SkycoatDB then return end
-    value = math.max(1, min(60, math.floor(value + .5)))
-    if value == A.profileCadenceHz(id) then return end
-    if type(SkycoatDB.profileRates) ~= "table" then SkycoatDB.profileRates = {} end
-    SkycoatDB.profileRates[id] = value
-    local rescheduled = false
-    for _, group in pairs(active) do
-        if group.definition.category == id and group.lastDraw then
-            group.at = group.lastDraw + 1 / value
-            if group.moving or group.pending then
-                group.deadline=min(group.deadline or huge,group.at)
-                renderer.nextDue=min(renderer.nextDue,group.deadline)
-                rescheduled=true
-            end
-        end
-    end
-    if rescheduled and A.wakeProfileDriver then A.wakeProfileDriver() end
-    if A.refreshOptions then A.refreshOptions() end
-end
-
 -- A static strip can hold its painted stage across many distinct model samples.
 -- All subscribers agree on the intersection of their current mass ranges.
 local function stageChanged(binding, amount, thaw)
@@ -445,7 +408,7 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     local ready = now + .000001 >= group.at or group.definition.pulse and lit~=group.lit
     if group.sampleNow or ready and (changed or motion and group.moving) then
         local moving, lower, upper = false, -huge, 1
-        local interval = 1 / A.profileCadenceHz(group.definition.category)
+        local interval = intervals[group.definition.category]
         for slot, view in pairs(group.views) do
             if not view.hidden and (view.fresh or ready and (triggered or stageChanged(view, amount, pose)
                 or coverChanged and slot.player.snowCovers or motion and view.moving)) then
@@ -460,14 +423,13 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
         if ready then
             group.thaw, group.lit, group.paintedSerial = pose, lit, group.serial
             if id=="snow" then group.coverSeed=state.coverSeed end
-            group.lastDraw, group.at = now, now + interval
+            group.at = now + interval
             changed = false
         elseif group.thaw ~= pose then
             -- Only new subscribers painted. Older views still hold the previous thaw state.
             group.thaw = nil
         end
     end
-    group.pending=changed
     if changed or motion and group.moving then due = min(due, group.at) end
     return due
 end

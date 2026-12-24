@@ -17,12 +17,11 @@ local demos=setting("mode").category
 assert(root.name=="Skycoat" and root.registered and not root.parent)
 assert(modules.parent==root and demos.parent==root and demos~=modules)
 local weather=setting("class_rain").category
-local performance=setting("hz_material").category
-assert(#ui.categories==5)
-for i,page in ipairs({root,modules,weather,performance,demos}) do
+assert(#ui.categories==4)
+for i,page in ipairs({root,modules,weather,demos}) do
     assert(ui.categories[i]==page and (i==1 or page.parent==root),page.name)
 end
-assert(performance.name=="Performance")
+for key in pairs(ui.variables) do assert(not key:match("^SKYCOAT_hz_"),key) end
 on(root,{"enabled","effekt","effectSpeed","simulationSpeed","reduced","blitz","minimapIcon"})
 on(weather,{"fractures","class_snowlip","class_iceplate"})
 on(modules,A.moduleKeys)

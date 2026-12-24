@@ -29,11 +29,10 @@ local function check(loadSettingsLast)
         C.event("ADDON_LOADED","Blizzard_Settings_Shared")
         Settings.OpenToCategory(get("class_snow").category:GetID())
     end
-    assert(A.registerOptions() and #ui.categories==5)
-    local root,frames,weather,performance,demos=unpack(ui.categories)
+    assert(A.registerOptions() and #ui.categories==4)
+    local root,frames,weather,demos=unpack(ui.categories)
     assert(rows(root)=="[General] enabled effekt minimapIcon Repeat setup [Simulation and motion] simulationSpeed effectSpeed [Accessibility] reduced blitz")
     assert(rows(frames)=="[Unit frames] player target [Action and experience bars] actionbar xp [Map, quests and chat] minimap tracker chat [Addons] next nextbar")
-    assert(rows(performance)=="[Maximum updates per second] hz_material hz_gentle hz_fast hz_flash")
     assert(rows(demos)=="[Playback] mode seedRandom [Manual test] testTime testWeather testLevel")
     local modes=get("mode").options()
     assert(modes[1].value=="live" and modes[2].value=="test")
@@ -45,7 +44,8 @@ local function check(loadSettingsLast)
         "[Sand] class_sandstorm class_sand"
     assert(rows(weather)==expected,rows(weather))
     assert(ui.current==weather and ui.visible[get("class_icechips")] and ui.visible[get("class_snowslide")])
-    assert(get("effectSpeed").displayed==145 and get("simulationSpeed").displayed==45 and get("hz_fast").displayed==8)
+    assert(get("effectSpeed").displayed==145 and get("simulationSpeed").displayed==45)
+    assert(SkycoatDB.profileRates==nil and not ui.variables.SKYCOAT_hz_fast)
     for _, setting in pairs(ui.variables) do
         if setting.parentControl then assert(setting.control:IsParentInitializerInLayout()) end
     end

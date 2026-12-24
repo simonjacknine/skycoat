@@ -76,13 +76,13 @@ draw()
 assert(not groups[1].texture.shown,"enabling a class replayed an old fracture")
 -- At a slow material cadence a fracture can be sampled while paused before
 -- another draw is due. Resuming must wait for the next new fracture.
-A.setProfileCadenceHz("material",1)
+A.profileRenderer.intervals.material=1
 local beforePause=groups[1].plays
 s.icicleBreaks=s.icicleBreaks+1
 draw(0)
 for _=1,5 do draw(1) end
 assert(groups[1].plays==beforePause,"resuming replayed a fracture from paused motion")
-A.setProfileCadenceHz("material",10)
+A.profileRenderer.intervals.material=1/10
 scale=.75
 host.scale=.75
 assert(driver:bind("test",true))

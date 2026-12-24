@@ -107,8 +107,8 @@ assert(air.shown and book.playing and bank.path=="Dry8")
 local plays=book.plays
 local observed=C.observeProfiles(A)
 for _,hz in ipairs({1,60}) do
-    A.setProfileCadenceHz("fast",hz)
-    A.setProfileCadenceHz("material",hz)
+    A.profileRenderer.intervals.fast=1/hz
+    A.profileRenderer.intervals.material=1/hz
     C.run(3)
 end
 observed.stop()
@@ -116,7 +116,7 @@ assert(observed.samples==0 and observed.updates==0 and observed.assignments==0 a
 
 -- A motion switch must apply immediately, even twice within a single
 -- fast cadence interval with a steady storm and a stopped model clock.
-A.setProfileCadenceHz("fast",1)
+A.profileRenderer.intervals.fast=1
 C.command("simulation 0")
 assert(s.blow==1 and s.dust==1 and book.playing)
 for _,pair in ipairs({{"motion reduced","motion normal"},{"speed 0","speed 200"}}) do

@@ -95,7 +95,7 @@ TargetFrame.buffsOnTop=false
 auras:SetSize(87,18)
 settle()
 assert(visible("I03CompactFull") and not visible("I03Full"))
-A.setProfileCadenceHz("material",1)
+A.profileRenderer.intervals.material=1
 A.setProfileClassEnabled("icefringe",false)
 assert(not visible("I03CompactFull"))
 auras:SetSize(1,1)
@@ -104,7 +104,7 @@ assert(not visible("I03Full") and not visible("I04Chips"))
 A.setProfileClassEnabled("icefringe",true)
 settle()
 assert(visible("I03Full"))
-A.setProfileCadenceHz("material",10)
+A.profileRenderer.intervals.material=1/10
 local size=auras.GetSize
 function auras:GetSize() error("protected size") end
 auras:SetSize(1,1)

@@ -14,9 +14,8 @@ local root=assert(ui.current)
 local frames=ui.variables.SKYCOAT_tracker.category
 local demos=ui.variables.SKYCOAT_mode.category
 local effects=ui.variables.SKYCOAT_class_rain.category
-local performance=ui.variables.SKYCOAT_hz_fast.category
 local seen={}
-for _,page in ipairs({root,frames,performance,demos,effects}) do
+for _,page in ipairs({root,frames,demos,effects}) do
     Settings.OpenToCategory(page:GetID())
     local panel=page.frame
     assert(panel.template=="SettingsListTemplate" and not seen[panel])
@@ -68,17 +67,10 @@ defaults(demos)
 confirm()
 assert(not SkycoatDB.seedRandom and A.runtime.mode=="live")
 assert(not A.profileClassEnabled("early"))
-Settings.OpenToCategory(performance:GetID())
-local fast=ui.variables.SKYCOAT_hz_fast
-ui.select("hz_fast",fast.default==8 and 9 or 8)
-assert(A.profileCadenceHz("fast")~=fast.default)
-defaults(performance)
-confirm()
-assert(A.profileCadenceHz("fast")==fast.default and not A.profileClassEnabled("early"))
 Settings.OpenToCategory(effects:GetID())
 ui.select("class_late",false)
 defaults(effects)
 confirm()
 assert(A.profileClassEnabled("early") and A.profileClassEnabled("late"))
-assert(#ui.categories==5 and A.registerOptions() and #ui.categories==5)
-print("Skycoat owns five private Settings lists with isolated controls and page defaults.")
+assert(#ui.categories==4 and A.registerOptions() and #ui.categories==4)
+print("Skycoat owns four private Settings lists with isolated controls and page defaults.")
