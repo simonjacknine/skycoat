@@ -55,7 +55,8 @@ end
 local count=0
 for _ in pairs(checked) do count=count+1 end
 local sand=8+8+4+6 -- Dry and damp banks, four wind sheets and six independent spills.
-assert(count==82+3*23+14+11+11+8+sand+1,count) -- Winter, shared weather, rim flows, drip, guided tracks, H02.
+assert(#byClass.snowfall.phases==5 and byClass.snowfall.loop.byAmount)
+assert(count==82+4+3*23+14+11+11+8+sand+1,count) -- Winter, S01 subsets, shared weather, rim flows, drip, guided tracks, H02.
 assert(byClass.fog.loop.frames==128)
 assert(byClass.rain.loop and byClass.storm.loop and byClass.runoff.loop)
 local driver=A.profileRenderer
@@ -196,10 +197,12 @@ local s=A.runtime.sim
 local mass,load=s.snow,s.icicle
 C.run(3,60)
 assert(s.snow==mass and s.icicle==load and snow.playing)
+local pace=snow.rate
+assert(pace>.95 and pace<=1)
 C.command("speed 0")
 assert(not snow.playing and snow.texture.shown)
 C.command("speed 200")
-assert(snow.playing and snow.rate==2)
+assert(snow.playing and snow.rate==2*pace)
 C.command("motion reduced")
 assert(not snow.playing)
 C.command("motion normal")

@@ -7,6 +7,7 @@ import {randomStream, raster, writeTGA as save, over, pasteCell} from './atlas.m
 import {readTGA} from './tga.mjs'
 import {particles} from './particles.mjs'
 import {playerFlurries} from './player_flurries.mjs'
+import {featherMotion} from './motion_edges.mjs'
 import {rime} from './winter_rime.mjs'
 import {connectSnow,fringe,lowerRim,rimFrost} from './ice_contact.mjs'
 import {balanceSnow} from './winter_layers.mjs'
@@ -215,19 +216,32 @@ function breakAtlas() {
     writeTGA('I04Fall',atlas)
 }
 
+function writeLoop(id,layer,draw,fadeEdges=false) {
+    const [columns,rows,frames] = layer.loop
+    const atlas = raster([layer.size[0]*columns,layer.size[1]*rows])
+    for (let frame=0; frame<frames; frame++) {
+        pasteCell(atlas,motionCell(layer,frame/frames,draw),columns,frame)
+    }
+    if (fadeEdges) featherMotion(atlas,columns,rows)
+    writeTGA(id,atlas)
+    verifyCells(id,layer.box,columns,rows)
+}
+
 mkdirSync(out, {recursive:true})
+// The original S01 remains the full-density master. Its four nested
+// subsets can be exported independently of the static winter materials.
+for (let density=1; density<5; density++) {
+    const draw=playerFlurries(layers.S01,emitters.sheets.S01,brushes.flake,density)
+    writeLoop('S01D'+density,layers.S01,draw,true)
+}
+if (process.argv.includes('--snowfall-only')) process.exit(0)
 const source = process.argv.includes('--fit') ? readPNG(master.source,[1254,1254]) : null
 for (const [id,layer] of Object.entries(layers)) {
     if (layer.loop) {
-        const [columns,rows,frames,period] = layer.loop
         const recipe = emitters.sheets[id]
         const draw = id==='S01' ? playerFlurries(layer,recipe,brushes.flake)
-            : particles({...layer,emitters:recipe},brushes,period)
-        const atlas = raster([layer.size[0]*columns,layer.size[1]*rows])
-        for (let frame=0; frame<frames; frame++) {
-            pasteCell(atlas,motionCell(layer,frame/frames,draw),columns,frame)
-        }
-        writeTGA(id,atlas)
+            : particles({...layer,emitters:recipe},brushes,layer.loop[3])
+        writeLoop(id,layer,draw)
     } else {
         if (source) fit(id,source)
         const full = readPNG(id + '.png',layer.size)
@@ -296,10 +310,7 @@ function verifyCells(name, box, columns=1, rows=1) {
 }
 
 for (const [id,layer] of Object.entries(layers)) {
-    if (layer.loop) {
-        verifyCells(id,layer.box,layer.loop[0],layer.loop[1])
-        continue
-    }
+    if (layer.loop) continue
     for (const [x,y] of layer.sockets || [[0,0]]) {
         const [u,v,w,h]=layer.box
         const box=[x+u,y+v,w,h]
