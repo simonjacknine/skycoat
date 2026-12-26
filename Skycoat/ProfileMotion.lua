@@ -2,6 +2,47 @@ local _,A=...
 local M={}
 A.profileMotion=M
 
+-- R01 and S01 have quite different exposure. R01 already adds streaks
+-- when the density sheet changes. S01 has three depth planes in one
+-- sheet, with an additional foreground pass on immersive surfaces.
+-- Sample the art direction at 10% intervals once, outside the draw loop.
+local function response(points)
+    local values={}
+    for i=1,100 do
+        local j=math.floor((i-1)/10)+1
+        values[i]=points[j]+(points[j+1]-points[j])*(i-10*(j-1))/10
+    end
+    return values
+end
+local snow=response({0,.17,.28,.36,.42,.48,.55,.63,.72,.84,1})
+-- A thinned set of paths needs brighter individual flakes in light snow.
+local sparse=response({0,.30,.42,.49,.54,.59,.65,.71,.78,.87,1})
+local foreground=response({0,.02,.05,.10,.16,.23,.32,.43,.55,.69,.84})
+local rain=response({0,.13,.26,.38,.45,.51,.57,.64,.73,.85,1})
+-- Vary flake arrivals without fragmenting trajectories or changing the
+-- authored full-speed loop. All scales and depth planes share this pace.
+local flakePace=response({.68,.70,.73,.76,.80,.84,.88,.92,.95,.98,1})
+
+function M.precipitation(layer)
+    if not layer.loop then return end
+    if layer.class=="snowfall" then
+        if layer.minEffect==3 then return foreground end
+        return layer.loop.byAmount and sparse or snow
+    end
+    if layer.class=="rain" then return rain end
+end
+
+function M.snowPace(percent)
+    return flakePace[percent]
+end
+
+-- Each pair of R01 lanes shares a contact. Stagger its two sheet
+-- transitions around 40% and 70% so neither jump replaces all the rain.
+function M.rainSheet(percent,lane)
+    local offset=lane==1 and -5 or lane==2 and 5 or 0
+    return percent<40+offset and 1 or percent<70+offset and 2 or 3
+end
+
 -- Optional per-layer motion. Previously shipped palettes still work without it.
 local common={speedMin=true,speedMax=true,opacityMin=true,opacityMax=true,
     avoidRepeats=true,blendSeconds=true}

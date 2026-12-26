@@ -8,6 +8,7 @@ import {join, relative} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {encodeBLP} from './onboarding_blp.mjs'
 import {decodeMotionBLP} from './motion_blp.mjs'
+import {decodeTGA,packTGA,readTGA} from './tga.mjs'
 
 const root='Skycoat_Palettes/Media'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -88,17 +89,17 @@ function magick(input,args){
 }
 
 export function measure(path){
-    const src=readFileSync(path)
-    const name=relative(root,path)
-    const original={...sizes(src),sha256:digest(src)}
+    const stored=readFileSync(path)
+    const name=relative(root,path).replaceAll('\\','/')
+    const original={...sizes(stored),sha256:digest(stored)}
     if(name.endsWith('.blp')) return {name,original}
+    const src=decodeTGA(stored)
     const width=src.readUInt16LE(12),height=src.readUInt16LE(14)
     assert.equal(src.subarray(0,12).toString('hex'),'000002000000000000000000',name)
     assert.equal(src.readUInt16LE(16),0x2820,name)
     assert.equal(src.length,18+4*width*height,name)
     const bgra=src.subarray(18)
-    const packed=magick(src,['-compress','RLE','tga:-'])
-    assert.equal(packed[2],10,name)
+    const packed=packTGA(src)
     assert.ok(packed.subarray(12,18).equals(src.subarray(12,18)),name)
     assert.ok(magick(packed,['-depth','8','bgra:-']).equals(bgra),name)
     const palette=indexedBLP(bgra,width,height)
@@ -113,7 +114,7 @@ export function measure(path){
     assert.equal(decoded.height,height)
     const error=differences(bgra,decoded.d.subarray(18))
     const variant=existsSync(join(root,'Motion',name.replace(/\.tga$/,'V2.blp')))
-    return {name,original,variant,rle:sizes(packed),indexed:palette&&sizes(palette),bc3:sizes(bc3),error}
+    return {name,original,variant,raw:sizes(src),rle:sizes(packed),indexed:palette&&sizes(palette),bc3:sizes(bc3),error}
 }
 
 // Legacy West sheets sampled (1-t)%1 for t = 0, 1/N, ... .
@@ -151,9 +152,10 @@ function verifyWest(reference){
             for(const suffix of ['.tga','V2.blp','V3.blp','V4.blp']){
                 const bc3=suffix.endsWith('.blp')
                 const stem=join(bc3?'Motion/Sand':'Sand',name+'D01')
-                const east=readFileSync(join(root,stem+density+suffix))
+                const read=bc3?readFileSync:readTGA
+                const east=read(join(root,stem+density+suffix))
                 const west=join(reference,stem+'West'+density+suffix)
-                assert.ok(sameReverseCycle(east,readFileSync(west),Number(cols),Number(rows),bc3),west)
+                assert.ok(sameReverseCycle(east,read(west),Number(cols),Number(rows),bc3),west)
                 sheets++
                 cells+=Number(frames)
             }
@@ -165,6 +167,7 @@ function verifyWest(reference){
 
 function report(records){
     const files=readdirSync(root,{recursive:true}).filter(name=>/\.(tga|blp)$/.test(name))
+        .map(name=>name.replaceAll('\\','/'))
     assert.deepEqual(records.map(r=>r.name).sort(),files.sort(),'incomplete or duplicate measurement rows')
     const seen=new Set(),duplicates=[]
     for(const entry of records){
@@ -203,7 +206,7 @@ function report(records){
     const output={}
     for(const [name,group] of Object.entries(groups)){
         output[name]={}
-        for(const format of ['original','bc3','rle','indexed']){
+        for(const format of ['original','raw','bc3','rle','indexed']){
             const stat=totals(group,format)
             if(stat.count) output[name][format]=stat
         }

@@ -2,14 +2,36 @@
 
 ## [Unveröffentlicht]
 
+## [1.0.0] - 2026-12-24
+
+### Wichtig
+
+- Entpacke die beiden Ordner `Skycoat` und `Skycoat_Palettes` direkt nach `Interface/AddOns`. Öffne **Einstellungen → AddOns → Skycoat**, klicke auf den Minimap-Button oder nutze `/skycoat options`.
+
 ### Neu
 
-- Vergleiche Wetterprofile und Simulationsgeschwindigkeiten beim ersten Start oder öffne die Einrichtung erneut mit `/skycoat setup`.
-
-### Behoben
-
-- Skycoat verwendet eigene Optionslisten, damit die Blizzard-Suche die Social-Einstellungen ohne Skycoat-Steuerelemente laden kann. Die Optionen findest du unter **AddOns → Skycoat** oder mit `/skycoat options`.
-- Schnee und Eis gehen weicher von einer Stufe zur nächsten über. Bei klarem Wetter verschwinden auch die letzten Reste von Frost und Schmelzwasser vollständig.
+- Vergleiche beim ersten Start drei Profile im selben Schneefall und anschließend den Schneeaufbau bei 25 %, 100 % und 150 % Geschwindigkeit. Du kannst die Auswahl übernehmen, die Vorschau überspringen oder sie mit `/skycoat setup` wiederholen.
+- **Subtle** hält die Effekte dezent. **Balanced** ist voreingestellt und ergänzt lockeren Schnee und längere Eiszapfen an den Kanten. Bei **Immersive** reichen Schnee, Frost und Wasser bis auf Porträts, Leisten, Aktionsbuttons, Menü und Taschenleiste.
+- **Live** übernimmt Regen, Schnee und Sandstürme samt Stärke aus dem Spiel. Nach dem Einloggen oder `/reload` sind die Rahmen frei. Beim Gebietswechsel bleiben Ablagerungen erhalten.
+- **Gebiet, Tageszeit und Innenräume** beeinflussen das Tauen. Im Warmen schmelzen Schnee und Eis vollständig. In eisigen Höhlen bleibt der Schnee liegen. Reif entsteht auch bei trockener Kälte.
+- **Wind und Nebel** simuliert Skycoat. Ab 50 % Regen oder Schnee weht leichter Wind. Ab 80 % wird er bei Schnee mäßig und bei Regen stark. Je nach Gebiet zieht auch bei klarem Wetter Nebel auf.
+- **Sand** weht in Tanaris, Gadgetzan und Silithus selbst an klaren Tagen über die Leisten. Im Sandsturm wachsen Dünen und Körner rieseln an den Seiten hinab. Regen wäscht den Sand weg. Die Sandverwehungen funktionieren auch bei ausgeschaltetem Wind.
+- Wähle einzeln, ob Wetter auf **Spielerrahmen, Zielrahmen, XP-Leiste, Minimap, Questtracker und Chatfenstern** erscheint. Die **Aktionsleisten 1–8** schaltest du als Gruppe. Alle Bedienelemente bleiben anklickbar.
+- Skycoat unterstützt waagerechte und senkrechte Leisten, Greifen und Wyvern sowie freie Abschnitte der XP-Leiste. Auch der Minimap-Ring, die Gebietsleiste darüber, unterstützte Buttons und die Kopfzeile des Questtrackers erhalten Effekte. Im Chat pausiert die Bewegung beim Tippen, auch in abgedockten Fenstern.
+- Für **Next!** gibt es einen gemeinsamen Wetterschalter für Target Tracker, Target Picker und Objective Bar. Die Objective Bar lässt sich zusätzlich separat einstellen.
+- **Schnee** – Schneefall, Schneedecke, lockerer Schnee an Kanten und Schneeverwehungen.
+- **Eis** – Eis und Reif auf Rahmen und Porträts, Eisglasur, kurze Eiszapfen am Rand, Eissplitter sowie hängende und fallende Eiszapfen.
+- **Material fractures** – Windböen können Schneeüberhänge abreißen, beim Tauen können sich Eisplatten lösen. Beide lassen sich einzeln abschalten. Sind alle Abbrüche aus, wachsen und tauen Eiszapfen weiterhin.
+- **Wasser** – Regen, Regentropfen, Wasserfilm und Schmelzwasser.
+- **Wind und Sturm** – Wind, leichter Eiswind, Nebel, Sturm und Blitze.
+- **Sand** – Sandsturm und fliegender Sand lassen sich unabhängig von Sandablagerungen schalten.
+- **Simulation speed** (0–200 %) steuert Aufbau, Schmelzen und Trocknen. **Effect speed** (0–300 %) steuert bewegte Effekte wie Flocken und Schneerutsche. Beide starten bei 100 %. Mit 0 % pausierst du jeweils nur diesen Teil.
+- **Reduce motion** hält Animationen an und unterdrückt Blitze. Lichtblitze sind standardmäßig aus. Für simulierte Gewitter aktiviere **Allow lightning flashes** und **Weather effects → Lightning** bei normaler Bewegung und einer Effektgeschwindigkeit über 0 %.
+- Mit **Enable frame weather** schaltest du das Wetter insgesamt ein oder aus. Den **Minimap-Button** kannst du unabhängig von den Karteneffekten verschieben oder ausblenden. Skycoat speichert deine Auswahl accountweit, auch die Unteroptionen ausgeschalteter Gruppen. Jede Einstellungsseite lässt sich einzeln zurücksetzen.
+- **Neun Demos** – Weather journey, Extended weather study, Five-second loop, Weathered edges, Surface deposits, Snow to sunshine, Mountain to forge, Jungle and desert und Tanaris sandstorm. Nutze zufällige oder wiederholbare Abläufe, auch mit eigenem Startwert über `/skycoat seed 1729`.
+- Im **Manual test** wählst du Tageszeit, Wetter und Stärke (leicht, mäßig oder stark). Probiere `/skycoat test night snow heavy`, danach `/skycoat weather clear`. Per Chat kannst du Uhrzeit, Gebiet, Temperatur und Luftfeuchtigkeit vorgeben. Die Luftfeuchtigkeit beeinflusst nur die Anzeige. Mit `/skycoat live` kehrst du zum Spielwetter zurück.
+- **Wetter abfragen** – `/skycoat status` zeigt das aktuelle Wetter, `/skycoat climate` das Gebietsklima und `/skycoat measure` die gemessene und verwendete Stärke. Je Niederschlagsart kannst du eigene Referenzwerte für leicht, mäßig und stark speichern, zur Automatik wechseln oder die Werte zurücksetzen. Alle Befehle findest du unter `/skycoat help`.
+- **Addon Gazette** ist optional. Öffne `/gazette` und abonniere Skycoat unter **Interface** für die **Daily News**.
 
 ## [0.19.0] - 2026-12-10
 

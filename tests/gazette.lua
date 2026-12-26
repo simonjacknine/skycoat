@@ -24,19 +24,21 @@ file:close()
 assert(toc:match("## X%-AddonGazette: 1%s"))
 assert(not toc:match("Deps:[^\n]*AddonGazette") and not toc:match("Dependencies:[^\n]*AddonGazette"))
 assert(direct.schemaVersion == 1 and direct.currentVersion == toc:match("## Version: (%S+)"))
+local paletteFile = assert(io.open("Skycoat_Palettes/Skycoat_Palettes.toc"))
+local paletteVersion = paletteFile:read("*a"):match("## Version: (%S+)")
+paletteFile:close()
+assert(paletteVersion == direct.currentVersion, "ship matching versions of both addons")
 local profile = direct.profile
 assert(profile.title == "Skycoat" and profile.category == "interface" and profile.logo == 136014)
 assert(profile.locale == "deDE" and profile.refreshLocale and profile.author)
 
 local history = direct.getReleases(nil)
-local versions = {"0.16.0", "0.17.1", "0.17.10", "0.18.2", "0.18.4", "0.19.0"}
-for id, version in ipairs(versions) do
-    assert(history[id].id == id and history[id].version == version, "published release IDs are permanent")
-end
-assert(history[#history].id == direct.currentReleaseId and history[#history].version == direct.currentVersion)
+assert(#history == 1, "only the installed release should be included")
+assert(history[1].id == direct.currentReleaseId and history[1].version == direct.currentVersion)
+assert(history[1].id > 6 and history[1].date, "keep the six pre-release IDs reserved")
+assert(#direct.getReleases(6) == 1, "upgrading from the last preview should return the release")
 local kinds = {}
 for i, release in ipairs(history) do
-    if versions[i] then assert(release.date and release.headline, "preserve migrated headlines") end
     assert(#release.lines > 0)
     if release.changes then assert(#release.lines == #release.changes) end
     for j, change in ipairs(release.changes or {}) do
@@ -47,7 +49,10 @@ for i, release in ipairs(history) do
     assert(#delta == #history - i)
     for j, item in ipairs(delta) do assert(item.id == history[i+j].id and item.id > release.id) end
 end
-assert(kinds.new and kinds.improved and kinds.fixed and kinds.important)
+assert(next(kinds), "the release should have categorized changes")
+if direct.currentVersion == "1.0.0" then
+    assert(direct.currentReleaseId == 7 and kinds.new and kinds.important)
+end
 
 -- Skycoat first. Leave other addons' pending registrations intact.
 local loadProvider = assert(loadfile("Skycoat/GazetteProvider.lua"))
@@ -63,7 +68,6 @@ local english = queued.getReleases(nil)
 assert(#english == #history and queued.currentReleaseId == direct.currentReleaseId)
 for i, entry in ipairs(english) do
     assert(entry.id == history[i].id and entry.version == history[i].version and entry.date == history[i].date)
-    if versions[i] then assert(entry.headline ~= history[i].headline) end
     assert(entry.lines[1] ~= history[i].lines[1])
 end
 
@@ -113,9 +117,10 @@ local function login(language, skycoatFirst, action)
     assert(#NS.Releases("Skycoat") == #history)
     return status
 end
+local germanChange, englishChange = history[1].changes[1], english[1].changes[1]
 local first = login("deDE", true, "imported")
 assert(first.importedCount == #history and first.archivedLocale == "deDE")
-assert(#NS.Search("Schneefall", {kind = "fixed"}) == 1)
+assert(#NS.Search(germanChange.text, {kind = germanChange.type}) == 1)
 assert(not NS.IsSubscribed("Skycoat") and NS.NewsCount() == 0)
 NS.SetSubscribed("Skycoat", true)
 assert(NS.NewsCount() == 1 and NS.IsUnread("Skycoat", first.current))
@@ -123,6 +128,6 @@ NS.SetUnread("Skycoat", first.current, false)
 assert(login("deDE", false, "cached").importedCount == 0)
 local refreshed = login("enUS", false, "refreshed")
 assert(refreshed.refreshedCount == #history and refreshed.archivedLocale == "enUS")
-assert(#NS.Search("Schneefall") == 0 and #NS.Search("snowfall", {kind = "fixed"}) == 1)
+assert(#NS.Search(germanChange.text) == 0 and #NS.Search(englishChange.text, {kind = englishChange.type}) == 1)
 assert(login("frFR", true, "cached").archivedLocale == "enUS")
 assert(NS.IsSubscribed("Skycoat") and NS.NewsCount() == 0)

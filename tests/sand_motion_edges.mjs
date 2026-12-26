@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {readMotionBLP} from '../dev/motion_blp.mjs'
+import {readTGA} from '../dev/tga.mjs'
 
 const {profiles}=JSON.parse(readFileSync('docs/art/Sand/master.json'))
 const cells=new Map()
@@ -18,7 +19,7 @@ test('D01 dust and spills keep a soft silhouette in every cell and density',()=>
         for(const name of readdirSync(root).filter(name=>name.includes('D01'))) {
             const [w,h]=cells.get(name.split('D01')[0])
             const book=name.endsWith('.blp')?readMotionBLP(root+name):null
-            const d=book?book.d:readFileSync(root+name)
+            const d=book?book.d:readTGA(root+name)
             const width=book?book.width:d.readUInt16LE(12)
             const height=book?book.height:d.readUInt16LE(14)
             let shoulder=0,jump=0

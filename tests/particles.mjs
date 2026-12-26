@@ -3,8 +3,10 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {raster} from '../dev/atlas.mjs'
+import {readTGA} from '../dev/tga.mjs'
 import {particles} from '../dev/particles.mjs'
 import {playerFlurries} from '../dev/player_flurries.mjs'
+import {featherMotion} from '../dev/motion_edges.mjs'
 import {readTexture} from './helpers/winter.mjs'
 
 const read = file=>JSON.parse(readFileSync(file))
@@ -27,7 +29,7 @@ function neighbours({width,bytes},offset) {
 }
 test('all shipped S01 sheets keep bright flakes connected to their soft edges',()=>{
     const root='Skycoat_Palettes/Media/'
-    const paths=readdirSync(root,{recursive:true}).filter(p=>p.endsWith('S01.tga'))
+    const paths=readdirSync(root,{recursive:true}).filter(p=>/S01(?:D[1-4])?\.tga$/.test(p))
     assert(paths.length>=29)
     for(const path of paths) {
         const sheet=readTexture(path.slice(0,-4),root)
@@ -81,7 +83,7 @@ test('a player flake drifts sideways at the shared fall speed and fades at the r
     assert.equal(centre(1.45),0)
 })
 
-test('player S01 uses one soft, continuous sheet with no bright single pixels or UI overlap',()=>{
+test('player S01 full snowfall stays continuous with no bright single pixels or UI overlap',()=>{
     const layer=master.layers.S01
     const {size:[w,h],box:[left,top,width,height],loop:[cols,rows,frames,period]}=layer
     const sheet=readTexture('S01',winter)
@@ -110,13 +112,51 @@ test('player S01 uses one soft, continuous sheet with no bright single pixels or
     }
 })
 
+test('player snowfall densities accumulate whole trajectories on the same 64-cell clock',()=>{
+    const layer=master.layers.S01, recipe=player.sheets.S01
+    const {size:[w,h],loop:[cols,rows,frames,period]}=layer
+    const steps=recipe.planes.flatMap(plane=>{
+        const starts=recipe.firstDensity[plane.id]
+        assert.equal(starts.length,plane.paths.length)
+        return starts
+    })
+    let previous
+    for (let d=1;d<=5;d++) {
+        assert.equal(steps.filter(s=>s<=d).length,[10,16,22,29,36][d-1])
+        const sheet=readTexture(d===5?'S01':'S01D'+d,winter)
+        assert.deepEqual([sheet.width,sheet.height],[cols*w,rows*h])
+        const draw=playerFlurries(layer,recipe,brushes.flake,d)
+        const masses=[]
+        for(let n=0;n<frames;n++) {
+            const cell=raster(layer.size)
+            draw(cell,n*period/frames)
+            if(d<5) featherMotion(cell,1,1)
+            const x0=n%cols*w,y0=Math.floor(n/cols)*h
+            let mass=0
+            for(let y=0;y<h;y++) for(let x=0;x<w;x++){
+                const p=4*((y+y0)*sheet.width+x+x0)+3,a=sheet.bytes[p]
+                assert.equal(a,cell.bytes[4*(y*w+x)+3],'stale density export')
+                if(previous && a<previous[p]) assert.fail('an existing flake disappeared at density '+d)
+                mass+=a
+            }
+            masses.push(mass)
+        }
+        const mean=masses.reduce((a,b)=>a+b)/frames
+        for(let i=0;i<frames;i++) {
+            assert(masses[i]>.6*mean && masses[i]<1.35*mean,'uneven flurry density')
+            assert(Math.abs(masses[i]-masses[(i+1)%frames])<.13*mean,'flash at a cell boundary')
+        }
+        previous=sheet.bytes
+    }
+})
+
 for (const layout of [player,map]) {
     for (const [id,layer] of Object.entries(layout.layers)) {
         test(id+' uses the measured edge, leaves the UI clear and drops below the release point',()=>{
             const [columns,rows,frames,period]=layer.loop
             const [cw,ch]=layer.size
             const [left,top,w,h]=layer.box
-            const data=readFileSync('Skycoat_Palettes/Media/Particles/'+id+'.tga')
+            const data=readTGA('Skycoat_Palettes/Media/Particles/'+id+'.tga')
             assert.equal(data.readUInt16LE(12),cw*columns)
             assert.equal(data.readUInt16LE(14),ch*rows)
             assert.equal(data.length,18+4*cw*ch*rows*columns)

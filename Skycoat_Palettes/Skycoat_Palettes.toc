@@ -1,6 +1,7 @@
 ## Interface: 16001
 ## Title: Skycoat Weather Palettes
 ## Notes: Prepared weather artwork for supported Skycoat layouts.
+## Version: 1.0.0
 ## Dependencies: Skycoat
 
 Motion.lua

@@ -26,7 +26,7 @@ class BigWigsWorkflow(unittest.TestCase):
         game = {path: (ROOT / path).read_bytes() for path in
                 (toc, "Skycoat/GazetteProvider.lua", "Skycoat_Palettes/Skycoat_Palettes.toc")}
         game["Skycoat/Media/Onboarding/Art.blp"] = b"BLP2\x00\r\n@project-version@\xff"
-        game["Skycoat_Palettes/Media/Snow.tga"] = b"\x00\x01\xff\r\n"
+        game["Skycoat_Palettes/Media/Snow.tga"] = bytes(range(256)) * 100
         game["Skycoat/README.md"] = b"[Guide](https://github.com/simonjacknine/skycoat/blob/main/docs/draft.md)"
         extras = {"docs/draft.md": b"", "tests/Test.lua": b"", ".gazette/state.json": b"{}"}
         for path, data in {**game, **extras, ".pkgmeta": (ROOT / ".pkgmeta").read_bytes()}.items():
@@ -40,7 +40,8 @@ class BigWigsWorkflow(unittest.TestCase):
                    GITHUB_REF="refs/tags/" + tag, GITHUB_REF_NAME=tag, GITHUB_OUTPUT=str(root / "output"))
 
         def run(*command):
-            result = subprocess.run(command, cwd=root, env=env, capture_output=True, text=True, timeout=60)
+            result = subprocess.run(command, cwd=root, env=env, capture_output=True,
+                                    encoding="utf-8", errors="replace", timeout=60)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
 
         run("git", "init", "-q")
@@ -48,19 +49,22 @@ class BigWigsWorkflow(unittest.TestCase):
         run("git", "-c", "user.name=Test", "-c", "user.email=test@example.invalid", "commit", "-qm", "Fixture")
         run("git", "tag", tag)
         (root / ".release-notes.md").touch()
-        cli = (sys.executable, Path(GAZETTE).resolve() / "tools/gazette")
+        cli = (sys.executable, "-X", "utf8", Path(GAZETTE).resolve() / "tools/gazette")
         options = ("--packager", "bigwigs", "--toc", toc, "--name", "Skycoat", "--tag", tag)
         run(*cli, "validate", *options)
         run(sys.executable, ROOT / "dev/package_links.py", "--pin")
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root).strip()
         game["Skycoat/README.md"] = game["Skycoat/README.md"].replace(b"/main/", b"/" + sha + b"/")
         run("bash", Path(PACKAGER).resolve() / "release.sh", "-d", "-e", "-l", "-u", "-n", "Skycoat")
+        archive = Path(".release/Skycoat.zip")
+        original_size = (root / archive).stat().st_size
+        run(sys.executable, ROOT / "dev/compress_weather.py")
+        self.assertLess((root / archive).stat().st_size, original_size)
         run(*cli, "verify-zip", ".release/*.zip", *options, "--require-folder", "Skycoat_Palettes",
             "--locale", "enUS", "--locale", "deDE", "--github-output", "digests")
 
-        archive = ".release/Skycoat.zip"
         digests = json.loads((root / "digests").read_text().removeprefix("archive-digests="))
-        self.assertEqual(digests, {archive: hashlib.sha256((root / archive).read_bytes()).hexdigest()})
+        self.assertEqual(digests, {str(archive): hashlib.sha256((root / archive).read_bytes()).hexdigest()})
         with zipfile.ZipFile(root / archive) as package:
             self.assertEqual({i.filename: package.read(i) for i in package.infolist() if not i.is_dir()}, game)
 

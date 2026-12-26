@@ -14,7 +14,9 @@ check(4,90,"misc",1)
 check(99,90,"unknown",nil)
 check(1,.95,"rain",3)
 for _,kind in ipairs({"rain","snow","sand"}) do
-    for _,pair in ipairs({{0,nil},{.283,1},{1/3,1},{.334,2},{2/3,2},{.667,3},{1,3}}) do
+    local bands=kind=="sand" and {{0,nil},{.283,1},{1/3,1},{.334,2},{2/3,2},{.667,3},{1,3}}
+        or {{0,nil},{.01,1},{.283,1},{.334,1},{.3999,1},{.4,2},{.667,2},{.6999,2},{.7,3},{1,3}}
+    for _,pair in ipairs(bands) do
         local level,source=A.weatherLevel(kind,pair[1],db)
         assert(level==pair[2] and source=="native")
     end

@@ -355,6 +355,10 @@ local function setDirection(row,reverse)
     end
 end
 
+local function repeatRate(row,rate)
+    return rate*(row.motion and row.motion.rate or 1)*(row.flakePace or 1)
+end
+
 local function startRepeat(row)
     if repeats[row] then return end
     repeats[row]=true
@@ -362,7 +366,7 @@ local function startRepeat(row)
         setBookWindow(row,1/row.loop.columns,1/row.loop.rows)
         row.firstCell=true
     else
-        playBook(row,flightRate*(row.motion and row.motion.rate or 1))
+        playBook(row,repeatRate(row,flightRate))
     end
 end
 
@@ -580,7 +584,7 @@ advanceLoop=function(row)
     local leading=m.leading
     local old=row.opacity or 1
     motion.advance(row)
-    row.repeatGroup:SetAnimationSpeedMultiplier(flightRate*m.rate)
+    row.repeatGroup:SetAnimationSpeedMultiplier(repeatRate(row,flightRate))
     if m.rateOnly then return end
     row.opacity=m.strength*m.gain
     if row.loop.gust then
@@ -772,7 +776,7 @@ function A.setProfileFlightRate(rate)
     end
     for row in pairs(repeats) do
         if rate==0 then stopEnvelope(row) end
-        local speed=rate*(row.motion and row.motion.rate or 1)
+        local speed=repeatRate(row,rate)
         if row.firstCell then
             row.firstCell=nil
             setBookWindow(row,1,1)
@@ -1208,6 +1212,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     self.coverSeed=nil
     local used,duplicates = 0,{}
     local function prepare(layers)
+        local firstRain
         for _, layer in ipairs(layers) do
             if validLayer(layer) and tier >= (layer.minEffect or 1) and insideFreeHalf(layer, profile.width, side, layer.fall) then
                 if used == 0 then bindFrame(self, parent, anchor, width, height, side, profile) end
@@ -1317,6 +1322,20 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 if not row.ready then row.path = nil end
                 local subscribers = self.classes[layer.class]
                 if not subscribers then subscribers = {}; self.classes[layer.class] = subscribers end
+                row.response,row.flakePace,row.rainLane=motion.precipitation(layer),nil,nil
+                if row.response then subscribers.precipitation=layer.class end
+                if layer.class=="rain" and layer.loop and layer.loop.byAmount and #row.phases==3 then
+                    -- Match the paired R01 books once, never during playback.
+                    row.rainLane=0
+                    if firstRain and firstRain.x==layer.x and firstRain.y==layer.y
+                        and firstRain.width==layer.width and firstRain.height==layer.height
+                        and firstRain.point==layer.point and firstRain.relativePoint==layer.relativePoint then
+                        subscribers[#subscribers].rainLane,row.rainLane=1,2
+                        firstRain=nil
+                    else
+                        firstRain=layer
+                    end
+                elseif layer.class=="rain" then firstRain=nil end
                 if layer.class=="rainfilm" and row.loop then subscribers.flow=true end
                 subscribers[#subscribers + 1] = row
             end
@@ -1447,8 +1466,17 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
     amount = math.min(amount, 1)
     -- All amounts in (lower, upper] produce the current pose for these rows.
     local moving, lower, upper = false, 0, 1
-    local opacity = 1
-    if finish then
+    local opacity,percent = 1
+    if layers.precipitation then
+        -- Nearest percent, with a separate dry pose. Keep the driver's
+        -- (lower, upper] cache in input space, even with nonlinear alpha.
+        percent=math.floor(amount*100)
+        if amount>(percent+.5)/100 then percent=percent+1 end
+        percent=math.max(1,percent)
+        lower=percent==1 and 0 or (percent-.5)/100
+        upper=percent==100 and 1 or (percent+.5)/100
+        opacity=percent/100
+    elseif finish then
         local count=#layers[1].phases
         if amount<=1/count then
             -- The final grains can take minutes to disappear. Only update
@@ -1474,6 +1502,18 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
     end
     for _, row in ipairs(layers) do
         local alpha=(fade or row.loop) and opacity or coverage
+        if row.response then
+            alpha=row.response[percent]
+            if layers.precipitation=="snowfall" then
+                local pace=motion.snowPace(percent)
+                if row.flakePace~=pace then
+                    row.flakePace=pace
+                    if repeats[row] and flightRate>0 then
+                        row.repeatGroup:SetAnimationSpeedMultiplier(repeatRate(row,flightRate))
+                    end
+                end
+            end
+        end
         local useThaw=isThaw
         if finish and not row.dune then
             local depthKey=finish>=16 and "freshSand" or "sand"
@@ -1561,9 +1601,14 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
             -- A density bank uses the same fixed grid and duration for
             -- every path. Swap the sheet at a threshold, never the clock.
             local count = #paths
-            local index = math.ceil(amount * count)
-            lower = math.max(lower, (index - 1) / count)
-            upper = math.min(upper, index / count)
+            local index
+            if row.rainLane then
+                index=motion.rainSheet(percent,row.rainLane)
+            else
+                index=math.ceil(amount*count)
+                lower=math.max(lower,(index-1)/count)
+                upper=math.min(upper,index/count)
+            end
             local asset=row.motion and row.motion.support and motion.sheet(row.motion,paths,index) or paths[index]
             if row.mix and row.motion and row.motion.variants then asset=motion.asset(row.motion,asset) end
             if row.contact and self.snowPoses and row.phases and row.thaw and (paths==row.phases or paths==row.thaw) then

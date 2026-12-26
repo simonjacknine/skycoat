@@ -162,11 +162,17 @@ add-on from its TOC and exercises weather, storage, settings, layout bindings an
 ```sh
 python -m pip install 'lupa>=2.2,<3' 'Pillow>=11'
 python tests/run.py
+node dev/tga.mjs --check
 node --test tests/*.mjs
 python dev/audit_weather_assets.py
 python dev/proof_playerframe_snow.py
 python dev/package_links.py
 ```
+
+The weather exporters write [lossless RLE textures](docs/Palettenkomprimierung.md).
+Run `node dev/tga.mjs --write` after importing raw 32-bit weather TGAs. This
+preserves the original dimensions, colors and alpha. The check above validates
+the files on disk and their decoded pixels.
 
 Add `--csv /tmp/skycoat-media.csv` to the media audit to export unregistered
 files. Missing or unregistered media fail the check. Configure **Lua, Node and
@@ -213,7 +219,7 @@ python -m pip install -r "$SKYCOAT_GAZETTE_DIR/tests/requirements.txt"
 **For each release**
 
 1. Review the player-facing changes with the [Patch Notes Editor](https://github.com/simonjacknine/addongazette/blob/main/docs/PATCH_NOTES_EDITOR.md). Move the relevant entries from the unreleased sections into matching `## [X.Y.Z] - YYYY-MM-DD` sections in [English](CHANGELOG.md) and [German](CHANGELOG.de.md), newest first. Use `Added`, `Changed`, `Fixed` or `Important` and their German equivalents.
-2. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
+2. Set `## Version: X.Y.Z` in both `Skycoat/Skycoat.toc` and `Skycoat_Palettes/Skycoat_Palettes.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
 
 ```sh
 python dev/gazette.py update
@@ -221,7 +227,7 @@ python tests/gazette_workflow.py
 python tests/run.py
 ```
 
-3. Review both language previews and commit both changelogs, the TOC, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together.
+3. Review both language previews and commit both changelogs, both TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together.
 
 Keep the [sequence ledger](.gazette/Skycoat.json) in Git. Its imported profiles,
 translations, headlines and IDs 1–6 through 0.19.0 take precedence over their
@@ -229,6 +235,7 @@ Markdown summaries. Preserve existing entries and assign each new release the
 next ID in publication order. The generated provider ships with the source so
 direct installs work without a build step.
 
+Local builds and CI include only the installed release in the provider.
 CI reproduces the guarded v1 provider in staging. The Gazette BigWigs integration
 checks both languages and the packaged provider, then extracts the tagged sections
 for CurseForge. Uploads are off by default and require a new `vX.Y.Z` tag push.

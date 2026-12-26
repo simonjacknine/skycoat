@@ -1,6 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
+import {readTGA} from '../dev/tga.mjs'
 
 const media='Skycoat_Palettes/Media/Rain/'
 const master=JSON.parse(readFileSync('docs/art/Rain/master.json'))
@@ -86,7 +87,7 @@ test('rain plates ship straight-alpha cells with safe boundaries, real motion an
             const file=key+phase+'.tga'
             assert.ok(!seen.has(file))
             seen.add(file)
-            const raw=readFileSync(media+file)
+            const raw=readTGA(media+file)
             bytes+=raw.length
             assert.deepEqual([raw[2],raw[16],raw[17]],[2,32,40])
             assert.equal(raw.length,18+w*h*4*frames)

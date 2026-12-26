@@ -20,17 +20,25 @@ function A.validCalibration(ref)
     if type(ref)~="table" or not (A.finite(ref[1]) and A.finite(ref[2]) and A.finite(ref[3])) then return false end
     return (ref[1]<ref[2] and ref[2]<ref[3]) or (ref[1]>ref[2] and ref[2]>ref[3])
 end
+
+-- Display bands only. Keep the normalized reading for the simulation.
+-- Forever has no documented severity cutoffs. The 40/70 split is ours.
+function A.precipitationLevel(power)
+    if power==0 then return nil end
+    return power<.40 and 1 or power<.70 and 2 or 3
+end
+
 function A.weatherLevel(kind, raw, calibration)
     if kind=="clear" or kind=="unknown" then return nil end
     if kind=="misc" then return 1 end
     local ref=type(calibration)=="table" and calibration[kind]
     if not A.finite(raw) then return 1,"fallback" end
     -- Forever exposes a number but does not document endpoints. Accept
-    -- normalized readings immediately. Thirds only label the signal, in
-    -- the same order as the three density cells. Never learn a range from
+    -- normalized readings immediately. Never learn a range from
     -- a single storm or reinterpret an outlier as maximum precipitation.
     if not A.validCalibration(ref) or ref.auto then
         if raw<0 or raw>1 then return 1,"fallback" end
+        if kind=="rain" or kind=="snow" then return A.precipitationLevel(raw),"native" end
         if raw==0 then return nil,"native" end
         return math.ceil(3*raw),"native"
     end
@@ -39,6 +47,23 @@ function A.weatherLevel(kind, raw, calibration)
     if raw*direction>=mid*.5+high*.5 then return 3,"manual" end
     if raw*direction>=low*.5+mid*.5 then return 2,"manual" end
     return 1,"manual"
+end
+
+-- A saved calibration gives three measured anchors, in either direction.
+-- Preserve their exact preset powers and interpolate between them so a
+-- changing shower does not snap back to just three strengths.
+function A.weatherPower(kind,level,raw,source,calibration)
+    if not source then return 0 end
+    if source=="native" then return raw end
+    if source~="manual" or (kind~="rain" and kind~="snow") then return A.levelPower(level) end
+    local ref=calibration[kind]
+    local rising=ref[3]>ref[1]
+    local i=(raw<ref[2])==rising and 1 or 2
+    local t=(raw-ref[i])/(ref[i+1]-ref[i])
+    if not A.finite(t) then return A.levelPower(level) end
+    if t<=0 then return A.levelPower(i) end
+    if t>=1 then return A.levelPower(i+1) end
+    return A.levelPower(i)*(1-t)+A.levelPower(i+1)*t
 end
 
 function A.measure(calibration, kind, level, raw)

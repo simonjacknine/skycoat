@@ -2,14 +2,36 @@
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-24
+
+### Important
+
+- Extract both folders, `Skycoat` and `Skycoat_Palettes`, directly into `Interface/AddOns`. Open **Settings → AddOns → Skycoat**, click the minimap button or type `/skycoat options`.
+
 ### Added
 
-- Compare weather profiles and simulation speeds at first login or reopen the guide with `/skycoat setup`.
-
-### Fixed
-
-- Skycoat now keeps its controls out of Blizzard's shared search results to prevent blocked actions in Social settings. Open **AddOns → Skycoat** or type `/skycoat options` to access them.
-- Snow and ice blend smoothly between stages. In clear weather, the last traces of frost and meltwater now fade away completely.
+- On first launch, compare three profiles in the same snowfall, then watch snow build up at 25%, 100% and 150% simulation speed. Apply your choices, skip the preview or run it again with `/skycoat setup`.
+- **Subtle** keeps the effects light. **Balanced**, the default, adds loose snow and longer icicles along the edges. **Immersive** extends snow, frost and runoff onto portraits, bars, action buttons, the menu and bags.
+- **Live** picks up rain, snow, sandstorms and their intensity from the game. Frames start clear on login and after `/reload`. Existing deposits stay with you when you change zones.
+- **Location, time of day and shelter** affect melting. Warm rooms melt snow and ice completely. Snow can linger in frozen caves, and frost can form even in dry cold.
+- **Wind and fog** are simulated. Rain and snow bring a light breeze at 50% intensity. At 80%, wind becomes moderate in snow and strong in rain. Some areas can get fog even in clear weather.
+- **Sand** drifts across your bars on clear days in Tanaris, Gadgetzan and Silithus. Dunes grow during sandstorms, grains spill over the sides and rain washes the sand away. Sand still drifts when Wind is off.
+- Choose **Player Frame, Target Frame, Action Bars 1–8 as a group, Experience Bar, Minimap, Quest Tracker and Chat Windows** independently. You can click through all the effects.
+- Skycoat supports horizontal and vertical bars, gryphons, wyverns and exposed sections of the XP bar. Weather also reaches the minimap ring, the zone strip above it, supported buttons and the quest tracker header. Chat effects pause while you type, including in undocked windows.
+- With **Next!**, one switch covers the Target Tracker, Target Picker and Objective Bar together. The Objective Bar also has its own switch.
+- **Snow** – Falling snow, settled snow, loose snow on edges and blowing snow.
+- **Ice** – Ice and frost on frames and portraits, ice glaze, a frozen fringe of short icicles, ice chips, and hanging and falling icicles.
+- **Material fractures** – Gusts can break off snow ledges, and ice plates can come loose as they thaw. Toggle each separately or switch off all breakage. Icicles still grow and thaw with breakage off.
+- **Water** – Rain, rain droplets, water film and meltwater.
+- **Wind and storms** – Wind, light ice wind, fog, storms and lightning.
+- **Sand** – Control sandstorms and blowing sand separately from settled sand.
+- **Simulation speed** (0–200%) controls buildup, melting and drying. **Effect speed** (0–300%) controls motion such as falling flakes and sliding snow. Both default to 100%. Set either to 0% to pause just that part.
+- **Reduce motion** holds animations and suppresses flashes. Lightning flashes are off by default. To see them during simulated thunderstorms, enable **Allow lightning flashes** and **Weather effects → Lightning** with normal motion and effect speed above 0%.
+- **Enable frame weather** switches all weather on or off. Move or hide the **minimap button** independently of minimap effects. Skycoat saves settings across your account, including preferences within disabled groups. You can reset each settings page separately.
+- **Nine demos** – Weather journey, Extended weather study, Five-second loop, Weathered edges, Surface deposits, Snow to sunshine, Mountain to forge, Jungle and desert and Tanaris sandstorm. Randomize each run, repeat a sequence or set your own seed with `/skycoat seed 1729`.
+- **Manual test** lets you choose time of day, weather and intensity (light, moderate or heavy). Try `/skycoat test night snow heavy`, then `/skycoat weather clear`. Chat commands also let you set an exact time, zone, temperature and humidity. Humidity is for display only. Return to game weather with `/skycoat live`.
+- **Check the weather** – `/skycoat status` shows current weather, `/skycoat climate` shows the local climate and `/skycoat measure` shows raw and effective intensity. Save light, moderate and heavy readings for each precipitation type, switch back to automatic readings or reset your references. Type `/skycoat help` for all commands.
+- **Addon Gazette** is optional. Open `/gazette` and subscribe to Skycoat under **Interface** to include updates in **Daily News**.
 
 ## [0.19.0] - 2026-12-10
 
