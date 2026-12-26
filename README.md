@@ -42,7 +42,7 @@ python -m pip install -r "$SKYCOAT_GAZETTE_DIR/tests/requirements.txt"
 
 **Prepare each release**
 
-1. Move the relevant notes from `Unreleased` into matching `## [X.Y.Z] - YYYY-MM-DD` sections in [English](CHANGELOG.md) and [German](CHANGELOG.de.md), newest first. Use `Added`, `Changed`, `Fixed` or `Important` and their German equivalents. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`.
+1. Move the relevant notes from `Unreleased` into matching `## [X.Y.Z] - YYYY-MM-DD` sections in [English](CHANGELOG.md) and [German](CHANGELOG.de.md), newest first. Use `Added`, `Changed`, `Fixed` or `Important` and their German equivalents. Set `## Version: X.Y.Z` in both `Skycoat/Skycoat.toc` and `Skycoat_Palettes/Skycoat_Palettes.toc`.
 2. With `SKYCOAT_GAZETTE_DIR` set, regenerate the local provider and run the checks.
 
 ```sh
@@ -51,6 +51,6 @@ python tests/gazette_workflow.py
 python tests/run.py
 ```
 
-3. Commit both changelogs, the TOC, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together. CI reproduces the guarded v1 provider in staging with the original generator. The newer Gazette BigWigs integration validates both locales, checks the packaged provider and extracts only the tagged sections for CurseForge.
+3. Commit both changelogs, both TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together. Local builds and CI include only the installed release in the provider. The newer Gazette BigWigs integration validates both locales, checks the packaged provider and extracts only the tagged sections for CurseForge.
 
 The [sequence ledger](.gazette/Skycoat.json) preserves the original profile, translations, headlines and IDs 1–6 through 0.19.0. Those imported records take precedence over their Markdown summaries. New releases receive the next ID in publication order. Keep the ledger in Git and never reinitialize it or edit old releases. The generated provider stays in the source tree so direct installs work. Skycoat retains its guarded registration and bounded queue. No Gazette installation is required to play.

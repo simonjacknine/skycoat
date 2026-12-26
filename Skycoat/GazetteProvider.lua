@@ -15,96 +15,101 @@ if language == "deDE" then
         {
             ["changes"] = {
                 {
-                    ["text"] = "Passe die Wettereffekte in den Einstellungen unter AddOns → Skycoat an.",
-                    ["type"] = "new",
-                },
-            },
-            ["date"] = "2026-12-06",
-            ["headline"] = "Wetter auf der Benutzeroberfläche",
-            ["id"] = 1,
-            ["locale"] = "deDE",
-            ["version"] = "0.16.0",
-        },
-        {
-            ["changes"] = {
-                {
-                    ["text"] = "Wettereffekte bleiben im Kampf sichtbar.",
-                    ["type"] = "improved",
-                },
-                {
-                    ["text"] = "Schnee und Eis passen sich besser an Aktionsleisten, Minikarte, Einheitenfenster und Zielverfolgung an.",
-                    ["type"] = "improved",
-                },
-            },
-            ["date"] = "2026-12-06",
-            ["headline"] = "Wetter im Kampf",
-            ["id"] = 2,
-            ["locale"] = "deDE",
-            ["version"] = "0.17.1",
-        },
-        {
-            ["changes"] = {
-                {
-                    ["text"] = "Die Wetterdarstellung benötigt weniger Rechenaufwand. Mit dem optionalen Addon Skycoat_Benchmark kannst du ihn über /skybench messen.",
-                    ["type"] = "improved",
-                },
-            },
-            ["date"] = "2026-12-08",
-            ["headline"] = "Darstellung und Leistung",
-            ["id"] = 3,
-            ["locale"] = "deDE",
-            ["version"] = "0.17.10",
-        },
-        {
-            ["changes"] = {
-                {
-                    ["text"] = "Mit /skycoat simulation 50 wächst und schmilzt die Schneedecke halb so schnell. Die Animationen behalten ihr Tempo.",
-                    ["type"] = "new",
-                },
-            },
-            ["date"] = "2026-12-08",
-            ["headline"] = "Wetter und Bewegung getrennt steuern",
-            ["id"] = 4,
-            ["locale"] = "deDE",
-            ["version"] = "0.18.2",
-        },
-        {
-            ["changes"] = {
-                {
-                    ["text"] = "Die Effektstärke beeinflusst die Schneedichte. Flocken bleiben an unterschiedlichen Stellen liegen.",
-                    ["type"] = "improved",
-                },
-                {
-                    ["text"] = "Ausgewachsene Eiskristalle können zerbrechen.",
-                    ["type"] = "new",
-                },
-            },
-            ["date"] = "2026-12-08",
-            ["headline"] = "Schneedecken und Eiszapfen",
-            ["id"] = 5,
-            ["locale"] = "deDE",
-            ["version"] = "0.18.4",
-        },
-        {
-            ["changes"] = {
-                {
-                    ["text"] = "Skycoat wählt für jedes unterstützte UI-Element die zum Layout passende Wettergrafik aus.",
-                    ["type"] = "new",
-                },
-                {
-                    ["text"] = "Jedes Layout benötigt passende Grafiken. Installiere für die Wintereffekte Skycoat_Palettes zusammen mit Skycoat.",
+                    ["text"] = "Entpacke die beiden Ordner Skycoat und Skycoat_Palettes direkt nach Interface/AddOns. Öffne Einstellungen → AddOns → Skycoat, klicke auf den Minimap-Button oder nutze /skycoat options.",
                     ["type"] = "important",
                 },
                 {
-                    ["text"] = "Bei leichtem Schneefall bedeckt der Schnee eine freie Fläche nicht mehr so stark wie bei heftigem Schneefall.",
-                    ["type"] = "fixed",
+                    ["text"] = "Vergleiche beim ersten Start drei Profile im selben Schneefall und anschließend den Schneeaufbau bei 25 %, 100 % und 150 % Geschwindigkeit. Du kannst die Auswahl übernehmen, die Vorschau überspringen oder sie mit /skycoat setup wiederholen.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Subtle hält die Effekte dezent. Balanced ist voreingestellt und ergänzt lockeren Schnee und längere Eiszapfen an den Kanten. Bei Immersive reichen Schnee, Frost und Wasser bis auf Porträts, Leisten, Aktionsbuttons, Menü und Taschenleiste.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Live übernimmt Regen, Schnee und Sandstürme samt Stärke aus dem Spiel. Nach dem Einloggen oder /reload sind die Rahmen frei. Beim Gebietswechsel bleiben Ablagerungen erhalten.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Gebiet, Tageszeit und Innenräume beeinflussen das Tauen. Im Warmen schmelzen Schnee und Eis vollständig. In eisigen Höhlen bleibt der Schnee liegen. Reif entsteht auch bei trockener Kälte.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Wind und Nebel simuliert Skycoat. Ab 50 % Regen oder Schnee weht leichter Wind. Ab 80 % wird er bei Schnee mäßig und bei Regen stark. Je nach Gebiet zieht auch bei klarem Wetter Nebel auf.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Sand weht in Tanaris, Gadgetzan und Silithus selbst an klaren Tagen über die Leisten. Im Sandsturm wachsen Dünen und Körner rieseln an den Seiten hinab. Regen wäscht den Sand weg. Die Sandverwehungen funktionieren auch bei ausgeschaltetem Wind.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Wähle einzeln, ob Wetter auf Spielerrahmen, Zielrahmen, XP-Leiste, Minimap, Questtracker und Chatfenstern erscheint. Die Aktionsleisten 1–8 schaltest du als Gruppe. Alle Bedienelemente bleiben anklickbar.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Skycoat unterstützt waagerechte und senkrechte Leisten, Greifen und Wyvern sowie freie Abschnitte der XP-Leiste. Auch der Minimap-Ring, die Gebietsleiste darüber, unterstützte Buttons und die Kopfzeile des Questtrackers erhalten Effekte. Im Chat pausiert die Bewegung beim Tippen, auch in abgedockten Fenstern.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Für Next! gibt es einen gemeinsamen Wetterschalter für Target Tracker, Target Picker und Objective Bar. Die Objective Bar lässt sich zusätzlich separat einstellen.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Schnee – Schneefall, Schneedecke, lockerer Schnee an Kanten und Schneeverwehungen.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Eis – Eis und Reif auf Rahmen und Porträts, Eisglasur, kurze Eiszapfen am Rand, Eissplitter sowie hängende und fallende Eiszapfen.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Material fractures – Windböen können Schneeüberhänge abreißen, beim Tauen können sich Eisplatten lösen. Beide lassen sich einzeln abschalten. Sind alle Abbrüche aus, wachsen und tauen Eiszapfen weiterhin.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Wasser – Regen, Regentropfen, Wasserfilm und Schmelzwasser.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Wind und Sturm – Wind, leichter Eiswind, Nebel, Sturm und Blitze.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Sand – Sandsturm und fliegender Sand lassen sich unabhängig von Sandablagerungen schalten.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Simulation speed (0–200 %) steuert Aufbau, Schmelzen und Trocknen. Effect speed (0–300 %) steuert bewegte Effekte wie Flocken und Schneerutsche. Beide starten bei 100 %. Mit 0 % pausierst du jeweils nur diesen Teil.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Reduce motion hält Animationen an und unterdrückt Blitze. Lichtblitze sind standardmäßig aus. Für simulierte Gewitter aktiviere Allow lightning flashes und Weather effects → Lightning bei normaler Bewegung und einer Effektgeschwindigkeit über 0 %.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Mit Enable frame weather schaltest du das Wetter insgesamt ein oder aus. Den Minimap-Button kannst du unabhängig von den Karteneffekten verschieben oder ausblenden. Skycoat speichert deine Auswahl accountweit, auch die Unteroptionen ausgeschalteter Gruppen. Jede Einstellungsseite lässt sich einzeln zurücksetzen.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Neun Demos – Weather journey, Extended weather study, Five-second loop, Weathered edges, Surface deposits, Snow to sunshine, Mountain to forge, Jungle and desert und Tanaris sandstorm. Nutze zufällige oder wiederholbare Abläufe, auch mit eigenem Startwert über /skycoat seed 1729.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Im Manual test wählst du Tageszeit, Wetter und Stärke (leicht, mäßig oder stark). Probiere /skycoat test night snow heavy, danach /skycoat weather clear. Per Chat kannst du Uhrzeit, Gebiet, Temperatur und Luftfeuchtigkeit vorgeben. Die Luftfeuchtigkeit beeinflusst nur die Anzeige. Mit /skycoat live kehrst du zum Spielwetter zurück.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Wetter abfragen – /skycoat status zeigt das aktuelle Wetter, /skycoat climate das Gebietsklima und /skycoat measure die gemessene und verwendete Stärke. Je Niederschlagsart kannst du eigene Referenzwerte für leicht, mäßig und stark speichern, zur Automatik wechseln oder die Werte zurücksetzen. Alle Befehle findest du unter /skycoat help.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Addon Gazette ist optional. Öffne /gazette und abonniere Skycoat unter Interface für die Daily News.",
+                    ["type"] = "new",
                 },
             },
-            ["date"] = "2026-12-10",
-            ["headline"] = "Wetterpaletten für das HUD",
-            ["id"] = 6,
-            ["locale"] = "deDE",
-            ["version"] = "0.19.0",
+            ["date"] = "2026-12-24",
+            ["id"] = 7,
+            ["version"] = "1.0.0",
         },
     }
 else
@@ -121,96 +126,101 @@ else
         {
             ["changes"] = {
                 {
-                    ["text"] = "Customize weather effects in Settings under AddOns → Skycoat.",
-                    ["type"] = "new",
-                },
-            },
-            ["date"] = "2026-12-06",
-            ["headline"] = "Weather on your interface",
-            ["id"] = 1,
-            ["locale"] = "enUS",
-            ["version"] = "0.16.0",
-        },
-        {
-            ["changes"] = {
-                {
-                    ["text"] = "Weather effects stay visible in combat.",
-                    ["type"] = "improved",
-                },
-                {
-                    ["text"] = "Snow and ice fit the action bars, minimap, unit frames and objective tracker more closely.",
-                    ["type"] = "improved",
-                },
-            },
-            ["date"] = "2026-12-06",
-            ["headline"] = "Weather in combat",
-            ["id"] = 2,
-            ["locale"] = "enUS",
-            ["version"] = "0.17.1",
-        },
-        {
-            ["changes"] = {
-                {
-                    ["text"] = "Weather rendering takes less work. Check its cost with /skybench in the optional Skycoat_Benchmark addon.",
-                    ["type"] = "improved",
-                },
-            },
-            ["date"] = "2026-12-08",
-            ["headline"] = "Rendering and performance",
-            ["id"] = 3,
-            ["locale"] = "enUS",
-            ["version"] = "0.17.10",
-        },
-        {
-            ["changes"] = {
-                {
-                    ["text"] = "Use /skycoat simulation 50 to let snow build up and melt at half speed while animations keep their pace.",
-                    ["type"] = "new",
-                },
-            },
-            ["date"] = "2026-12-08",
-            ["headline"] = "Separate controls for weather and motion",
-            ["id"] = 4,
-            ["locale"] = "enUS",
-            ["version"] = "0.18.2",
-        },
-        {
-            ["changes"] = {
-                {
-                    ["text"] = "Effect intensity changes the density of snow. Flakes settle in more varied places.",
-                    ["type"] = "improved",
-                },
-                {
-                    ["text"] = "Fully grown ice crystals can break apart.",
-                    ["type"] = "new",
-                },
-            },
-            ["date"] = "2026-12-08",
-            ["headline"] = "Snow and icicle growth",
-            ["id"] = 5,
-            ["locale"] = "enUS",
-            ["version"] = "0.18.4",
-        },
-        {
-            ["changes"] = {
-                {
-                    ["text"] = "Skycoat selects artwork to match each supported frame and its layout.",
-                    ["type"] = "new",
-                },
-                {
-                    ["text"] = "Each layout needs matching artwork. Install Skycoat_Palettes alongside Skycoat for the winter effects.",
+                    ["text"] = "Extract both folders, Skycoat and Skycoat_Palettes, directly into Interface/AddOns. Open Settings → AddOns → Skycoat, click the minimap button or type /skycoat options.",
                     ["type"] = "important",
                 },
                 {
-                    ["text"] = "Light snowfall no longer covers as much of a clear surface as heavy snowfall.",
-                    ["type"] = "fixed",
+                    ["text"] = "On first launch, compare three profiles in the same snowfall, then watch snow build up at 25%, 100% and 150% simulation speed. Apply your choices, skip the preview or run it again with /skycoat setup.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Subtle keeps the effects light. Balanced, the default, adds loose snow and longer icicles along the edges. Immersive extends snow, frost and runoff onto portraits, bars, action buttons, the menu and bags.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Live picks up rain, snow, sandstorms and their intensity from the game. Frames start clear on login and after /reload. Existing deposits stay with you when you change zones.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Location, time of day and shelter affect melting. Warm rooms melt snow and ice completely. Snow can linger in frozen caves, and frost can form even in dry cold.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Wind and fog are simulated. Rain and snow bring a light breeze at 50% intensity. At 80%, wind becomes moderate in snow and strong in rain. Some areas can get fog even in clear weather.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Sand drifts across your bars on clear days in Tanaris, Gadgetzan and Silithus. Dunes grow during sandstorms, grains spill over the sides and rain washes the sand away. Sand still drifts when Wind is off.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Choose Player Frame, Target Frame, Action Bars 1–8 as a group, Experience Bar, Minimap, Quest Tracker and Chat Windows independently. You can click through all the effects.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Skycoat supports horizontal and vertical bars, gryphons, wyverns and exposed sections of the XP bar. Weather also reaches the minimap ring, the zone strip above it, supported buttons and the quest tracker header. Chat effects pause while you type, including in undocked windows.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "With Next!, one switch covers the Target Tracker, Target Picker and Objective Bar together. The Objective Bar also has its own switch.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Snow – Falling snow, settled snow, loose snow on edges and blowing snow.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Ice – Ice and frost on frames and portraits, ice glaze, a frozen fringe of short icicles, ice chips, and hanging and falling icicles.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Material fractures – Gusts can break off snow ledges, and ice plates can come loose as they thaw. Toggle each separately or switch off all breakage. Icicles still grow and thaw with breakage off.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Water – Rain, rain droplets, water film and meltwater.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Wind and storms – Wind, light ice wind, fog, storms and lightning.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Sand – Control sandstorms and blowing sand separately from settled sand.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Simulation speed (0–200%) controls buildup, melting and drying. Effect speed (0–300%) controls motion such as falling flakes and sliding snow. Both default to 100%. Set either to 0% to pause just that part.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Reduce motion holds animations and suppresses flashes. Lightning flashes are off by default. To see them during simulated thunderstorms, enable Allow lightning flashes and Weather effects → Lightning with normal motion and effect speed above 0%.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Enable frame weather switches all weather on or off. Move or hide the minimap button independently of minimap effects. Skycoat saves settings across your account, including preferences within disabled groups. You can reset each settings page separately.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Nine demos – Weather journey, Extended weather study, Five-second loop, Weathered edges, Surface deposits, Snow to sunshine, Mountain to forge, Jungle and desert and Tanaris sandstorm. Randomize each run, repeat a sequence or set your own seed with /skycoat seed 1729.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Manual test lets you choose time of day, weather and intensity (light, moderate or heavy). Try /skycoat test night snow heavy, then /skycoat weather clear. Chat commands also let you set an exact time, zone, temperature and humidity. Humidity is for display only. Return to game weather with /skycoat live.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Check the weather – /skycoat status shows current weather, /skycoat climate shows the local climate and /skycoat measure shows raw and effective intensity. Save light, moderate and heavy readings for each precipitation type, switch back to automatic readings or reset your references. Type /skycoat help for all commands.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Addon Gazette is optional. Open /gazette and subscribe to Skycoat under Interface to include updates in Daily News.",
+                    ["type"] = "new",
                 },
             },
-            ["date"] = "2026-12-10",
-            ["headline"] = "Weather palettes for the HUD",
-            ["id"] = 6,
-            ["locale"] = "enUS",
-            ["version"] = "0.19.0",
+            ["date"] = "2026-12-24",
+            ["id"] = 7,
+            ["version"] = "1.0.0",
         },
     }
 end

@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: Skycoat
 ## Notes: Prepared weather palettes for supported UI artwork. /skycoat
-## Version: 0.19.0
+## Version: 1.0.0
 ## X-AddonGazette: 1
 ## SavedVariables: SkycoatDB
 
