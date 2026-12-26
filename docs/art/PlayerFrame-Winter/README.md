@@ -16,7 +16,19 @@ Der [Ebenenmaster](particles.json) nutzt den oben vermessenen Anker. S01 darf li
 
 Der [Export](../../../dev/player_flurries.mjs) zeichnet die drei Ebenen aus `sheets.S01.planes` in Listenreihenfolge. Für jede der 36 Bahnen stehen dort Eintrittszeit, Startposition X, seitliche Geschwindigkeit und Radius. Der gemeinsame Pinsel `flake` liefert die Farben und die Fallgeschwindigkeit von 24 UI-Einheiten pro Sekunde. Die Kurve `rim` bestimmt die Ausblendhöhe. Die Zufallsfolge für das Taumeln bleibt bei jedem Export gleich.
 
-Alle Ebenen liegen in einer einzigen Textur mit 4 × 16 Zellen zu je 512 × 64 Pixeln. Das ergibt 8 MiB statt bisher 4 MiB. Das Spiel nutzt weiterhin eine native Animation. Der S03-Export übernimmt ausschließlich das gemalte Material. Die zusätzlichen weißen Zufallspixel entfielen in allen 13 Aufbau-, Voll- und Taubildern.
+Jede Dichtestufe kombiniert die drei Ebenen in einem Raster mit 4 × 16 Zellen zu je 512 × 64 Pixeln. Bei voller Stärke laufen die 64 Bilder in 2,4 Sekunden. Bei leichtem Schnee verlangsamt Skycoat den Ablauf bis auf rund 68 % des Grundtempos. Die Spalte `firstDensity` im [Ebenenmaster](particles.json) gibt für jede Bahn die erste sichtbare Stufe an. Die Auswahl erfolgt nach der Berechnung von Phase und Drehung. So bleiben alle laufenden Bahnen bei dichterem Schnee erhalten.
+
+| Stärke im Test | Bahnen pro Umlauf | Textur in `Skycoat_Palettes/Media/PlayerFrame/Winter` |
+|---|---:|---|
+| 1–20 % | 10 | `S01D1.tga` |
+| 21–40 % | 16 | `S01D2.tga` |
+| 41–60 % | 22 | `S01D3.tga` |
+| 61–80 % | 29 | `S01D4.tga` |
+| 81–100 % | 36 | `S01.tga` |
+
+Der Befehl `node dev/export_playerframe_winter.mjs --snowfall-only` erzeugt die vier Teilmengen. Die Vollstufe bleibt beim Einzelexport unverändert. Die native Animation verwendet für den Wechsel dieselbe Zeitbasis und blendet die Texturen über. Die [Partikeltests](../../../tests/particles.mjs) prüfen alle Zellen, die Verteilung über den Umlauf und den Erhalt der Bahnen. Die Abnahme im Forever-Client steht noch aus.
+
+Der S03-Export übernimmt ausschließlich das gemalte Material. Die zusätzlichen weißen Zufallspixel entfielen in allen 13 Aufbau-, Voll- und Taubildern.
 
 ## Gemeinsame Winterpalette
 

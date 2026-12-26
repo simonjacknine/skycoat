@@ -49,13 +49,15 @@ export function stamp(tile,box,brush,p,x,y,age,vx,opacity) {
     }
 }
 
-export function playerFlurries({seed,box,loop},recipe,brush) {
+export function playerFlurries({seed,box,loop},recipe,brush,density=5) {
     const period=loop[3],random=randomStream(seed)
     const {planes,rim,startY,fadeUI:[entrance,landing]}=recipe
+    // Draw the same random parameters for every path before selecting it.
+    // Flakes shared across levels must keep their exact spin, phase and sway.
     const flakes=planes.flatMap(plane=>plane.paths.map(([birth,start,drift,radius])=>({
         plane,birth,start,drift,radius,phase:random()*2*PI,spin:random()*2.6-1.3,
         sway:1.6+random()*1.8,frequency:3+random()*1.6
-    })))
+    })).filter((_,i)=>density===5 || recipe.firstDensity[plane.id][i]<=density))
     return (tile,time)=>{
         for(const p of flakes) {
             const age=(time-p.birth+period)%period
