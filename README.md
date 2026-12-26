@@ -1,34 +1,207 @@
-# Skycoat
+<h1 align="center">
+  <img src="docs/art/onboarding/Skycoat.png" width="172" height="172" alt="Skycoat">
+</h1>
 
-Skycoat adds weather to the native WoW Forever HUD and, optionally, [Next!](docs/effect-architecture.md#next-und-questtargets). It tracks rain, snow, ice, meltwater, sand, fog, and wind. Thunderstorms and lightning are preview effects. Install both `Skycoat/` and `Skycoat_Palettes/` in `Interface/AddOns` and open `/skycoat options`. Production HUD palettes are tracked in issue #5. Frames acquire weather when matching artwork is registered. [Addon guide](Skycoat/README.md) · [Artwork matrix](docs/Skycoat-Wetterpaletten-Matrix.md)
+<p align="center">
+  <strong>Bring Azeroth’s weather to your WoW Forever UI.</strong><br>
+  Watch snow settle on your action bars, rain bead on your minimap and sand spill over the edges.
+</p>
+
+<p align="center">
+  <a href="https://github.com/simonjacknine/skycoat/actions/workflows/provider-generate.yml"><img src="https://github.com/simonjacknine/skycoat/actions/workflows/provider-generate.yml/badge.svg?branch=main" alt="Skycoat package build on main"></a>
+  <a href="https://github.com/simonjacknine/skycoat/actions/workflows/checks.yml"><img src="https://github.com/simonjacknine/skycoat/actions/workflows/checks.yml/badge.svg?event=pull_request" alt="Skycoat pull request checks"></a>
+  <a href="https://github.com/simonjacknine/addongazette"><img src="https://simonjacknine.github.io/addongazette/addons/badge.svg" height="20" alt="Addon Gazette supported"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/simonjacknine/skycoat/actions/workflows/provider-generate.yml?query=branch%3Amain+is%3Asuccess"><strong>Get the test build</strong></a> ·
+  <a href="#your-first-snowfall"><strong>Try a snowfall</strong></a> ·
+  <a href="CHANGELOG.md">Patch notes</a> ·
+  <a href="https://github.com/simonjacknine/skycoat/issues">Feedback</a>
+</p>
+
+## Installation
+
+Skycoat is available as a test build for **WoW Forever**. Install `Skycoat`
+and its artwork folder, `Skycoat_Palettes`, from the same build.
+
+1. Sign in to GitHub and open the newest [successful build on `main`](https://github.com/simonjacknine/skycoat/actions/workflows/provider-generate.yml?query=branch%3Amain+is%3Asuccess).
+2. Under **Artifacts**, download `Skycoat-<version>`. Open the downloaded archive to find `Skycoat.zip` inside.
+3. Close WoW and extract `Skycoat.zip` into your client's `Interface/AddOns` folder.
+4. Start WoW and enable **Skycoat** and **Skycoat Weather Palettes** on the AddOns screen.
+
+**Installing from source?** Copy `Skycoat/` and `Skycoat_Palettes/` directly into
+`Interface/AddOns`. On updates, replace both folders together.
+
+## Your first snowfall
+
+On first login, Skycoat shows the same snowfall at three levels of detail.
+Type `/skycoat setup` to try the walkthrough again.
+
+1. Try **Balanced** (the default) for sliding snow and falling icicles. Choose **Subtle** for a dusting along the edges or **Immersive** for frost that reaches into portraits and across buttons.
+2. Choose how quickly weather builds up and clears. Start with **100%** or try **25%** for a slower change and **150%** for a faster one. Click **Apply**.
+3. Type `/skycoat test night snow heavy` and watch the snow build up around your portrait.
+
+**Want to see it melt?** Type `/skycoat weather clear` to stop the snowfall,
+then `/skycoat temperature mild` to warm the frame. Watch for drips under the edges.
+
+> Type `/skycoat live` to return to the weather around your character.
+> The preview keeps its own snow and ice separate from the live session.
+
+## Weather on your frames
+
+Skycoat combines the weather reported by WoW with your location and shelter.
+Snow can stay on your frames after the sky clears. Walk into a warm inn and it
+starts to melt. Enter Coldridge Pass in Dun Morogh and it stays frozen.
+
+| Where to look | What to watch for |
+| --- | --- |
+| Player and target frames | Frost grows inward from the portrait rim. Snow slides off the curve and icicles form under the bars. |
+| Minimap | Snow gathers on the ring and zone label. A gust can break a piece off the rim. |
+| Action bars | Snow settles in one continuous strip across a row. Loose snow slides down the Alliance gryphons or Horde wyverns. |
+| Experience bar | Weather covers the exposed part of the rim. Action Bar 2 covers the left half and Action Bar 3 covers the right. |
+| Quest tracker and chat | Weather follows the **All Objectives** header and chat edges. Chat animations pause while you type. |
+
+Try `/skycoat sandstorm` to see sand pile up on ledges and fall away from steep
+edges. In Duskwood, look for fog even on a clear day. Thunderstorms and lightning
+are available in previews only.
+
+## Settings and help
+
+Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
+
+| I want to… | How to do it |
+| --- | --- |
+| Let snow build up more slowly while flakes fall at their usual speed | Lower **Simulation speed**. It also controls melting and drying. |
+| Slow down falling ice, sliding snow and ripples | Lower **Effect speed**. Both speed controls default to 100%. |
+| Keep weather off one part of the UI | Open **Frames** and turn off that frame. |
+| Keep snow but hide flying ice chips | Open **Weather effects** and turn off **Ice chips**. |
+| Limit movement and flashes | Enable **Reduce motion**. Lightning flashes are off by default. |
+
+<details>
+<summary><strong>Why are my frames bare?</strong></summary>
+
+Every login and `/reload` starts with clean frames. Your settings carry over.
+Try `/skycoat test night snow heavy` and allow time for snow to settle. If the
+frames stay clear, check that both add-ons are enabled, **Simulation speed** is
+above 0% and the frame is selected under **Frames**.
+
+Skycoat only draws on layouts it recognizes. A custom frame or a different
+target border can leave that surface clear. Use `/skycoat status` to inspect
+the active frames and `/skycoat live` to end the test.
+
+</details>
+
+<details>
+<summary><strong>How do I try other weather?</strong></summary>
+
+Open **Demos** to choose a preset or use a manual test.
+
+| Command | What it does |
+| --- | --- |
+| `/skycoat test dusk rain heavy` | Preview heavy rain at dusk. |
+| `/skycoat test day fog heavy` | Preview dense fog in daylight. |
+| `/skycoat sandstorm` | Play the sandstorm demo. |
+| `/skycoat climate` | Check your local climate and shelter. |
+| `/skycoat measure` | Inspect the live weather reading. Skycoat uses it automatically by default. |
+| `/skycoat live` | Return to your character's weather. |
+| `/skycoat help` | List commands in chat. |
+
+See the [add-on guide](Skycoat/README.md#commands) for the full command reference.
+
+</details>
+
+## Optional integrations
+
+<details>
+<summary><strong>Next!</strong> · Target Tracker, Target Picker and objective bar</summary>
+
+Skycoat recognizes [Next!](https://github.com/simonjacknine/next) versions
+**1.9.1 through 1.9.19**. On **1.9.20**, the Next! frames stay clear.
+Weather on Blizzard's frames works independently.
+
+On a supported version, open **Frames → Next! Tracker & Picker** to toggle the
+three surfaces together. The tracker needs a visible metal border. To show
+weather only on the objective bar, run `/skycoat module next off` followed by
+`/skycoat module nextbar on`.
+
+[Supported layouts](docs/effect-architecture.md#next-und-questtargets) ·
+[Next! integration checks](https://github.com/simonjacknine/skycoat/actions/workflows/next-integration.yml)
+
+</details>
+
+<details>
+<summary><strong>Addon Gazette</strong> · Read patch notes in WoW</summary>
+
+With [Addon Gazette](https://github.com/simonjacknine/addongazette) enabled,
+type `/gazette` and find **Skycoat** under **Interface**. Subscribe to see
+unread updates in Daily News. German clients receive German notes and other
+clients receive English notes.
+
+</details>
+
+Read the [English patch notes](CHANGELOG.md) or [German patch notes](CHANGELOG.de.md) on GitHub.
+
+## Report a problem
+
+[Open an issue](https://github.com/simonjacknine/skycoat/issues) and include
+your WoW Forever build, Skycoat version, UI scale, affected frame and steps
+to reproduce the problem. If you used a preview, include the command and seed.
+
+Want weather on another frame? [Request a UI integration](https://github.com/simonjacknine/skycoat/issues/new?template=ui-integration.yml).
 
 ## Development
 
-The Lua 5.1 suite loads the shipped addon from its TOC and exercises the weather clocks, storage, settings, layout bindings and playback. Historical contour-renderer tests can be run from their pinned checkout.
+<details>
+<summary><strong>Run the tests and check the artwork</strong></summary>
+
+Use Python 3.12, Node.js 24 and ImageMagick 7 to match the
+[pull request checks](.github/workflows/checks.yml). The Lua 5.1 suite loads the
+add-on from its TOC and exercises weather, storage, settings, layout bindings and playback.
 
 ```sh
-python -m pip install lupa Pillow
+python -m pip install 'lupa>=2.2,<3' 'Pillow>=11'
 python tests/run.py
 node --test tests/*.mjs
+python dev/audit_weather_assets.py
 python dev/proof_playerframe_snow.py
 python dev/package_links.py
 ```
 
-Run `python dev/audit_weather_assets.py --csv /tmp/skycoat-media.csv` to check the addon manifests and export any unregistered media paths. Missing files and unregistered media fail the check. See the [asset inventory and export dependencies](docs/Effektbestand.md).
+Add `--csv /tmp/skycoat-media.csv` to the media audit to export unregistered
+files. Missing or unregistered media fail the check. Configure **Lua, Node and
+weather assets** as a required status check for `main`.
 
-The [pull request check](.github/workflows/checks.yml) runs these checks and the media audit. Configure **Lua, Node and weather assets** as a required status check in the repository rules for main. During release builds, the packaged guides link to the exact source commit.
+The [Next! workflow](.github/workflows/next-integration.yml) runs against
+1.9.17, 1.9.18 and the current Next! `main` branch. To reproduce a run, check
+out that revision of [Next!](https://github.com/simonjacknine/next) alongside
+Skycoat and run `python tests/next_integration.py ../next` from Skycoat.
 
-The [Next! integration workflow](.github/workflows/next-integration.yml) tests the adapter against Next! 1.9.17, 1.9.18 and the current Next! `main` branch. To reproduce a run, check out the corresponding revision of [Next!](https://github.com/simonjacknine/next) alongside Skycoat and run `python tests/next_integration.py ../next` from Skycoat.
+For [in-game CPU comparisons](docs/effect-architecture.md#ingame-messen), measure
+both add-on folders with Addon Profiler. Keep the HUD, seed, weather and UI scale
+the same across runs.
 
-For in-game CPU comparisons, measure both addon folders with an external tool such as Addon Profiler. Use the same HUD, seed, weather and UI scale across runs. [Test procedure](docs/effect-architecture.md#ingame-messen)
+Use the [public registration API](docs/effect-architecture.md) to add artwork or
+a UI layout. The [artwork matrix](docs/Skycoat-Wetterpaletten-Matrix.md) tracks
+coverage for [issue #5](https://github.com/simonjacknine/skycoat/issues/5).
+See the [asset inventory](docs/Effektbestand.md) for export dependencies.
+[Historical renderer tests](tests/historical/README.md) require their original checkout.
 
-Use the public registration API to add artwork or a UI layout. The architecture guide lists layout IDs, reference sizes, tested Next! versions, phase definitions and event routing. The legacy contour previews and CPU replays require their original checkout. [Renderer architecture](docs/effect-architecture.md) · [Historical tests](tests/historical/README.md)
+</details>
+
+<details>
+<summary><strong>Build the ZIP and prepare a release</strong></summary>
 
 ### Release builds with Addon Gazette, BigWigs and CurseForge
 
-The [GitHub workflow](.github/workflows/provider-generate.yml) builds `Skycoat.zip` with [BigWigs](.pkgmeta) and verifies both addon folders against the checkout. Download the `Skycoat-<version>` artifact and extract the inner ZIP into `Interface/AddOns`. Pushes to `main` and manual runs only build artifacts. CurseForge uploads are off by default and require a new `vX.Y.Z` tag push. See the [first release and CurseForge setup guide](docs/Release.md) before enabling uploads. The workflow has read-only repository access and creates no GitHub release.
+The [build workflow](.github/workflows/provider-generate.yml) uses
+[BigWigs](.pkgmeta) to package both folders in `Skycoat.zip`. It pins the
+packaged guides to the source commit and verifies the archive against the checkout.
+Pushes to `main` and manual runs produce GitHub Actions artifacts. The workflow
+has read-only repository access and creates no GitHub release.
 
-**One-time setup** for maintainers uses Python 3.12, Node.js 24 and the same [Gazette generator](https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md) as CI. Run in a Python virtual environment from this repository.
+**One-time setup** for maintainers uses the same [Gazette generator](https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md)
+as CI. Run these commands in a Python 3.12 virtual environment from this repository.
 
 ```sh
 git clone https://github.com/simonjacknine/addongazette.git ../addongazette
@@ -37,10 +210,10 @@ git -C "$SKYCOAT_GAZETTE_DIR" checkout --detach f592def4ff6ef4ae81dc661616c2d2fd
 python -m pip install -r "$SKYCOAT_GAZETTE_DIR/tests/requirements.txt"
 ```
 
-**Prepare each release**
+**For each release**
 
-1. Move the relevant notes from `Unreleased` into matching `## [X.Y.Z] - YYYY-MM-DD` sections in [English](CHANGELOG.md) and [German](CHANGELOG.de.md), newest first. Use `Added`, `Changed`, `Fixed` or `Important` and their German equivalents. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`.
-2. With `SKYCOAT_GAZETTE_DIR` set, regenerate the local provider and run the checks.
+1. Review the player-facing changes with the [Patch Notes Editor](https://github.com/simonjacknine/addongazette/blob/main/docs/PATCH_NOTES_EDITOR.md). Move the relevant entries from the unreleased sections into matching `## [X.Y.Z] - YYYY-MM-DD` sections in [English](CHANGELOG.md) and [German](CHANGELOG.de.md), newest first. Use `Added`, `Changed`, `Fixed` or `Important` and their German equivalents.
+2. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
 
 ```sh
 python dev/gazette.py update
@@ -48,6 +221,17 @@ python tests/gazette_workflow.py
 python tests/run.py
 ```
 
-3. Commit both changelogs, the TOC, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together. CI reproduces the guarded v1 provider in staging with the original generator. The newer Gazette BigWigs integration validates both locales, checks the packaged provider and extracts only the tagged sections for CurseForge.
+3. Review both language previews and commit both changelogs, the TOC, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together.
 
-The [sequence ledger](.gazette/Skycoat.json) preserves the original profile, translations, headlines and IDs 1–6 through 0.19.0. Those imported records take precedence over their Markdown summaries. New releases receive the next ID in publication order. Keep the ledger in Git and never reinitialize it or edit old releases. The generated provider stays in the source tree so direct installs work. Skycoat retains its guarded registration and bounded queue. No Gazette installation is required to play.
+Keep the [sequence ledger](.gazette/Skycoat.json) in Git. Its imported profiles,
+translations, headlines and IDs 1–6 through 0.19.0 take precedence over their
+Markdown summaries. Preserve existing entries and assign each new release the
+next ID in publication order. The generated provider ships with the source so
+direct installs work without a build step.
+
+CI reproduces the guarded v1 provider in staging. The Gazette BigWigs integration
+checks both languages and the packaged provider, then extracts the tagged sections
+for CurseForge. Uploads are off by default and require a new `vX.Y.Z` tag push.
+Follow the [first release and CurseForge setup guide](docs/Release.md) before enabling uploads.
+
+</details>
