@@ -29,10 +29,6 @@
     "XP":{"seconds":2.38},
     "Tracker":{"spread":2.55,"seconds":1.98},
     "Chat":{"spread":1.4,"seconds":1.91},
-    "Sill":{"box":[4,6.6,419,8.5],"cell":[512,16],"path":[[4,11.5],[112,10.5],[262,11.5],[355,10.6],[423,11.5]],"spread":1.35,"seconds":2.21},
-    "NextWindow":{"spread":2.2,"seconds":2.09},
-    "NextH":{"spread":2.1,"seconds":2.17},
-    "NextV":{"spread":2.1,"seconds":2.12},
-    "Compass":{"spread":2.3,"seconds":1.78}
+    "Sill":{"box":[4,6.6,419,8.5],"cell":[512,16],"path":[[4,11.5],[112,10.5],[262,11.5],[355,10.6],[423,11.5]],"spread":1.35,"seconds":2.21}
   }
 }

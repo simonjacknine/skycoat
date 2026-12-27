@@ -23,6 +23,14 @@ assert(#button.clicks == 1 and button.clicks[1] == "LeftButtonUp")
 assert(#button.dragButtons == 1 and button.dragButtons[1] == "LeftButton")
 assert(button.passThrough[1] == "RightButton" and button.passThrough[2] == "MiddleButton")
 assert(button.textures[1].masks[1] == button.masks[1] and button.textures[2].atlas)
+local iconPath = assert(button.icon.path)
+assert(iconPath:match("^Interface\\AddOns\\Skycoat\\Media\\") and not button.icon.uv)
+for _, addon in ipairs({"Skycoat", "Skycoat_Palettes"}) do
+    local toc = assert(io.open(addon .. "/" .. addon .. ".toc"))
+    local metadata = toc:read("*a")
+    toc:close()
+    assert(metadata:match("\n## IconTexture: ([^\r\n]+)") == iconPath, addon)
+end
 for _, zoom in ipairs({map.ZoomIn, map.ZoomOut}) do
     local x, y = button:GetCenter()
     local zx, zy = zoom:GetCenter()

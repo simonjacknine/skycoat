@@ -175,7 +175,7 @@ print("Prepared target registration, native XP artwork and read restrictions pas
 
 -- Exercise the native resolver, real scheduler and real player together.
 -- The two files supply test phases inside this process only.
-SkycoatDB={minimap=false,tracker=false,player=false,target=false,actionbar=false,xp=true,next=false,nextbar=false}
+SkycoatDB={minimap=false,tracker=false,player=false,target=false,actionbar=false,xp=true}
 main,track,art=xpContainer(50)
 MainStatusTrackingBarContainer,SecondaryStatusTrackingBarContainer=main,nil
 local native=C.load()

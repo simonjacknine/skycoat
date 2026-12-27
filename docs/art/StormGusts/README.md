@@ -30,8 +30,6 @@ one fixed canvas for a single contact and variant.
 | WyvernLeft, WyvernRight | [Horde C60 end caps](../ActionBar-Horde-Wyvern/README.md) | Follow the separate wing and crest paths. Protect the face, page control and first slot. |
 | Tracker | [All Objectives](../QuestTracker-PrimaryHeader-C60/Weather/master.json) | Primary and C60 upper rails, above the title. |
 | Chat, Sill | [Docked and floating chat](../ChatFrame1-RightRail/reference.json) | Right metal strip and lower lip on chat 1–10. Suspend motion while typing. |
-| NextWindow | [Next! quest window](../../../Skycoat_Palettes/NextWeather.lua) | Metal bottom below the text. |
-| NextH, NextV, Compass | [Next! objective strip](../../../Skycoat/ProfileNext.lua) | One gust for the run, including bare rows of compasses. A single compass uses its own arc. |
 
 ## Motion and runtime
 
@@ -79,6 +77,6 @@ of the addon ZIP.
 For the client check, use Balanced or Immersive with Blowing snow enabled.
 Run `/skycoat test night snow heavy` and `/skycoat temperature cold`.
 Let the snow build after login. At 100% and 75% UI scale check the two
-portrait arcs, north marker, narrow chat lip, partial grids and both Next!
-orientations. Toggle Blowing snow, pause and resume Effect speed, hide a
+portrait arcs, north marker, narrow chat lip and partial grids.
+Toggle Blowing snow, pause and resume Effect speed, hide a
 frame and return to it. Return to `/skycoat live` when done.

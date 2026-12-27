@@ -15,10 +15,9 @@ local slots, groups, active, scheduled = {}, {}, {}, {}
 -- Share the driver's timer, including when both weather clocks are stopped.
 local fades={}
 local function watchAlpha(slot,watch)
-    local siblings=slot.key=="nextbar" and A.protectedNextBar and A.builtinWeatherTargetActive("nextbar")
-    if watch and (siblings or slot.player.detached and A.nativeBarHosts[slot.parent]) then
+    if watch and slot.player.detached and A.nativeBarHosts[slot.parent] then
         fades[slot]=true
-        slot.opacity=siblings and 1 or slot.player.frame:GetAlpha()
+        slot.opacity=slot.player.frame:GetAlpha()
         slot.alphaAt=GetTime()+.2
         renderer.nextAlpha=min(renderer.nextAlpha,slot.alphaAt)
     elseif fades[slot] then
@@ -118,21 +117,12 @@ local function setVisible(slot,visible)
     return true
 end
 
-local function sampleOpacity(slot)
-    if slot.key~="nextbar" then return slot.player:syncBarAlpha() end
-    -- The bar follows its parent directly. Only the visibility of the
-    -- remaining secure buttons can change without a notification.
-    local ok,same=pcall(A.profileVisibilityChecks.nextbar)
-    return ok and same and 1 or 0
-end
-
 function renderer:pollAlpha(now)
     local due=huge
     for slot in pairs(fades) do
         if now+.000001>=slot.alphaAt then
-            local alpha=sampleOpacity(slot)
-            local changed=alpha~=slot.opacity
-            if changed and slot.key~="nextbar" then slot.fadeUntil=now+.4 end
+            local alpha=slot.player:syncBarAlpha()
+            if alpha~=slot.opacity then slot.fadeUntil=now+.4 end
             if alpha<=.002 then
                 slot.transparent=true
                 setVisible(slot,false)
@@ -157,7 +147,7 @@ function renderer:checkVisibility(key)
     local ok,visible=pcall(stillVisible,key,slot)
     -- A visibility event can beat the next opacity sample. An alpha-only
     -- hide must keep its wake-up path even when no other weather is active.
-    if fades[slot] and not (ok and visible) and sampleOpacity(slot)<=.002 then
+    if fades[slot] and not (ok and visible) and slot.player:syncBarAlpha()<=.002 then
         slot.transparent=true
     end
     -- Lockdown can only reuse the currently prepared shape. A change in XP

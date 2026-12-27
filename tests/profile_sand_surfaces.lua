@@ -169,16 +169,4 @@ C.run(8,30)
 assert(visible(chat,"SillD03") and not visible(chat,"RailD01") and not visible(floating,"RailD01"))
 noRailDeposit()
 
--- Next! fits the same sill to its picker header without a falling rail.
-function GetAddOnMetadata(name,key)
-    if name=="QuestTargets" and key=="Version" then return "1.9.17" end
-end
-local picker=C.native(UIParent,"Frame",500,670,268,60)
-picker.strata="DIALOG"
-local rule=C.native(picker,"Frame",500,684.5,268,31)
-picker.title=C.native(rule,"FontString",445,684.5,138,20)
-picker.combatHint=C.native(rule,"FontString",490,684.5,226,20)
-QuestTargetsTargetPicker=picker
-C.event("ADDON_LOADED","QuestTargets")
-assert(inspect("nextpicker",rule,{"Sill"})=="QuestTargets-Picker-Header-268x31")
 print("Sand settles on ledges, washes off in rain and falls from the chat sill only when unfocused.")

@@ -28,7 +28,7 @@ function palette.winterLayer(media,id,spec,suffix)
     if spec.loop then
         row.phases, row.loop = loopPaths(root,spec.loop), spec.loop
         -- Preserve the baked travel distance when a contact is reused at
-        -- a different height (compasses, chat and fitted action grids).
+        -- a different height (chat and fitted action grids).
         if spec.class=="snowfall" then row.loop.fallHeight=spec.height end
     else
         local n = spec.stages

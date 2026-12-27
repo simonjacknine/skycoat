@@ -114,23 +114,6 @@ See the [add-on guide](Skycoat/README.md#commands) for the full command referenc
 ## Optional integrations
 
 <details>
-<summary><strong>Next!</strong> · Target Tracker, Target Picker and objective bar</summary>
-
-Skycoat recognizes [Next!](https://github.com/simonjacknine/next) versions
-**1.9.1 through 1.9.19**. On **1.9.20**, the Next! frames stay clear.
-Weather on Blizzard's frames works independently.
-
-On a supported version, open **Frames → Next! Tracker & Picker** to toggle the
-three surfaces together. The tracker needs a visible metal border. To show
-weather only on the objective bar, run `/skycoat module next off` followed by
-`/skycoat module nextbar on`.
-
-[Supported layouts](docs/effect-architecture.md#next-und-questtargets) ·
-[Next! integration checks](https://github.com/simonjacknine/skycoat/actions/workflows/next-integration.yml)
-
-</details>
-
-<details>
 <summary><strong>Addon Gazette</strong> · Read patch notes in WoW</summary>
 
 With [Addon Gazette](https://github.com/simonjacknine/addongazette) enabled,
@@ -177,11 +160,6 @@ the files on disk and their decoded pixels.
 Add `--csv /tmp/skycoat-media.csv` to the media audit to export unregistered
 files. Missing or unregistered media fail the check. Configure **Lua, Node and
 weather assets** as a required status check for `main`.
-
-The [Next! workflow](.github/workflows/next-integration.yml) runs against
-1.9.17, 1.9.18 and the current Next! `main` branch. To reproduce a run, check
-out that revision of [Next!](https://github.com/simonjacknine/next) alongside
-Skycoat and run `python tests/next_integration.py ../next` from Skycoat.
 
 For [in-game CPU comparisons](docs/effect-architecture.md#ingame-messen), measure
 both add-on folders with Addon Profiler. Keep the HUD, seed, weather and UI scale

@@ -71,7 +71,7 @@ return function(seed,left,right,prepare)
     function container:GetShownBar() return track end
     MainStatusTrackingBarContainer=container
     SkycoatDB={minimap=false,tracker=false,player=false,target=false,actionbar=true,xp=true,
-        next=false,nextbar=false,effekt=2,seed=seed,seedRandom=false}
+        effekt=2,seed=seed,seedRandom=false}
     if prepare then prepare(C) end
     local A=C.load()
     C.loadAddon("Skycoat_Palettes")

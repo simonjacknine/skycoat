@@ -33,7 +33,7 @@ container.bars={[4]=track}
 container.BarFrameTexture=art
 container.GetShownBar=function() return track end
 MainStatusTrackingBarContainer=container
-SkycoatDB={minimap=false,tracker=false,player=false,target=false,actionbar=false,xp=true,next=false,nextbar=false}
+SkycoatDB={minimap=false,tracker=false,player=false,target=false,actionbar=false,xp=true}
 local A=C.load()
 values[bar2],values[bar3]=true,true
 assert(A.xpWeatherSpan and A.xpWeatherSpan()=="COVERED",

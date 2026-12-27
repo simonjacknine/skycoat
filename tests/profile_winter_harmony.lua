@@ -76,7 +76,6 @@ local function checkPack(key,id,layers)
     assert(found==(id:find("Typing") and 0 or 1),key.." "..id.." S01")
 end
 SkycoatWeatherProfiles={
-    WhenAddonLoaded=function(_,start) start() end,
     RegisterParticleClass=function() end,
     RegisterProfile=function(key,id,p) checkPack(key,id,p.layers) end,
     RegisterActionBarPalette=function(id,rows) checkPack("bar",id,rows) end,
@@ -88,5 +87,5 @@ for line in io.lines("Skycoat_Palettes/Skycoat_Palettes.toc") do
 end
 local count=0
 for _ in pairs(sheets) do count=count+1 end
-assert(count==29,count)
-print("All 29 S01 sheets registered, including both end cap designs, XP segments, controls and Next!.")
+assert(count==25,count)
+print("All 25 S01 sheets registered, including both end cap designs, XP segments and controls.")

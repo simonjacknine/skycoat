@@ -2,7 +2,7 @@
 
 Refs #5 · WoW Forever 16001 · Offline geprüft, Sichtprüfung im Client offen
 
-Das [Manifest](master.json) beschreibt 21 Konturen. Sie verwenden die [gemessenen Windpfade](../IceWind/master.json) oder die im Manifest angegebenen lokalen Pfade. Die Position zählt von der linken oberen Ecke der Ankerregion in UI-Einheiten nach rechts und unten. Der Export dreht das Vorzeichen von Y für den WoW-Anker TOPLEFT um. Die Pixelmaße einer Zelle stehen in `cell`. Für alle Phasen gilt derselbe Ursprung mit Nullversatz.
+Das [Manifest](master.json) beschreibt 17 Konturen. Sie verwenden die [gemessenen Windpfade](../IceWind/master.json) oder die im Manifest angegebenen lokalen Pfade. Die Position zählt von der linken oberen Ecke der Ankerregion in UI-Einheiten nach rechts und unten. Der Export dreht das Vorzeichen von Y für den WoW-Anker TOPLEFT um. Die Pixelmaße einer Zelle stehen in `cell`. Für alle Phasen gilt derselbe Ursprung mit Nullversatz.
 
 ## Oberfläche und Schutzflächen
 
@@ -15,7 +15,6 @@ Das [Manifest](master.json) beschreibt 21 Konturen. Sie verwenden die [gemessene
 | Endstücke | Left, Right, WyvernLeft, WyvernRight | Eigene Konturen für die vier Skulpturen. |
 | XP | XP | Nur der freie Abschnitt erhält eine Auflage. Bei zwei darüberliegenden Leisten übernehmen deren Kanten den Nebel. |
 | Chat 1–10 | Sill, Chat | Obere Kante und freie rechte Schiene, angedockt und frei. Beim Tippen ruhen beide. |
-| Optionales QuestTargets | NextWindow, NextH, NextV, Compass und verkleinerte Sill | Unterer Metallrand, waagerechte und senkrechte Leiste, Kompass und Auswahlkopf. |
 
 Die Referenzen stehen pro Profil im Manifest. Für die [vertikale Leiste](../ActionBar-Vertikal/README.md) gilt weiterhin das technische Raster. Eine Bestätigung anhand einer eigenen Studio-Aufnahme steht aus.
 

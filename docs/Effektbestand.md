@@ -52,7 +52,7 @@ Die Prüfungen für Ränder, Schutzzonen, Übergänge und Zeichenreihenfolge ver
 [ProfileDriver.lua](../Skycoat/ProfileDriver.lua) steuert die Wiedergabe über [ProfilePlayback.lua](../Skycoat/ProfilePlayback.lua). [ProfileMotion.lua](../Skycoat/ProfileMotion.lua) und native FlipBooks übernehmen Bewegung innerhalb dieses Renderers. Es gibt keinen parallel geladenen Kontur- oder Native-Renderer. Die [historischen Tests](../tests/historical/README.md) verweisen auf frühere Git-Stände.
 
 - **Wetterauflagen bleiben dauerhaft passiv.** Der alte Eingabepfad der Wetterdemo und der entsprechende Eintrag in der Abarbeitungsliste wurden entfernt. Beim Laden wird die alte Kontoeinstellung gelöscht. [Tests für gespeicherte Einstellungen](../tests/profile_choice.lua) und [Wetterdemo](../tests/passive_weather.lua) sichern das ab. Die Verschiebefunktion des Minimap-Buttons bleibt erhalten.
-- **Entfernte Reste.** Dazu gehören ungenutzte Hilfen für Ablagerung und Konturgeometrie, alte Abflussmarkierungen, interne Adapterlisten, der Export von Kontur-Interna und eine ungenutzte Testhilfe. Skycoat liest weiterhin ältere Materialdaten. Neben dem nativen HUD unterstützt es die optionalen [Next!-Fenster und die Kompassleiste](effect-architecture.md#next-und-questtargets).
+- **Entfernte Reste.** Dazu gehören ungenutzte Hilfen für Ablagerung und Konturgeometrie, alte Abflussmarkierungen, interne Adapterlisten, der Export von Kontur-Interna und eine ungenutzte Testhilfe. Skycoat liest weiterhin ältere Materialdaten.
 - **Profiling.** [profile_frames.py](../dev/profile_frames.py) und [compare_render_paths.py](../dev/compare_render_paths.py) laden beide aktuellen Addons und prüfen offline die Bindungen für Spieler, Ziel, Aktionsleiste und Questtracker. Die [CPU-Zeit im Spiel](effect-architecture.md#ingame-messen) lässt sich mit einem externen Addon wie Addon Profiler messen. Für [preview_art.py](../dev/preview_art.py) ist kein Aufrufer im Repository bekannt. Vor einer Löschung externe Skripte prüfen.
 
 ## Reproduzierbare Prüfung
@@ -66,7 +66,7 @@ node --test tests/*.mjs
 python dev/proof_playerframe_snow.py
 ```
 
-[Das Prüfwerkzeug](../dev/audit_weather_assets.py) lädt die Addons im Lua-Testclient, erfasst die fertigen Profile einschließlich der Aktionsleisten und der optionalen Next!-Paletten und besucht die Onboarding-Seiten. Die CSV enthält Pfad und Dateigröße der unregistrierten Medien. Fehlende und unregistrierte Dateien sowie Abweichungen zwischen Lua-Bestand und TOC führen zu einem Fehler. Das Werkzeug löscht keine Dateien.
+[Das Prüfwerkzeug](../dev/audit_weather_assets.py) lädt die Addons im Lua-Testclient, erfasst die fertigen Profile einschließlich der Aktionsleisten und besucht die Onboarding-Seiten. Die CSV enthält Pfad und Dateigröße der unregistrierten Medien. Fehlende und unregistrierte Dateien sowie Abweichungen zwischen Lua-Bestand und TOC führen zu einem Fehler. Das Werkzeug löscht keine Dateien.
 
 ### Historisches Ergebnis der ersten Bereinigung
 

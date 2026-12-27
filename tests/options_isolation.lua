@@ -19,7 +19,8 @@ for _,page in ipairs({root,frames,demos,effects}) do
     Settings.OpenToCategory(page:GetID())
     local panel=page.frame
     assert(panel.template=="SettingsListTemplate" and not seen[panel])
-    assert(panel.Header.Title.text==page.name and panel.Header.DefaultsButton.Text.text==SETTINGS_DEFAULTS)
+    local title=page==root and ("|T"..C.minimapButton.icon.path..":24:24|t Skycoat") or page.name
+    assert(panel.Header.Title.text==title and panel.Header.DefaultsButton.Text.text==SETTINGS_DEFAULTS)
     seen[panel]=true
     for _,setting in pairs(ui.variables) do
         assert((setting.category==page)==(ui.visible[setting]==true))
