@@ -31,6 +31,8 @@ local function collect(value)
     end
 end
 
+collect(C.minimapButton.icon.path)
+
 -- Visit both onboarding pages, including every preview speed and tier.
 local ui=assert(A.onboarding)
 local function click(b) b:GetScript("OnClick")(b,"LeftButton") end

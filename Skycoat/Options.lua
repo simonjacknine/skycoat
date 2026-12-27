@@ -1,5 +1,6 @@
-local _, A = ...
+local addon, A = ...
 
+A.iconTexture = "Interface\\AddOns\\" .. addon .. "\\Media\\Skycoat.tga"
 A.effectProfileNames = A.effectProfiles
 A.modeCommands = {lang="extended", kanten="edges", schmelze="thaw", schmiede="forge",
     klimawechsel="climate-tour", sandsturm="sandstorm"}
@@ -41,7 +42,7 @@ local function createPage(parent, title)
     if parent then category = Settings.RegisterCanvasLayoutSubcategory(parent.category, frame, title)
     else category = Settings.RegisterCanvasLayoutCategory(frame, title) end
     local layout = CreateVerticalLayout()
-    frame.Header.Title:SetText(title)
+    frame.Header.Title:SetText(parent and title or "|T" .. A.iconTexture .. ":24:24|t " .. title)
     frame.Header.DefaultsButton.Text:SetText(SETTINGS_DEFAULTS)
     frame.Header.DefaultsButton:SetScript("OnClick", function() confirmDefaults(category, title) end)
     frame:SetScript("OnShow", function() frame:Display(layout:GetInitializers()) end)
