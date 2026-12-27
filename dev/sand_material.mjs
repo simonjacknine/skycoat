@@ -290,6 +290,16 @@ export function wind(id,s,strength,time) {
             dab(x-ty*offset,y+tx*offset,tx,ty,size*(streak?1+3.1*power:1),size*.86,alpha,.6+.4*brightness)
         }
     }
+    // Exposed sockets have no continuous rim to hide the bottom of the
+    // dust. Let the two edges drift with the plume, at slightly different
+    // heights. The same periodic envelope fits every density and direction.
+    const waves=id==='Head'?1:id==='Grid'||id==='GridB'?3:0
+    const bounds=waves&&Array.from({length:width},(_,i)=>{
+        const phase=TAU*(waves*(i+.5)/width-time+(id==='GridB'?.41:0))
+        const low=3.2+2.65*sin(phase)+.9*cos(2*phase+1.1)
+        const high=3.1+2.55*cos(phase+1.2)+.9*sin(2*phase)
+        return [low,high]
+    })
     pixels(tile,(i,j,k)=>{
         if(!tile.bytes[k+3]) return
         const [x,y,edge]=locate(s,tile,i,j)
@@ -300,7 +310,11 @@ export function wind(id,s,strength,time) {
         const fx=min(i,width-i-1,s.splits?abs(i+.5-width/2)-.5:Infinity)
         const fy=min(j,height-j-1)
         const featherY=id==='Tracker'&&y>31.8?5:min(14,h*.28)
-        const fade=ramp(fx/(sx*min(22,w*.18)))*ramp(max(0,fy-.5)/max(3,sy*featherY-.5))
+        const vertical=bounds
+            ?ramp((height-1-j-bounds[i][0])/9)*ramp((j-bounds[i][1])/9.5)
+            :ramp(max(0,fy-.5)/max(3,sy*featherY-.5))
+        const featherX=bounds?min(48,w*.22):min(22,w*.18)
+        const fade=ramp(fx/(sx*featherX))*vertical
         const a=edge?round(tile.bytes[k+3]*safe*fade):0
         if(a===0) tile.bytes.fill(0,k,k+4)
         else tile.bytes[k+3]=a

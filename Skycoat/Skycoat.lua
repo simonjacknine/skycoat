@@ -344,6 +344,7 @@ end
 
 local profiles = A.profileRenderer
 local profileDirty={}
+local slotsDirty
 local refresh,requestOptions,openRequestedPanel,onUpdate
 local sleepTimer
 local function stopDriver()
@@ -355,6 +356,14 @@ local function wakeDriver()
     if sleepTimer then sleepTimer:Cancel(); sleepTimer=nil end
     if driver:GetScript("OnUpdate")~=onUpdate then driver:SetScript("OnUpdate",onUpdate) end
 end
+-- Grid notifications can run before Blizzard shows or hides the buttons.
+-- Coalesce the burst and read the finished state even during lockdown.
+local function requestActionSlots()
+    if slotsDirty or not ready or R.outOfWorld or R.editing or not db.enabled
+        or not (db.actionbar or db.xp and profiles:hasSlotXP()) then return end
+    slotsDirty=true
+    wakeDriver()
+end
 local function enabled(key)
     return db.enabled and A.weatherTargets[key] and db[A.moduleSettingKey(key)]~=false and A.hasWeatherProfile(key)
 end
@@ -364,6 +373,7 @@ local function invalidateProfiles()
     end
 end
 local function clearProfiles()
+    slotsDirty=nil
     profiles:clear()
     for key in pairs(profileDirty) do profileDirty[key]=nil end
 end
@@ -456,7 +466,7 @@ local function schedule(now)
         if loadingScreen or firstFrameEvent then stopDriver() else wakeDriver() end
         return
     end
-    if R.climatePending or A.liveWorkPending() or next(profileDirty) and not layoutLocked() then
+    if slotsDirty or R.climatePending or A.liveWorkPending() or next(profileDirty) and not layoutLocked() then
         wakeDriver()
         return
     end
@@ -486,6 +496,10 @@ onUpdate=function()
     end
     if not R.paused and now>=R.nextRead then readLive(now,timeLeft) end
     if db.enabled and now+.000001>=profiles.nextAlpha then profiles:pollAlpha(now) end
+    if slotsDirty then
+        slotsDirty=nil
+        profiles:refreshActionSlots()
+    end
     paint(now,false)
     schedule(now)
 end
@@ -687,8 +701,17 @@ local addonLayouts={Blizzard_Minimap=single.minimap,Blizzard_ObjectiveTracker=si
 local barEvents={UPDATE_SHAPESHIFT_FORM=true,UPDATE_BONUS_ACTIONBAR=true,UPDATE_OVERRIDE_ACTIONBAR=true,
     UPDATE_VEHICLE_ACTIONBAR=true,PLAYER_SPECIALIZATION_CHANGED=true,PET_BATTLE_OPENING_START=true,
     PET_BATTLE_CLOSE=true,GAME_PAD_ACTIVE_CHANGED=true,INPUT_DEVICE_INTERFACE_TRANSITION=true}
+local slotEvents={ACTIONBAR_SLOT_CHANGED=true,ACTIONBAR_PAGE_CHANGED=true,ACTIONBAR_SHOWGRID=true,
+    ACTIONBAR_HIDEGRID=true,UPDATE_SHAPESHIFT_FORMS=true}
 if EventRegistry and EventRegistry.RegisterCallback then
-    local function keybindChanged() requestLayout(barKeys) end
+    for _,event in ipairs({"PlayerSpellsFrame.OpenFrame","PlayerSpellsFrame.CloseFrame",
+        "ProfessionsBookFrame.Show","ProfessionsBookFrame.Hide"}) do
+        EventRegistry:RegisterCallback(event,requestActionSlots,A)
+    end
+    local function keybindChanged()
+        requestActionSlots()
+        requestLayout(barKeys)
+    end
     EventRegistry:RegisterCallback("QuickKeybindFrame.QuickKeybindModeEnabled",keybindChanged,A)
     EventRegistry:RegisterCallback("QuickKeybindFrame.QuickKeybindModeDisabled",keybindChanged,A)
     EventRegistry:RegisterCallback("EditMode.Enter",function()
@@ -698,10 +721,12 @@ if EventRegistry and EventRegistry.RegisterCallback then
     end,A)
     EventRegistry:RegisterCallback("EditMode.Exit",function()
         R.editing=nil
+        requestActionSlots()
         if ready then A.deferLayoutRefresh() end
     end,A)
 end
 for event in pairs(barEvents) do registerOptional(event) end
+for event in pairs(slotEvents) do registerOptional(event) end
 weatherEvent=registerOptional("WEATHER_CHANGED")
 firstFrameEvent=registerOptional("FIRST_FRAME_RENDERED")
 if registerOptional("LOADING_SCREEN_DISABLED") then registerOptional("LOADING_SCREEN_ENABLED") end
@@ -736,6 +761,7 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
         return
     end
     if not ready then return end
+    if slotEvents[event] then requestActionSlots(); return end
     local now=GetTime()
     if event=="PLAYER_LOGIN" then
         if not R.clockAt and not db.effectSetupComplete then panel="setup" end
@@ -762,6 +788,8 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
         end
     elseif event=="PLAYER_REGEN_ENABLED" then
         R.combat=false
+        -- A restricted slot may become readable without changing its action.
+        requestActionSlots()
         A.updateMinimapButton(SkycoatDB,requestOptions)
         if next(profileDirty) or R.layoutPending then wakeDriver() end
         openRequestedPanel()
@@ -770,10 +798,12 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
     elseif event=="PLAYER_TARGET_CHANGED" or event=="UNIT_CLASSIFICATION_CHANGED" then
         if event=="PLAYER_TARGET_CHANGED" or A.readableProfileValue(arg) and arg=="target" then requestLayout(single.target) end
     elseif barEvents[event] then
+        requestActionSlots()
         requestLayout(barKeys)
         if event=="UPDATE_SHAPESHIFT_FORM" or event=="PLAYER_SPECIALIZATION_CHANGED" then requestLayout(single.player) end
     elseif event=="UPDATE_CHAT_WINDOWS" or event=="UPDATE_FLOATING_CHAT_WINDOWS" then requestLayout(chatKeys)
     elseif event=="EDIT_MODE_LAYOUTS_UPDATED" or event=="UI_SCALE_CHANGED" or event=="DISPLAY_SIZE_CHANGED" then
+        if event=="EDIT_MODE_LAYOUTS_UPDATED" then requestActionSlots() end
         A.deferLayoutRefresh()
     else
         if event=="PLAYER_ENTERING_WORLD" then

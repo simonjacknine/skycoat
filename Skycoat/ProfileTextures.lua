@@ -8,8 +8,8 @@ function T.supported(texture)
     return type(texture.IsObjectLoaded)=="function" and C_Timer and type(C_Timer.After)=="function"
 end
 
-function T.assign(texture,path)
-    if texture:SetTexture(path)~=false then return true end
+function T.assign(texture,path,...)
+    if texture:SetTexture(path,...)~=false then return true end
     T.lastFailure=path
     return false
 end
