@@ -2,6 +2,28 @@
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-27
+
+### Important
+
+- Skycoat no longer adds weather to the Next! Target Tracker, Target Picker or Objective Bar. Their settings have been removed from Skycoat.
+
+### Added
+
+- On WoW action bars 1–8, snow, ice, rain, wet surfaces and sand now follow visible buttons, including empty slots you keep on screen.
+- Test rain or snow at any whole percentage from 0% to 100%. Try `/skycoat test night snow 35%`, then `/skycoat intensity 70%`. Check the current test value with `/skycoat status`.
+- Look for the snow-covered S on the minimap, in settings and in the AddOn list.
+
+### Changed
+
+- Rain and snowfall change more gradually with intensity. In light snow, fewer flakes fall and they drift down more slowly.
+- Weather now reaches exposed sections of the XP bar between buttons on action bars 2 and 3, even when action bar effects are disabled.
+
+### Fixed
+
+- Snow and sand taper off at the edges of individual buttons. Sand piles keep their shape on narrow buttons.
+- Snowfall, wind and blowing sand continue across gaps instead of stopping at each button.
+
 ## [1.0.0] - 2026-12-24
 
 ### Important
