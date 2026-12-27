@@ -15,10 +15,6 @@
     "Right":{"box":[0,-15,154,60],"cell":[256,64],"count":35,"seed":7739,"contact":"Right"},
     "WyvernLeft":{"box":[0,-15,154,66],"cell":[256,64],"count":38,"seed":9041,"contact":"WyvernLeft"},
     "WyvernRight":{"box":[0,-15,154,66],"cell":[256,64],"count":38,"seed":9767,"contact":"WyvernRight"},
-    "Sill":{"box":[4,7.75,419,24],"cell":[512,32],"count":70,"seed":5339},
-    "Compass":{"box":[-3,-13,66,34],"cell":[128,64],"count":20,"seed":2213,"circle":[30,30,30]},
-    "NextWindow":{"box":[0,80.25,256,14.3],"cell":[512,32],"count":51,"seed":7645},
-    "NextH":{"box":[24,-20.5,222,22.36],"cell":[256,32],"count":43,"seed":3937},
-    "NextV":{"box":[-4,26,8.5,218],"cell":[16,256],"count":16,"seed":3949,"side":true}
+    "Sill":{"box":[4,7.75,419,24],"cell":[512,32],"count":70,"seed":5339}
   }
 }

@@ -951,11 +951,6 @@ local function status()
                 if profiles:isBound(key) then members[#members+1]=A.actionUtilities[key] end
             end
             active=#members>0
-        elseif k=="next" then
-            members={}
-            if active then members[#members+1]="Tracker" end
-            if profiles:isBound("nextpicker") then members[#members+1]="Picker" end
-            active=#members>0
         elseif k=="chat" then
             members={}
             for i,key in ipairs(A.chatWindowKeys) do
@@ -998,7 +993,7 @@ local function help()
     say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
     say("/skycoat on · off · icon <on|off> · motion <reduced|normal> · lightning <on|off> · fractures <on|off>")
     say("/skycoat simulation <0-200> · Material development. /skycoat speed <0-300> · Effect motion.")
-    say("/skycoat module <minimap|tracker|player|target|actionbar|xp|chat|next|nextbar> <on|off>")
+    say("/skycoat module <"..table.concat(A.moduleKeys,"|").."> <on|off>")
     say("/skycoat seed <number|fixed|random> · measure [auto|manual|reset|light|moderate|heavy] · Live intensity.")
 end
 
@@ -1026,7 +1021,7 @@ local function command(input)
     local arg=argumentAliases[words[2]] or words[2]
     local third=argumentAliases[words[3]] or words[3]
     if cmd=="modul" then
-        local aliases={spieler="player",ziel="target",aktionsleiste="actionbar",nextleiste="nextbar"}
+        local aliases={spieler="player",ziel="target",aktionsleiste="actionbar"}
         arg=aliases[arg] or arg
     end
     if cmd=="speed" or cmd=="simulation" then
@@ -1094,10 +1089,9 @@ local function command(input)
         db.enabled=cmd=="an"; invalidateProfiles(); refresh(); say("Skycoat "..(db.enabled and "on" or "off")..".")
     elseif cmd=="modul" and #words==3 and A.moduleNames[arg] and (third=="an" or third=="aus") then
         db[arg]=third=="an"
-        if arg=="next" then db.nextbar=db.next end
         for key in pairs(A.weatherTargets) do
             local setting = A.moduleSettingKey(key)
-            if setting == arg or arg == "next" and setting == "nextbar" then
+            if setting == arg then
                 profileDirty[key] = true
                 if not db[setting] then profiles:unbind(key) end
             end

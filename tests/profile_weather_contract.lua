@@ -9,7 +9,6 @@ C_Texture.GetAtlasInfo=function(name)
     if name:lower()=="ui-hud-unitframe-player-portraiton" then return {width=198,height=71} end
     return atlas(name)
 end
-function IsAddOnLoaded(name) return name=="QuestTargets" end
 local zone="Elwynn Forest"
 function GetZoneText() return zone end
 SkycoatDB={effekt=3,blitz=true,effectSetupComplete=true,seed=6257,seedRandom=false}
@@ -127,12 +126,6 @@ for n=1,10 do
         expect(key,id.."-Typing-Top",cold.." rainfilm sand")
     end
 end
-local nextEdge=rim..lit.." meltwater"
-expect("next","QuestTargets-Window-Metal-Bottom",nextEdge.." wind")
-expect("nextpicker","QuestTargets-Picker-Header-268x31",top)
-expect("nextbar","QuestTargets-Compass",nextEdge)
-expect("nextbar","QuestTargets-Wind-H",nextEdge.." wind")
-expect("nextbar","QuestTargets-Wind-V",nextEdge.." wind snowslide")
 assert(not next(profiles),tostring(next(profiles)))
 
 -- Feed only native weather and location through the normal live driver.

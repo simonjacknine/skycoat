@@ -17,8 +17,4 @@ palette.iceWind={
     XP={class="icewind",x=0,y=5,width=1020,height=3.75,loop={columns=4,rows=8,frames=32,seconds=2.25,once=true}},
     Chat={class="icewind",x=7,y=-9,width=8.5,height=117,loop={columns=4,rows=8,frames=32,seconds=1.86,once=true}},
     Tracker={class="icewind",x=20,y=11,width=260,height=16,loop={columns=4,rows=8,frames=32,seconds=2.06,once=true}},
-    NextWindow={class="icewind",x=0,y=-88,width=256,height=15,loop={columns=4,rows=8,frames=32,seconds=2.16,once=true}},
-    NextH={class="icewind",x=0,y=13,width=270,height=14,loop={columns=4,rows=8,frames=32,seconds=1.98,once=true}},
-    NextV={class="icewind",x=-13,y=0,width=14,height=270,loop={columns=4,rows=8,frames=32,seconds=2.08,once=true}},
-    Compass={class="icewind",x=-5,y=11,width=70,height=34,loop={columns=4,rows=8,frames=32,seconds=1.77,once=true}},
 }

@@ -9,7 +9,7 @@ local classic = normal.."-C60"
 local rare = "UI-HUD-UnitFrame-Target-Rare-PortraitOn"
 local silver = "-Boss-Rare-Silver-Winged"
 local metadata,counts=dofile("tests/target_frame_fixture.lua")(units)
-SkycoatDB={minimap=false,tracker=false,player=false,target=true,actionbar=false,xp=false,next=false,nextbar=false}
+SkycoatDB={minimap=false,tracker=false,player=false,target=true,actionbar=false,xp=false}
 local A = C.load()
 assert(not (A.resolveEdges or A.unitEdges or A.actionEdges),
     "the packaged profile path must load independently of the retired contour modules")

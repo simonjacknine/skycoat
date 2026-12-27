@@ -28,7 +28,7 @@ function A.weatherRegionPainted(region)
 end
 
 A.moduleNames={minimap="Minimap",tracker="Quest Tracker",player="Player Frame",target="Target Frame",actionbar="Action Bars",xp="Experience Bar",
-    next="Next!",nextbar="Next! Objective Bar",chat="Chat Windows"}
+    chat="Chat Windows"}
 
 -- An unavailable region differs from an ordinary hidden region when deciding
 -- whether an override bar or an obstruction can cover an existing frame.

@@ -2,7 +2,7 @@
 
 ## Vorbereitete Wetterprofile · Issue #7
 
-Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrenderer. Der Treiber bindet eine Fläche erst, wenn ein Grafikanbieter ein passendes Layout registriert hat. Fehlt es, bleibt die Fläche frei. Skycoat unterstützt das native WoW-Forever-HUD und optional [Next!](#next-und-questtargets). Die Freigabe und Auslieferung der Grafiken für das Spiel-HUD erfolgt in Issue #5. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md) · [Historischer Schneevergleich](performance-0.19.0.md) · [Code-Review und Regressionstests](code-review-0.19.0.md)
+Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrenderer. Der Treiber bindet eine Fläche erst, wenn ein Grafikanbieter ein passendes Layout registriert hat. Fehlt es, bleibt die Fläche frei. Skycoat unterstützt das native WoW-Forever-HUD. Die Freigabe und Auslieferung der Grafiken für das Spiel-HUD erfolgt in Issue #5. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md) · [Historischer Schneevergleich](performance-0.19.0.md) · [Code-Review und Regressionstests](code-review-0.19.0.md)
 
 | Oberfläche | Layout-ID für die Grafikproduktion | Anker |
 | --- | --- | --- |
@@ -19,48 +19,9 @@ Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrend
 
 Die Bindung prüft die benannte Originalgrafik und ihre Maße bei einer Layoutänderung. Bei einer unbekannten Kontur bleibt die Auflage ausgeblendet. Weder Bewegungen der Minimap-Buttons noch normale Änderungen am Porträtinhalt erfordern eine Profilauflösung. Mehrere Strukturänderungen im selben Spielbild teilen sich einen Aufruf des Treibers. Geometrie und Aussparungen der späteren Wettergrafik werden in der Grafikproduktion festgelegt. [Spielerrahmen](../Skycoat/ProfilePlayer.lua) · [Minimap](../Skycoat/ProfileMinimap.lua) · [XP-Leiste](../Skycoat/ProfileBindings.lua)
 
-### Next! und QuestTargets
+### Optionale Erweiterungen
 
-[Issue #25](https://github.com/simonjacknine/skycoat/issues/25) · Die Anzeige heißt **Next!**, der Addon-Ordner `QuestTargets`. Skycoat akzeptiert die regulären Versionen 1.9.1 bis 1.9.19, `1.9.3-hotfix` und die datierte 1.9.7-Preview. Die Freigabe für 1.9.19 basiert auf [Next! `main` bei `d3046ff`](https://github.com/simonjacknine/next/tree/d3046ffe5933547b612a005aaaa570e6c42afecd/QuestTargets). Dieser Stand meldet in der TOC noch 1.9.18. Die Vorschauprüfung für 1.9.19 verwendet denselben Code mit geänderter Versionsangabe. Unbekannte Versionen oder abweichende Anker erhalten keine Auflage.
-
-| Oberfläche und Schalter | Validiertes Profil | Freie Flächen |
-| --- | --- | --- |
-| [Target Tracker](https://github.com/simonjacknine/next/blob/d3046ffe5933547b612a005aaaa570e6c42afecd/QuestTargets/UI.lua#L858-L899) · `next` | `QuestTargets-Window-Metal-Bottom` folgt dem unteren Metallsegment der NineSlice. Die Standardgröße ist 282 × 354, der Bereich 282–700 × 198–900. Ein explizit registriertes `QuestTargets-Window-Metal-<Breite>x<Höhe>` hat Vorrang. | Text, Ziehbereich, Zeilen und Größenänderungsgriff. Bei transparentem Rahmen ruht das Wetter. |
-| [Target Picker](https://github.com/simonjacknine/next/blob/d3046ffe5933547b612a005aaaa570e6c42afecd/QuestTargets/TargetPicker.lua#L473-L607) · `nextpicker` unter `next` | `QuestTargets-Picker-Header-268x31` nutzt die feste obere Linie des gemeinsamen Kopfes von Titel und Kampfhinweis. Auch wenn Next! das Fenster nach links, rechts oder unten öffnet, bleibt die Auflage am Kopf verankert. Suche, persönliche Liste, Seiten und Gamepad verändern die Höhe des Fensters. | Die Auflage reicht von X 6 bis 230 und höchstens 1,61 UI-Einheiten unter die Oberkante. Die Tasten beginnen bei Y 4, das vergrößerte Schließen-Symbol bei X 237,5. Liste und Eingabe bleiben frei. |
-| Kompass und Objective Bar · `nextbar` | `QuestTargets-Compass`, gruppierte horizontale und vertikale Kompasse mit oder ohne Platte. Die Prüfung umfasst Rahmen, Abstand und Trenner. | Freie Zwischenräume der Kompasse und Picker-Pfeile. Die Leiste kann bei geschlossenem Tracker sichtbar bleiben. |
-
-Der [Adapter](../Skycoat/ProfileNext.lua) prüft in lokalen UI-Einheiten. Das [Palettenmodul](../Skycoat_Palettes/NextWeather.lua) verwendet die vorhandenen Metall- und Kantenmotive mit eigenen Ankern und Abmessungen. Die beiden Fenster erhalten je eine mausdurchlässige Ebene unter `UIParent`. Vor dem ersten Öffnen kann der Picker noch ohne Bildschirmposition sein. Skycoat prüft dann den lokalen TOPLEFT-Anker, hält die Ebene verborgen und kann sie während des Kampfes ohne erneute Vermessung einblenden. Bei einem unbekannten Layout wartet Skycoat auf die nächste sichere Prüfung.
-
-**Optionales Laden.** Der [Modullader](../Skycoat/AddonModules.lua) prüft den Ordner `QuestTargets` einmal mit `C_AddOns.IsAddOnLoaded` oder der globalen Funktion `IsAddOnLoaded`. Ist Next! noch nicht bereit, wartet Skycoat auf `ADDON_LOADED`. Adapter und Paletten teilen sich die Abfrage. Ohne Next! bleiben die drei Zielschlüssel unregistriert. Die nativen Profile laufen unabhängig davon.
-
-Der Picker zeigt, wie die beiden Module nach dem Laden zusammenarbeiten. Ein explizit gesetzter Resolver hat Vorrang, auch wenn Next! später lädt.
-
-```lua
--- Skycoat/ProfileNext.lua
-A.whenAddonLoaded("QuestTargets", function()
-    A.registerBuiltinWeatherTarget("nextpicker", picker)
-end)
-
--- Skycoat_Palettes/NextWeather.lua
-SkycoatWeatherProfiles.WhenAddonLoaded("QuestTargets", function()
-    palette.RegisterProfile("nextpicker", "QuestTargets-Picker-Header-268x31", {
-        width=268, height=31, detached=true, layers=palette.fitSill(6,224),
-    })
-end)
-```
-
-[Ladereihenfolge](../tests/addon_modules.lua) · [Tracker](../tests/next_adapter.lua) · [Picker](../tests/next_picker.lua) · [Kompassleiste](../tests/next_bar.lua) · [Medienprüfung mit aktivierten Next!-Paletten](../dev/audit_weather_assets.py)
-
-**Reproduzierbare Offline-Prüfung.** `python tests/run.py` prüft die drei Skycoat-Bindungen und die tatsächlichen Paletten. `python tests/next_integration.py ../next` liest die Version aus der TOC eines lokalen Next!-Checkouts und führt dessen Eingabe- und Fenstertests mit eingebautem Skycoat-Adapter aus. Der zusätzliche Test öffnet die Zielauswahl in den unterstützten Richtungen, prüft die Kopfzeile und schließt das Fenster wieder. Die WoW-Frames stammen aus dem Testmodell von Next!.
-
-Der [GitHub-Workflow](../.github/workflows/next-integration.yml) vergleicht die festgelegten Quellstände von 1.9.17 und 1.9.18 mit dem jeweils aktuellen `main` von Next!. Er läuft bei Pull Requests, in der Merge-Queue, bei Pushes auf Skycoats `main`, täglich und auf manuellen Aufruf. Bei einer neuen Version zuerst die Geometrie aller drei Flächen prüfen, dann die Versionsliste und die Tests für die nächste unbekannte Version anpassen.
-
-**Offene Abnahme in WoW Forever.** Die Maße stammen aus dem Quellcode und dem Next!-Testmodell. Pixelreferenzen aus Forever UI Studio und die Prüfung im Spiel stehen aus.
-
-1. Ohne Next! nach `/reload` den Blizzard-Tracker und die übrigen HUD-Flächen prüfen. Mit Next! und `/skycoat test night snow heavy` bei UI-Skala 0,75 und 1,00 wiederholen.
-2. Tracker verschieben, skalieren, in der Größe ändern, transparent schalten und schließen. Auf Deckung, Doppelbilder und freie Griffe achten.
-3. Picker jeweils vor und erstmals im Kampf öffnen. Suchfeld, persönliche Liste, Gamepad, Seitenwechsel, Zielklick, Tastenkürzel, Escape und Schließen prüfen. Die Auflage muss sofort mit dem Fenster verschwinden.
-4. Mit `/skycoat module next off`, `/skycoat module nextbar on` und `/skycoat module next on` die Belegung über `/skycoat status` prüfen. Nach `/reload` wiederholen, dann `/skycoat live`.
+Skycoat bindet nur das native HUD ein. Externe Anbieter können über `SkycoatWeatherProfiles.WhenAddonLoaded` auf das Laden eines Add-ons warten und dann über `RegisterTarget` und `RegisterProfile` eigene Flächen anmelden. Der [Modullader](../Skycoat/AddonModules.lua) fragt den Ladestatus nur auf Anforderung ab. Der [Test zur Ladereihenfolge](../tests/addon_modules.lua) prüft auch, dass ein zusätzlich geladenes Add-on die nativen Flächen unverändert lässt.
 
 ### Unterkante des Zielrahmens
 
@@ -143,7 +104,7 @@ Die Oberkante läuft unabhängig von der rechten Kante. Beim Tippen bleiben die 
 
 Die [Treibertests](../tests/profile_driver.lua) beobachten Aufrufe im Testclient. Messungen im Spiel erfolgen mit einem externen Profiler. [Prüfablauf und vorläufige Budgets](#ingame-messen)
 
-**Sichtbarkeit und Layout.** Der Treiber löst Ring, Kopf und drei Minimap-Knöpfe in Abhängigkeitsreihenfolge auf. Bei einer Änderung am gesamten Ring ergeben sich fünf Auflösungen. Im Kampf pausieren ungültige Flächen bis zur sicheren Neubindung. Für Auflagen ohne geerbte Sichtbarkeit prüft derselbe Treiber die Deckkraft spätestens nach nominell 200 ms. Während einer erkannten Überblendung verkürzt sich das Intervall für das betroffene Panel auf 50 ms. Eine gemeinsame Frist vermeidet Timer pro Leiste. [Sichtbarkeit](../tests/profile_action_fades.lua) · [Kompassgruppe](../tests/next_combat.lua) · [Minimap](../tests/profile_minimap_order.lua)
+**Sichtbarkeit und Layout.** Der Treiber löst Ring, Kopf und drei Minimap-Knöpfe in Abhängigkeitsreihenfolge auf. Bei einer Änderung am gesamten Ring ergeben sich fünf Auflösungen. Im Kampf pausieren ungültige Flächen bis zur sicheren Neubindung. Für Auflagen ohne geerbte Sichtbarkeit prüft derselbe Treiber die Deckkraft spätestens nach nominell 200 ms. Während einer erkannten Überblendung verkürzt sich das Intervall für das betroffene Panel auf 50 ms. Eine gemeinsame Frist vermeidet Timer pro Leiste. [Sichtbarkeit](../tests/profile_action_fades.lua) · [Minimap](../tests/profile_minimap_order.lua)
 
 ### Zufällige Bewegungsabläufe für Wetterpaletten
 
@@ -250,7 +211,7 @@ Für den Nachweis im WoW-Forever-Client einen externen Profiler wie **Addon Prof
 | Starkes Dauerwetter, je ein Lauf mit Regen, Schnee und Sand | höchstens 12 ms CPU-Zeit pro Sekunde |
 | Zusätzliche Framezeit am 95. Perzentil gegenüber ausgeschaltetem Skycoat | höchstens 1 ms |
 
-1. Clientbuild, Commit, Hardware, Auflösung, sichtbare Flächen, Next!-Status und Effektstufe festhalten. Beide Addon-Ordner einbeziehen. Den Profiler auch im Vergleichslauf mit `/skycoat off` aktiv lassen.
+1. Clientbuild, Commit, Hardware, Auflösung, sichtbare Flächen und Effektstufe festhalten. Beide Addon-Ordner einbeziehen. Den Profiler auch im Vergleichslauf mit `/skycoat off` aktiv lassen.
 2. Mit `/skycoat on`, `/skycoat seed 1729`, `/skycoat simulation 100` und `/skycoat speed 100` beginnen. Bei UI-Skalierung 0,75 und 1,00 je drei Läufe von 60 Sekunden durchführen. Erstladung und warmen Cache separat dokumentieren.
 3. Beispielsweise `/skycoat test night rain heavy` wählen. Aufgewärmte Dauerlast getrennt von Aufbau, Ortswechsel, Kampf, Fahrzeugwechsel und Abbau messen. Bei Regen auch die Kosten der nativen Schleifenenden erfassen. Nur bei belegter Last eine gemeinsame Taktung untersuchen. Zufall, Pausen und Übereinstimmung der Übergänge müssen erhalten bleiben.
 4. CPU-Zeit je Sekunde, Median der Läufe, Spitzen, sichtbare Belegung und die native Anzeige festhalten. Framezeiten mit einer geeigneten Framezeitaufzeichnung separat vergleichen, falls der Profiler sie nicht liefert. Mit `/skycoat live` abschließen.

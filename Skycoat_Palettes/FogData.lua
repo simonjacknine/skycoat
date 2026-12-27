@@ -18,8 +18,4 @@ palette.fog={
     Flank={class="fog",x=0,y=0,width=4,height=562,loop={columns=8,rows=16,frames=128,seconds=7.3}},
     Chat={class="fog",x=7,y=-9,width=8.5,height=117,loop={columns=8,rows=16,frames=128,seconds=6.6}},
     Sill={class="fog",x=4,y=-12,width=419,height=19,loop={columns=8,rows=16,frames=128,seconds=7.4}},
-    NextWindow={class="fog",x=0,y=-88,width=256,height=15,loop={columns=8,rows=16,frames=128,seconds=6.6}},
-    NextH={class="fog",x=0,y=13,width=270,height=14,loop={columns=8,rows=16,frames=128,seconds=7.1}},
-    NextV={class="fog",x=-13,y=0,width=14,height=270,loop={columns=8,rows=16,frames=128,seconds=6.8}},
-    Compass={class="fog",x=-5,y=11,width=70,height=34,loop={columns=8,rows=16,frames=128,seconds=6.3}},
 }

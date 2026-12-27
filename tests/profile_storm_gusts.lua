@@ -115,7 +115,6 @@ local function check(key,id,layers)
     assert(count==(id:find("Typing") and 0 or 1),key.." "..id.." W02")
 end
 SkycoatWeatherProfiles={
-    WhenAddonLoaded=function(_,start) start() end,
     RegisterParticleClass=function() end,
     RegisterProfile=function(key,id,p) check(key,id,p.layers) end,
     RegisterActionBarPalette=function(id,rows) check("bar",id,rows) end,
@@ -127,5 +126,5 @@ for line in io.lines("Skycoat_Palettes/Skycoat_Palettes.toc") do
 end
 local count=0
 for _ in pairs(files) do count=count+1 end
-assert(count==63,count)
-print("21 storm contours, 63 sheets, seeded native loops, no per-frame texture writes.")
+assert(count==51,count)
+print("17 storm contours, 51 sheets, seeded native loops, no per-frame texture writes.")

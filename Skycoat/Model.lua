@@ -1,10 +1,9 @@
 local _, A = ...
 local exp, max, min = math.exp, math.max, math.min
-A.moduleKeys={"minimap","tracker","player","target","actionbar","xp","next","nextbar"}
-A.moduleSalts={minimap=593,tracker=943,player=1493,target=2251,actionbar=3491,next=4253,nextbar=4937,xp=5741}
+A.moduleKeys={"minimap","tracker","player","target","actionbar","xp","chat"}
+A.moduleSalts={minimap=593,tracker=943,player=1493,target=2251,actionbar=3491,xp=5741}
 -- The eight numbered bars share one settings switch.
-A.edgeSettings={minimapHeader="minimap",nextpicker="next"}
-A.moduleSalts.nextpicker=8521
+A.edgeSettings={minimapHeader="minimap"}
 A.minimapControls={"minimapTracking","minimapCalendar","minimapAddons"}
 for _,key in ipairs(A.minimapControls) do A.edgeSettings[key]="minimap" end
 A.actionBarNames={actionbar="MainActionBar"}
@@ -24,7 +23,6 @@ for i,key in ipairs({"actioncapleft","actioncapright"}) do
     A.moduleSalts[key]=8849+331*i
 end
 -- All chat windows share one settings switch.
-A.moduleKeys[#A.moduleKeys+1]="chat"
 A.chatWindowKeys={"chat"}
 for index=2,10 do
     local key="chat"..index
