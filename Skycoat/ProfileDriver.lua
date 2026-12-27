@@ -58,8 +58,20 @@ local function activate(id, group)
     end
 end
 
+-- XP and the two optional bars may bind in either order. Transfer the
+-- wind lane on visibility changes without another scan of the buttons.
+local function xpWind(slot,on)
+    if slot.key~="actionbar2" and slot.key~="actionbar3" then return end
+    local xp=slots.xp
+    local layout=xp and not xp.suspended and xp.player.slotLayout
+    if layout and layout.xp and slot.player.slotLayout then
+        A.setXPWindOwner(layout,slot.key,slot.parent,on)
+    end
+end
+
 local function subscribe(slot)
     slot.suspended=nil
+    xpWind(slot,true)
     for id in pairs(slot.player.classes) do
         local group = groups[id]
         if not group then group = {views={}, at=0}; groups[id] = group end
@@ -69,6 +81,7 @@ local function subscribe(slot)
 end
 
 local function unsubscribe(slot)
+    xpWind(slot,false)
     for id in pairs(slot.player.classes) do
         local group = groups[id]
         group.views[slot] = nil
@@ -100,11 +113,60 @@ local function stillVisible(key,slot)
     return true
 end
 
+local function repaintSlots(layout)
+    local slot=layout.slot
+    if slot.suspended or layout~=slot.player.slotLayout then return end
+    for id in pairs(slot.player.classes) do
+        local group=active[id]
+        local view=group and group.views[slot]
+        if view and not view.hidden then
+            view.fresh,group.sampleNow,group.deadline=true,true,0
+            scheduled[id],renderer.nextDue=group,0
+        end
+    end
+    if A.wakeProfileDriver then A.wakeProfileDriver() end
+end
+
+local function xpButtons(source)
+    local slot=slots[source.key]
+    local layout=slot and slot.player.slotLayout
+    if layout and not slot.suspended and source.host==slot.parent and source.count==layout.grid.count then
+        return layout.bits,true
+    end
+    return A.readActionSlots(source.host,source.count)
+end
+
+local function readSlots(slot,bits)
+    local layout=slot.player.slotLayout
+    if not layout then return end
+    layout.slot,layout.repaint=slot,repaintSlots
+    if layout.xp then return A.updateXPWeather(layout,xpButtons) end
+    -- Never infer visible buttons when a known list becomes unavailable.
+    return A.updateSlotMasks(layout,bits or A.readActionSlots(slot.parent,layout.grid.count) or 0)
+end
+
+function renderer:hasSlotXP()
+    local slot=slots.xp
+    return slot and slot.profile and slot.profile.xpSlots~=nil
+end
+
+function renderer:refreshActionSlots()
+    for key in pairs(A.actionBarNames) do
+        local slot=slots[key]
+        if slot and not slot.suspended and readSlots(slot) then repaintSlots(slot.player.slotLayout) end
+    end
+    if self:hasSlotXP() then
+        local slot=slots.xp
+        if not slot.suspended and readSlots(slot) then repaintSlots(slot.player.slotLayout) end
+    end
+end
+
 local function setVisible(slot,visible)
     if visible then
         if not slot.suspended then return false end
         slot.transparent=nil
         if slot.player.detached then slot.player:syncBarAlpha() end
+        readSlots(slot)
         subscribe(slot)
         watchAlpha(slot,true)
     else
@@ -191,17 +253,20 @@ function renderer:bind(key, enabled, ordered)
         if slot.player.detached then slot.player:syncBarFrame() end
         slot.transparent=dormant=="transparent"
         if dormant then watchAlpha(slot,slot.transparent) end
+        if not dormant and not slot.suspended and readSlots(slot) then repaintSlots(slot.player.slotLayout) end
         return setVisible(slot,not dormant)
     end
     local replaced = self:unbind(key)
     if not slot then slot = {key=key,player=A.newProfilePlayback(key)}; slots[key] = slot end
-    if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant, blocked,scale) then return replaced end
+    local grid=A.actionBarNames[key] and A.builtinWeatherTargetActive(key) and profile.slotGrid
+    local bits=grid and A.readActionSlots(parent,grid.count)
+    if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant, blocked,scale,bits and grid) then return replaced end
     slot.blocked=blocked
     slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height
     slot.layout, slot.side, slot.tier, slot.variant = layout, side, tier, variant
     local ok,atlas=pcall(A.edgeAtlas,anchor)
     slot.atlas=ok and atlas or nil
-    if dormant then slot.suspended=true else subscribe(slot) end
+    if dormant then slot.suspended=true else readSlots(slot,bits); subscribe(slot) end
     slot.transparent=dormant=="transparent"
     watchAlpha(slot,not dormant or slot.transparent)
     return true
@@ -255,7 +320,7 @@ end
 
 function renderer:isBound(key)
     local slot=slots[key]
-    return slot and slot.profile~=nil and not slot.suspended
+    return slot and slot.profile~=nil and not slot.suspended and not (slot.player.slotLayout and slot.player.slotLayout.covered)
 end
 
 function renderer:boundLayout(key)

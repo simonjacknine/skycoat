@@ -49,6 +49,18 @@ local function addLayer(layers, row, strip, point, relative, x, w, h, top)
         point=point, relativePoint=relative, x=x, y=-(top or strip.inset or 0), width=w, height=h,
         fracture=strip.fracture, loop=strip.loop, minEffect=row.minEffect, snowCover=row.snowCover}
     if not A.validWeatherLayer(layer) then return false end
+    if (layer.snowCover or layer.class=="sand") and readable(strip.crowns) and type(strip.crowns)=="table" then
+        local crowns={}
+        for i,uv in ipairs(strip.crowns) do
+            if not readable(uv) or type(uv)~="table" or not A.finite(uv[1]) or not A.finite(uv[2])
+                or uv[1]<0 or uv[2]>1 or uv[1]>=uv[2] then return false end
+            crowns[i]={uv[1],uv[2]}
+        end
+        if #crowns>0 then layer.crowns=crowns end
+        if layer.class=="sand" and A.finite(strip.artWidth) and strip.artWidth>0 then
+            layer.artWidth=strip.artWidth
+        end
+    end
     -- A strip can touch the button canvas. Only tangent or outward
     -- translation keeps the complete authored strip outside the buttons.
     local split=A.profileFracture(layer)
@@ -257,10 +269,12 @@ local function fitFaces(profile,base,row,count,stride,lanes,padding)
     if not bank then return end
     local layers={}
     local inset=forms[base].main and 6 or 0
+    local socket=0 -- zero denotes one continuous strip across all twelve faces
     local function place(source,x,y)
         local layer={}
         for k,v in pairs(source) do layer[k]=v end
         layer.x,layer.y=inset+x,-inset-y
+        layer.socket=socket
         layers[#layers+1]=layer
     end
     if count==12 and lanes==1 and padding==2 then
@@ -270,6 +284,7 @@ local function fitFaces(profile,base,row,count,stride,lanes,padding)
     else
         local pitch=45+padding
         for n=0,count-1 do
+            socket=n+1
             local lane,slot=math.floor(n/stride),n%stride
             local x=(row and slot or lane)*pitch
             local y=(row and lanes-1-lane or slot)*pitch
@@ -298,9 +313,9 @@ local function fitFaces(profile,base,row,count,stride,lanes,padding)
         end
     end
     views[profile]={
-        full={width=profile.width,height=profile.height,buttonFaces=true,
+        full={width=profile.width,height=profile.height,buttonFaces=true,slotGrid=profile.slotGrid,
             layers=profile.layers,immersive=layers,snowCoverSalt=profile.snowCoverSalt},
-        covered={width=profile.width,height=profile.height,buttonFaces=true,
+        covered={width=profile.width,height=profile.height,buttonFaces=true,slotGrid=profile.slotGrid,
             layers=covered,coveredOnly=true},
     }
 end
@@ -435,6 +450,12 @@ local function resolve(binding, layouts, prepare)
     if last>0 then id=id.."-N"..count end
     local profile=gridProfile(binding,layouts,base,id,gridWidth,gridHeight,padding,last)
     if profile then
+        if faces[profile] and not profile.slotGrid and A.compileSlotGrid then
+            local companion=layouts[row and vertical or horizontal]
+            local strips=companion and faces[companion] and companion.layers
+            local masterWidth=row and not layouts[id] and forms[horizontal].width
+            profile.slotGrid=A.compileSlotGrid(profile.layers,row,count,columns,rows,padding,forms[base].main,strips,masterWidth)
+        end
         if A.profileEffectTier()==3 then fitFaces(profile,base,row,count,stride,lanes,padding) end
         A.nativeBarHosts[bar]=true
         return id,bar,anchor,w,h,nil,profile,dormant
@@ -510,3 +531,29 @@ local function utility(key,id,first,last,firstWidth,lastWidth,span,height)
 end
 utility("actionmenu","Menu","CharacterMicroButton","MainMenuMicroButton",32,32,302,40)
 utility("actionbags","Bags","KeyRingButton","MainMenuBarBackpackButton",33,45,315,45)
+
+-- UpdateShownButtons can leave a spacer visible for a hidden CheckButton.
+-- Read only the buttons, in native index order, after Blizzard updates them.
+local function slotVisible(buttons,index)
+    local button=buttons[index]
+    return A.edgeVisible(button) and checked(button:GetObjectType())=="CheckButton"
+end
+local function readSlots(bar,count)
+    if not available(bar) or not inRange(count,1,12) then return 0 end
+    local buttons=checked(bar.actionButtons)
+    if buttons==nil then return nil end -- No native slot data on this host.
+    if type(buttons)~="table" then return 0 end
+    local mask,flag=0,1
+    for i=1,count do
+        -- One restricted button must not suppress readable neighbours.
+        local ok,visible=pcall(slotVisible,buttons,i)
+        if ok and visible then mask=mask+flag end
+        flag=flag*2
+    end
+    return mask
+end
+function A.readActionSlots(bar,count)
+    local ok,mask=pcall(readSlots,bar,count)
+    if ok then return mask end
+    return 0
+end
