@@ -1,4 +1,5 @@
 import {writeFileSync} from 'node:fs'
+import {packTGA} from './tga.mjs'
 
 export function randomStream(seed) {
     return () => (seed = seed * 48271 % 2147483647) / 2147483647
@@ -10,7 +11,7 @@ export function raster([width, height], bytes = Buffer.alloc(width * height * 4)
 }
 
 // Straight alpha, BGRA, top-left origin, matching the existing palette pack.
-export function writeTGA(out, name, {width, height, bytes}) {
+export function writeTGA(out, name, {width, height, bytes}, {rle=true} = {}) {
     const file = Buffer.alloc(18 + bytes.length)
     file[2] = 2
     file.writeUInt16LE(width, 12)
@@ -23,7 +24,7 @@ export function writeTGA(out, name, {width, height, bytes}) {
         file[i + 20] = bytes[i]
         file[i + 21] = bytes[i + 3]
     }
-    writeFileSync(out + '/' + name + '.tga', file)
+    writeFileSync(out + '/' + name + '.tga', rle ? packTGA(file) : file)
 }
 
 export function over(bytes, i, r, g, b, a) {

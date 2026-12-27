@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
+import {readTGA} from '../dev/tga.mjs'
 
 const root=new URL('../',import.meta.url)
 const media=new URL('Skycoat_Palettes/Media/Immersive/HUD/',root)
@@ -19,7 +20,7 @@ function blocked(key,x,y) {
 }
 
 function probe(key,id,size,[l,t,w,h],cols=1,rows=1) {
-    const b=readFileSync(new URL(id+'.tga',media))
+    const b=readTGA(new URL(id+'.tga',media))
     const [cw,ch]=size
     const width=cw*cols,height=ch*rows
     assert.deepEqual([b[2],b.readUInt16LE(12),b.readUInt16LE(14),b[16],b[17]],[2,width,height,32,40],id)
@@ -80,7 +81,7 @@ test('Target V02 uses the existing lip slot and preserves the wind gap in every 
             const [mass]=probe('target',id,p.size,p.box)
             assert(mass>prior,id+' did not grow')
             prior=mass
-            const b=readFileSync(new URL(id+'.tga',media))
+            const b=readTGA(new URL(id+'.tga',media))
             let l=0,r=0
             for(let i=0;i<width;i++) for(let j=0;j<height;j++) {
                 const x=left+(i+.5)*w/width,y=top+(j+.5)*h/height
@@ -102,8 +103,8 @@ test('Bounded HUD budgets at full strength',()=>{
     assert.equal(files.length-alternate.length,96)
     const active=files.filter(f=>!/(Grow|Thaw)\d/.test(f)&&!alternate.includes(f))
     assert.equal(active.length,16)
-    assert.equal(readFileSync(new URL('TargetLipFullV02.tga',media)).length,
-        readFileSync(new URL('TargetLipFull.tga',media)).length)
-    const bytes=active.reduce((n,f)=>n+readFileSync(new URL(f,media)).length-18,0)
+    assert.equal(readTGA(new URL('TargetLipFullV02.tga',media)).length,
+        readTGA(new URL('TargetLipFull.tga',media)).length)
+    const bytes=active.reduce((n,f)=>n+readTGA(new URL(f,media)).length-18,0)
     assert.ok(bytes<=21*1024**2,'active RGBA bytes '+bytes)
 })

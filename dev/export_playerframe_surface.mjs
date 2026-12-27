@@ -1,5 +1,6 @@
 // Run from the repository root. --fit reconstructs the editable master planes.
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
+import {readTGA} from './tga.mjs'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
@@ -186,8 +187,7 @@ const pathUI=bakePlate({plate,intact,cut,plane,save,safe,
 // R05 can only remove snow. Use the existing per-stage S04 mask so that a
 // released part cannot reappear when the remaining coating becomes wet.
 function readSnow(stem) {
-    const file=readFileSync(media+'/PlayerFrame'+stem+'.tga')
-    assert(file[2]===2&&file[16]===32&&file[17]===40)
+    const file=readTGA(media+'/PlayerFrame'+stem+'.tga')
     const image=raster(snow.size,file.subarray(18))
     pixels(image,(_,__,k)=>{
         const r=image.bytes[k+2]

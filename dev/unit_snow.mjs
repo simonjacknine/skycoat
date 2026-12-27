@@ -1,7 +1,6 @@
 // Compile the contact between the unit frame's separate banks in FrameTexture
 // coordinates. No additional composite texture or mask is loaded by the game.
-import {readFileSync} from 'node:fs'
-import assert from 'node:assert/strict'
+import {readTGA} from './tga.mjs'
 import {pixels} from './atlas.mjs'
 
 const {min,max,round,floor,sin,cos}=Math
@@ -12,9 +11,8 @@ const media='Skycoat_Palettes/Media/'
 // A pixel from the already packed bank is the reference even if the TGA
 // exporter and the inner layers use different raster sizes or UI offsets.
 function alphaAt(path,[l,t,w,h]) {
-    const bytes=readFileSync(media+path+'.tga')
+    const bytes=readTGA(media+path+'.tga')
     const width=bytes.readUInt16LE(12),height=bytes.readUInt16LE(14)
-    assert(bytes[2]===2 && bytes[16]===32 && bytes[17]===40 && bytes.length===18+width*height*4)
     return (x,y)=>{
         const i=floor((x-l)*width/w),j=floor((y-t)*height/h)
         if(i<0||i>=width||j<0||j>=height) return 0
