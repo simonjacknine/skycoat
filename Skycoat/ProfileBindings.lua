@@ -409,6 +409,86 @@ function A.registerWeatherTarget(key, resolver)
     changed(key, membershipChanged)
 end
 
+-- The native optional bars leave holes in the XP rim. Reserve the actual
+-- columns at bind time. Their occupants can change later during lockdown.
+local function xpColumns(bar,key,anchor,width,half)
+    if not available(bar) or not readable(bar.actionButtons) or type(bar.actionButtons)~="table" then return end
+    local count,lines,padding,row=bar.numButtonsShowable,bar.numRows,bar.buttonPadding,bar.isHorizontal
+    local function valid(n,a,b) return A.finite(n) and n==math.floor(n) and n>=a and n<=b end
+    if not valid(count,6,12) or not valid(lines,1,4) or not valid(padding,2,10)
+        or not readable(row) or type(row)~="boolean" then return end
+    local stride=math.ceil(count/lines)
+    local columns=row and stride or math.ceil(count/stride)
+    local x,y=anchor:GetRect()
+    local box=A.edgeBox(bar,anchor,0,x,y,anchor:GetEffectiveScale())
+    if not box or box.right<=box.left then return end
+    local scale=(box.right-box.left)/(columns*(45+padding)-padding)
+    if scale<.4999 or scale>2.0001 then return end
+    local pitch=(45+padding)*scale
+    local start=box.left-padding*scale/2
+    local edge=(half-1)*width/2
+    if box.right<=edge or box.left>=edge+width/2 or box.bottom>48 or box.top<0 then return true end
+    local source={host=bar,key=key,count=count,pitch=pitch,start=start,columns=columns,
+        margin=start-edge>pitch/2 or edge+width/2-(start+columns*pitch)>pitch/2,
+        all=2^columns-1,flags={}}
+    for i=0,count-1 do source.flags[i+1]=2^(row and i%stride or math.floor(i/stride)) end
+    return source
+end
+
+-- Keep the two authored half-width movies intact. Pair matching snow
+-- variants so both sides use the same material clock and motif.
+local xpPair
+local function xpSlotProfile(layouts,span,anchor,width)
+    local left,right=layouts[xpLayout.."-Left"],layouts[xpLayout.."-Right"]
+    if not left or not right or not left.layers or not right.layers or left.width~=510 or right.width~=510 then return end
+    local a=span=="LEFT" or xpColumns(MultiBarBottomLeft,"actionbar2",anchor,width,1)
+    local b=span=="RIGHT" or xpColumns(MultiBarBottomRight,"actionbar3",anchor,width,2)
+    if type(a)~="table" and type(b)~="table" and not (a and b) then return end
+    local function same(old,new)
+        return old==new or type(old)=="table" and type(new)=="table" and old.host==new.host
+            and old.count==new.count and old.pitch==new.pitch and old.start==new.start and old.columns==new.columns
+            and old.margin==new.margin and old.flags[2]==new.flags[2]
+    end
+    if xpPair and xpPair.left==left and xpPair.right==right and same(xpPair.xpSlots[1],a)
+        and same(xpPair.xpSlots[2],b) then return xpPair end
+    local function combine(l,r,outer)
+        if not l or not r or #l~=#r then return end
+        local layers={}
+        for i,source in ipairs(l) do
+            if source.class~=r[i].class then return end
+            for index=1,2 do
+                local layer={}
+                for k,v in pairs(index==1 and source or r[i]) do layer[k]=v end
+                layer.xpHalf=index
+                if index==2 then
+                    layer.x=layer.x+510
+                    if layer.snowCover then layer.extendCover=true end
+                end
+                layers[#layers+1]=layer
+                -- With alternating occupied columns the XP rim can show
+                -- one more exposed run than the row above (two outer gaps).
+                local slots=a
+                if index==2 then slots=b end
+                if outer and type(slots)=="table" and A.slotSurface(layer) then
+                    layer.xpRun=1
+                    for n=2,math.ceil(slots.columns/2)+1 do
+                        local extra={}
+                        for k,v in pairs(layer) do extra[k]=v end
+                        extra.xpRun,extra.extendCover=n,layer.snowCover
+                        layers[#layers+1]=extra
+                    end
+                end
+            end
+        end
+        return layers
+    end
+    local layers=combine(left.layers,right.layers,true)
+    if not layers then return end
+    xpPair={width=1020,height=13,layers=layers,immersive=combine(left.immersive,right.immersive),
+        left=left,right=right,xpSlots={a,b},snowCoverSalt=left.snowCoverSalt}
+    return xpPair
+end
+
 local function resolve(key, resolver, layouts, prepare, ordered)
     local layout, parent, anchor, w, h, span, blocked, fitted, dormant
     if prepare and key=="actionbar" and resolver==builtins[key] then
@@ -421,18 +501,24 @@ local function resolve(key, resolver, layouts, prepare, ordered)
         A.xpLayoutStatus="bar settings unavailable"
         observeXPBars()
         span = xpSpan()
-        if not span or span == "COVERED" then return end
+        if not span or span=="COVERED" and resolver~=nativeXP then return end
         A.xpLayoutStatus=nil
     end
-    if resolver == nativeXP and not A.hasWeatherProfile(key, xpLayout .. xpSuffix[span]) then return end
+    if resolver==nativeXP and span~="COVERED" and not A.hasWeatherProfile(key,xpLayout..xpSuffix[span]) then return end
     if resolver == builtins[key] then
         layout, parent, anchor, w, h, blocked, fitted, dormant = resolver(key, layouts, prepare, ordered)
     else
         layout, parent, anchor, w, h = resolver(key)
     end
     if not name(layout) then return end
+    if resolver==nativeXP and span~="FULL" and A.prepareXPWeather then
+        fitted=xpSlotProfile(layouts,span,anchor,w)
+        if fitted then span="FULL" end
+    end
+    if span=="COVERED" then return end
     if span then layout = layout .. xpSuffix[span] end
     local profile = layouts[layout] or fitted
+    if resolver==nativeXP and fitted then profile=fitted end
     if not readable(profile) or not profile or not available(parent) or not parent.GetFrameLevel
         or not available(anchor) or not anchor.GetRect
         or not A.finite(w) or w <= 0 or not A.finite(h) or h <= 0 then return end

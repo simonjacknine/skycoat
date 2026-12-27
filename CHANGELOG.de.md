@@ -2,6 +2,28 @@
 
 ## [Unveröffentlicht]
 
+## [1.0.1] - 2026-12-27
+
+### Wichtig
+
+- Die Wettereffekte für Target Tracker, Target Picker und Objective Bar von Next! entfallen. Die zugehörigen Schalter wurden aus Skycoat entfernt.
+
+### Neu
+
+- Auf den WoW-Aktionsleisten 1–8 folgen Schnee, Eis, Regen, Nässe und Sand den sichtbaren Buttons. Das gilt auch für leere Slots, die du eingeblendet lässt.
+- Du kannst Regen und Schnee in ganzen Prozentwerten von 0 bis 100 % testen. Starte etwa mit `/skycoat test night snow 35%` und wechsle dann mit `/skycoat intensity 70%` die Stärke. `/skycoat status` zeigt den aktuellen Testwert.
+- Das verschneite S kennzeichnet Skycoat auf der Minimap, in den Einstellungen und in der AddOn-Liste.
+
+### Verbessert
+
+- Regen und Schneefall reagieren feiner auf Änderungen der Intensität. Bei leichtem Schneefall fallen weniger Flocken und sie sinken langsamer.
+- Auf der XP-Leiste erreichen die Effekte jetzt auch die Lücken zwischen den Buttons der Aktionsleisten 2 und 3. Das gilt selbst bei deaktivierten Aktionsleisteneffekten.
+
+### Behoben
+
+- Schnee und Sand laufen an den Rändern einzelner Buttons weich aus. Sandhäufchen behalten auch auf schmalen Buttons ihre Form.
+- Schneefall, Wind und Sandböen ziehen über Lücken hinweg und enden nicht mehr an jedem Button.
+
 ## [1.0.0] - 2026-12-24
 
 ### Wichtig

@@ -33,6 +33,10 @@ Der [Treiber](../Skycoat/ProfileDriver.lua) setzt die Maske nur für diese Ansic
 
 Leiste 2 (`MultiBarBottomLeft`) belegt links, Leiste 3 (`MultiBarBottomRight`) rechts. Bei einem Wechsel prüft Skycoat die WoW-Schalter 2 und 3 sowie die Sichtbarkeit der beiden Leisten. Eine vorübergehend ausgeblendete Leiste gibt ihre Hälfte frei. Die senkrechten Leisten 4 und 5 haben keinen Einfluss. Die gespeicherten Skycoat-Schalter für Aktionsleisten und XP bleiben unabhängig. Die Belegung gilt auch für ein per Addon registriertes XP-Profil. Der Anbieter liefert immer den vollständigen Anker und seine Maße. [XP-Bindung](../Skycoat/ProfileBindings.lua) · [Test aller vier Kombinationen](../tests/profile_xp_split.lua)
 
+Die nativen Leisten geben auch einzelne Lücken frei. Skycoat misst beim Anbinden den Abstand und die Lage der Buttonspalten relativ zur XP-Leiste. Schnee, Eis, Regen, Nässe und Sand treffen die sichtbaren Buttons und die freien XP-Abschnitte darunter. Beide Hälften bleiben auf demselben XP-Rahmen vorbereitet, damit sich Lücken auch im Kampf öffnen und schließen können. [Test mit belegten Plätzen 4 und 9](../tests/action_slot_xp.lua)
+
+Für externe XP-Anbieter und Leisten ohne bekannte Buttongeometrie gilt die bisherige Aufteilung.
+
 | Leiste 2 links | Leiste 3 rechts | XP-Fläche bei eingeschaltetem XP-Wetter | Layout-ID |
 | --- | --- | --- | --- |
 | aus | aus | volle Breite | Basis-ID |
@@ -47,6 +51,20 @@ Solange die native XP-Leiste sichtbar ist, pausiert Skycoat die äußere Auflage
 Beide Hälften haben eigene Paletten. Skycoat setzt ihre Zeichenfläche am jeweiligen Außenrand an und schützt die Naht zur belegten Hälfte. Beim Ausschalten einer Leiste kann die freie Hälfte sofort wieder Wetter tragen. Bei ausgeschaltetem XP-Wetter bleibt sie frei.
 
 ### Paletten für Aktionsleisten und Chat
+
+Auf den eingebauten Leisten 1 bis 8 bestimmt die [Sichtbarkeit der Buttons](../Skycoat/ProfileActionBars.lua) die Wetterflächen. Ein sichtbarer leerer Button behält sein Wetter. Ein leerer Platzhalter allein trägt keine Auflage. Skycoat liest die Buttons beim Anbinden, beim erneuten Einblenden und gebündelt nach Änderungen an Raster, Aktionen, Seiten oder Gestalten. Nach Kampfende werden vorübergehend gesperrte Daten erneut geprüft.
+
+Flocken und Wind ziehen über Lücken hinweg. Wind, Schneeverwehungen, Eiswind und die oberen Sandböen behalten ihre Animationsspur über die gesamte Leiste, auch bei einer verkürzten letzten Reihe. Jede XP-Hälfte übernimmt die Windspur, wenn die zugehörige Aktionsleiste keine eigene Wetteransicht mehr hat. Regen auf den Buttons und abrutschende Körner bleiben an ihre Flächen gebunden.
+
+Schnee und Eis bilden auf nebeneinanderliegenden Buttons eine gemeinsame Decke. Eine freie Zelle direkt über einem Button legt eine weitere Oberkante frei. Einzeln stehende Buttons im waagerechten Raster verwenden passende Hügel aus dem [Schneemotiv der Leiste](../Skycoat_Palettes/ActionBarWinter.lua). Beim Wachsen und Tauen behalten beide Texturen denselben Ausschnitt. Die [Masken für die Wetterstreifen](../Skycoat/ActionSlotMasks.lua) runden die freien Enden auch in XP-Lücken ab. Durchgehende Originalmotive und sichtbare Rahmenverzierungen bleiben erhalten.
+
+Regen, Wasserfilm und ablaufendes Wasser folgen denselben freien Oberkanten. Über einem einzelnen Button läuft die schmale Regenanimation. Bei mehreren Buttons zeigt Skycoat einen Ausschnitt der breiten Animation. So bleiben die Tropfen auch in kompakten Rastern maßstäblich. Sand behält beim Wechsel zwischen trockenen und nassen Phasen denselben Hügel. Seitlich rieselnde Körner und die Wasserbahnen der senkrechten Leisten folgen jeder freien Flanke, auch innerhalb einer Reihe.
+
+Bei einzelnen Sandhügeln bestimmt die Breite des Motivausschnitts auch die Höhe und den Abstand zur Auflage. Mehrspaltige senkrechte Raster nutzen einen Ausschnitt der waagerechten Sandpalette. Die Ober- und Unterkante der Sandböe laufen in jedem Animationsbild weich aus. Für die drei Leistenmotive erzeugt `node dev/export_sand.mjs --bar-wind` die Grundanimationen und `node dev/export_sand.mjs --bar-wind --motion` ihre Varianten.
+
+`node dev/export_action_slots.mjs` erzeugt die 4.096 möglichen Bitfolgen einer Reihe mit bis zu zwölf Plätzen für horizontale Streifen, vertikale Streifen und den XP-Rand. Dazu kommen je 16 Breiten für gerundete Schnee- und Sandauflagen in `ActionSnowEnds.tga` und für seitlich auslaufende Wassereffekte in `ActionWetEnds.tga`. Skycoat positioniert die passende Zeile oder Spalte direkt über der Auflage. Jede Leiste hält ihren eigenen Zustand und verwendet die vorbereiteten Masken auch bei gestoppten Wetteruhren.
+
+Für eine weitere Leiste mit passendem Raster lassen sich Projektion, Masken und Animationen wiederverwenden. Der jeweilige Adapter muss Anker, Maße, Reihenfolge und Sichtbarkeit seiner Buttons liefern. ConsolePort benötigt dafür noch eine eigene Prüfung von Layout und Modifikatorwechseln. [Regressionsfälle für Wetter und Skalierung](../tests/action_slot_weather.lua) · [Acht gleichzeitige Leisten](../tests/action_slot_bars.lua)
 
 Ein Grafikpaket registriert mit `SkycoatWeatherProfiles.RegisterActionBarPalette(layoutID, strips)` einmal die passenden Streifen für alle Leisten dieser Form. Jede reguläre Zeile enthält die Effektklasse `class` und einen Streifen `top`. Senkrechte Formen benötigen zusätzlich `left` und `right`. Jeder Streifen hat eine Dicke `depth` in Referenzeinheiten und die vorbereiteten Texturpfade `phases`. Eigene Taubilder (`thaw`) und die Bilddauer (`frameSeconds`) sind optional. Waagerecht läuft ein Streifen über die ganze Breite. Senkrecht schließt der Kopf über beiden Seitenstreifen ab. Die Knöpfe, ihre Texte und der Fuß bleiben frei. Das Profil verwendet die tatsächliche Ausrichtung, auch wenn Leiste 5 oder 6 im Editor gedreht wird. [Leistenprofile](../Skycoat/ProfileActionBars.lua) · [Beispiel mit sichtbaren Testtexturen](../tests/profile_actionbars.lua)
 

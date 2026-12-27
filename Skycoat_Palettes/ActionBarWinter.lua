@@ -5,6 +5,19 @@ local media = "Interface\\AddOns\\" .. addonName .. "\\Media\\ActionBar\\"
 
 -- Only horizontal ledges can hold a deposit. Side lanes play the native
 -- falling-grain book and disappear when airborne sand stops.
+local function crestWindows(centres,spans)
+    local windows={}
+    for i,x in ipairs(centres) do
+        local half=spans and spans[i]/2 or 38
+        windows[i]={(x-half)/562,(x+half)/562}
+    end
+    return windows
+end
+local dunes={
+    Grid=crestWindows({43,161,392,513},{76,49,66,72}),
+    GridB=crestWindows({109,314,137,487},{54,62,50,84}),
+    Head={{0,1}},
+}
 local function sandStrip(row,depth)
     return {depth=depth or row.height,inset=not depth and row.height-row.y or nil,
         phases=row.phases,thaw=row.thaw,loop=row.loop,motion=row.motion,motionVariants=row.motionVariants}
@@ -15,6 +28,9 @@ function palette.addBarSand(layers,name,edges)
     local left,right=sandStrip(flank,edges.left),sandStrip(flank,edges.right)
     for _,layer in ipairs(palette.sandLayers(name)) do
         local row={class=layer.class,minEffect=layer.minEffect,top=sandStrip(layer)}
+        if layer.class=="sand" and dunes[name] then
+            row.top.crowns,row.top.artWidth=dunes[name],layer.width
+        end
         if column then
             if layer.class=="sand" then row.headOnly=true
             else row.left,row.right=left,right end
@@ -25,6 +41,15 @@ function palette.addBarSand(layers,name,edges)
         layers[#layers+1]={class=flank.class,minEffect=flank.minEffect,flanks=true,left=left,right=right}
     end
 end
+
+-- Centres of broad crests in each 562-unit GridS02 master. An isolated
+-- button can borrow a complete hill instead of a valley or a cut slope.
+local crests={
+    {41,112,212,335,507},
+    {136,211,308,395,500},
+    {96,266,328,404,511},
+    {68,141,238,361,428},
+}
 
 -- One row per whole surface, never one per slot. The main frame, caps
 -- and all XP spans use the same draw. Extra bars draw independently.
@@ -59,6 +84,9 @@ local function register(spec,alternate)
     add(spec.id.."I01","ice",data.frostStages,alternate and "V02" or nil)
     for i=1,data.motifs do
         add(spec.id.."S02","snow",data.snowStages,i>1 and ("V%02d"):format(i) or "")
+        if spec.id=="Grid" and crests[i] then
+            layers[#layers].top.crowns=crestWindows(crests[i])
+        end
     end
     for _,movie in ipairs(spec.movies or {}) do add(movie.id,movie.class,nil,nil,movie) end
     if spec.id=="Main" then

@@ -58,8 +58,8 @@ starts to melt. Enter Coldridge Pass in Dun Morogh and it stays frozen.
 | --- | --- |
 | Player and target frames | Frost grows inward from the portrait rim. Snow slides off the curve and icicles form under the bars. |
 | Minimap | Snow gathers on the ring and zone label. A gust can break a piece off the rim. |
-| Action bars | Snow settles in one continuous strip across a row. Loose snow slides down the Alliance gryphons or Horde wyverns. |
-| Experience bar | Weather covers the exposed part of the rim. Action Bar 2 covers the left half and Action Bar 3 covers the right. |
+| Action bars | Snow settles on visible buttons and forms a continuous strip over adjacent ones. Loose snow slides down the Alliance gryphons or Horde wyverns. |
+| Experience bar | Weather reaches the exposed rim, including gaps between buttons on Action Bars 2 and 3. |
 | Quest tracker and chat | Weather follows the **All Objectives** header and chat edges. Chat animations pause while you type. |
 
 Try `/skycoat sandstorm` to see sand pile up on ledges and fall away from steep

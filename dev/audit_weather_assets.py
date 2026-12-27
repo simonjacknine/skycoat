@@ -30,6 +30,11 @@ local function collect(value)
 end
 
 collect(C.minimapButton.icon.path)
+collect(A.slotMaskPath)
+collect(A.verticalSlotMaskPath)
+collect(A.xpSlotMaskPath)
+collect(A.snowEndMaskPath)
+collect(A.wetEndMaskPath)
 
 -- Visit both onboarding pages, including every preview speed and tier.
 local ui=assert(A.onboarding)
