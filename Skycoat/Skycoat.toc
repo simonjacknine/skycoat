@@ -20,7 +20,6 @@ ProfileArtwork.lua
 ProfilePlayer.lua
 ProfileTarget.lua
 ProfileTracker.lua
-ProfileNext.lua
 ProfileMinimap.lua
 ProfileMinimapHeader.lua
 ProfileActionBars.lua

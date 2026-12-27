@@ -98,7 +98,7 @@ Die Zeilen sind Alternativen zur selben Ausgangslage. Ihre Einsparungen übersch
 
 Der [frühere Export](https://github.com/simonjacknine/skycoat/blob/7583dedb657ebcebd92dfa88cd5a4f262db8ea6a/dev/sand_material.mjs#L200-L201) verwendete für Westwind `(1 - t) % 1`. Zelle `i` entspricht damit der Zelle `(16 - i) % 16` auf dem gemeinsamen Blatt. Vor und nach der Umstellung wurden alle 4.352 Zellen verglichen. Die Header, BGRA-Zeilen der TGAs und 4×4-BC3-Blöcke der BLPs stimmen überein.
 
-Das [Sandprofil](../Skycoat_Palettes/Sand.lua) aktiviert `loop.reverseWest=true` für die horizontalen Schichten. Dazu gehören Spieler- und Zielrahmen, Minimap und Kopfzeile, Tracker, Chat, die über den Chat-Sims angepasste Next!-Auswahl, Aktionsleisten einschließlich der Köpfe vertikaler Leisten, Greifen, Wyvern und die volle sowie beide halben XP-Leisten. Die Variante bleibt beim Drehen erhalten. Die drei seitlichen Fallbahnen und die neun Abwurfspuren laufen unter Schwerkraft weiter nach unten. Die trockene und nasse Auflage D02/D03 bleibt unverändert.
+Das [Sandprofil](../Skycoat_Palettes/Sand.lua) aktiviert `loop.reverseWest=true` für die horizontalen Schichten. Dazu gehören Spieler- und Zielrahmen, Minimap und Kopfzeile, Tracker, Chat, Aktionsleisten einschließlich der Köpfe vertikaler Leisten, Greifen, Wyvern und die volle sowie beide halben XP-Leisten. Die Variante bleibt beim Drehen erhalten. Die drei seitlichen Fallbahnen und die neun Abwurfspuren laufen unter Schwerkraft weiter nach unten. Die trockene und nasse Auflage D02/D03 bleibt unverändert.
 
 ### Start, Windwende und Pause
 
@@ -120,7 +120,7 @@ Bei einer Windwende ändert `Play(reverse)` die Laufrichtung der gemeinsamen Uhr
 
 1. Mit normaler Bewegung und laufender Simulation aus dem Live-Modus `/skycoat seed 6257` und `/skycoat test day sandstorm heavy` aufrufen. Bei frischem Wetterzustand erzeugt der Seed Westwind. Für die Gegenrichtung mit `/skycoat live` zurückkehren und den Test mit Seed 24 wiederholen.
 2. Bei UI-Skala 0,75 und 1,00 Kaltstart, Reload und mindestens zwei Umläufe je Richtung prüfen. Über `/skycoat speed 25`, `/skycoat speed 100` und `/skycoat speed 150` die Geschwindigkeiten vergleichen. Auf falsche Startzellen, Richtungsumkehr nach dem ersten Umlauf, Flackern und Sprünge bei Dichtewechseln achten. Mit `/skycoat speed 0` ausblenden und wieder auf 100 stellen. Mit `/skycoat test day clear` den Ausklang prüfen.
-3. Beide XP-Hälften, Umschalten der Aktionsleisten, vertikale Köpfe, Chatfokus und Next!-Auswahl kontrollieren. Für den Vergleich mit dem ursprünglichen Paket den gleichen Seed und dieselbe Szene verwenden. Die [CPU-Zeit im Spiel](effect-architecture.md#ingame-messen) je Stand 30 Sekunden lang mit einem externen Addon wie Addon Profiler messen. Danach Einstellungen wiederherstellen und mit `/skycoat live` beenden.
+3. Beide XP-Hälften, Umschalten der Aktionsleisten, vertikale Köpfe und Chatfokus kontrollieren. Für den Vergleich mit dem ursprünglichen Paket den gleichen Seed und dieselbe Szene verwenden. Die [CPU-Zeit im Spiel](effect-architecture.md#ingame-messen) je Stand 30 Sekunden lang mit einem externen Addon wie Addon Profiler messen. Danach Einstellungen wiederherstellen und mit `/skycoat live` beenden.
 
 ## Qualitätsgrenzen für BC3 auf dem Ausgangsstand
 

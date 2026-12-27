@@ -15,7 +15,7 @@ for _, region in ipairs({owner,header,art}) do
     region.GetChildren=function() scans=scans+1; error("tracker child scan") end
     region.GetRegions=region.GetChildren
 end
-SkycoatDB={minimap=false,tracker=true,player=false,target=false,actionbar=false,xp=false,next=false,nextbar=false}
+SkycoatDB={minimap=false,tracker=true,player=false,target=false,actionbar=false,xp=false}
 local A=C.load()
 assert(A.weatherTargets.tracker,"the tracker still falls back to procedural edges")
 C.command("test night snow heavy")

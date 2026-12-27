@@ -14,8 +14,4 @@ palette.flurries={
     WyvernLeft={class="snowfall",x=0,y=15,width=154,height=66,loop={columns=4,rows=8,frames=32,seconds=2.4}},
     WyvernRight={class="snowfall",x=0,y=15,width=154,height=66,loop={columns=4,rows=8,frames=32,seconds=2.4}},
     Sill={class="snowfall",x=4,y=-7.75,width=419,height=24,loop={columns=4,rows=8,frames=32,seconds=2.4}},
-    Compass={class="snowfall",x=-3,y=13,width=66,height=34,loop={columns=4,rows=8,frames=32,seconds=2.4}},
-    NextWindow={class="snowfall",x=0,y=-80.25,width=256,height=14.3,loop={columns=4,rows=8,frames=32,seconds=2.4}},
-    NextH={class="snowfall",x=24,y=20.5,width=222,height=22.36,loop={columns=4,rows=8,frames=32,seconds=2.4}},
-    NextV={class="snowfall",x=-4,y=-26,width=8.5,height=218,loop={columns=4,rows=8,frames=32,seconds=2.4}},
 }

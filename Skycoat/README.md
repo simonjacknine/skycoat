@@ -11,7 +11,7 @@ On a new account the two-step guide compares Subtle, Balanced and Immersive, the
 | Page | What you can change |
 |---|---|
 | **Skycoat** | Turn weather on or off, choose the effect profile, show the minimap button, adjust both speeds, reduce motion or allow lightning flashes. |
-| **Frames** | Choose where weather appears. Player and target come first, followed by action and experience bars, minimap, quest tracker, chat and Next! windows. The minimap weather switch leaves the settings button alone. |
+| **Frames** | Choose where weather appears. Player and target come first, followed by action and experience bars, minimap, quest tracker and chat windows. The minimap weather switch leaves the settings button alone. |
 | **Weather effects** | Choose snow, frost and icicles, breaks and fragments, rain and meltwater, wind, fog, storms or sand. **Material fractures** controls breakage. Switching off a parent leaves each dependent preference saved. |
 | **Demos** | Select **Live**, **Manual test** or a preset and choose whether to randomize the demo seed. Manual tests let you set time, weather and intensity. |
 
@@ -27,7 +27,7 @@ The Sandstorm switch controls both blowing sand and the faint drift over dry gro
 
 [Sand and sandstorms](https://github.com/simonjacknine/skycoat/blob/main/docs/art/Sand/README.md) use the matching `Skycoat_Palettes` package. Sand rests only on upward-facing ledges and shallow curves. Grains slide down steep rims and fall away from the sides. Strong wind produces denser showers once the ledge is more than half full. Rain darkens and washes away deposits. Reduced motion and zero effect speed hide airborne grains. Typing hides them in that chat window. Try `/skycoat sandstorm` or hold `/skycoat test day sandstorm heavy` for a minute, then use `/skycoat weather rain` and `/skycoat live`.
 
-Each surface needs artwork registered for its actual layout. Skycoat supports the native WoW Forever HUD. **Next!** (addon folder `QuestTargets`) is the only optional UI integration. HUD artwork is being produced in issue #5. [Layout catalog](https://github.com/simonjacknine/skycoat/blob/main/docs/effect-architecture.md) · [Artwork matrix](https://github.com/simonjacknine/skycoat/blob/main/docs/Skycoat-Wetterpaletten-Matrix.md)
+Each surface needs artwork registered for its actual layout. Skycoat supports the native WoW Forever HUD. HUD artwork is being produced in issue #5. [Layout catalog](https://github.com/simonjacknine/skycoat/blob/main/docs/effect-architecture.md) · [Artwork matrix](https://github.com/simonjacknine/skycoat/blob/main/docs/Skycoat-Wetterpaletten-Matrix.md)
 
 **Subtle** keeps the base layers. **Balanced** is the default and keeps the previous Immersive edge effects. **Immersive** adds [interior snow, frost and runoff](https://github.com/simonjacknine/skycoat/blob/main/docs/art/Immersive.md) across the supported stock HUD. Switch with `/skycoat effect balanced` or `/skycoat effect immersive`. A fixed seed keeps coordinated variants repeatable.
 
@@ -47,9 +47,7 @@ The [vertical winter draft](https://github.com/simonjacknine/skycoat/blob/main/d
 
 From **Balanced** upwards, loose snow slides down the gryphons, wyverns and sides of supported action bars. On each wyvern it follows the neck and the outer wing. The amount of settled snow and the current snowfall, wind or meltwater determine how often clumps fall and scatter. In still, dry cold the snow stays put. Turn off **Loose snow on edges** to hide just these particles.
 
-The [quest tracker](https://github.com/simonjacknine/skycoat/blob/main/docs/art/QuestTracker-PrimaryHeader-C60/Weather/README.md) follows the two rails of **All Objectives** whether the quest list is open or closed. Frost and short icicles can form in dry cold. Snow, rain, meltwater and gusts follow the current weather. The optional Next! integration has separate controls.
-
-With **Next! Tracker & Picker** enabled, weather follows the metal bottom edge of the Target Tracker and the top rule of the Target Picker. A transparent tracker stays clear. The picker leaves targets, search and close controls free. Use `/skycoat module next off` to disable both windows and the objective bar. Use `/skycoat module nextbar on` to restore the bar alone. The stock quest tracker keeps its own switch. See the [tested Next! layouts and remaining client checks](https://github.com/simonjacknine/skycoat/blob/main/docs/effect-architecture.md#next-und-questtargets).
+The [quest tracker](https://github.com/simonjacknine/skycoat/blob/main/docs/art/QuestTracker-PrimaryHeader-C60/Weather/README.md) follows the two rails of **All Objectives** whether the quest list is open or closed. Frost and short icicles can form in dry cold. Snow, rain, meltwater and gusts follow the current weather.
 
 The [chat weather palette](https://github.com/simonjacknine/skycoat/blob/main/docs/art/ChatFrame1-RightRail/Winter/README.md) follows the upper and right edges of the selected Blizzard chat tab and visible floating windows. Each edge can work independently. The upper edge sits behind the clickable tabs. While you type, motion pauses and existing deposits stay in place. Use `/skycoat module chat on` or `/skycoat module chat off` for all ten windows. Check the active chat layout with `/skycoat status`.
 
@@ -70,7 +68,7 @@ German clients receive German notes. Other clients receive English notes. Gazett
 | `/skycoat setup` | Compare profiles and simulation speeds in the two-step guide. |
 | `/skycoat effect <subtle\|balanced\|immersive>` | Set the effect profile. |
 | `/skycoat on` or `/skycoat off` | Toggle all Skycoat effects. |
-| `/skycoat module <frame> <on\|off>` | Toggle `minimap`, `tracker`, `player`, `target`, `actionbar`, `xp`, `chat`, `next`, or `nextbar`. The action bar switch covers bars 1–8 and their end caps, plus the stock micro menu and bags in Immersive. Chat covers the selected tab and visible undocked windows. |
+| `/skycoat module <frame> <on\|off>` | Toggle `minimap`, `tracker`, `player`, `target`, `actionbar`, `xp`, or `chat`. The action bar switch covers bars 1–8 and their end caps, plus the stock micro menu and bags in Immersive. Chat covers the selected tab and visible undocked windows. |
 | `/skycoat icon <on\|off>` | Toggle the minimap button. |
 | `/skycoat motion <reduced\|normal>` | Set the animation level. Reduced motion also suppresses lightning reflections. |
 | `/skycoat speed <0-300>` | Set **Effect speed (%)** for live weather and previews. 0 holds playback and pauses falling ice. 100 is normal and 300 runs motion at triple speed. Deposits keep evolving at the selected simulation rate. |

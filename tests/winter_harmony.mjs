@@ -86,7 +86,6 @@ test('new S01 contact sheets have clear gutters and stay outside icons, labels, 
             used.add(Math.floor(x/cw)+cols*Math.floor(y/ch))
             const px=left+(u+.5)*w/cw,py=top+(v+.5)*h/ch
             if(['Tracking','Calendar','Addons','Header'].includes(id)) assert(py<2,id)
-            if(id==='Compass') assert(Math.hypot(px-30,py-30)>30)
             if(id==='Sill') assert(py>7.75 && py<31.75 && px>4 && px<423)
             if(id==='Main') assert(py>1.5 && py<5.5)
             if(id.startsWith('XP')) assert(py<-1.25 && py>-39.25)

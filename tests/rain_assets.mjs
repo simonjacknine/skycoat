@@ -27,8 +27,8 @@ test('concept surfaces include showers, wind, runoff and a single protected ligh
 })
 
 test('only level ledges retain film, rounded and upright contours drain downhill',()=>{
-    const curved=['Ring','Compass','Tracking','Calendar','Addons','Left','Right','WyvernLeft','WyvernRight']
-    const upright=['Rail','NextV','West','East','Column']
+    const curved=['Ring','Tracking','Calendar','Addons','Left','Right','WyvernLeft','WyvernRight']
+    const upright=['Rail','West','East','Column']
     assert.deepEqual(master.Head.flatMap(r=>r.effects),['R01','W02','W01','L03'])
     assert.ok(master.Head.every(r=>!r.rails||r.wall))
     for(const name of [...curved,...upright,'Player','Target']){

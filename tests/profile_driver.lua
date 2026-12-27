@@ -1,5 +1,5 @@
 local C=dofile("tests/client.lua")
-SkycoatDB={minimap=false,tracker=false,player=false,target=false,actionbar=false,xp=true,next=false,nextbar=false}
+SkycoatDB={minimap=false,tracker=false,player=false,target=false,actionbar=false,xp=true}
 local A=C.load()
 local R=A.runtime
 assert(A.registerWeatherProfile and A.profileRenderer.intervals,"prepared profiles must be wired into the live addon")

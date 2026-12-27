@@ -49,8 +49,7 @@ local function createPage(parent, title)
     return {category=category, layout=layout, frame=frame}
 end
 
--- The native proxy setter already notifies its own listeners. Cache its new
--- value before dispatch so a linked change (e.g. Next!'s bar) still notifies once.
+-- Cache the new value before dispatch so the proxy notifies its listeners once.
 local function proxy(page, key, kind, name, default, get, set)
     local entry = {category = page.category, get = get, last = get()}
     local function write(value)
@@ -328,10 +327,10 @@ end
 local function addFrames(page)
     local layout = page.layout
     local listed = {}
-    local function frame(key, tip, name)
+    local function frame(key, tip)
         listed[key] = true
         local command = "module " .. key
-        checkbox(page, key, name or A.moduleNames[key], tip or "Shows weather on this frame.",
+        checkbox(page, key, A.moduleNames[key], tip or "Shows weather on this frame.",
             true, command .. " on", command .. " off")
     end
     section(layout, "Unit frames")
@@ -344,9 +343,6 @@ local function addFrames(page)
     frame("minimap", "Shows weather on the minimap. The minimap button has its own switch on the Skycoat page.")
     frame("tracker")
     frame("chat", "Shows weather on the outer edge of the selected chat window and visible undocked windows.")
-    section(layout, "Addons")
-    frame("next", "Toggles weather on the Next! Target Tracker, Target Picker and objective bar together.", "Next! Tracker & Picker")
-    frame("nextbar", "Toggles weather on the Next! objective bar independently.")
     for _, key in ipairs(A.moduleKeys) do
         if not listed[key] then frame(key) end
     end

@@ -4,11 +4,11 @@
 
 [Immersive und die neuen Innenflächen](art/Immersive.md) · [Winterpaletten vom 15. Dezember 2026](art/WinterHarmony/Winterpaletten.md) mit Konzeptvergleich, Profilen, Bewegungsphasen und Leistungsmessung.
 
-Die Matrix legt fest, welche passiven Wetterauflagen das native WoW-Forever-HUD und optional [Next!](effect-architecture.md#next-und-questtargets) verwenden. Die Original-UI bleibt unverändert. Wärme steuert Tauen und Trocknen. Luftfeuchte ist ein Klimawert. Eigene Hitze-, Tauperlen- und Lichtpaletten L01/L02 gehören nicht zum Umfang von [Renderer #7](https://github.com/simonjacknine/skycoat/issues/7).
+Die Matrix legt fest, welche passiven Wetterauflagen das native WoW-Forever-HUD verwendet. Die Original-UI bleibt unverändert. Wärme steuert Tauen und Trocknen. Luftfeuchte ist ein Klimawert. Eigene Hitze-, Tauperlen- und Lichtpaletten L01/L02 gehören nicht zum Umfang von [Renderer #7](https://github.com/simonjacknine/skycoat/issues/7).
 
 **Stand der Prüfung**
 
-Der [Lua-Test der Matrix](../tests/profile_weather_contract.lua) vergleicht 161 Kombinationen aus Ziel und Basislayout mit den tatsächlichen Registrierungen. Er prüft außerdem die Klassensignale anhand simulierter Clientmeldungen und der Vorschau. Der [Palettentest](../tests/profile_palette_residency.lua) prüft Varianten und das Nachladen einzelner Ebenen. **Die Sicht-, Eingabe- und Leistungsprüfung in WoW Forever ist für alle Zeilen offen**, insbesondere bei UI-Skalierung 0,75 und 1,00. Die Arbeitsschritte und Referenzen stehen in Abschnitt 5.
+Der [Lua-Test der Matrix](../tests/profile_weather_contract.lua) vergleicht 156 Kombinationen aus Ziel und Basislayout mit den tatsächlichen Registrierungen. Er prüft außerdem die Klassensignale anhand simulierter Clientmeldungen und der Vorschau. Der [Palettentest](../tests/profile_palette_residency.lua) prüft Varianten und das Nachladen einzelner Ebenen. **Die Sicht-, Eingabe- und Leistungsprüfung in WoW Forever ist für alle Zeilen offen**, insbesondere bei UI-Skalierung 0,75 und 1,00. Die Arbeitsschritte und Referenzen stehen in Abschnitt 5.
 
 ## 1. Sollmatrix nach Layout und Zeichenklasse
 
@@ -36,18 +36,12 @@ Jede Zeile fasst nur gleich ausgestattete Layouts zusammen. Angegeben ist die Ve
 | Chat 1–10, Oberkante | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02 | D01–D03 | ja | Sturmregen, L03 |
 | Chat mit Eingabefokus, rechte Kante | Bank | Reif, Saum | – | – | – | – | – |
 | Chat mit Eingabefokus, Oberkante | Bank | Reif, Saum | Film | – | D02/D03 | – | – |
-| Next! Tracker, unteres Metallsegment | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02, Eiswind | – | ja | Sturmregen, L03 |
-| Next! Picker, Kopf 268 × 31 | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02 | D01–D03 | ja | Sturmregen, L03 |
-| Next! Master oder einzelner Kompass | Bank, Fall | Reif, Saum | Regen, Schmelze | W02, Eiswind | – | ja | Sturmregen, L03 |
-| Next! Objective Bar, waagerecht | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02, Eiswind | – | ja | Sturmregen, L03 |
-| Next! Objective Bar, senkrecht | Bank, Fall, Rutschen mit Platte | Reif, Saum | Regen, Schmelze | W01, W02, Eiswind | – | ja | Sturmregen, L03 |
 
 ### Geometrie und Schutzflächen
 
 - Spieler und Ziel schützen Porträt, Name, Level, Balken, Auren und Zauberanzeigen. Für Elite- und seltene Ziele fehlen eigene Referenzen. Bei der Minimap bleiben Kartenscheibe und Kompass frei. Die drei kleinen Buttonprofile sind unabhängig vom Ring. Für Rotation und C60 fehlen eigene Messvorlagen.
 - Der Questtracker belegt den primären Kopf und lässt Questzeilen, Icons, Schalter und Scrollfläche frei. Beim [Chat](art/ChatFrame1-RightRail/Winter/README.md) gelten die Zeilen für angedockte und abgedockte Fenster. Links, Tabs, Eingabe, Cursor, Scrollleiste, Größenänderung und die Filterzeile des Kampflogs schützen.
 - Sichtbare XP verdrängt die Außenkante der Hauptleiste. Leiste 2 lässt rechts Platz für XP, Leiste 3 links. Beide zusammen unterdrücken das XP-Profil. Der XP-Eissaum und das Schmelzwasser innen benötigen Immersive. Tastenränder bleiben unabhängig von der Außenkante. Symbolmitten, Hotkeys und Zähler freihalten. Endstücke benötigen sichtbare native Ornamente. Die senkrechten Raster 4 und 4 + 5 sind Entwürfe.
-- [Next!](../Skycoat/ProfileNext.lua) lässt das transparente Trackerfenster frei. Beim Picker bleiben Titel, Kampfhinweis, Tasten, Suchfeld und Zielzeilen frei. Nur der Picker trägt Sand. Ein einzelner Kompass nutzt auch mit Zierplatte die Einzelgeometrie. Mehrere Kompasse ohne Platte teilen sich die Windspuren, die Beläge bleiben auf den einzelnen Flächen. Nur die senkrechte Leiste mit Platte hat zusätzlich loses Rutschen. Symbol, Picker-Pfeil und Klickflächen bleiben geschützt.
 
 ## 2. Auslöser und Grenzen
 
@@ -190,7 +184,7 @@ Bei weiteren Kombinationen gelten die Auslöser aus Abschnitt 2. Prüfe jede Ric
 - [ ] Chatfenster · Andockzustand und Eingabefokus in getrennten Studio-Aufnahmen vermessen. Alpha-Kontur, Filterleiste, Links, Tabs, Scrollen und Größenänderungen bei 0,75 und 1,00 im Client abnehmen.
 - [x] Quest Tracker · [C60-Kopf „All Objectives“](art/QuestTracker-PrimaryHeader-C60/README.md) allein und mit einer Zielzeile aufgenommen.
 - [ ] Quest Tracker · Weitere Ansichten laut [Vorlagenübersicht](art/README.md) prüfen. Die Klassen des primären Kopfes an beiden Layouts im Client abnehmen.
-- [x] [H02 Nebel und Dunst V01–V03](art/Fog/README.md) für Spieler, Ziel, Minimap mit Kopfzeile, Aktionsleisten, Endstücke, XP, Chat, Tracker-Hauptkopf und optionale QuestTargets-Flächen offline geprüft. 21 Konturen mit je 128 nativen Phasen. Abnahme im Client offen.
+- [x] [H02 Nebel und Dunst V01–V03](art/Fog/README.md) für Spieler, Ziel, Minimap mit Kopfzeile, Aktionsleisten, Endstücke, XP, Chat und Tracker-Hauptkopf offline geprüft. 17 Konturen mit je 128 nativen Phasen. Abnahme im Client offen.
 - [x] [Sand und Sandsturm V01](art/Sand/README.md) für Spieler, normales Ziel C60, Minimap und Kopfzeile, Tracker-Hauptkopf, Chatkanten, Aktionsleisten, EXP und beide Endstückpaare produziert. D02/D03 mit je acht Massenstufen ausschließlich auf tragenden Oberkanten. D01 zeigt Böen, Abrutschen und freien Fall. Die Seiten bleiben bei Windstille frei. Fünf Ansichten der Konzepttafeln und Windstille offline geprüft.
 - [ ] Sand V01 bei 0,75 und 1,00 im Client abnehmen. Lesbarkeit, Fokus im Chat, Zielauren, beide Fraktionen, EXP-Teilung, Regen, Innenräume und CPU prüfen. Senkrechte Leisten bleiben bis zur Studio-Messung ein Entwurf.
 - [ ] Je Profil Schnee/Eis, Regen/Schmelze, Wind, Sand und Nebel getrennt prüfen. Sturmregen und Blitz in der Vorschau abnehmen.
@@ -199,9 +193,6 @@ Bei weiteren Kombinationen gelten die Auslöser aus Abschnitt 2. Prüfe jede Ric
 - [ ] Alle definierten gerichteten Übergänge prüfen; Demo-Seed und Intensität im Testprotokoll festhalten. Zusätzlich einen schnellen Wetterwechsel mitten im Übergang und Innenraumwechsel prüfen.
 
 ### Welle 3 · Erweiterungen und Freigabe
-- [x] [Next! Tracker, Picker und Kompassleiste](effect-architecture.md#next-und-questtargets) mit den vorhandenen Kantenpaletten offline prüfen. Integrationstests mit Next! 1.9.17, 1.9.18 und `main`, zusätzlich 1.9.19 als simulierte Versionsangabe auf dem Stand `d3046ff`.
-- [ ] Für [#25](https://github.com/simonjacknine/skycoat/issues/25) Studio-Aufnahmen ergänzen. Position, Eingabe, Kampf, UI-Skalen sowie Reload im Client abnehmen.
-- [ ] Next! Master Button und Objective Bar in Forever UI Studio vermessen und die Auflagen im Spiel prüfen.
 - [ ] Erweiterte Variantenbudgets erst nach Sichtprüfung erreichen. Varianten nach Silhouette, Ablagerungsrichtung und Material unterscheiden, nicht nur nach Helligkeit.
 - [ ] Lesbarkeit auf hellem und dunklem Grund, Ansichten bei mehreren Skalen, keine Alpha-Säume und saubere Loops prüfen. Texturen bei inaktiver Phase nicht neu setzen, Partikelbewegung unabhängig vom Zeichenintervall halten.
 - [ ] Jede Linie im Inventar hat: Profil-ID · Effekt-ID · Varianten geplant/abgenommen · Phasen komplett · Übergänge geprüft · Client-Test · Status. Statusfolge: **offen → Referenz verifiziert → produziert → im Client geprüft → freigegeben**.
