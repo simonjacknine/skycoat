@@ -12,7 +12,7 @@ C_Texture.GetAtlasInfo=function(name)
 end
 local profile={width=198,height=71,layers={{class="snow",point="TOP",relativePoint="TOP",
     x=4,y=1,width=32,height=8,phases={"Interface\\AddOns\\Skycoat\\Media\\OverBank1.tga"}}}}
-SkycoatDB={minimap=false,tracker=false,player=true,target=false,actionbar=false,xp=false,next=false,nextbar=false}
+SkycoatDB={minimap=false,tracker=false,player=true,target=false,actionbar=false,xp=false}
 
 -- Only client hooks are simulated. The packaged driver and registry perform
 -- every resolution, invalidation and bind.

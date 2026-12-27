@@ -112,7 +112,7 @@ function A.watchWeatherMethods(key, region, methods, callback)
     -- whole stack during PLAYER_REGEN_DISABLED. On protected hosts use
     -- only the script notifications below, never install method wrappers
     -- (including the Show/Hide fallback when a script is unavailable).
-    if (key=="xp" or key=="nextpicker" or key=="nextbar" or A.actionBarNames and A.actionBarNames[key]
+    if (key=="xp" or A.actionBarNames and A.actionBarNames[key]
         or A.actionCaps and A.actionCaps[key] or A.actionUtilities and A.actionUtilities[key])
         and region.IsProtected then
         local protected=region:IsProtected()

@@ -18,8 +18,4 @@ palette.stormGusts={
     Tracker={x=20,y=11,width=260,height=16,sheets={"TrackerW02A","TrackerW02B","TrackerW02C"},loop={columns=4,rows=8,frames=32,seconds=1.98,gust=true}},
     Chat={x=7,y=-9,width=8.5,height=117,sheets={"ChatW02A","ChatW02B","ChatW02C"},loop={columns=4,rows=8,frames=32,seconds=1.91,gust=true}},
     Sill={x=4,y=-6.6,width=419,height=8.5,sheets={"SillW02A","SillW02B","SillW02C"},loop={columns=4,rows=8,frames=32,seconds=2.21,gust=true}},
-    NextWindow={x=0,y=-88,width=256,height=15,sheets={"NextWindowW02A","NextWindowW02B","NextWindowW02C"},loop={columns=4,rows=8,frames=32,seconds=2.09,gust=true}},
-    NextH={x=0,y=13,width=270,height=14,sheets={"NextHW02A","NextHW02B","NextHW02C"},loop={columns=4,rows=8,frames=32,seconds=2.17,gust=true}},
-    NextV={x=-13,y=0,width=14,height=270,sheets={"NextVW02A","NextVW02B","NextVW02C"},loop={columns=4,rows=8,frames=32,seconds=2.12,gust=true}},
-    Compass={x=-5,y=11,width=70,height=34,sheets={"CompassW02A","CompassW02B","CompassW02C"},loop={columns=4,rows=8,frames=32,seconds=1.78,gust=true}},
 }

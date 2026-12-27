@@ -10,7 +10,7 @@ Die Studiovorschau wechselt alle zwei Sekunden von leichtem Regen über Dauerreg
 
 Am Spielerrahmen fangen jetzt elf Stellen an der Unterkante Wasser auf. Zuvor wiederholten sich sieben Tropfen gemeinsam alle 2,5 Sekunden. Jede Stelle hat einen eigenen zeitlichen Versatz und ein eigenes Tempo. Auch am Porträtring laufen die Wasserbahnen unabhängig voneinander. Die Tropfen bleiben an den vorbereiteten Kanten, damit Namen, Zahlen und Symbole lesbar bleiben.
 
-Im [Master](master.json) teilt `independent` die Bahnen von 17 Teilflächen in einzeln zugeschnittene Animationen. Mit `streams: 2` teilen sich auch Regen und Gischt an Spielerrahmen, Zielrahmen, Minimap und Questtracker auf zwei zeitlich unabhängige Gruppen auf. Schmale Leisten mit einem gemeinsamen Atlas behalten ihre Auftreffstellen und variieren das Tempo.
+Im [Master](master.json) teilt `independent` die Bahnen von 13 Teilflächen in einzeln zugeschnittene Animationen. Mit `streams: 2` teilen sich auch Regen und Gischt an Spielerrahmen, Zielrahmen, Minimap und Questtracker auf zwei zeitlich unabhängige Gruppen auf. Schmale Leisten mit einem gemeinsamen Atlas behalten ihre Auftreffstellen und variieren das Tempo.
 
 Für `loop.water` ermittelt die Wiedergabe das Tempo beim Start und jeweils am Ende eines Umlaufs aus Wetter-Seed, UI-Element und Bahn. Nur Bahnen mit transparentem Anfang und Ende können mit `loop.pulse` einen Durchgang aussetzen. Die Chance beträgt 32 Prozent, nach einer Pause folgt immer ein sichtbarer Durchgang. Die nativen Animationen bleiben für die Einzelbilder zuständig. Änderungen der Regenstärke und der Geschwindigkeitsregler starten die Folge nicht neu.
 
@@ -22,13 +22,13 @@ Arbeitsstand zu #5 · native Layouts und Anker der vorhandenen Studio-Referenzen
 
 | Palette | Material und Bewegung |
 |---|---|
-| R01 · `rain` | Jede der 33 Auftreffflächen hat eigene Atlanten für leichten, mittleren und starken Regen mit je acht Bildern. Die Dichte wechselt ohne Neustart der Animation. Schräge Regenbahnen treffen die gemessene Kante. Nur waagerechte Auflagen zeigen einen Spritzring. Auf Bögen und Flanken läuft der Tropfen sofort nach unten. |
+| R01 · `rain` | Jede der 28 Auftreffflächen hat eigene Atlanten für leichten, mittleren und starken Regen mit je acht Bildern. Die Dichte wechselt ohne Neustart der Animation. Schräge Regenbahnen treffen die gemessene Kante. Nur waagerechte Auflagen zeigen einen Spritzring. Auf Bögen und Flanken läuft der Tropfen sofort nach unten. |
 | R02 + R04 · `runoff` | An waagerechten Unterkanten wachsen Tropfen aus dem Wasserfilm. Der Hals verengt sich, der Tropfen reißt ab und beschleunigt. Geführte Tropfen laufen ab dem ersten Bild. Kurze Bahnen werden zwischen zwei Durchläufen vollständig durchsichtig. |
 | R03 auf Auflagen | Waagerechte Metallstege zeigen einen Film mit Reflexen und einzelnen Perlen. Vier Stufen bilden Benetzung und Trocknung ab. |
 | R03 auf Bögen und Flanken | Einzelne Tropfen laufen versetzt entlang der Kontur. Ihre Spur verjüngt sich. Die Deckkraft folgt der Restnässe in 32 Stufen. Die native Schleife läuft dabei ohne Neustart weiter. |
-| W01 · `wind` | 15 Bahnen mit je 16 Bildern zeigen gebogene, weich auslaufende Windschlieren. Trockener Wind erzeugt keine Nässe. Im Regen bleibt der Nebel schwächer als im Sturm. Schnee und Sand behalten ihre eigenen Bewegungen. |
-| W02 · `storm` | 33 Schauer mit je acht Bildern treiben Regen und Gischt seitlich über die Kanten. Bei voller Sturmstärke sinkt der Anteil des steil fallenden Regens auf 18 Prozent. Die abfließende Wassermenge bleibt gleich. |
-| L03 · `lightning` | 21 lokale Entladungen an Metallkanten mit weißblauem Kern, Verästelungen und Reflexen. Eine Entladung umfasst acht Bilder in 0,45 Sekunden und endet transparent. Sie startet nur im Sturm bei aktivierter Option und laufender normaler Bewegung. |
+| W01 · `wind` | 12 Bahnen mit je 16 Bildern zeigen gebogene, weich auslaufende Windschlieren. Trockener Wind erzeugt keine Nässe. Im Regen bleibt der Nebel schwächer als im Sturm. Schnee und Sand behalten ihre eigenen Bewegungen. |
+| W02 · `storm` | 28 Schauer mit je acht Bildern treiben Regen und Gischt seitlich über die Kanten. Bei voller Sturmstärke sinkt der Anteil des steil fallenden Regens auf 18 Prozent. Die abfließende Wassermenge bleibt gleich. |
+| L03 · `lightning` | 17 lokale Entladungen an Metallkanten mit weißblauem Kern, Verästelungen und Reflexen. Eine Entladung umfasst acht Bilder in 0,45 Sekunden und endet transparent. Sie startet nur im Sturm bei aktivierter Option und laufender normaler Bewegung. |
 
 Licht fällt von links oben ein. Durchsichtige Mitte, kühler Reflex, warmer Hintergrund bleibt sichtbar. Keine freistehenden weißen Pixel, keine Vollbildwand. Eisbruch ist hier nicht anwendbar. Die vorhandenen R05-Übergänge bleiben beim Schnee. Namensfelder, Portraitkerne, Schrift, Marschrichtung und Tastenmitten bleiben frei. Kein Element fängt Mausereignisse ab.
 
@@ -50,11 +50,9 @@ Licht fällt von links oben ein. Durchsichtige Mitte, kühler Reflex, warmer Hin
 
 **Chat** · ChatFrame1-RightRail/reference.json und ImmersiveChat. Die obere Schiene liegt bei Y 29 hinter den Reitern. Die rechte Bahn liegt zwischen X 7 und 15,5, endet bei Y 126 und meidet die Größenanpassung. Beim Tippen bleibt nur auf der oberen Schiene ein Wasserfilm. Die rechte Bahn wird ganz ausgeblendet. Das gilt auch für abgedockte Fenster.
 
-**Next! und QuestTargets** · ProfileNext.lua, vorhandene Metallkante 256 × 100 bei Y 94. Die Kompasse sind 60 × 60 und haben einen freien Kern. Bei vertikalen Gruppen treffen Tropfen den obersten Ring und verlassen den untersten. Die durchgehende Platte führt eigene schmale Bahnen, horizontal 270 × 60 und vertikal 60 × 270. Keine neue Geometrieerkennung.
-
 ## Einbindung und Prüfung
 
-Der Export mit `node dev/export_rain.mjs` schreibt 380 Animationsatlanten und 56 statische Phasen nach `Skycoat_Palettes/Media/Rain` sowie die Registrierung nach `Skycoat_Palettes/RainData.lua`. Ein einzelner Profilname wie `Player` beschränkt den Textur-Export. Die 33 Einträge im [Master](master.json) umfassen auch Teilflächen. Die 436 TGA-Dateien ergeben zusammen rund 61,36 MiB auf dem Datenträger.
+Der Export mit `node dev/export_rain.mjs` schreibt 326 Animationsatlanten und 56 statische Phasen nach `Skycoat_Palettes/Media/Rain` sowie die Registrierung nach `Skycoat_Palettes/RainData.lua`. Ein einzelner Profilname wie `Player` beschränkt den Textur-Export. Die 29 Einträge im [Master](master.json) umfassen auch Teilflächen. Die 382 TGA-Dateien belegen zusammen rund 5,92 MiB auf dem Datenträger.
 
 Mit `flow` erhält eine Bahn entweder aufsteigende Y-Werte in Bildschirmkoordinaten oder einen Kreisbogen. `circle` enthält Mittelpunkt und Radius. `degrees` misst den Winkel ab zwölf Uhr, rechts positiv und links negativ. Der Betrag nimmt bis maximal 180 Grad zu. `wall` unterdrückt horizontale Spritzringe und stehende Reflexe beim Ablösen. `node --test tests/rain_assets.mjs` prüft unter anderem, dass jede Pixelposition jedes bewegten Atlas mindestens einmal pro Schleife vollständig durchsichtig wird. Reduzierte Bewegung und Tempo null pausieren die Wiedergabe wie bei den übrigen Wettereffekten.
 
@@ -81,7 +79,7 @@ Die Vergleichsmessung verwendet den Stand unmittelbar vor den neuen Konzepten un
 
 Bei 12.000 Modellschritten mit konstantem Regen bzw. Sturm blieben die Zähler für Geometriezugriffe, Texturzuweisungen und UV-Änderungen jeweils bei null. Die damalige HUD-Testszene zählte 86 eingeblendete Texturregionen bei Regen und 93 bei Sturm. Die Messung schließt die native Wiedergabe und die Kosten der einzelnen Schleifenwechsel aus.
 
-**Refs #5 · Offline geprüft.** 84 Lua-5.1-Programme und 124 Node-Tests bestanden. Der Texturtest prüft alle Phasen, jede Schutzfläche, transparente Ränder, ansteigende Regendichte und die vollständig abgeklungene Blitzphase. Die senkrechten Aktionsleisten basieren auf dem bisherigen technischen Raster. Bei Next! gelten die vorhandenen Adaptermaße. Die Sichtprüfung im Client bei UI-Skalierung 0,75 und 1,00 bleibt offen.
+**Refs #5 · Offline geprüft.** 84 Lua-5.1-Programme und 124 Node-Tests bestanden. Der Texturtest prüft alle Phasen, jede Schutzfläche, transparente Ränder, ansteigende Regendichte und die vollständig abgeklungene Blitzphase. Die senkrechten Aktionsleisten basieren auf dem bisherigen technischen Raster. Die Sichtprüfung im Client bei UI-Skalierung 0,75 und 1,00 bleibt offen.
 
 ### Im Client vergleichen
 

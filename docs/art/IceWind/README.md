@@ -23,7 +23,6 @@ shares its attached and moving socket at (92, 221.9). Its flight stays vertical.
 | Action bars, end caps, XP | Existing horizontal, vertical, stepped and split profiles | W01 Main, Grid, Head, Flank, Left, Right, XP |
 | Horde end caps | [Separate C60 wing and crest paths](../ActionBar-Horde-Wyvern/README.md) | W01 WyvernLeft and WyvernRight |
 | Chat, tracker | Stock chat rail outside typing, primary Blizzard header and C60 | W01 Chat, Tracker |
-| Next! window and button bar | Validated bottom metal, single compass, horizontal and vertical spans | W01 NextWindow, Compass, NextH, NextV |
 
 The [control planes](../Minimap-Standardring/Controls/master.json) are local to
 each named button. Each layer has three growth stages, full and three thaw stages.
@@ -62,6 +61,6 @@ player and map poses during clear cold and accelerated snow accumulation.
 
 At 100% and 75% UI scale, check the header buttons, coordinates, clock, north
 marker, click targets and frost during combat. Confirm a gust crosses the
-visible edges in clear Coldridge Valley and during snowfall. Check the two
-Next! orientations on 1.9.7 preview and confirm the thin strips remain readable
+visible edges in clear Coldridge Valley and during snowfall. Confirm that the thin
+strips remain readable
 against both ground and sky. This build is for local review.

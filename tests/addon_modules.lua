@@ -1,29 +1,31 @@
--- Only a positive loader signal grants an optional module its surfaces.
+-- A loaded third-party addon must not opt itself into the stock HUD.
 local calls,metadata={},0
 C_AddOns={
     IsAddOnLoaded=function(name)
         calls[name]=(calls[name] or 0)+1
         if name=="Loading" then return true,false end
         if name=="Missing" then error("unknown addon") end
-        return name=="Ready"
+        return name=="Ready" or name=="QuestTargets"
     end,
     GetAddOnMetadata=function(name)
         if name=="QuestTargets" then metadata=metadata+1; return "1.9.17" end
     end,
 }
 function IsAddOnLoaded() error("modern API takes priority") end
--- A stale global alone must never trigger activation or a frame probe.
-QuestTargetsFrame=setmetatable({},{__index=function() error("read unloaded tracker") end})
+QuestTargetsFrame=setmetatable({},{__index=function() error("read external tracker") end})
+QuestTargetsTargetPicker,QuestTargetsMaster=QuestTargetsFrame,QuestTargetsFrame
 local C,A=dofile("tests/player_winter_fixture.lua")(1234,true)
 C.run(1)
 assert(A.profileRenderer:isBound("player") and A.profileRenderer:isBound("minimap"))
-for _,key in ipairs({"next","nextbar","nextpicker"}) do
-    assert(not A.weatherTargets[key] and not A.hasWeatherProfile(key))
+local function nativeOnly()
+    assert(metadata==0 and not calls.QuestTargets)
+    for _,key in ipairs({"next","nextbar","nextpicker"}) do
+        assert(not A.weatherTargets[key] and not A.hasWeatherProfile(key))
+        assert(not A.moduleNames[key] and not C.settings.variables["SKYCOAT_"..key])
+    end
 end
-assert(metadata==0 and calls.QuestTargets==1)
-for name in pairs(calls) do
-    assert(name=="QuestTargets","unexpected external UI probe: "..name)
-end
+nativeOnly()
+assert(not next(calls) and SkycoatDB.next==nil and SkycoatDB.nextbar==nil)
 
 local when=SkycoatWeatherProfiles.WhenAddonLoaded
 local seen={}
@@ -47,31 +49,31 @@ when("Loading",record("post"))
 assert(table.concat(seen,",")=="ready,late,nested,palette,post")
 assert(calls.Loading==1 and not calls.LOADING and calls.Missing==1)
 
--- Loading unrelated addons or Next! during combat must not displace
--- the native HUD or trigger a layout probe during lockdown.
+-- Old saved options and late load notifications must have no effect.
+SkycoatDB.next,SkycoatDB.nextbar=true,true
 C.combat=true
 C.event("PLAYER_REGEN_DISABLED")
 C.event("ADDON_LOADED","Unrelated")
--- Late registration must retain a provider that already owns this key.
-local override=function() end
-A.registerWeatherTarget("nextpicker",override)
-QuestTargetsFrame=nil
 C.event("ADDON_LOADED","QuestTargets")
-assert(A.weatherTargets.nextpicker==override)
-A.registerWeatherTarget("nextpicker",nil)
-local builtin=A.weatherTargets.nextpicker
-C.event("ADDON_LOADED","QuestTargets")
-assert(builtin and A.weatherTargets.nextpicker==builtin)
-for _,key in ipairs({"next","nextbar","nextpicker"}) do
-    assert(A.builtinWeatherTargetActive(key))
-end
 C.run(.5)
-assert(metadata==0 and A.profileRenderer:isBound("player") and A.profileRenderer:isBound("minimap"))
+nativeOnly()
+assert(A.profileRenderer:isBound("player") and A.profileRenderer:isBound("minimap"))
 C.combat=false
 C.event("PLAYER_REGEN_ENABLED")
-C.run(1)
-assert(calls.QuestTargets==1 and metadata>0 and A.profileRenderer:isBound("player"))
-local before=metadata
+C.event("ADDON_LOADED","QuestTargets")
 C.run(3)
-assert(metadata==before,"playback polled an addon")
-print("Only Next! is probed. Load order, native HUD and shared callbacks passed.")
+C.command("help")
+C.command("status")
+assert(not table.concat(C.messages," "):find("Next!",1,true))
+assert(not table.concat(C.messages," "):find("nextbar",1,true))
+nativeOnly()
+assert(A.profileRenderer:isBound("player") and A.profileRenderer:isBound("minimap"))
+
+-- A late built-in still defers to the resolver registered by a provider.
+local override,builtin=function() end,function() end
+A.registerWeatherTarget("example",override)
+A.registerBuiltinWeatherTarget("example",builtin)
+assert(A.weatherTargets.example==override)
+A.registerWeatherTarget("example",nil)
+assert(A.weatherTargets.example==builtin)
+print("Native HUD, optional loader callbacks and external frame isolation passed.")
