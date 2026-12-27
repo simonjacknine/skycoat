@@ -54,7 +54,7 @@ def update():
         shutil.copyfile(LEDGER, state)
         subprocess.run([*cli, "generate", "--toc", stage / TOC, "--state", state,
                         "--id-strategy", "sequence", "--translation", "deDE=CHANGELOG.de.md",
-                        "--history-limit", "all", "--previous", PROVIDER], check=True)
+                        "--history-limit", "1", "--previous", PROVIDER], check=True)
         raw = stage / "original.lua"
         (stage / PROVIDER).rename(raw)
         (stage / PROVIDER).write_bytes(protect_registration(raw.read_bytes()))

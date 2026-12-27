@@ -52,6 +52,10 @@ weather(2,.6)
 C.run(9)
 assert(l.source=="manual" and l.level==3)
 near(s.fall,1)
+weather(2,.5)
+C.run(12)
+near(s.fall,.81)
+weather(2,.6)
 C.command("measure auto")
 C.run(9)
 assert(l.source=="native" and ref[3]==.6)
@@ -64,6 +68,43 @@ C.command("test night rain moderate")
 C.run(12)
 near(A.runtime.sim.rain,.62)
 near(s.rain,.52)
+for id,kind in ipairs({"rain","snow"}) do
+    local field=id==1 and "rain" or "fall"
+    C.command("test night "..kind.." 17%")
+    assert(A.runtime.manual.kind==kind and A.runtime.manual.level==1)
+    assert(C.messages[#C.messages]:find("17%",1,true))
+    for _,p in ipairs({17,39,40,52,69,70,83,100,0}) do
+        if p~=17 then C.command("intensity "..p.."%") end
+        C.run(12)
+        near(A.runtime.sim[field],p/100)
+        near(s.rain,.52)
+        local expected=p>0 and (p<40 and 1 or p<70 and 2 or 3) or nil
+        assert(A.runtime.manual.level==expected and A.runtime.manual.power==p/100)
+    end
+    C.command("intensity 56%")
+    C.command("time day")
+    C.command("temperature cold")
+    for _,bad in ipairs({"101%","-1%","inf%","32.5%","12","%"}) do
+        C.command("intensity "..bad)
+        C.command("test night "..kind.." "..bad)
+        assert(A.runtime.manual.power==.56)
+    end
+    C.command("intensity moderate")
+    assert(A.runtime.manual.level==2 and A.runtime.manual.power==nil)
+    C.command("test day "..kind.." 0%")
+    assert(A.runtime.manual.power==0 and A.runtime.manual.level==nil)
+end
+for _,kind in ipairs({"snow","rain"}) do
+    for _,refs in ipairs({{10,20,30},{30,20,10}}) do
+        local dir=refs[3]>refs[1] and 1 or -1
+        for i,power in ipairs({.32,.32,.47,.62,.81,1,1}) do
+            local raw=refs[2]+(i-4)*5*dir
+            local calibration={[kind]=refs}
+            local level,source=A.weatherLevel(kind,raw,calibration)
+            near(A.weatherPower(kind,level,raw,source,calibration),power)
+        end
+    end
+end
 C.command("live")
 -- Do not apply a new reading retroactively across sleep even when both
 -- readings carry the same UI label. Nor should the change roll a new seed.

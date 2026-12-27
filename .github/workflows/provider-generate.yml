@@ -47,7 +47,7 @@ jobs:
 
       # Keep the v1 generator for Skycoat's guarded provider and older receivers.
       # The current BigWigs integration validates both v1 and v1.1.
-      - name: Reproduce the English and German release history
+      - name: Reproduce the current release in English and German
         id: notes
         uses: simonjacknine/addongazette@f592def4ff6ef4ae81dc661616c2d2fd21907d62
         with:
@@ -60,7 +60,7 @@ jobs:
           id-strategy: sequence
           state: ${{ runner.temp }}/gazette-build/Skycoat.json
           previous: ${{ runner.temp }}/gazette-build/snapshot.lua
-          history-limit: all
+          history-limit: '1'
 
       - name: Require the checked-in provider and release IDs to match
         run: python3 dev/gazette.py check "$RUNNER_TEMP/gazette-build"
@@ -125,6 +125,10 @@ jobs:
         with:
           args: -d -e -l -u -n Skycoat
           pandoc: 'false'
+      - name: Compress weather textures without changing installed files
+        run: |
+          python3 -m pip install --only-binary=:all: --require-hashes -r dev/compression-requirements.txt
+          python3 dev/compress_weather.py
       - name: Verify the provider, manifests and optional Gazette relation
         id: verified
         uses: simonjacknine/addongazette@b569b31f01bc26790e0e7d14327e9489aa2a23f9

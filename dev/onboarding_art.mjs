@@ -45,7 +45,7 @@ const brand=await canvas(512,128).composite([
     await sprite('Skycoat',2,2,113,{left:160,top:8,width:930,height:773}),
     await sprite('Skycoat',123,13,259,{left:42,top:858,width:1170,height:337}),
 ]).raw().toBuffer()
-writeTGA(out,'Brand',raster([512,128],brand))
+writeTGA(out,'Brand',raster([512,128],brand),{rle:false})
 layers.push(await sprite('S07-Eisgrat-Primaer',560,608,356))
 layers.push(await sprite('S07-Eisgrat-Sekundaer',560,728,356))
 layers.push(await sprite('S07-Eisgrat-Symbol',920,608,96))

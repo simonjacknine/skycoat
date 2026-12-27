@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {featherMotion} from '../dev/motion_edges.mjs'
 import {readMotionBLP} from '../dev/motion_blp.mjs'
+import {readTGA} from '../dev/tga.mjs'
 
 test('Moving art fades locally on every cell without tinting it or dimming the core',()=>{
     for(const size of [8,16,64]){
@@ -56,7 +57,7 @@ test('Wind, rain, squalls and lightning taper before the filter gutter in every 
             const id='Rain/'+name+level
             const file=take===1?id+'.tga':'Motion/'+id+'V'+take+'.blp'
             const book=take===1?null:readMotionBLP(root+file)
-            const d=book?book.d:readFileSync(root+file)
+            const d=book?book.d:readTGA(root+file)
             const width=book?book.width:d.readUInt16LE(12)
             const height=book?book.height:d.readUInt16LE(14)
             const w=width/cols,h=height/rows

@@ -53,7 +53,13 @@ Jede Zeile fasst nur gleich ausgestattete Layouts zusammen. Angegeben ist die Ve
 
 **Live-Eingang**
 
-[Live.lua](../Skycoat/Live.lua) liest `Clear`, `Rain`, `Snow`, `Sandstorm` und `Miscellaneous` aus `C_Weather.GetCurrentWeather()`. Die Automatik verwendet die Stärke kontinuierlich von 0 bis 1. Diese Endpunkte sind eine Annahme und im Client noch zu prüfen. Die Drittel leicht, mittel und stark dienen der Anzeige. Bei aktivem Niederschlag und fehlenden, geschützten oder im Automatikmodus unplausiblen Werten gelten 32 %. Drei geordnete manuelle Referenzen je Art schalten auf 32, 62 und 100 % um. Relative Vorschauen zu Zeit und Klima übernehmen die kontinuierliche Stärke aus der Automatik.
+[Live.lua](../Skycoat/Live.lua) liest `Clear`, `Rain`, `Snow`, `Sandstorm` und `Miscellaneous` aus `C_Weather.GetCurrentWeather()`. Die [generierte Forever-API](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/WeatherScriptDocumentation.lua) beschreibt `intensity` als Zahl ohne dokumentierte Endpunkte oder Stufengrenzen. Skycoat interpretiert Werte von 0 bis 1 als kontinuierliche Stärke. Bei fehlenden, geschützten oder unplausiblen Messwerten für aktiven Niederschlag gelten in der Automatik 32 %.
+
+Für Schnee und Regen steht 0 % für aus, ein positiver Wert unter 40 % für leicht, 40 bis unter 70 % für mittel und ab 70 % für stark. Die Anzeigeschwellen orientieren sich an der [Einteilung des Serveremulators TrinityCore](https://github.com/TrinityCore/TrinityCore/blob/master/src/server/game/Weather/Weather.cpp#L267-L286). Auch unter 27 % zeigt Skycoat schwachen Niederschlag, wenn Forever ausdrücklich Regen oder Schnee meldet. Bei Sand bleiben die Drittel erhalten. Drei geordnete manuelle Messpunkte entsprechen 32, 62 und 100 %. Für Schnee und Regen interpoliert Skycoat zwischen ihnen auch bei absteigender Skala. Relative Vorschauen zu Zeit und Klima übernehmen die aktuelle Stärke.
+
+Die Simulation verwendet die volle Genauigkeit. [ProfileMotion.lua](../Skycoat/ProfileMotion.lua) steuert die sichtbare Wirkung in Prozentschritten. Bei S01 ändern sich Deckkraft und Falltempo gemeinsam. Der [Spielerrahmen](art/PlayerFrame-Winter/README.md#s01-v02--flocken-über-der-schneekante) hat zusätzlich fünf Flockendichten. Die drei R01-Regenmuster wechseln bei einzelnen Spuren ab 40 und 70 %. Auf Spielerrahmen, Zielrahmen, Minimap-Ring und Questtracker wechselt die erste Spur bei 35 und 65 %, die zweite bei 45 und 75 %. So entstehen fünf Kombinationen. Beläge, Wind und die drei Effektprofile bleiben unabhängig von dieser Darstellung.
+
+Zum Vergleichen lassen sich mit `/skycoat test night snow 28%` oder `/skycoat test night rain 55%` ganze Prozentwerte vorgeben. `/skycoat intensity 85%` ändert die Stärke im laufenden Test, `/skycoat live` kehrt zum aktuellen Wetter zurück. `/skycoat measure` zeigt den Messwert und die wirksame Stärke.
 
 | Quelle | Aufbau und Grenzen |
 |---|---|

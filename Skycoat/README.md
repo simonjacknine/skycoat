@@ -1,6 +1,6 @@
 # Skycoat
 
-Skycoat adds prepared weather effects to the WoW Forever UI. Install the `Skycoat` folder under `Interface/AddOns`. Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
+Skycoat adds prepared weather effects to the WoW Forever UI. Install both `Skycoat` and `Skycoat_Palettes` side by side under `Interface/AddOns`. Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
 
 Every login and `/reload` starts with bare frames. Weather builds up from zero when you enter the world. Skycoat keeps your settings, including effect and simulation speeds. Moving between zones or entering an instance preserves the current deposits so they can react to the new climate.
 
@@ -78,6 +78,7 @@ German clients receive German notes. Other clients receive English notes. Gazett
 | `/skycoat simulation <0-200>` | Set **Simulation speed (%)** for live weather and previews. 100 is the default rate. At 50 the model takes half as many steps. At 0 buildup and thaw pause while playback can continue. |
 | `/skycoat lightning <on\|off>` | Toggle lightning reflections in simulated thunderstorms. |
 | `/skycoat test dusk rain heavy` | Start a manual test. Optional intensity defaults to `light`. |
+| `/skycoat test night snow 28%` · `/skycoat intensity 70%` | Test rain or snow at a whole percentage from 0% to 100%. Change the intensity during the test without resetting deposits. |
 | `/skycoat time <time>` | Set `morning`, `day`, `dusk`, `night`, or a time such as `06:45`. |
 | `/skycoat weather <weather>` | Set `clear`, `rain`, `snow`, `sandstorm`, `other`, `unknown`, `storm`, `fog`, `frost`, or `wind`. |
 | `/skycoat intensity <light\|moderate\|heavy>` | Set manual weather intensity. Available for rain, snow, sandstorms, fog, wind and simulated thunderstorms. |
@@ -94,9 +95,11 @@ German clients receive German notes. Other clients receive English notes. Gazett
 
 ## Weather changes and testing
 
-Skycoat uses the first readable rain, snow or sandstorm intensity automatically. The Forever API specifies a number without documenting its range. Skycoat treats values from 0 to 1 as continuous strength. A reading of 0.283 gives 28.3% input and zero stops new precipitation. The three labels describe equal thirds of this range. They do not change the live signal. Missing, protected, non-finite or out-of-range readings fall back to Light (32%) for an active type. Clear, miscellaneous and unknown types supply no precipitation.
+Skycoat uses the first readable rain, snow or sandstorm intensity automatically. The Forever API specifies a number without documenting its range. Skycoat treats values from 0 to 1 as continuous strength. A reading of 0.283 gives 28.3% input and zero stops new precipitation. Missing, protected, non-finite or out-of-range readings fall back to Light (32%) for an active type. Clear, miscellaneous and unknown types supply no precipitation.
 
-Existing complete, ordered references retain their previous three levels (32%, 62%, 100%). Use `/skycoat measure auto` during that weather type to bypass them without losing the values. Incomplete references leave automatic mode active. Adjusting time, humidity, temperature or zone from Live preserves the exact precipitation reading, including zero. Selecting a new weather type or intensity uses the preset levels. With no zone data, a zero-intensity snow report lets stored cold fade away. The effect tier controls artwork coverage independently.
+For rain and snow, Skycoat labels positive readings below 40% as Light, 40% to below 70% as Moderate and 70% or more as Heavy. For sandstorms the labels follow equal thirds. Falling snow and rain respond in one-percent steps within these bands. Snowflakes fall more slowly in light snow. The player portrait uses five flake densities. Paired rain streams change density at different points so a shower builds gradually.
+
+Your three saved references correspond to 32%, 62% and 100%. Skycoat interpolates between them for rain and snow. Use `/skycoat measure auto` during that weather type to bypass them without losing the values. Incomplete references leave automatic mode active. Adjusting time, humidity, temperature or zone from Live preserves the exact precipitation reading, including zero. Selecting a new weather type or a named intensity uses the preset levels. With no zone data, a zero-intensity snow report lets stored cold fade away. The effect tier controls artwork coverage independently.
 
 When all surfaces sleep, continuous polling stops. On wake, Skycoat first checks the current location and weather. If an event was missed, deposits age in the observed climate without adding precipitation for the uncertain interval. Timestamped changes retain their original history.
 

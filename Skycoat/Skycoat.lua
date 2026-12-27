@@ -252,7 +252,7 @@ local function readLive(now,canContinue,timestamped)
     local minute,day=A.readTime()
     local kind,level,id,raw,source=A.readWeather(db.calibration)
     l.clientKind,l.clientLevel,l.source=kind,level,source
-    local power=source=="native" and raw or source and A.levelPower(level) or 0
+    local power=A.weatherPower(kind,level,raw,source,db.calibration)
     l.indoors=A.readIndoors(l.indoors)
     if l.indoors then kind,level,power="indoors",nil,0 end
     local changed=kind~=l.kind or level~=l.level or power~=l.power
@@ -809,7 +809,17 @@ end
 local function timeText(m) return m and ("%02d:%02d"):format(math.floor(m/60)%24,math.floor(m)%60) or "Time unknown" end
 local function hasLevel(k) return k=="snow" or k=="rain" or k=="sand" or k=="wind" or k=="storm" or k=="fog" end
 A.weatherHasLevel=hasLevel
-local function label(k,n) return A.weatherNames[k]..(n and " · "..A.levelNames[n] or "") end
+local function label(k,n,power)
+    return A.weatherNames[k]..(n and " · "..A.levelNames[n] or "")
+        ..(power and (" · %d%%"):format(math.floor(power*100+.5)) or "")
+end
+local function intensityArgument(kind,word)
+    if levels[word] then return levels[word] end
+    if kind=="rain" or kind=="snow" then
+        local percent=tonumber(word:match("^(%d+)%%$"))
+        if percent and percent<=100 then return A.precipitationLevel(percent/100),percent/100 end
+    end
+end
 local function airText(thermal,place)
     local air=type(thermal)=="number" and ("%+d °C"):format(thermal) or (airNames[thermal] or "automatic")
     return place and (place.." · "..air) or air
@@ -859,7 +869,7 @@ local function manual(m,k,n,thermal,copyWeather,place,base,humidity,power)
     t.ambient=humidity and {humidity=humidity,sand=base and base.sand or 0,fog=base and base.fog} or base
     if R.simulationRate>0 or not R.sim.kind then A.advanceWeather(R.sim,m,k,n,1,0,nil,thermal,t.ambient,power) end
     refresh()
-    say("Manual test · "..timeText(m).." · "..label(k,n).." · Simulated air "..airText(thermal,place)..ambientText(t.ambient))
+    say("Manual test · "..timeText(m).." · "..label(k,n,power).." · Simulated air "..airText(thermal,place)..ambientText(t.ambient))
 end
 local function currentSelection()
     if R.mode=="live" then
@@ -915,7 +925,7 @@ local function status()
     readLive(now)
     local t=presentationTime(now)
     local m,k,n,_,_,thermal,place,ambient=sceneAt(t)
-    say(modes[R.mode].." · "..timeText(m).." · "..label(k,n).." · Effect "..A.effectProfileNames[db.effekt]
+    say(modes[R.mode].." · "..timeText(m).." · "..label(k,n,R.mode=="test" and R.manual.power).." · Effect "..A.effectProfileNames[db.effekt]
         ..(R.mode~="live" and (" · Seed "..R.sim.seed.." · Air "..airText(thermal,place)..ambientText(ambient)..metalText(R.sim.surfaceC)) or ""))
     if R.mode=="demo" then
         local chapter=A.demoChapter(t,R.sim.seed)
@@ -982,6 +992,7 @@ local function help()
     say("/skycoat live · demo · extended · edges · loop · thaw · forge · climate-tour · sandstorm · material")
     say("/skycoat test <HH:MM|morning|day|dusk|night> <weather> [light|moderate|heavy]")
     say("/skycoat time <time> · weather <weather> · intensity <level>")
+    say("Snow and rain also accept 0–100% · /skycoat test night snow 35% · /skycoat intensity 70%")
     say("Weather · clear, rain, snow, sandstorm, other, unknown, storm, fog, frost, wind")
     say("/skycoat temperature <cold|mild|auto> · humidity <0–100|auto>")
     say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
@@ -1036,11 +1047,12 @@ local function command(input)
     elseif (cmd=="test" and kinds[third]=="dew") or (cmd=="wetter" and kinds[arg]=="dew") then
         say("Humidity is climate information only. Use /skycoat climate for details or test rain to see water.")
     elseif cmd=="test" and (#words==3 or #words==4) then
-        local m,k,n=timeArgument(arg),kinds[third],levels[argumentAliases[words[4]] or words[4] or "leicht"]
-        if not m or not k or not n or (not hasLevel(k) and k~="misc" and k~="frost" and words[4]) then help(); return end
+        local m,k=timeArgument(arg),kinds[third]
+        local n,power=intensityArgument(k,argumentAliases[words[4]] or words[4] or "leicht")
+        if not m or not k or (not n and power~=0) or (not hasLevel(k) and k~="misc" and k~="frost" and words[4]) then help(); return end
         local selection=R.mode=="test" and R.manual or nil
         manual(m,k,hasLevel(k) and n or nil,selection and selection.thermal,false,selection and selection.place,
-            selection and selection.zoneAmbient,selection and selection.humidityOverride)
+            selection and selection.zoneAmbient,selection and selection.humidityOverride,power)
     elseif (cmd=="zeit" or cmd=="wetter" or cmd=="staerke" or cmd=="temperatur" or cmd=="feuchte") and #words==2 then
         local m,k,n,_,_,thermal,place,base,humidity,power=currentSelection()
         if cmd=="zeit" then m=timeArgument(arg)
@@ -1059,7 +1071,7 @@ local function command(input)
             else help(); return end
         else
             if not hasLevel(k) then say(label(k).." has no intensity level."); return end
-            n,power=levels[arg],nil
+            n,power=intensityArgument(k,arg)
         end
         if not m or not k or (hasLevel(k) and not n and power~=0) then help(); return end
         manual(m,k,n,thermal,cmd=="temperatur" or cmd=="feuchte" or cmd=="zeit",cmd~="temperatur" and place or nil,base,humidity,power)
