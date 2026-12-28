@@ -25,7 +25,8 @@ local function nativeOnly()
     end
 end
 nativeOnly()
-assert(not next(calls) and SkycoatDB.next==nil and SkycoatDB.nextbar==nil)
+assert(calls.BetterBlizzFrames==1 and SkycoatDB.next==nil and SkycoatDB.nextbar==nil)
+for name in pairs(calls) do assert(name=="BetterBlizzFrames","unexpected addon query "..name) end
 
 local when=SkycoatWeatherProfiles.WhenAddonLoaded
 local seen={}

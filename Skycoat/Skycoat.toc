@@ -19,6 +19,7 @@ ProfileBindings.lua
 ProfileArtwork.lua
 ProfilePlayer.lua
 ProfileTarget.lua
+BetterBlizzFrames.lua
 ProfileTracker.lua
 ProfileMinimap.lua
 ProfileMinimapHeader.lua

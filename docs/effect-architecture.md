@@ -21,7 +21,28 @@ Die Bindung prüft die benannte Originalgrafik und ihre Maße bei einer Layoutä
 
 ### Optionale Erweiterungen
 
-Skycoat bindet nur das native HUD ein. Externe Anbieter können über `SkycoatWeatherProfiles.WhenAddonLoaded` auf das Laden eines Add-ons warten und dann über `RegisterTarget` und `RegisterProfile` eigene Flächen anmelden. Der [Modullader](../Skycoat/AddonModules.lua) fragt den Ladestatus nur auf Anforderung ab. Der [Test zur Ladereihenfolge](../tests/addon_modules.lua) prüft auch, dass ein zusätzlich geladenes Add-on die nativen Flächen unverändert lässt.
+Skycoat bindet das native HUD ein und erkennt ausgewählte Änderungen an dessen Rahmen. Externe Anbieter können über `SkycoatWeatherProfiles.WhenAddonLoaded` auf das Laden eines Add-ons warten und dann über `RegisterTarget` und `RegisterProfile` eigene Flächen anmelden. Der [Modullader](../Skycoat/AddonModules.lua) fragt den Ladestatus einmal pro Add-on ab. Später geladene Module aktiviert `ADDON_LOADED`. Ein [explizit registrierter Anbieter](../tests/addon_modules.lua) behält Vorrang.
+
+#### BetterBlizzFrames
+
+Für [#44](https://github.com/simonjacknine/skycoat/issues/44) greift [BetterBlizzFrames.lua](../Skycoat/BetterBlizzFrames.lua) die beiden Fälle aus [PR #53](https://github.com/simonjacknine/skycoat/pull/53) auf. Das optionale Modul kennt die BBF-Merkmale, Texturen und Maße. Die Spieler- und Zieladapter prüfen weiterhin die Blizzard-Regionen. Es gibt keinen zusätzlichen Aktualisierungstakt.
+
+* **Spielerrahmen.** Das Porträt und die zugehörige Maske bleiben 60 × 60 groß. Nur bei einer [von BBF gerundeten Rahmentextur](https://github.com/Bodify/BetterBlizzFrames/blob/0668d398e7eaa4c0d40ad5c473a3ec3b077ddb53/forever/modules/camelotFrames.lua#L1113-L1131) darf die Abweichung von Größe und Mitte einen physischen Pixel zuzüglich 0,01 UI-Einheiten betragen. Dieser Pixel entspricht `PixelUtil.GetPixelToUIUnitFactor() / GetEffectiveScale()`. Das gilt auch für die gerundete Rahmentextur am Ziel. Ohne verwertbaren Faktor bleibt die ursprüngliche Grenze von 0,01.
+* **Zielrahmen.** `BetterBlizzFrames-Target-PlayerPortrait` setzt den [gespiegelten Rahmen](https://github.com/Bodify/BetterBlizzFrames/blob/0668d398e7eaa4c0d40ad5c473a3ec3b077ddb53/forever/modules/healthbarLayouts.lua#L605-L642) mit 198 × 71, Mittenversatz (+1, +2), Porträt 60 × 60 und verankerter Kreismaske 59 × 59 voraus. Erlaubt sind der umgekehrte Ausschnitt des Spieleratlas und die vollständig gespiegelten BBF-Dateien der Grundform, `NoMana`, `BigHealthbar` und `BigHealthbar-NoMana`. Bei `Reduced`, `NoNameBg`, sichtbarer Bossverzierung oder unbekannter Grafik bleibt diese Auflage aus.
+* **Kampf.** Beim Wechsel können zwei verschiedene Dateien beide einen leeren Atlasnamen liefern. Deshalb prüfen die Benachrichtigungen auch Datei, Texturkoordinaten, Porträt und Maske. Eine passende vorbereitete Form kann wieder sichtbar werden. Position und Größe werden erst nach dem Kampf neu gelesen. Die bestehende Sperre für die belegte Unterkante bleibt aktiv.
+
+Die [C60-Palette](art/TargetFrame-PortraitOn-C60/Winter/master.json) liefert die Ebenen, Phasen und Bewegungsbahnen. Das Modul berechnet pro Quellprofil einmal die Versätze für die gespiegelte Kontur. Die Texturen bleiben gemeinsam. Die Werte stammen aus den Alpha-Kanten der [BBF-Dateien](https://github.com/Bodify/BetterBlizzFrames/tree/0668d398e7eaa4c0d40ad5c473a3ec3b077ddb53/media/foreverTextures) bei 396 × 142 Pixeln, gemessen ab Alpha 144 von 255. Alle Angaben gelten ab der oberen linken Ecke der Rahmentextur in UI-Einheiten, Y nach unten.
+
+| Kontakt | C60 | BBF gespiegelt |
+|---|---:|---:|
+| Linke Leistenkante | 2,7 | 2,5 |
+| Oberkante | 8,4 | 11,5 |
+| Unterkante | 55,2 | 60 |
+| Mittelpunkt des Porträtreifs | 157,5 / 32,5 | 161,5 / 35,5 |
+
+**Offline geprüft mit BBF 2.2.5 als Referenz** · [Pixelrundung](../tests/profile_bbf_player.lua) · [Texturen und Geometrie](../tests/profile_bbf_target.lua) · [Kontaktpunkte](../tests/profile_bbf_fit.lua) · [Ladereihenfolge und Kampf](../tests/profile_bbf_switch.lua)
+
+**Im Client offen.** Mit und ohne BBF bei 0,75 und 1,00 jeweils `/skycoat test night snow heavy` und `/skycoat test day rain heavy` prüfen. Rahmen verschieben, Ziel wechseln, Zauberleiste und Auren einblenden, während des Kampfes die Zielart wechseln und nach `/reload` erneut vergleichen. Auf lesbare Namen und Werte, freie Klicks sowie die obere Kante achten. `/skycoat status` zeigt die Layout-ID. Eine Aufnahme mit Forever UI Studio im BBF-Layout samt Mess-JSON steht noch aus.
 
 ### Unterkante des Zielrahmens
 
