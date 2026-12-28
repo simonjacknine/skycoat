@@ -80,10 +80,13 @@ rim.GetTexture,rim.GetTextureFilePath=getTexture,nil
 reject(rim,"file","Interface\\AddOns\\Other\\Player-PortraitOn-BigHealthbar.png")
 reject(rim,"file",nil)
 reject(rim,"uv",{0,0,0,1,1,0,1,1})
-for _,suffix in ipairs({"-BigHealthbar-Reduced","-NoNameBg","-NoNameBg-NoMana","-Unknown"}) do
+for _,suffix in ipairs({"-BigHealthbar-Reduced","-BigHealthbar-Reduced-NoMana","-NoNameBg","-NoNameBg-NoMana"}) do
     layout(suffix)
-    assert(not resolve(),"a changed upper rail needs separate artwork: "..suffix)
+    local _,_,lowered,_,_,loweredID=resolve()
+    assert(lowered and lowered~=profile and loweredID~=id,"a changed upper rail needs its own fit: "..suffix)
 end
+layout("-Unknown")
+assert(not resolve(),"unknown BBF art")
 layout("stock")
 assert(select(3,resolve())==stock and select(6,resolve())==nativeID)
 rim.w=194.25

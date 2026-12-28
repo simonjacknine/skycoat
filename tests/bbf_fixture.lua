@@ -26,6 +26,10 @@ return function(loaded)
     function rim:SetTexCoord(l,r,u,b) self.uv={l,u,l,b,r,u,r,b} end
     function rim:SetRotation(a) self.rotation=a end
     local p=PlayerFrame.PlayerFrameContainer
+    for _,part in ipairs({p.FrameTexture,p.PlayerPortrait,p.PlayerPortraitMask,rim,portrait,mask}) do
+        function part:GetVertexColor() return 1,1,1,self.opacity or 1 end
+        function part:SetVertexColor(_,_,_,alpha) self.opacity=alpha end
+    end
     function p.FrameTexture:SetRoundLayoutToNearestPixel(enabled)
         self.w=enabled and 198.25 or 198
     end

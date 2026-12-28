@@ -7,6 +7,12 @@ function art.near(a,b)
     return A.finite(a) and A.finite(b) and math.abs(a-b) < .01
 end
 
+function art.rect(region,x,y,w,h,scale)
+    local rx,ry,rw,rh = region:GetRect()
+    return art.near(region:GetEffectiveScale(),scale) and art.near(rx,x) and art.near(ry,y)
+        and art.near(rw,w) and art.near(rh,h)
+end
+
 -- Compare the rim's center independently of rounding on its two edges.
 -- Never extend the tolerance to the owner, container or portrait.
 function art.unitRim(region,cx,cy,w,h,scale)

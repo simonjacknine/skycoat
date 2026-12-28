@@ -35,6 +35,12 @@ C.unitTargetExists=true
 TargetFrame:SetShown(true)
 change()
 assert(active(),"prepared BBF layout must survive the first combat target")
+for _,part in ipairs({rim,t.Portrait,t.PortraitMask}) do
+    part:SetVertexColor(1,1,1,0)
+    assert(not driver:isBound("target"),"transparent target art retained weather in combat")
+    part:SetVertexColor(1,1,1,1)
+    assert(driver:isBound("target"))
+end
 t.BossPortraitFrameTexture:SetShown(true)
 change("UNIT_CLASSIFICATION_CHANGED","target")
 assert(not active())

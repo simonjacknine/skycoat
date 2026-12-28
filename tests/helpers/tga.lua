@@ -1,5 +1,5 @@
 -- Validate the actual on-disk pixel count independently of the Node exporter.
-return function(path)
+return function(path,visit)
     local file=assert(io.open(path:gsub("^Interface\\AddOns\\",""):gsub("\\","/"),"rb"))
     local data=file:read("*a")
     file:close()
@@ -9,6 +9,9 @@ return function(path)
     assert(width>0 and height>0,path)
     if b[3]==2 then
         assert(#data==18+4*width*height,path)
+        if visit then
+            for i=0,width*height-1 do visit(i%width,math.floor(i/width),data:byte(22+i*4),width,height) end
+        end
     else
         assert(b[3]==10 and #data<18+4*width*height,path)
         local cursor=19
@@ -18,6 +21,12 @@ return function(path)
                 local tag=assert(data:byte(cursor),path)
                 local count=tag%128+1
                 assert(count<=remaining,path)
+                if visit then
+                    for i=0,count-1 do
+                        local alpha=data:byte(cursor+4+(tag>=128 and 0 or i*4))
+                        if alpha>0 then visit(width-remaining+i,y-1,alpha,width,height) end
+                    end
+                end
                 cursor=cursor+1+(tag>=128 and 4 or 4*count)
                 remaining=remaining-count
             end

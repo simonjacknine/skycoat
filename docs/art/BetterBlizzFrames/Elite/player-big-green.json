@@ -1,0 +1,17 @@
+{
+  "background": "green",
+  "screenPx": [
+    3840,
+    2160
+  ],
+  "boundsLTRBpx": [
+    1984,
+    898,
+    2367,
+    1078
+  ],
+  "studioExportSHA256": "ffd01846b199180da84fc5879f1f71eb5e5cb407790eb7e238e1a74d8a4b0bb3",
+  "encoding": "RGB8, row-major, right and bottom exclusive",
+  "sourceSHA256": "5711423015e654c479005a0ae401cfdbf630d07674634ce407747287ba0c9d88",
+  "pixelsSHA256": "17d645caa9e00e7fa47543836d8a73837e3e27acb55c6716c40ac6560bd452b3"
+}
