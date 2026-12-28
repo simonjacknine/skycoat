@@ -1,5 +1,6 @@
 local _, A = ...
 local min, huge = math.min, math.huge
+local readable=A.readableProfileValue
 
 -- Fixed minimum intervals for Lua draws. Native FlipBooks run on the client clock.
 local intervals = {material=1/10, gentle=1/5, fast=1/15, flash=1/33}
@@ -95,28 +96,30 @@ function renderer:unbind(key)
     if not slot or not slot.profile then return false end
     watchAlpha(slot,false)
     if not slot.suspended then unsubscribe(slot) end
-    slot.blocked,slot.suspended,slot.atlas=nil,nil,nil
+    slot.blocked,slot.suspended,slot.atlas,slot.contour=nil,nil,nil,nil
     slot.player:bind(nil)
+    if slot.peer then
+        slot.peer:bind(nil)
+        slot.peerContour,slot.peerLayout=nil,nil
+    end
     slot.profile, slot.layout, slot.anchor, slot.parent, slot.side = nil, nil, nil, nil, nil
     return true
 end
 
 -- Lockdown permits reusing a prepared panel. Check visibility and artwork
 -- identity only on notifications, without resolving or moving the layout.
-local function stillVisible(key,slot)
-    if not A.profileAnchorVisible(key,slot.parent,slot.anchor,slot.profile)
+local function stillVisible(key,slot,profile,layout)
+    if not A.profileAnchorVisible(key,slot.parent,slot.anchor,profile)
         or A.edgeAtlas(slot.anchor)~=slot.atlas then return false end
     local check=A.profileVisibilityChecks[key]
     if check and A.builtinWeatherTargetActive(key) then
-        return check(slot.parent,slot.anchor,slot.layout)
+        return check(slot.parent,slot.anchor,layout,profile)
     end
     return true
 end
 
-local function repaintSlots(layout)
-    local slot=layout.slot
-    if slot.suspended or layout~=slot.player.slotLayout then return end
-    for id in pairs(slot.player.classes) do
+local function repaint(slot,classes)
+    for id in pairs(classes) do
         local group=active[id]
         local view=group and group.views[slot]
         if view and not view.hidden then
@@ -125,6 +128,11 @@ local function repaintSlots(layout)
         end
     end
     if A.wakeProfileDriver then A.wakeProfileDriver() end
+end
+
+local function repaintSlots(layout)
+    local slot=layout.slot
+    if not slot.suspended and layout==slot.player.slotLayout then repaint(slot,slot.player.classes) end
 end
 
 local function xpButtons(source)
@@ -206,7 +214,38 @@ end
 function renderer:checkVisibility(key)
     local slot=slots[key]
     if not slot or not slot.profile then return false end
-    local ok,visible=pcall(stillVisible,key,slot)
+    local ok,visible,contour=pcall(stillVisible,key,slot,slot.profile,slot.layout)
+    local changed=false
+    -- The same target rim may gain or lose an independent ornament.
+    -- Only one pre-positioned panel subscribes to the weather clock.
+    if ok and not visible and slot.peer and slot.peer.profile then
+        ok,visible,contour=pcall(stillVisible,key,slot,slot.peer.profile,slot.peerLayout)
+        if ok and visible then
+            setVisible(slot,false)
+            slot.player,slot.peer=slot.peer,slot.player
+            slot.profile,slot.variant,slot.blocked=slot.player.profile,slot.player.variant,slot.player.blocked
+            -- The inactive panel can still hold a Classic Rare bank.
+            slot.contour,slot.peerContour=slot.peerContour,slot.contour
+            slot.layout,slot.peerLayout=slot.peerLayout,slot.layout
+        end
+    end
+    if ok and visible and slot.contour then
+        -- Same geometry, different artwork. A suspended panel gets a fresh
+        -- sample for every class when setVisible subscribes it again.
+        if not readable(contour) then
+            visible=false
+        elseif contour~=nil and slot.contour~=contour then
+            if type(contour)=="string" and slot.player:setContour(contour) then
+                slot.contour,changed=contour,true
+                local layouts=slot.profile.contourLayouts
+                local layout=readable(layouts) and type(layouts)=="table" and layouts[contour]
+                if readable(layout) and type(layout)=="string" then slot.layout=layout end
+                if not slot.suspended and slot.player.contourClasses then repaint(slot,slot.player.contourClasses) end
+            else
+                visible=false
+            end
+        end
+    end
     -- A visibility event can beat the next opacity sample. An alpha-only
     -- hide must keep its wake-up path even when no other weather is active.
     if fades[slot] and not (ok and visible) and slot.player:syncBarAlpha()<=.002 then
@@ -215,7 +254,7 @@ function renderer:checkVisibility(key)
     -- Lockdown can only reuse the currently prepared shape. A change in XP
     -- ownership invalidates the outer lip until the next safe layout pass.
     local covered=A.xpCoversBar(key,slot.parent)
-    return setVisible(slot,ok and visible and covered==(slot.profile.coveredOnly==true))
+    return setVisible(slot,ok and visible and covered==(slot.profile.coveredOnly==true)) or changed
 end
 
 function renderer:syncBarAlpha(key,bar)
@@ -232,9 +271,9 @@ local function sameBlockedLayers(a,b)
 end
 
 function renderer:bind(key, enabled, ordered)
-    local parent, anchor, profile, width, height, layout, side, blocked, dormant
+    local parent, anchor, profile, width, height, layout, side, blocked, dormant, alternate
     if enabled then
-        parent, anchor, profile, width, height, layout, side, blocked, dormant = A.resolveWeatherProfile(key,true,ordered)
+        parent, anchor, profile, width, height, layout, side, blocked, dormant, alternate = A.resolveWeatherProfile(key,true,ordered)
     end
     local slot = slots[key]
     if not profile then return self:unbind(key) end
@@ -246,8 +285,12 @@ function renderer:bind(key, enabled, ordered)
     dormant=covered and not profile.coveredOnly or dormant
     local variant=A.profileVariant(profile, key)
     if variant==nil then return self:unbind(key) end
+    local otherVariant=alternate and A.profileVariant(alternate,key)
+    if not otherVariant then alternate=nil end
+    local contour=readable(profile.contour) and type(profile.contour)=="string" and profile.contour or nil
     local scale=slot and slot.profile==profile and slot.player.snowScale and A.profileSnowScale(parent) or nil
-    if slot and slot.profile == profile and slot.player.snowScale==scale and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
+    if slot and slot.profile == profile and slot.contour==contour and slot.player.snowScale==scale and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
+        and (slot.peer and slot.peer.profile)==alternate and (not alternate or slot.peer.variant==otherVariant)
         and slot.width == width and slot.height == height and slot.side == side and sameBlockedLayers(slot.blocked,blocked) then
         slot.layout = layout
         if slot.player.detached then slot.player:syncBarFrame() end
@@ -261,9 +304,15 @@ function renderer:bind(key, enabled, ordered)
     local grid=A.actionBarNames[key] and A.builtinWeatherTargetActive(key) and profile.slotGrid
     local bits=grid and A.readActionSlots(parent,grid.count)
     if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant, blocked,scale,bits and grid) then return replaced end
+    if alternate then
+        slot.peer=slot.peer or A.newProfilePlayback(key)
+        slot.peer:bind(parent,anchor,alternate,width,height,side,tier,otherVariant,blocked and alternate.targetFoot or nil,scale)
+        slot.peerContour,slot.peerLayout=alternate.contour,layout
+    end
     slot.blocked=blocked
     slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height
     slot.layout, slot.side, slot.tier, slot.variant = layout, side, tier, variant
+    slot.contour=contour
     local ok,atlas=pcall(A.edgeAtlas,anchor)
     slot.atlas=ok and atlas or nil
     if dormant then slot.suspended=true else readSlots(slot,bits); subscribe(slot) end
@@ -277,6 +326,16 @@ end
 local supportedMotion={snow="snowslide",sand="sandstorm"}
 function renderer:setClassMask(key, profile, mask)
     local slot=slots[key]
+    -- The foot observer belongs to the target, whichever panel is active.
+    local peer=slot and slot.peer
+    if peer and peer.profile and (profile==peer.profile or profile==slot.profile) then
+        local other=mask and peer.profile.targetFoot or nil
+        if other~=peer.blocked then
+            peer.blocked=other
+            if peer.classes.icefringe then peer:setClassMode("icefringe",other and other.icefringe) end
+        end
+        profile,mask=slot.profile,mask and slot.profile.targetFoot or nil
+    end
     if not slot or slot.profile~=profile or slot.blocked==mask then return end
     local prior=slot.blocked
     slot.blocked,slot.player.blocked=mask,mask
@@ -489,6 +548,11 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     return due
 end
 
+local function resetScene(player)
+    player:resetMotion()
+    if player.snowPoses then player.snowPoses.seed,player.coverSeed=nil,nil end
+end
+
 function renderer:update(state, now, clock, sample, motionRate, loopRestart)
     -- Accept old boolean callers as well as an explicit effect-clock rate.
     local rate=type(motionRate)=="number" and motionRate or motionRate and 1 or 0
@@ -502,9 +566,8 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
         -- pose and paint from the new clock even if motion is paused.
         -- Suspended units also need fresh contacts if both scenes use the same seed.
         for _,slot in pairs(slots) do
-            local player=slot.player
-            player:resetMotion()
-            if player.snowPoses then player.snowPoses.seed,player.coverSeed=nil,nil end
+            resetScene(slot.player)
+            if slot.peer and slot.peer.profile then resetScene(slot.peer) end
         end
         for id,group in pairs(active) do
             group.at, group.sampleNow=0, true

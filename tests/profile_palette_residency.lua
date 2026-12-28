@@ -28,6 +28,14 @@ local function register(key,id,p)
     targets[key]=true
     list(id,p.layers)
     list(id,p.immersive)
+    if p.unitShapes then list(id,p.unitShapes.classic) end
+    for _,layers in pairs(p.unitShapes and p.unitShapes.elite or {}) do list(id,layers) end
+    local portrait=p.unitShapes and p.unitShapes.portrait
+    if portrait then
+        list(id,portrait.arc)
+        list(id,portrait.flat)
+        list(id,portrait.glass)
+    end
     for _,variant in ipairs(p.variants or {}) do list(id,variant) end
 end
 api.RegisterProfile,A.registerWeatherProfile=register,register

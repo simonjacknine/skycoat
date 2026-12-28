@@ -1021,6 +1021,7 @@ local function help()
     say("Weather · clear, rain, snow, sandstorm, other, unknown, storm, fog, frost, wind")
     say("/skycoat temperature <cold|mild|auto> · humidity <0–100|auto>")
     say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
+    if A.profileArtwork.bbf then say("/skycoat bbf · Inspect BetterBlizzFrames player and target artwork.") end
     say("/skycoat on · off · icon <on|off> · motion <reduced|normal> · lightning <on|off> · fractures <on|off>")
     say("/skycoat simulation <0-200> · Material development. /skycoat speed <0-300> · Effect motion.")
     say("/skycoat module <"..table.concat(A.moduleKeys,"|").."> <on|off>")
@@ -1165,6 +1166,7 @@ local function command(input)
             readLive(GetTime()); refresh()
         end
         measurements()
+    elseif cmd=="bbf" then A.bbf.report(say)
     elseif cmd=="status" then status()
     else help() end
 end

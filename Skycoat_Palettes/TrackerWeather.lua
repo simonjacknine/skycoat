@@ -35,6 +35,7 @@ end
 
 local header="UI-QuestTracker-Primary-Objective-Header"
 local tracker=trackerRails()
+palette.unitShapes.rails=tracker
 tracker.immersive=palette.interior("tracker")
 register("tracker",header,tracker)
 register("tracker",header.."-C60",tracker)

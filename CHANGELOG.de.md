@@ -2,6 +2,17 @@
 
 ## [Unveröffentlicht]
 
+## [1.0.2] - 2026-12-28
+
+### Neu
+
+- Skycoat erkennt BetterBlizzFrames automatisch und zeigt Wettereffekte auf unterstützten Spieler- und Zielrahmen. Unter **Skycoat → Frames** kannst du die Effekte für beide Rahmen einzeln ausschalten.
+- Skycoat unterstützt die BBF-Layouts Classic, Classic HD, Forever, Retail und Pre-patch. Dazu gehören auch gespiegelte Zielrahmen und Porträts mit aktiviertem Big Debuffs.
+- Die Effekte passen sich großen Lebensleisten (Big und XL), ausgeblendeten Manaleisten sowie No Portrait und Pixel Border an.
+- Schnee, Eis, Regen und Sand folgen den Konturen der Drachen bei Elite, Rare und Rare Elite. Das gilt auch für die separaten Drachentexturen in Starter und Bodify.
+- Beim Wechsel zwischen kompatiblen Zielen im Kampf bleiben die Effekte sichtbar. Muss Skycoat eine neue Rahmenform vermessen, pausieren die Effekte auf diesem Rahmen bis zum Kampfende.
+- Mit `/skycoat bbf` kannst du außerhalb des Kampfes das erkannte Layout und die Maße für Spieler- und Zielrahmen getrennt prüfen.
+
 ## [1.0.1] - 2026-12-27
 
 ### Wichtig

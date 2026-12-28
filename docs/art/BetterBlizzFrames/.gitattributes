@@ -1,0 +1,2 @@
+# Preserve the Studio exports byte for byte on Windows checkouts.
+*/studio-export-*.json -text

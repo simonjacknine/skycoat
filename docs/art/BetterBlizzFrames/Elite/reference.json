@@ -1,0 +1,117 @@
+{
+  "addon": "BetterBlizzFrames",
+  "version": "v2.2.5",
+  "clientBuild": "71619",
+  "mode": "live",
+  "style": "forever",
+  "date": "2026-12-28",
+  "screenshotTimeZone": "UTC+01:00",
+  "originalDirectory": "_forever_/Screenshots",
+  "resolutionPx": [3840, 2160],
+  "previewOriginPx": [511, 0],
+  "effectiveScale": 0.64,
+  "pixelsPerUI": 1.8,
+  "atlas": "ui-hud-unitframe-target-portraiton-boss-rare-silver",
+  "coordinates": "Screen pixels from top left, x right and y down. Bounds are rounded to 0.01 px.",
+  "notes": [
+    "Live Studio exports of separate portrait ornaments. The atlas identifies a silver rare dragon in all four captures.",
+    "Studio could not resolve FrameTexture on either Big bar. Null frame bounds indicate missing preview art.",
+    "The two player Big screenshots include a character tooltip outside the frame. The target Big racial indicator covers the dragon head."
+  ],
+  "alphaContourVerified": false,
+  "variants": [
+    {
+      "unit": "player",
+      "bar": "big",
+      "studioExport": "studio-export-player-big.json",
+      "sha256": "ffd01846b199180da84fc5879f1f71eb5e5cb407790eb7e238e1a74d8a4b0bb3",
+      "anchor": "PlayerFrame.PlayerFrameContainer.PlayerElite",
+      "referenceLTRBpx": [1984.2, 898, 2366.8, 1078],
+      "dragonLTRBpx": [1984.2, 898, 2164.2, 1078],
+      "frameLTRBpx": null,
+      "portraitLTRBpx": [2027.4, 932.2, 2135.4, 1040.2],
+      "levelLTRBpx": [2015.2, 999, 2071.2, 1055],
+      "screenshots": {
+        "green": {
+          "filename": "WoWScrnShot_122826_122915.jpg",
+          "sha256": "5711423015e654c479005a0ae401cfdbf630d07674634ce407747287ba0c9d88"
+        },
+        "white": {
+          "filename": "WoWScrnShot_122826_122920.jpg",
+          "sha256": "7074f7e65480a6c0d0af613352d91f7041abfd662ff132351800bb2f76b4bc51"
+        }
+      }
+    },
+    {
+      "unit": "player",
+      "bar": "normal",
+      "studioExport": "studio-export-player-normal.json",
+      "sha256": "378b8c09ec1b03e79410e17be40a8024dca03a4ae954a192974a17d7760aba5d",
+      "anchor": "PlayerFrame.PlayerFrameContainer.PlayerElite",
+      "referenceLTRBpx": [1982.1, 898, 2368.9, 1078],
+      "dragonLTRBpx": [1982.1, 898, 2162.1, 1078],
+      "frameLTRBpx": [2012.9, 924, 2368.9, 1052],
+      "portraitLTRBpx": [2025.3, 932.2, 2133.3, 1040.2],
+      "levelLTRBpx": [2013.1, 999, 2069.1, 1055],
+      "screenshots": {
+        "green": {
+          "filename": "WoWScrnShot_122826_123131.jpg",
+          "sha256": "ea7877dcc3d19443aeff78bcc029d99013d0877eda77baa07b70f6a08090c8f7"
+        },
+        "black": {
+          "filename": "WoWScrnShot_122826_123136.jpg",
+          "sha256": "4150b333cb1ab6bbd9dba85b3c9d70c7387e588553b744851241b77b0aaa1c3b"
+        },
+        "white": {
+          "filename": "WoWScrnShot_122826_123137.jpg",
+          "sha256": "d997f1783a31241ccd164111ef7692da2eba6fc728491e79d8de4be51d53e0f7"
+        }
+      }
+    },
+    {
+      "unit": "target",
+      "bar": "normal",
+      "studioExport": "studio-export-target-normal.json",
+      "sha256": "fa45ea0202ac2bdd8aa8e9270670b75d700e1229c9f53e49b3f49e024b8ba9f7",
+      "anchor": "TargetFrame.TargetFrameContainer.BossPortraitFrameTexture",
+      "referenceLTRBpx": [1983.1, 898, 2367.9, 1078],
+      "dragonLTRBpx": [2187.9, 898, 2367.9, 1078],
+      "frameLTRBpx": [1983.1, 921.8, 2339.1, 1049.8],
+      "portraitLTRBpx": [2216.7, 929.5, 2324.7, 1037.5],
+      "levelLTRBpx": [2282.9, 996.8, 2338.9, 1052.8],
+      "screenshots": {
+        "green": {
+          "filename": "WoWScrnShot_122826_123232.jpg",
+          "sha256": "03189bc200f9338bbfc1f3a6a3ce93b9b675c788c608ba7a05386120e788f62a"
+        },
+        "white": {
+          "filename": "WoWScrnShot_122826_123239.jpg",
+          "sha256": "eb2213ebc645e4475d508bf8f55821d741539db33b056e43f023435f31fce405"
+        }
+      }
+    },
+    {
+      "unit": "target",
+      "bar": "big",
+      "studioExport": "studio-export-target-big.json",
+      "sha256": "7fcea26a6817569dab04f7f82779ce10cc323a56fe83122be09c41828c25ae4c",
+      "anchor": "TargetFrame.TargetFrameContainer.BossPortraitFrameTexture",
+      "referenceLTRBpx": [2476.33, 898, 2853.87, 1078],
+      "dragonLTRBpx": [2673.87, 898, 2853.87, 1078],
+      "frameLTRBpx": null,
+      "portraitLTRBpx": [2702.67, 929.5, 2810.67, 1037.5],
+      "levelLTRBpx": [2768.87, 996.8, 2824.87, 1052.8],
+      "screenshots": {
+        "green": {
+          "filename": "WoWScrnShot_122826_123410.jpg",
+          "sha256": "91194818a9e3a1cae7052dedb5f7546b78d95624a555b9b30fa4b3163d62746e"
+        },
+        "white": {
+          "filename": "WoWScrnShot_122826_123416.jpg",
+          "sha256": "714638757aef2efd3e0591fd554b39881e29f0b923c4f52a24c16f8cf94cb33e"
+        }
+      },
+      "racialIndicatorLTRBpx": [2678.37, 918.7, 2734.17, 974.5]
+    }
+  ]
+}

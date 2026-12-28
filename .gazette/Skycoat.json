@@ -1,6 +1,6 @@
 {
   "addon": "Skycoat",
-  "checksum": "fc3f4ecc96e5524d9f4c621dd036c5b8ac6ad51d87cafdc7c8dd5e12aab9299d",
+  "checksum": "0f4177b72aab1d35bc4967eb53d0f4969dec546b1ee00b286c2c33bc9d87dadd",
   "entries": [
     {
       "id": 1,
@@ -519,6 +519,74 @@
         "enUS": "ffd8d4efb82b93cc429d469c6c72b46e7fc517895e3fc52bf5399de0e49b5ffb"
       },
       "version": "1.0.1"
+    },
+    {
+      "id": 9,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Skycoat erkennt BetterBlizzFrames automatisch und zeigt Wettereffekte auf unterstützten Spieler- und Zielrahmen. Unter Skycoat → Frames kannst du die Effekte für beide Rahmen einzeln ausschalten.",
+              "type": "new"
+            },
+            {
+              "text": "Skycoat unterstützt die BBF-Layouts Classic, Classic HD, Forever, Retail und Pre-patch. Dazu gehören auch gespiegelte Zielrahmen und Porträts mit aktiviertem Big Debuffs.",
+              "type": "new"
+            },
+            {
+              "text": "Die Effekte passen sich großen Lebensleisten (Big und XL), ausgeblendeten Manaleisten sowie No Portrait und Pixel Border an.",
+              "type": "new"
+            },
+            {
+              "text": "Schnee, Eis, Regen und Sand folgen den Konturen der Drachen bei Elite, Rare und Rare Elite. Das gilt auch für die separaten Drachentexturen in Starter und Bodify.",
+              "type": "new"
+            },
+            {
+              "text": "Beim Wechsel zwischen kompatiblen Zielen im Kampf bleiben die Effekte sichtbar. Muss Skycoat eine neue Rahmenform vermessen, pausieren die Effekte auf diesem Rahmen bis zum Kampfende.",
+              "type": "new"
+            },
+            {
+              "text": "Mit /skycoat bbf kannst du außerhalb des Kampfes das erkannte Layout und die Maße für Spieler- und Zielrahmen getrennt prüfen.",
+              "type": "new"
+            }
+          ],
+          "date": "2026-12-28"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "Skycoat now detects BetterBlizzFrames automatically and adds weather to supported player and target frames. You can turn each frame off separately under Skycoat → Frames.",
+              "type": "new"
+            },
+            {
+              "text": "Skycoat supports BBF’s Classic, Classic HD, Forever, Retail and Pre-patch layouts, including mirrored target frames and portraits with Big Debuffs enabled.",
+              "type": "new"
+            },
+            {
+              "text": "Weather adapts to Big and XL health bars, hidden mana bars, No Portrait and Pixel Border.",
+              "type": "new"
+            },
+            {
+              "text": "Snow, ice, rain and sand follow the contours of Elite, Rare and Rare Elite dragons, including the separate dragon textures in Starter and Bodify.",
+              "type": "new"
+            },
+            {
+              "text": "Weather stays visible when you switch between compatible targets in combat. If a new frame shape needs to be measured, effects on that frame pause until combat ends.",
+              "type": "new"
+            },
+            {
+              "text": "Use /skycoat bbf outside combat to check which layout Skycoat detected for each frame and see its measurements.",
+              "type": "new"
+            }
+          ],
+          "date": "2026-12-28"
+        }
+      },
+      "sha256": {
+        "deDE": "b862bbc52cdb53b1aab40841cec76f0c6242c465fd0d7ff3449a79216b1fa315",
+        "enUS": "acb385e22939af9c8e17e47de8702a477be3ff1da2b56c5e7b8ea568f0387e2b"
+      },
+      "version": "1.0.2"
     }
   ],
   "fallback": "enUS",

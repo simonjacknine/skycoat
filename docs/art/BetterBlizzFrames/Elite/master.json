@@ -1,0 +1,47 @@
+{
+  "version": 1,
+  "reference": "reference.json",
+  "description": "BBF 2.2.5 Forever separate ornaments. Local target dragon coordinates, TOPLEFT, right and down. Mirror the whole padded canvas on the player. Keep ledges and portrait glass independent.",
+  "canvasPx": [256,256],
+  "originUI": [-8,-12],
+  "scale": 2,
+  "crestOffset": 120,
+  "sheet": 8244544,
+  "alphaThreshold": 144,
+  "overhangUI": {"top":10,"spines":4,"foot":1},
+  "protect": ["level medallion","portrait","dragon eyes and teeth","resource interiors","target aura and cast row"],
+  "contours": {
+    "silver": {"atlas":"Rare-Silver","modes":[1],"cropPx":[203,1,200,200],"contacts":"spiked"},
+    "winged": {"atlas":"Gold-Winged","modes":[2,3],"cropPx":[1,203,220,180],"contacts":"winged"},
+    "gold": {"atlas":"Gold","modes":[4],"cropPx":[1,1,200,200],"contacts":"spiked"}
+  },
+  "measurement": "Each contact is [direction, start, end exclusive, minimum search depth, maximum search depth, load]. Search the first opaque half unit in each UI column. Reverse the search on lower faces. Layered spines have separate windows.",
+  "paths": {
+    "spiked": {
+      "crest":["top",7,77,0,26,8.5],
+      "spineTop":["top",71,91,19,29,4.2],
+      "spineMid":["top",82,95,31,46,3.8],
+      "spineLow":["top",86,92,49,63,2.4],
+      "tail":["bottom",16,65,84,96,0]
+    },
+    "winged": {
+      "crest":["top",6,76,0,20,8.5],
+      "spineTop":["top",70,91,13,25,4.2],
+      "wing":["top",90,106,24,51,4.6],
+      "tail":["bottom",15,63,80,89,0]
+    }
+  },
+  "layers": [
+    {"id":"R03","class":"rainfilm","stages":4},
+    {"id":"I01","class":"ice","stages":6},
+    {"id":"D02","class":"sand","stages":8,"wet":"D03"},
+    {"id":"S02","class":"snow","stages":10}
+  ],
+  "grid": {
+    "rows":"One transparent layer per material and shape. All phases have identical origin, footprint and zero offset.",
+    "columns":"Zero is empty. Stage 1..n of each row uses Media/BBFElite/{shape}{id}V01P{stage}.tga.",
+    "advance":"Increasing material mass from 0 to 1. Stage = ceil(mass * stages).",
+    "recede":"On thaw, drying or erosion sample the same contacts in descending order.",
+    "wet":"D02 and D03 blend at the same stage. No icicles on the dragon tail."
+  }
+}

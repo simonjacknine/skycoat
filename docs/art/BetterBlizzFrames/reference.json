@@ -1,0 +1,450 @@
+{
+  "addon": "BetterBlizzFrames",
+  "version": "v2.2.5",
+  "studioVersion": "1.2.0",
+  "mode": "preview",
+  "date": "2026-12-28",
+  "screenshotTimeZone": "UTC+01:00",
+  "clientBuild": "71619",
+  "resolutionPx": [
+    3840,
+    2160
+  ],
+  "previewScale": 1,
+  "effectiveScale": 0.64,
+  "originalDirectory": "_forever_/Screenshots",
+  "nativeClientVerified": false,
+  "alphaContourVerified": false,
+  "variants": [
+    {
+      "style": "classic",
+      "label": "Classic",
+      "directory": "Classic",
+      "player": {
+        "profileId": "bbfPlayer.classic",
+        "studioExport": "studio-export-player.json",
+        "source": "clipboard",
+        "sha256": "0ecaab814a5f3740b9b80d12fc98b08614d8d32d0566ccc289013d158de2df50",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          1966.7,
+          898.0,
+          2384.3,
+          1078.0
+        ]
+      },
+      "target": {
+        "profileId": "bbfTarget.classic",
+        "studioExport": "studio-export-target.json",
+        "source": "clipboard",
+        "sha256": "ace7c8310dda0e5fef9756eef37fb127a85b951ea853d2cb2e8443abb6054422",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          2455.4,
+          898.0,
+          2874.8,
+          1078.0
+        ]
+      },
+      "screenshots": {
+        "bothGreen": {
+          "filename": "WoWScrnShot_122826_102323.jpg",
+          "sha256": "1c20af352bbfa1c9fa3224d846f17fc9b4e917b8fdb27ae63fbde115166dc0e1"
+        },
+        "playerWhite": {
+          "filename": "WoWScrnShot_122826_102311.jpg",
+          "sha256": "743de1d067cffabb86c982e5d327800d90f1aba1b86ea0d8d7a4cf8b24ea4218"
+        },
+        "targetWhite": {
+          "filename": "WoWScrnShot_122826_102328.jpg",
+          "sha256": "a16982ed006f460ae6134c162120d0948e56f7da3ce582965f50c886540ac1c0"
+        },
+        "playerBlack": {
+          "filename": "WoWScrnShot_122826_102310.jpg",
+          "sha256": "befa51cd086d5a9d4e8d0278cc59bd5efd9dcfba5c4f22cc46a7479dc09ebae8"
+        },
+        "targetBlack": {
+          "filename": "WoWScrnShot_122826_102327.jpg",
+          "sha256": "d6529bceac98bc03ee234ebac30900288240164b64ae32c60ff0a60a215ebf2c"
+        },
+        "playerGreen": {
+          "filename": "WoWScrnShot_122826_102306.jpg",
+          "sha256": "704ebd27c543a526c17493032353d0b9048c29379425893e3af995dd8bd41339"
+        }
+      }
+    },
+    {
+      "style": "elite",
+      "label": "Classic Elite",
+      "directory": "Classic-Elite",
+      "player": {
+        "profileId": "bbfPlayer.elite",
+        "studioExport": "studio-export-player.json",
+        "source": "clipboard",
+        "sha256": "ce269aba712b52305f48a92fcff56b43a452a8b27258c6df1a5eb59ab18d7fb6",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          1966.7,
+          898.0,
+          2384.3,
+          1078.0
+        ]
+      },
+      "target": {
+        "profileId": "bbfTarget.elite",
+        "studioExport": "studio-export-target.json",
+        "source": "clipboard",
+        "sha256": "ae7a293c1a5cde07bc6f5f07493c68ee84316987ad63fc4a4058abb0f13afe3e",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          2455.4,
+          898.0,
+          2874.8,
+          1078.0
+        ]
+      },
+      "screenshots": {
+        "bothGreen": {
+          "filename": "WoWScrnShot_122826_102421.jpg",
+          "sha256": "e051c9993512c3f07bea64bee781a72bb6b6c74c2af62f4b4c95278541a6c40d"
+        },
+        "playerWhite": {
+          "filename": "WoWScrnShot_122826_102426.jpg",
+          "sha256": "4236b99de0e429b7c78b9e793191bec646825e98c3a54105ce4368381ea67ae7"
+        },
+        "targetWhite": {
+          "filename": "WoWScrnShot_122826_102433.jpg",
+          "sha256": "c073e67f7d1f749839c9ee75ff2dcf8dd6d3280144b7c39cc9aced52e2ebd9b4"
+        },
+        "targetBlack": {
+          "filename": "WoWScrnShot_122826_102432.jpg",
+          "sha256": "8205fa3347d41853e1a7170e986f890ab8871027325be75808dad14ca3b914e2"
+        }
+      }
+    },
+    {
+      "style": "rare",
+      "label": "Classic Rare",
+      "directory": "Classic-Rare",
+      "player": {
+        "profileId": "bbfPlayer.rare",
+        "studioExport": "studio-export-player.json",
+        "source": "clipboard",
+        "sha256": "586b645668e9aaeb2ac98531e384e4d42f9eefecfe8bd446c44780b2f6297a25",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          1966.7,
+          898.0,
+          2384.3,
+          1078.0
+        ]
+      },
+      "target": {
+        "profileId": "bbfTarget.rare",
+        "studioExport": "studio-export-target.json",
+        "source": "clipboard",
+        "sha256": "2a7e71f40d95e2b840dcb7915eb56f7005bb322a3168f557d685a53f7c84977c",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          2455.4,
+          898.0,
+          2874.8,
+          1078.0
+        ]
+      },
+      "screenshots": {
+        "bothGreen": {
+          "filename": "WoWScrnShot_122826_102510.jpg",
+          "sha256": "0d2ec260e2b8374ea492fa7315949b7f7ab1836505e4fd11675ae04e13e96f0e"
+        },
+        "playerWhite": {
+          "filename": "WoWScrnShot_122826_102515.jpg",
+          "sha256": "537a4bef4694995d3b5a0012a4f9d2429400f31483fc34589a231278dd33e080"
+        },
+        "targetWhite": {
+          "filename": "WoWScrnShot_122826_102522.jpg",
+          "sha256": "b46a8e790284f7b191316c71b83b20d68734d9d94100d84e44b20ed8e7d15a81"
+        },
+        "targetBlack": {
+          "filename": "WoWScrnShot_122826_102521.jpg",
+          "sha256": "38ba2c6f2d6ef7ef8cc8d109ccfa4419f9d26b3bd6facd2f8588154390463255"
+        }
+      }
+    },
+    {
+      "style": "big",
+      "label": "Forever Big Health Bar",
+      "directory": "Forever-Big",
+      "player": {
+        "profileId": "bbfPlayer.big",
+        "studioExport": "studio-export-player.json",
+        "source": "clipboard",
+        "sha256": "6ca1371c5763ef6d5734a412af8ced8922246258268da671f1865dca16fef7e8",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          1993.7,
+          917.35,
+          2357.3,
+          1058.65
+        ]
+      },
+      "target": {
+        "profileId": "bbfTarget.big",
+        "studioExport": "studio-export-target.json",
+        "source": "clipboard",
+        "sha256": "1fada5f72f15258b33a11443323d94318ea27934ed63218aad1c2c959f33103a",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          2482.4,
+          915.55,
+          2847.8,
+          1060.45
+        ]
+      },
+      "screenshots": {
+        "bothGreen": {
+          "filename": "WoWScrnShot_122826_102611.jpg",
+          "sha256": "c90e6c1fdd28bb6e66690c3c225c30062c024fea6854e06eaf9d868ab994df2e"
+        },
+        "playerWhite": {
+          "filename": "WoWScrnShot_122826_102616.jpg",
+          "sha256": "9a19cac591e0745535dd1125df9ce1dc6d51053ab2431b2ea4468ced2e4d755b"
+        },
+        "targetWhite": {
+          "filename": "WoWScrnShot_122826_102624.jpg",
+          "sha256": "f347dea9061f89386041185efcbf9d8204fef75e9516d62e5e8a700c13c08f33"
+        },
+        "targetBlack": {
+          "filename": "WoWScrnShot_122826_102623.jpg",
+          "sha256": "c70496d9fd72f3ae8882f469124d3befe3d3e9571035c9fc4705fc563fd56cac"
+        }
+      }
+    },
+    {
+      "style": "xl",
+      "label": "Forever XL Health Bar",
+      "directory": "Forever-XL",
+      "player": {
+        "profileId": "bbfPlayer.xl",
+        "studioExport": "studio-export-player.json",
+        "source": "clipboard",
+        "sha256": "179acad45b972df497a415495568ddf69d4100159c25b7a10e6d386d7a4c9bc6",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          1993.7,
+          917.35,
+          2357.3,
+          1058.65
+        ]
+      },
+      "target": {
+        "profileId": "bbfTarget.xl",
+        "studioExport": "studio-export-target.json",
+        "source": "clipboard",
+        "sha256": "c218ef27928001b394562132b5b4d3b048c7cb0efc3048c4b151944d656a004a",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          2482.4,
+          915.55,
+          2847.8,
+          1060.45
+        ]
+      },
+      "screenshots": {
+        "bothGreen": {
+          "filename": "WoWScrnShot_122826_102739.jpg",
+          "sha256": "bda1a929d454a46b73424e2b222bfa98ddc231b264da0aa8bc35cd5a8ab4f3e2"
+        },
+        "playerWhite": {
+          "filename": "WoWScrnShot_122826_102746.jpg",
+          "sha256": "83ef8e7fc52d73d430268fd0d31df236ce0368c440fb1619335d16271c6edd31"
+        },
+        "targetWhite": {
+          "filename": "WoWScrnShot_122826_102751.jpg",
+          "sha256": "12f96dc1d3f80b1184078eaf7ebf096b3cd94bd5a43b612eea913f44012a7d10"
+        },
+        "playerBlack": {
+          "filename": "WoWScrnShot_122826_102745.jpg",
+          "sha256": "1153a6f6a9af0d5a7fcf153eb80d3e0cc8f446fd40d43da8ceb683b9fa1a4604"
+        }
+      }
+    },
+    {
+      "style": "noPortrait",
+      "label": "Forever No Portrait",
+      "directory": "Forever-NoPortrait",
+      "player": {
+        "profileId": "bbfPlayer.noPortrait",
+        "studioExport": "studio-export-player.json",
+        "source": "clipboard",
+        "sha256": "0cf9824db5acd5c722983aa8c32c521dbb1dd0777594f5a0329fd8472f0d36d1",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          1946.9,
+          935.8,
+          2404.1,
+          1040.2
+        ]
+      },
+      "target": {
+        "profileId": "bbfTarget.noPortrait",
+        "studioExport": "studio-export-target.json",
+        "source": "clipboard",
+        "sha256": "36d7ff02d313dc46defb471d4bcec19a01c3d12eb157ce560e8782ae48c8bafc",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          2436.5,
+          935.8,
+          2893.7,
+          1040.2
+        ]
+      },
+      "screenshots": {
+        "bothGreen": {
+          "filename": "WoWScrnShot_122826_102826.jpg",
+          "sha256": "835636ec456d6935b109dc1c9a09f79d2c06cf664ddb04dbe8aa773d36fc1919"
+        },
+        "playerWhite": {
+          "filename": "WoWScrnShot_122826_102831.jpg",
+          "sha256": "e21ca35d2fc0ab07c9db32fc9613499b13144d33da7ca1697e4f0f3c20ad2e30"
+        },
+        "targetWhite": {
+          "filename": "WoWScrnShot_122826_102836.jpg",
+          "sha256": "e7cd9030fa778d8fdb595a12d316ca79a1cf5dbe470560d7d3287b5a7961edda"
+        },
+        "playerBlack": {
+          "filename": "WoWScrnShot_122826_102830.jpg",
+          "sha256": "8d3427e59472e9518f3fe5e3be526eacb453876110a7b07e01558e9cfc44b3f2"
+        }
+      }
+    },
+    {
+      "style": "pixel",
+      "label": "Forever No Portrait · Pixel Border",
+      "directory": "Forever-NoPortrait-PixelBorder",
+      "player": {
+        "profileId": "bbfPlayer.pixel",
+        "studioExport": "studio-export-player.json",
+        "source": "clipboard",
+        "sha256": "5bc4bf8b9e516aed5a502fb8214cf6e689101182367821f148132a5eaf7cb292",
+        "anchorRegions": [
+          "healthBorder",
+          "manaBorder"
+        ],
+        "referenceLTRBpx": [
+          2057.5,
+          946.1,
+          2293.5,
+          1029.9
+        ]
+      },
+      "target": {
+        "profileId": "bbfTarget.pixel",
+        "studioExport": "studio-export-target.json",
+        "source": "clipboard",
+        "sha256": "0886dc73e7d3a9ce06508a51770cbdd5aff245ed0aad16c4ba730a1d2a8563bb",
+        "anchorRegions": [
+          "healthBorder",
+          "manaBorder"
+        ],
+        "referenceLTRBpx": [
+          2547.1,
+          946.1,
+          2783.1,
+          1029.9
+        ]
+      },
+      "screenshots": {
+        "bothGreen": {
+          "filename": "WoWScrnShot_122826_102919.jpg",
+          "sha256": "92efe2cd661e138bc90c75a109e1ca3fcfa27b04306e82d9045fa03040b9a2c0"
+        },
+        "playerWhite": {
+          "filename": "WoWScrnShot_122826_102924.jpg",
+          "sha256": "1bc43f78707486b51f9b97486427ebd75dae787c63767c7650ce47e5e06fc74d"
+        },
+        "targetWhite": {
+          "filename": "WoWScrnShot_122826_102930.jpg",
+          "sha256": "0345a1eb19b370b895b1a9c064a68d62ec62e5163605f861c27d37f4a5519c78"
+        },
+        "targetBlack": {
+          "filename": "WoWScrnShot_122826_102929.jpg",
+          "sha256": "c996b4652546f01c09061a677e37639a861c32caff28194f9de6e5dadd677b58"
+        }
+      }
+    },
+    {
+      "style": "retail",
+      "label": "Retail",
+      "directory": "Retail",
+      "player": {
+        "profileId": "bbfPlayer.retail",
+        "studioExport": "studio-export-player.json",
+        "source": "clipboard",
+        "sha256": "a02e806409d6bcbcc27a46a2f22dfb8caca73dc74a56e18b9084dc2c0d36c0ea",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          1993.7,
+          917.35,
+          2357.3,
+          1058.65
+        ]
+      },
+      "target": {
+        "profileId": "bbfTarget.retail",
+        "studioExport": "studio-export-target.json",
+        "source": "clipboard",
+        "sha256": "4e9277a713a190b6dea73f30a6af5ff67b915ca135666b3338f71f1d8ba14228",
+        "anchorRegions": [
+          "border"
+        ],
+        "referenceLTRBpx": [
+          2481.5,
+          919.15,
+          2848.7,
+          1056.85
+        ]
+      },
+      "screenshots": {
+        "bothGreen": {
+          "filename": "WoWScrnShot_122826_103003.jpg",
+          "sha256": "d136fa2a826954ac5f549cdbd508acea9610112562bd2915aa2458fa1e6c96bd"
+        },
+        "playerWhite": {
+          "filename": "WoWScrnShot_122826_103008.jpg",
+          "sha256": "f5d4fcc53fa85f46f505ec4434d5ea42e777c7c056a92a596e189a6fd5b924d9"
+        },
+        "targetWhite": {
+          "filename": "WoWScrnShot_122826_103014.jpg",
+          "sha256": "50ef38fbf73bc3cf47373b41223695b48c706da629aff156db3e21a75f7774af"
+        }
+      }
+    }
+  ]
+}
