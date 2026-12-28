@@ -15,41 +15,33 @@ if language == "deDE" then
         {
             ["changes"] = {
                 {
-                    ["text"] = "Die Wettereffekte für Target Tracker, Target Picker und Objective Bar von Next! entfallen. Die zugehörigen Schalter wurden aus Skycoat entfernt.",
-                    ["type"] = "important",
-                },
-                {
-                    ["text"] = "Auf den WoW-Aktionsleisten 1–8 folgen Schnee, Eis, Regen, Nässe und Sand den sichtbaren Buttons. Das gilt auch für leere Slots, die du eingeblendet lässt.",
+                    ["text"] = "Skycoat erkennt BetterBlizzFrames automatisch und zeigt Wettereffekte auf unterstützten Spieler- und Zielrahmen. Unter Skycoat → Frames kannst du die Effekte für beide Rahmen einzeln ausschalten.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Du kannst Regen und Schnee in ganzen Prozentwerten von 0 bis 100 % testen. Starte etwa mit /skycoat test night snow 35% und wechsle dann mit /skycoat intensity 70% die Stärke. /skycoat status zeigt den aktuellen Testwert.",
+                    ["text"] = "Skycoat unterstützt die BBF-Layouts Classic, Classic HD, Forever, Retail und Pre-patch. Dazu gehören auch gespiegelte Zielrahmen und Porträts mit aktiviertem Big Debuffs.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Das verschneite S kennzeichnet Skycoat auf der Minimap, in den Einstellungen und in der AddOn-Liste.",
+                    ["text"] = "Die Effekte passen sich großen Lebensleisten (Big und XL), ausgeblendeten Manaleisten sowie No Portrait und Pixel Border an.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Regen und Schneefall reagieren feiner auf Änderungen der Intensität. Bei leichtem Schneefall fallen weniger Flocken und sie sinken langsamer.",
-                    ["type"] = "improved",
+                    ["text"] = "Schnee, Eis, Regen und Sand folgen den Konturen der Drachen bei Elite, Rare und Rare Elite. Das gilt auch für die separaten Drachentexturen in Starter und Bodify.",
+                    ["type"] = "new",
                 },
                 {
-                    ["text"] = "Auf der XP-Leiste erreichen die Effekte jetzt auch die Lücken zwischen den Buttons der Aktionsleisten 2 und 3. Das gilt selbst bei deaktivierten Aktionsleisteneffekten.",
-                    ["type"] = "improved",
+                    ["text"] = "Beim Wechsel zwischen kompatiblen Zielen im Kampf bleiben die Effekte sichtbar. Muss Skycoat eine neue Rahmenform vermessen, pausieren die Effekte auf diesem Rahmen bis zum Kampfende.",
+                    ["type"] = "new",
                 },
                 {
-                    ["text"] = "Schnee und Sand laufen an den Rändern einzelner Buttons weich aus. Sandhäufchen behalten auch auf schmalen Buttons ihre Form.",
-                    ["type"] = "fixed",
-                },
-                {
-                    ["text"] = "Schneefall, Wind und Sandböen ziehen über Lücken hinweg und enden nicht mehr an jedem Button.",
-                    ["type"] = "fixed",
+                    ["text"] = "Mit /skycoat bbf kannst du außerhalb des Kampfes das erkannte Layout und die Maße für Spieler- und Zielrahmen getrennt prüfen.",
+                    ["type"] = "new",
                 },
             },
-            ["date"] = "2026-12-27",
-            ["id"] = 8,
-            ["version"] = "1.0.1",
+            ["date"] = "2026-12-28",
+            ["id"] = 9,
+            ["version"] = "1.0.2",
         },
     }
 else
@@ -66,41 +58,33 @@ else
         {
             ["changes"] = {
                 {
-                    ["text"] = "Skycoat no longer adds weather to the Next! Target Tracker, Target Picker or Objective Bar. Their settings have been removed from Skycoat.",
-                    ["type"] = "important",
-                },
-                {
-                    ["text"] = "On WoW action bars 1–8, snow, ice, rain, wet surfaces and sand now follow visible buttons, including empty slots you keep on screen.",
+                    ["text"] = "Skycoat now detects BetterBlizzFrames automatically and adds weather to supported player and target frames. You can turn each frame off separately under Skycoat → Frames.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Test rain or snow at any whole percentage from 0% to 100%. Try /skycoat test night snow 35%, then /skycoat intensity 70%. Check the current test value with /skycoat status.",
+                    ["text"] = "Skycoat supports BBF’s Classic, Classic HD, Forever, Retail and Pre-patch layouts, including mirrored target frames and portraits with Big Debuffs enabled.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Look for the snow-covered S on the minimap, in settings and in the AddOn list.",
+                    ["text"] = "Weather adapts to Big and XL health bars, hidden mana bars, No Portrait and Pixel Border.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Rain and snowfall change more gradually with intensity. In light snow, fewer flakes fall and they drift down more slowly.",
-                    ["type"] = "improved",
+                    ["text"] = "Snow, ice, rain and sand follow the contours of Elite, Rare and Rare Elite dragons, including the separate dragon textures in Starter and Bodify.",
+                    ["type"] = "new",
                 },
                 {
-                    ["text"] = "Weather now reaches exposed sections of the XP bar between buttons on action bars 2 and 3, even when action bar effects are disabled.",
-                    ["type"] = "improved",
+                    ["text"] = "Weather stays visible when you switch between compatible targets in combat. If a new frame shape needs to be measured, effects on that frame pause until combat ends.",
+                    ["type"] = "new",
                 },
                 {
-                    ["text"] = "Snow and sand taper off at the edges of individual buttons. Sand piles keep their shape on narrow buttons.",
-                    ["type"] = "fixed",
-                },
-                {
-                    ["text"] = "Snowfall, wind and blowing sand continue across gaps instead of stopping at each button.",
-                    ["type"] = "fixed",
+                    ["text"] = "Use /skycoat bbf outside combat to check which layout Skycoat detected for each frame and see its measurements.",
+                    ["type"] = "new",
                 },
             },
-            ["date"] = "2026-12-27",
-            ["id"] = 8,
-            ["version"] = "1.0.1",
+            ["date"] = "2026-12-28",
+            ["id"] = 9,
+            ["version"] = "1.0.2",
         },
     }
 end

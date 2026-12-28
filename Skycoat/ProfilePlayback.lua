@@ -842,7 +842,7 @@ local function requestSand(row,index,finish,opacity)
     setDepth(row.wash,level)
     setDepth(nextPose,level)
     setDepth(nextPose.wash,level)
-    local mix=(finish%16)/8
+    local mix=row.thaw~=row.phases and (finish%16)/8 or 0
     local path=(mix==1 and row.thaw or row.phases)[index]
     local wet=mix>0 and mix<1 and row.thaw[index] or nil
     nextPose.top=mix*opacity
@@ -1175,6 +1175,45 @@ local function contactBanks(layer, count)
     return banks
 end
 
+-- A classification change can replace the outline without moving the
+-- anchor. Only static materials can share these prevalidated phase lists.
+local mirrorX={1,0,0,1}
+local function prepareContours(self,row,layer)
+    local banks,wet={},false
+    for name,bank in pairs(layer.contours) do
+        if readable(name) and type(name)=="string" and readable(bank) and type(bank)=="table"
+            and validSequence(bank.phases) and #bank.phases==#row.phases and readable(bank.thaw)
+            and (bank.thaw==nil or validSequence(bank.thaw) and #bank.thaw==#row.phases) then
+            banks[name]=bank
+            if bank.thaw and bank.thaw~=bank.phases then wet=true end
+        end
+    end
+    local groups=self.contourClasses or {}
+    self.contourClasses=groups
+    local rows=groups[layer.class] or {}
+    groups[layer.class]=rows
+    rows[row]=banks
+    return wet
+end
+
+function Playback:setContour(name)
+    local groups=self.contourClasses
+    if not groups then return true end
+    -- Check the entire replacement before retiring any material. A partial
+    -- bank must not leave the old snow on a different ice silhouette.
+    for _,rows in pairs(groups) do
+        for _,banks in pairs(rows) do if not banks[name] then return false end end
+    end
+    for id,rows in pairs(groups) do
+        self:clearClass(id)
+        for row,banks in pairs(rows) do
+            local bank=banks[name]
+            row.phases,row.thaw=bank.phases,bank.thaw or bank.phases
+        end
+    end
+    return true
+end
+
 function Playback:hideSlotRow(row)
     stopFlight(row.flight)
     hide(row)
@@ -1201,6 +1240,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
             row.slotLayer,row.slotHidden=nil,nil
         end
         self.classes, self.profile, self.blocked = {}, nil, nil
+        self.contourClasses=nil
         self.underSnow,self.blanket=nil,nil
     end
     if not parent or not anchor or type(profile) ~= "table"
@@ -1236,6 +1276,9 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 setDepth(row,layer.class)
                 applyTint(row,layer.tint)
                 local crop=self.detached and layer.crop
+                local passive=not self.detached and not layer.loop and not layer.frameSeconds and not layer.fall
+                    and readable(layer.fracture) and not layer.fracture
+                if passive and readable(layer.mirrorX) and layer.mirrorX==true then crop=mirrorX end
                 if crop then
                     texture:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
                 elseif row.cropped then
@@ -1250,9 +1293,12 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 row.phases, row.thaw = layer.phases, layer.phases
                 if not readable(layer.thaw) then row.thaw = nil
                 elseif layer.thaw ~= nil then row.thaw = validSequence(layer.thaw) and layer.thaw end
+                local wet=passive and readable(layer.contours) and type(layer.contours)=="table"
+                    and readable(layer.compact) and not layer.compact and readable(layer.byCover) and not layer.byCover
+                    and prepareContours(self,row,layer)
                 -- Reserve one reusable overlay at bind time. Neither changing
                 -- wetness nor entering combat may allocate a new region.
-                if layer.class=="sand" and row.thaw and row.thaw~=row.phases and #row.thaw==#row.phases then
+                if layer.class=="sand" and (wet or row.thaw and row.thaw~=row.phases and #row.thaw==#row.phases) then
                     if not row.wash then
                         row.wash={texture=self.frame:CreateTexture(nil,"ARTWORK")}
                         row.wash.texture:Hide()
@@ -1531,7 +1577,7 @@ local function paintRows(self, layers, amount, motionClock, isThaw, triggered, f
                 setDepth(row,depthKey)
                 alpha=opacity
                 local mix=(finish%16)/8
-                if row.wash and mix>0 and mix<1 and row.thaw and #row.thaw==#row.phases then
+                if row.wash and mix>0 and mix<1 and row.thaw and row.thaw~=row.phases and #row.thaw==#row.phases then
                     local wash=row.wash
                     setDepth(wash,depthKey)
                     local top=mix*opacity

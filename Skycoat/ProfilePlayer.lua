@@ -2,17 +2,28 @@ local _, A = ...
 local layout = "UI-HUD-UnitFrame-Player-PortraitOn"
 local atlas = layout:lower()
 local readable = A.readableProfileValue
+local artwork = A.profileArtwork
 local active = setmetatable({}, {__mode="k"})
 local fadeRegions = {}
 local visibleAlpha
 
-function A.profileVisibilityChecks.player(parent,anchor,id)
-    if id~=layout then return true end
+local bbfPrefix="BetterBlizzFrames-Player-"
+function A.profileVisibilityChecks.player(parent,anchor,id,profile)
+    local bbf=artwork.bbf
+    if bbf and profile and profile.bbfSpec then
+        return bbf.visible("player",PlayerFrame,PlayerFrame.PlayerFrameContainer,parent,anchor,profile.bbfSpec)
+    end
+    local custom=bbf and id:sub(1,#bbfPrefix)==bbfPrefix
+    if id~=layout and not custom then return true end
     local vehicle=parent.VehicleFrameTexture:IsShown()
     local alternate=parent.AlternatePowerFrameTexture:IsShown()
     return PlayerFrame.PlayerFrameContainer==parent and parent.FrameTexture==anchor
+        and A.weatherRegionPainted(anchor)
         and readable(PlayerFrame.unit) and PlayerFrame.unit=="player"
         and readable(vehicle) and not vehicle and readable(alternate) and not alternate
+        and (not custom or bbf.playerStyle(anchor)==id:sub(#bbfPrefix+1))
+        and (not bbf or bbf.playerDragon(parent)==(profile and profile.dragon))
+        and (not artwork.playerSkin or artwork.playerSkin(parent,anchor,custom))
 end
 
 local function changed(region)
@@ -22,10 +33,8 @@ local function changed(region)
 end
 
 local function alphaVisible(region)
-    if not A.availableWeatherRegion(region) then return false end
-    local getter = region.GetEffectiveAlpha or region.GetAlpha
-    local ok, alpha = pcall(getter, region)
-    return ok and A.finite(alpha) and alpha > .002
+    local ok,painted=pcall(A.weatherRegionPainted,region)
+    return ok and painted
 end
 
 local function fade(region)
@@ -41,7 +50,7 @@ local function fade(region)
     end
 end
 
-local alphaMethod = {"SetAlpha"}
+local alphaMethod = {"SetAlpha","SetVertexColor"}
 local function watch(region, observeAlpha)
     if not A.availableWeatherRegion(region) then return false end
     active[region] = true
@@ -58,8 +67,6 @@ end
 
 -- PlayerFrame_ToPlayerArt can replace the atlas on the same visible texture.
 -- Skin and edit-mode changes may also transform it without hiding the button.
-local artMethods = {"SetAtlas", "SetTexture", "SetColorTexture", "SetTexCoord", "SetRotation",
-    "AddMaskTexture", "RemoveMaskTexture"}
 local placement = {"SetPoint", "SetAllPoints", "ClearAllPoints", "SetParent", "SetScale"}
 
 local function belongs(region, parent)
@@ -73,14 +80,12 @@ local function hiddenVariant(region, container)
     return readable(shown) and shown == false
 end
 
-local function near(a, b)
-    return A.finite(a) and A.finite(b) and math.abs(a-b) < .01
-end
+local near = artwork.near
 
 -- Forever's Mainline/PlayerFrame.xml gives the button a 232 x 100 footprint.
 -- Its all-points container centers the 198 x 71 portrait-on atlas. Camelot
 -- changes the content inside this rim. Vehicle and alternate power replace it.
-local function player()
+local function player(_,layouts)
     if not A.hasWeatherProfile("player", layout) then return end
     for region in pairs(active) do active[region] = nil end
     for i=#fadeRegions,1,-1 do fadeRegions[i] = nil end
@@ -88,14 +93,26 @@ local function player()
     local owner = PlayerFrame
     if not watch(owner, true) or not A.edgeVisible(owner) or owner:GetObjectType() ~= "Button" then return end
     local container = owner.PlayerFrameContainer
+    local bbf=artwork.bbf
+    if bbf then
+        if not readable(owner.unit) or owner.unit~="player" or not A.availableWeatherRegion(container) then return end
+        local spec,profile=bbf.resolve("player",owner,container,layouts[layout])
+        if spec==false then return end
+        if spec then return bbfPrefix..spec.style,spec.parent,spec.anchor,spec.width,spec.height,nil,profile end
+    end
     if not watch(container, true) then return end
     A.watchWeatherMethods("player", container, placement, changed)
     if not A.edgeVisible(container) or not belongs(container, owner) then return end
     local art = container.FrameTexture
     if not watch(art, true) or art:GetObjectType() ~= "Texture" then return end
     A.watchWeatherMethods("player", art, placement, changed)
-    A.watchWeatherMethods("player", art, artMethods, changed)
-    if not A.edgeVisible(art) or not belongs(art, container) or A.edgeAtlas(art) ~= atlas then return end
+    A.watchWeatherMethods("player", art, artwork.rimChanges or artwork.textureChanges, changed)
+    if not A.edgeVisible(art) or not A.weatherRegionPainted(art) or not belongs(art, container) then return end
+    local style
+    if A.edgeAtlas(art)~=atlas then
+        style=bbf and bbf.playerStyle(art)
+        if not style then return end
+    end
     -- The portrait has a mask. Its surrounding frame texture has none.
     if art.GetNumMaskTextures then
         local count = art:GetNumMaskTextures()
@@ -111,12 +128,21 @@ local function player()
         or not A.finite(artScale) or artScale ~= scale then return end
     local x,y,w,h = owner:GetRect()
     local cx,cy,cw,ch = container:GetRect()
-    local ax,ay,aw,ah = art:GetRect()
     local info = C_Texture.GetAtlasInfo(layout)
     if not (near(w,232) and near(h,100) and near(cx,x) and near(cy,y) and near(cw,w) and near(ch,h)
-        and readable(info) and info and near(info.width,198) and near(info.height,71)
-        and near(aw,info.width) and near(ah,info.height) and near(ax,x+(w-aw)/2) and near(ay,y+(h-ah)/2)
-        and art.GetTexCoord and A.originalEdgeUV(art,aw,ah)) then return end
+        and readable(info) and info and near(info.width,198) and near(info.height,71)) then return end
+    if artwork.playerSkin and not artwork.playerSkin(container,art,style,watch,changed,x,y,scale) then return end
+    local aw,ah = artwork.unitRim(art,x+w/2,y+h/2,info.width,info.height,scale)
+    if not aw or not art.GetTexCoord or not A.originalEdgeUV(art,aw,ah) then return end
+    local dragon=bbf and bbf.playerDragon(container,true)
+    if dragon==false then return end
+    if style or dragon then
+        local spec={style=style or "forever",width=198,height=71}
+        if dragon then bbf.addDragon(spec,container,"player",dragon) end
+        local fitted=bbf.fit("player",layouts[layout],spec)
+        if not fitted then return end
+        return style and bbfPrefix..style or layout,container,art,aw,ah,nil,fitted
+    end
     return layout, container, art, aw, ah
 end
 
