@@ -149,6 +149,20 @@ local function resolve(_,layouts,prepare)
     local base,dragon = container.FrameTexture,container.BossPortraitFrameTexture
     if not watch(base,"Texture",container,"local",art.textureChanges) or not partVisible(base,dormant)
         or not watch(dragon,"Texture",container,"local",art.textureChanges) then return end
+    
+        -- Forever BBF mirrors the player texture on ordinary targets, replacing
+    -- the atlas. Fit the existing right-hand portrait palette to that rim.
+    local ornate=dragon:IsShown()
+    if base.bbfPlayerArt and layouts[c60] and readable(ornate) and not ornate
+        and art.unmasked(base) and art.anchored(base,"CENTER",container,"CENTER",1,2) then
+        local w,h=base:GetSize()
+        if A.finite(w) and A.finite(h) and math.abs(w-198)<=2 and math.abs(h-71)<=2 then
+            local profile=layouts[c60]
+            local blocked=profile.targetFoot and watchFoot(owner,profile)
+            return c60,container,base,w,h,blocked,nil,dormant
+        end
+    end
+    
     local file,info = art.sheet(base)
     local id,w,h = baseLayout(A.edgeAtlas(base),file)
     if not id or not near(info.width,w) or not near(info.height,h)

@@ -112,10 +112,17 @@ local function player()
     local x,y,w,h = owner:GetRect()
     local cx,cy,cw,ch = container:GetRect()
     local ax,ay,aw,ah = art:GetRect()
+
+    -- BBF snaps the rim to physical pixels. Allow one pixel at this scale.
+    local function rimNear(a,b)
+        if not art.bbfPixelRounded then return near(a,b) end
+        return A.finite(a) and A.finite(b) and math.abs(a-b) <= 1/scale + .01
+    end
+
     local info = C_Texture.GetAtlasInfo(layout)
     if not (near(w,232) and near(h,100) and near(cx,x) and near(cy,y) and near(cw,w) and near(ch,h)
         and readable(info) and info and near(info.width,198) and near(info.height,71)
-        and near(aw,info.width) and near(ah,info.height) and near(ax,x+(w-aw)/2) and near(ay,y+(h-ah)/2)
+        and rimNear(aw,info.width) and rimNear(ah,info.height) and rimNear(ax,x+(w-aw)/2) and rimNear(ay,y+(h-ah)/2)
         and art.GetTexCoord and A.originalEdgeUV(art,aw,ah)) then return end
     return layout, container, art, aw, ah
 end
