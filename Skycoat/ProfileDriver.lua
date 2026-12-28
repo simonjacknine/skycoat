@@ -211,23 +211,24 @@ function renderer:pollAlpha(now)
     self.nextAlpha=due
 end
 
+-- Only one prepared panel subscribes to the weather clock at a time.
+local function swapPanel(slot)
+    setVisible(slot,false)
+    slot.player,slot.peer=slot.peer,slot.player
+    slot.profile,slot.variant,slot.blocked=slot.player.profile,slot.player.variant,slot.player.blocked
+    slot.contour,slot.peerContour=slot.peerContour,slot.contour
+    slot.layout,slot.peerLayout=slot.peerLayout,slot.layout
+end
+
 function renderer:checkVisibility(key)
     local slot=slots[key]
     if not slot or not slot.profile then return false end
     local ok,visible,contour=pcall(stillVisible,key,slot,slot.profile,slot.layout)
     local changed=false
-    -- The same target rim may gain or lose an independent ornament.
-    -- Only one pre-positioned panel subscribes to the weather clock.
+    -- Targets can gain an ornament and gamepad groups can change focus.
     if ok and not visible and slot.peer and slot.peer.profile then
         ok,visible,contour=pcall(stillVisible,key,slot,slot.peer.profile,slot.peerLayout)
-        if ok and visible then
-            setVisible(slot,false)
-            slot.player,slot.peer=slot.peer,slot.player
-            slot.profile,slot.variant,slot.blocked=slot.player.profile,slot.player.variant,slot.player.blocked
-            -- The inactive panel can still hold a Classic Rare bank.
-            slot.contour,slot.peerContour=slot.peerContour,slot.contour
-            slot.layout,slot.peerLayout=slot.peerLayout,slot.layout
-        end
+        if ok and visible then swapPanel(slot) end
     end
     if ok and visible and slot.contour then
         -- Same geometry, different artwork. A suspended panel gets a fresh
@@ -287,6 +288,10 @@ function renderer:bind(key, enabled, ordered)
     if variant==nil then return self:unbind(key) end
     local otherVariant=alternate and A.profileVariant(alternate,key)
     if not otherVariant then alternate=nil end
+    -- Switching modifiers outside combat also reuses the two contact sets.
+    -- The normal bind checks below still handle scale, tier or anchor changes.
+    if alternate and slot and slot.peer and slot.peer.profile==profile
+        and slot.profile==alternate and A.gamepadBars[key] then swapPanel(slot) end
     local contour=readable(profile.contour) and type(profile.contour)=="string" and profile.contour or nil
     local scale=slot and slot.profile==profile and slot.player.snowScale and A.profileSnowScale(parent) or nil
     if slot and slot.profile == profile and slot.contour==contour and slot.player.snowScale==scale and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
@@ -294,6 +299,9 @@ function renderer:bind(key, enabled, ordered)
         and slot.width == width and slot.height == height and slot.side == side and sameBlockedLayers(slot.blocked,blocked) then
         slot.layout = layout
         if slot.player.detached then slot.player:syncBarFrame() end
+        -- A focus change in combat can expose the prepared panel without
+        -- another layout pass. Keep its rendering scale in sync as well.
+        if alternate and slot.peer.detached then slot.peer:syncBarFrame() end
         slot.transparent=dormant=="transparent"
         if dormant then watchAlpha(slot,slot.transparent) end
         if not dormant and not slot.suspended and readSlots(slot) then repaintSlots(slot.player.slotLayout) end
@@ -307,7 +315,7 @@ function renderer:bind(key, enabled, ordered)
     if alternate then
         slot.peer=slot.peer or A.newProfilePlayback(key)
         slot.peer:bind(parent,anchor,alternate,width,height,side,tier,otherVariant,blocked and alternate.targetFoot or nil,scale)
-        slot.peerContour,slot.peerLayout=alternate.contour,layout
+        slot.peerContour,slot.peerLayout=alternate.contour,alternate.layoutID or layout
     end
     slot.blocked=blocked
     slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height

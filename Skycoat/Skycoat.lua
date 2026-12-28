@@ -365,6 +365,9 @@ local function requestActionSlots()
     wakeDriver()
 end
 local function enabled(key)
+    -- Preserve the keyboard layout budget. A bound controller panel still
+    -- needs one notification when returning to mouse and keyboard.
+    if A.gamepadBars[key] and not profiles:isBound(key) and not A.gamepadInterface() then return false end
     return db.enabled and A.weatherTargets[key] and db[A.moduleSettingKey(key)]~=false and A.hasWeatherProfile(key)
 end
 local function invalidateProfiles()
@@ -692,12 +695,12 @@ for key in pairs(A.weatherTargets) do single[key]={[key]=true} end
 for _,key in ipairs(A.chatWindowKeys) do chatKeys[key]=true end
 -- Blizzard can load or reposition the entire bar stack in one operation.
 local barKeys={xp=true}
-for _,group in ipairs({A.actionBarNames,A.actionCaps,A.actionUtilities}) do
+for _,group in ipairs({A.actionBarNames,A.actionCaps,A.actionUtilities,A.gamepadBars}) do
     for key in pairs(group) do barKeys[key]=true end
 end
 local addonLayouts={Blizzard_Minimap=single.minimap,Blizzard_ObjectiveTracker=single.tracker,
     Blizzard_StatusTrackingBar=single.xp,Blizzard_UnitFrame={player=true,target=true},Blizzard_ActionBar=barKeys,
-    Blizzard_ChatFrameBase=chatKeys}
+    Blizzard_GamepadActionBars=barKeys,Blizzard_ChatFrameBase=chatKeys}
 local barEvents={UPDATE_SHAPESHIFT_FORM=true,UPDATE_BONUS_ACTIONBAR=true,UPDATE_OVERRIDE_ACTIONBAR=true,
     UPDATE_VEHICLE_ACTIONBAR=true,PLAYER_SPECIALIZATION_CHANGED=true,PET_BATTLE_OPENING_START=true,
     PET_BATTLE_CLOSE=true,GAME_PAD_ACTIVE_CHANGED=true,INPUT_DEVICE_INTERFACE_TRANSITION=true}
@@ -979,6 +982,9 @@ local function status()
             end
             for _,key in ipairs({"actionmenu","actionbags"}) do
                 if profiles:isBound(key) then members[#members+1]=A.actionUtilities[key] end
+            end
+            for _,key in ipairs(A.gamepadBarKeys) do
+                if profiles:isBound(key) then members[#members+1]="Gamepad "..A.gamepadBars[key] end
             end
             active=#members>0
         elseif k=="chat" then
