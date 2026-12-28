@@ -2,6 +2,7 @@ local _, A = ...
 local layout = "UI-HUD-UnitFrame-Player-PortraitOn"
 local atlas = layout:lower()
 local readable = A.readableProfileValue
+local artwork = A.profileArtwork
 local active = setmetatable({}, {__mode="k"})
 local fadeRegions = {}
 local visibleAlpha
@@ -13,6 +14,7 @@ function A.profileVisibilityChecks.player(parent,anchor,id)
     return PlayerFrame.PlayerFrameContainer==parent and parent.FrameTexture==anchor
         and readable(PlayerFrame.unit) and PlayerFrame.unit=="player"
         and readable(vehicle) and not vehicle and readable(alternate) and not alternate
+        and (not artwork.playerSkin or artwork.playerSkin(parent,anchor))
 end
 
 local function changed(region)
@@ -58,8 +60,6 @@ end
 
 -- PlayerFrame_ToPlayerArt can replace the atlas on the same visible texture.
 -- Skin and edit-mode changes may also transform it without hiding the button.
-local artMethods = {"SetAtlas", "SetTexture", "SetColorTexture", "SetTexCoord", "SetRotation",
-    "AddMaskTexture", "RemoveMaskTexture"}
 local placement = {"SetPoint", "SetAllPoints", "ClearAllPoints", "SetParent", "SetScale"}
 
 local function belongs(region, parent)
@@ -73,9 +73,7 @@ local function hiddenVariant(region, container)
     return readable(shown) and shown == false
 end
 
-local function near(a, b)
-    return A.finite(a) and A.finite(b) and math.abs(a-b) < .01
-end
+local near = artwork.near
 
 -- Forever's Mainline/PlayerFrame.xml gives the button a 232 x 100 footprint.
 -- Its all-points container centers the 198 x 71 portrait-on atlas. Camelot
@@ -94,7 +92,7 @@ local function player()
     local art = container.FrameTexture
     if not watch(art, true) or art:GetObjectType() ~= "Texture" then return end
     A.watchWeatherMethods("player", art, placement, changed)
-    A.watchWeatherMethods("player", art, artMethods, changed)
+    A.watchWeatherMethods("player", art, artwork.rimChanges or artwork.textureChanges, changed)
     if not A.edgeVisible(art) or not belongs(art, container) or A.edgeAtlas(art) ~= atlas then return end
     -- The portrait has a mask. Its surrounding frame texture has none.
     if art.GetNumMaskTextures then
@@ -111,12 +109,12 @@ local function player()
         or not A.finite(artScale) or artScale ~= scale then return end
     local x,y,w,h = owner:GetRect()
     local cx,cy,cw,ch = container:GetRect()
-    local ax,ay,aw,ah = art:GetRect()
     local info = C_Texture.GetAtlasInfo(layout)
     if not (near(w,232) and near(h,100) and near(cx,x) and near(cy,y) and near(cw,w) and near(ch,h)
-        and readable(info) and info and near(info.width,198) and near(info.height,71)
-        and near(aw,info.width) and near(ah,info.height) and near(ax,x+(w-aw)/2) and near(ay,y+(h-ah)/2)
-        and art.GetTexCoord and A.originalEdgeUV(art,aw,ah)) then return end
+        and readable(info) and info and near(info.width,198) and near(info.height,71)) then return end
+    if artwork.playerSkin and not artwork.playerSkin(container,art,watch,changed,x,y,scale) then return end
+    local aw,ah = artwork.unitRim(art,x+w/2,y+h/2,info.width,info.height,scale)
+    if not aw or not art.GetTexCoord or not A.originalEdgeUV(art,aw,ah) then return end
     return layout, container, art, aw, ah
 end
 

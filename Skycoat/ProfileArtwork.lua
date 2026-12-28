@@ -7,6 +7,18 @@ function art.near(a,b)
     return A.finite(a) and A.finite(b) and math.abs(a-b) < .01
 end
 
+-- Compare the rim's center independently of rounding on its two edges.
+-- Never extend the tolerance to the owner, container or portrait.
+function art.unitRim(region,cx,cy,w,h,scale)
+    local x,y,width,height=region:GetRect()
+    if not (A.finite(x) and A.finite(y) and A.finite(width) and A.finite(height)) then return end
+    local limit=art.rimTolerance and art.rimTolerance(region,scale) or .01
+    if math.abs(width-w)<limit and math.abs(height-h)<limit
+        and math.abs(x+width/2-cx)<limit and math.abs(y+height/2-cy)<limit then
+        return width,height
+    end
+end
+
 function art.point(region,index,point,parent,relative,dx,dy)
     local p,owner,r,x,y = region:GetPoint(index)
     return readable(p) and p == point and readable(owner) and owner == parent
@@ -19,8 +31,8 @@ function art.anchored(region,point,parent,relative,x,y)
 end
 
 -- Some toolkits apply an additional warp without changing GetRect or the atlas.
-function art.original(region,w,h)
-    if not region.GetTexCoord or not A.originalEdgeUV(region,w,h) then return false end
+function art.original(region,w,h,...)
+    if not region.GetTexCoord or not A.originalEdgeUV(region,w,h,...) then return false end
     for i=1,4 do
         local x,y = region:GetVertexOffset(i)
         if not art.near(x,0) or not art.near(y,0) then return false end

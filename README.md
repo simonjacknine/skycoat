@@ -62,6 +62,11 @@ starts to melt. Enter Coldridge Pass in Dun Morogh and it stays frozen.
 | Experience bar | Weather reaches the exposed rim, including gaps between buttons on Action Bars 2 and 3. |
 | Quest tracker and chat | Weather follows the **All Objectives** header and chat edges. Chat animations pause while you type. |
 
+**Using BetterBlizzFrames?** Skycoat automatically recognizes the pixel-rounded
+Blizzard player frame and the mirrored target frame with its full upper border.
+The reduced and borderless target layouts stay clear. Use `/skycoat status` to
+check which layout is active. [Supported layouts and checks](docs/effect-architecture.md#betterblizzframes)
+
 Try `/skycoat sandstorm` to see sand pile up on ledges and fall away from steep
 edges. In Duskwood, look for fog even on a clear day. Thunderstorms and lightning
 are available in previews only.

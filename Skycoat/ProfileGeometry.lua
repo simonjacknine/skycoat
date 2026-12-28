@@ -82,12 +82,15 @@ local function matchesUV(left,right,top,bottom,w,h,x1,x2,y1,y2)
     local du,dv=abs(x2-x1)*.25/w,abs(y2-y1)*.25/h
     return abs(left-x1)<=du and abs(right-x2)<=du and abs(top-y1)<=dv and abs(bottom-y2)<=dv
 end
-function A.originalEdgeUV(art,w,h)
+function A.originalEdgeUV(art,w,h,x1,x2,y1,y2)
     if art.GetRotation and not close(art:GetRotation(),0,.0001) then return false end
     if not art.GetTexCoord then return true end
     local left,top,l2,bottom,right,t2,r2,b2 = art:GetTexCoord()
     if not (close(left,l2,.00001) and close(top,t2,.00001)
         and close(right,r2,.00001) and close(bottom,b2,.00001)) then return false end
+    -- A file-backed crop has no atlas on the region. Only accept the
+    -- explicitly supplied rectangle, never the default full texture too.
+    if x1 then return matchesUV(left,right,top,bottom,w,h,x1,x2,y1,y2) end
     if matchesUV(left,right,top,bottom,w,h,0,1,0,1) then return true end
     local atlas = art:GetAtlas()
     if not readable(atlas) or type(atlas) ~= "string" then return false end
