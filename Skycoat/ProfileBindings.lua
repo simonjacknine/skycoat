@@ -490,7 +490,7 @@ local function xpSlotProfile(layouts,span,anchor,width)
 end
 
 local function resolve(key, resolver, layouts, prepare, ordered)
-    local layout, parent, anchor, w, h, span, blocked, fitted, dormant
+    local layout, parent, anchor, w, h, span, blocked, fitted, dormant, alternate
     if prepare and key=="actionbar" and resolver==builtins[key] then
         -- Track native XP visibility even when both rows cover the rim
         -- or the XP weather module is disabled.
@@ -506,7 +506,7 @@ local function resolve(key, resolver, layouts, prepare, ordered)
     end
     if resolver==nativeXP and span~="COVERED" and not A.hasWeatherProfile(key,xpLayout..xpSuffix[span]) then return end
     if resolver == builtins[key] then
-        layout, parent, anchor, w, h, blocked, fitted, dormant = resolver(key, layouts, prepare, ordered)
+        layout, parent, anchor, w, h, blocked, fitted, dormant, alternate = resolver(key, layouts, prepare, ordered)
     else
         layout, parent, anchor, w, h = resolver(key)
     end
@@ -519,6 +519,11 @@ local function resolve(key, resolver, layouts, prepare, ordered)
     if span then layout = layout .. xpSuffix[span] end
     local profile = layouts[layout] or fitted
     if resolver==nativeXP and fitted then profile=fitted end
+    -- BBF can add a separate ornament without replacing the native rim.
+    -- Keep its registered layout ID and use the measured composite.
+    if (key=="player" or key=="target") and resolver==builtins[key] and fitted and fitted.dragon then
+        profile=fitted
+    end
     if not readable(profile) or not profile or not available(parent) or not parent.GetFrameLevel
         or not available(anchor) or not anchor.GetRect
         or not A.finite(w) or w <= 0 or not A.finite(h) or h <= 0 then return end
@@ -526,12 +531,12 @@ local function resolve(key, resolver, layouts, prepare, ordered)
     if resolver==nativeXP and near(w,1192) and near(h,17)
         and profile.height==13 and profile.layers then profile=wideRim(profile) end
     if span and span ~= "FULL" then return parent, anchor, profile, w / 2, h, layout, span end
-    return parent, anchor, profile, w, h, layout, nil, blocked, dormant
+    return parent, anchor, profile, w, h, layout, nil, blocked, dormant, alternate
 end
 
 function A.resolveWeatherProfile(key,prepare,ordered)
     if not name(key) or not profiles[key] or not targets[key] then return end
-    local ok, parent, anchor, profile, w, h, layout, span, blocked, dormant =
+    local ok, parent, anchor, profile, w, h, layout, span, blocked, dormant, alternate =
         pcall(resolve, key, targets[key], profiles[key], prepare, ordered)
-    if ok and parent then return parent, anchor, profile, w, h, layout, span, blocked, dormant end
+    if ok and parent then return parent, anchor, profile, w, h, layout, span, blocked, dormant, alternate end
 end

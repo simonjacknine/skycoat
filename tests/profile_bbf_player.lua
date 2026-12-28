@@ -72,6 +72,20 @@ assert(not A.profileRenderer:isBound("player"),"hidden BBF portrait still has we
 portrait:SetShown(true)
 C.run(.4,60)
 assert(A.profileRenderer:isBound("player"),"restore the standard BBF portrait")
+for _,combat in ipairs({false,true}) do
+    if combat then C.combat=true; C.event("PLAYER_REGEN_DISABLED") end
+    for _,part in ipairs({rim,portrait,mask}) do
+        part:SetVertexColor(1,1,1,0)
+        C.run(.4,60)
+        assert(not A.profileRenderer:isBound("player"),"transparent player art retained weather")
+        part:SetVertexColor(1,1,1,1)
+        C.run(.4,60)
+        assert(A.profileRenderer:isBound("player"))
+    end
+end
+C.combat=false
+C.event("PLAYER_REGEN_ENABLED")
+C.run(.4,60)
 portrait.w,portrait.h,portrait.x,portrait.y=61,61,portrait.x+.5,portrait.y-.5
 mask.w,mask.x=61,mask.x+.5
 assert(not matches(),"do not accept the disabled PTR player shape")

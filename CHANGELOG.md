@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [1.0.2] - 2026-12-28
+
+### Added
+
+- Skycoat now detects BetterBlizzFrames automatically and adds weather to supported player and target frames. You can turn each frame off separately under **Skycoat → Frames**.
+- Skycoat supports BBF’s Classic, Classic HD, Forever, Retail and Pre-patch layouts, including mirrored target frames and portraits with Big Debuffs enabled.
+- Weather adapts to Big and XL health bars, hidden mana bars, No Portrait and Pixel Border.
+- Snow, ice, rain and sand follow the contours of Elite, Rare and Rare Elite dragons, including the separate dragon textures in Starter and Bodify.
+- Weather stays visible when you switch between compatible targets in combat. If a new frame shape needs to be measured, effects on that frame pause until combat ends.
+- Use `/skycoat bbf` outside combat to check which layout Skycoat detected for each frame and see its measurements.
+
 ## [1.0.1] - 2026-12-27
 
 ### Important

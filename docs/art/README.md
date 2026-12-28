@@ -1,8 +1,12 @@
 # Skycoat · Vorlagen für UI-Elemente
 
-Stand 15. Dezember 2026 · Refs #5 · [Wetterpaletten-Matrix](../Skycoat-Wetterpaletten-Matrix.md) · [Layout-IDs und Anker](../effect-architecture.md)
+Stand 28. Dezember 2026 · Refs #5 · [Wetterpaletten-Matrix](../Skycoat-Wetterpaletten-Matrix.md) · [Layout-IDs und Anker](../effect-architecture.md)
 
 Die Übersicht unterscheidet **gemessene Ansichten**, **technische Entwürfe** aus Rahmendaten und **fertige Wettergrafiken**. Ein gemeinsames Motiv kann mehrere gleich geformte Leisten abdecken. Eine neue Aufnahme ist besonders wichtig, wenn die Silhouette, ein Anker oder die freie Kante wechselt.
+
+## Addon-Vorlagen
+
+[BetterBlizzFrames · Spieler und Ziel](BetterBlizzFrames/README.md) umfasst acht Studio-Varianten mit den Originalaufnahmen und den zugeordneten Messprofilen. Die nativen Blizzard-Referenzen werden getrennt geführt.
 
 ## Native Oberfläche
 
