@@ -28,6 +28,7 @@ ProfileTracker.lua
 ProfileMinimap.lua
 ProfileMinimapHeader.lua
 ProfileActionBars.lua
+ProfileGamepad.lua
 ProfileEndCaps.lua
 ProfileChat.lua
 ProfileClasses.lua

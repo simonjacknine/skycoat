@@ -8,7 +8,7 @@ Die Matrix legt fest, welche passiven Wetterauflagen das native WoW-Forever-HUD 
 
 **Stand der Prüfung**
 
-Der [Lua-Test der Matrix](../tests/profile_weather_contract.lua) vergleicht 156 Kombinationen aus Ziel und Basislayout mit den tatsächlichen Registrierungen. Er prüft außerdem die Klassensignale anhand simulierter Clientmeldungen und der Vorschau. Der [Palettentest](../tests/profile_palette_residency.lua) prüft Varianten und das Nachladen einzelner Ebenen. **Die Sicht-, Eingabe- und Leistungsprüfung in WoW Forever ist für alle Zeilen offen**, insbesondere bei UI-Skalierung 0,75 und 1,00. Die Arbeitsschritte und Referenzen stehen in Abschnitt 5.
+Der [Lua-Test der Matrix](../tests/profile_weather_contract.lua) vergleicht 166 Kombinationen aus Ziel und Basislayout mit den tatsächlichen Registrierungen. Er prüft außerdem die Klassensignale anhand simulierter Clientmeldungen und der Vorschau. Der [Palettentest](../tests/profile_palette_residency.lua) prüft Varianten und das Nachladen einzelner Ebenen. **Die Sicht-, Eingabe- und Leistungsprüfung in WoW Forever ist für alle Zeilen offen**, insbesondere bei UI-Skalierung 0,75 und 1,00. Die Arbeitsschritte und Referenzen stehen in Abschnitt 5.
 
 ## 1. Sollmatrix nach Layout und Zeichenklasse
 
@@ -29,6 +29,7 @@ Jede Zeile fasst nur gleich ausgestattete Layouts zusammen. Angegeben ist die Ve
 | Questtracker, primärer Kopf mit und ohne C60 | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
 | XP, ganz, links oder rechts | Bank, Fall | Reif, Saum | Regen, Schmelze | W01, W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
 | Aktionsleisten 1–8, waagerechte und senkrechte Außenkanten | Bank, Fall, Rutschen | Reif | Regen | W01, W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
+| [Native Gamepad-Leisten](art/ActionBar-Gamepad/README.md), vier eckige und vier runde Tasten pro Gruppe | Bank, Fall, Rutschen | Reif | Regen, Schmelze | W01, W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
 | Tastenflächen im passenden Raster, nur Immersive | Bank, Fall | – | Regen, Schmelze | – | – | – | Sturmregen |
 | Greif und Wyvern, C60 links und rechts | Bank, Fall, Rutschen | Reif | Regen | W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
 | Mikromenü und Taschenleiste, nur Immersive | Bank, Fall | – | Regen, Schmelze | – | – | ja | Sturmregen |

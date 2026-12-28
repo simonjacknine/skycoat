@@ -112,6 +112,11 @@ for _,cap in ipairs({"Gryphon","Wyvern"}) do
 end
 expect("actionmenu","Camelot-Menu","snow snowfall meltwater fog"..wet)
 expect("actionbags","Camelot-Bags","snow snowfall meltwater fog"..wet)
+for _,name in ipairs({"top","left","right","bottom","stance"}) do
+    for _,size in ipairs({"32","40"}) do
+        expect("gamepad"..name,"Blizzard-Gamepad-DPad-"..size,bar.." wind meltwater")
+    end
+end
 
 local top=moving..lit..sand.." meltwater wind"
 for n=1,10 do

@@ -43,3 +43,4 @@ ChatWinterData.lua
 ChatWinter.lua
 TrackerWeatherData.lua
 TrackerWeather.lua
+Gamepad.lua
