@@ -43,4 +43,5 @@ TrackerWeatherData.lua
 TrackerWeather.lua
 PortraitArc.lua
 Gamepad.lua
+Generic\Presets.lua
 PaletteTools.lua

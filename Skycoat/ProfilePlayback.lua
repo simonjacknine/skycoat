@@ -247,7 +247,7 @@ local function prepareRepeat(row, layer, height, scale)
     if row.mix then
         local mix=row.mix
         if not mix.clock then
-            mix.clock=mix.owner.frame:CreateAnimationGroup()
+            mix.clock=(row.clip or mix.owner.frame):CreateAnimationGroup()
             mix.clock:SetLooping("REPEAT")
             mix.books={}
             for i,texture in ipairs({row.texture,mix.texture}) do
@@ -297,7 +297,7 @@ local function prepareRepeat(row, layer, height, scale)
         -- Single-sheet gusts need only an alpha animation. The paired
         -- density books already own one through the residency buffer.
         if row.motion.burst and not row.mix and row.guarded and not row.envelope then
-            local envelope=row.owner.frame:CreateAnimationGroup()
+            local envelope=(row.clip or row.owner.frame):CreateAnimationGroup()
             local fade=envelope:CreateAnimation("Alpha")
             fade:SetTarget(row.texture)
             fade:SetOrder(1)
@@ -866,7 +866,7 @@ local function prepareSand(self,row,layer,crop)
     local spare=row.duneBuffer
     if not spare then
         local function plane(original)
-            local texture=self.frame:CreateTexture(nil,"ARTWORK")
+            local texture=(row.clip or self.frame):CreateTexture(nil,"ARTWORK")
             texture:Hide()
             texture:SetAllPoints(original)
             return {texture=texture,original=original}
@@ -910,14 +910,14 @@ local function prepareMaterial(self,row,layer,crop)
         and not row.compact and not (readable(layer.byCover) and type(layer.byCover)=="table") then return end
     local mix=row.buffer
     if not mix then
-        local spare=self.frame:CreateTexture(nil,"ARTWORK")
+        local spare=(row.clip or self.frame):CreateTexture(nil,"ARTWORK")
         spare:Hide()
         spare:SetAllPoints(row.texture)
         mix={owner=self,original=row.texture,texture=spare}
         row.buffer=mix
     end
     if seconds and not mix.group then
-        local group=self.frame:CreateAnimationGroup()
+        local group=(row.clip or self.frame):CreateAnimationGroup()
         local front,back=group:CreateAnimation("Alpha"),group:CreateAnimation("Alpha")
         front:SetTarget(row.texture)
         back:SetTarget(mix.texture)
@@ -1287,6 +1287,7 @@ local function supportedLayer(layer,caps,counts)
 end
 
 local function releaseRows(self,count)
+    if self.activeClip then A.releaseGenericClip(self) end
     if self.slotLayout then A.releaseSlotMasks(self.slotLayout); self.slotLayout=nil end
     for i = 1, count do
         local row = self.pool[i]
@@ -1328,7 +1329,9 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     if variant==nil then return false end
     self.tier,self.variant,self.blocked=tier,variant,blocked
     self.snowScale=nil
-    local sx, sy = width / profile.width, height / profile.height
+    local generic=surface and surface.rig
+    local sx,sy=1,1
+    if not generic then sx,sy=width/profile.width,height/profile.height end
     local snowCovers,staticSnow={},{}
     local continuity=readable(profile.snowContinuity) and profile.snowContinuity==true
     self.snowCovers,self.activeCover=nil,nil
@@ -1341,14 +1344,26 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
         for _, layer in ipairs(layers) do
             if validLayer(layer) and tier >= (layer.minEffect or 1) and insideFreeHalf(layer, profile.width, side, layer.fall)
                 and (not caps or supportedLayer(layer,caps,counts)) then
-                if used == 0 then bindFrame(self, parent, anchor, width, height, side, profile, surface) end
+                if used == 0 then
+                    bindFrame(self, parent, anchor, width, height, side, profile, surface)
+                    if generic and profile.clip then A.bindGenericClip(self,profile.clip) end
+                end
                 used = used + 1
+                -- A texture and its animation targets stay on the frame that
+                -- created them. Filters can move a center layer to a cap slot.
+                local clip=generic and layer.center and self.activeClip.frame or nil
+                local panel=clip or self.frame
                 local row = self.pool[used]
-                if not row then
-                    local texture = self.frame:CreateTexture(nil, "ARTWORK")
-                    texture:Hide()
-                    row = {texture=texture}
-                    self.pool[used] = row
+                if not row or row.clip~=clip then
+                    local previous=row
+                    row=previous and previous.alternate
+                    if not row then
+                        local texture=panel:CreateTexture(nil,"ARTWORK")
+                        texture:Hide()
+                        row={texture=texture,clip=clip,alternate=previous}
+                        if previous then previous.alternate=row end
+                    end
+                    self.pool[used]=row
                 end
                 local texture = row.texture
                 if grid or profile.xpSlots then row.slotLayer=layer end
@@ -1373,7 +1388,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 end
                 row.cropped=not not crop
                 texture:ClearAllPoints()
-                texture:SetPoint(layer.point, self.frame, layer.relativePoint, layer.x * sx, layer.y * sy)
+                texture:SetPoint(layer.point, panel, layer.relativePoint, layer.x * sx, layer.y * sy)
                 texture:SetSize(layer.width * sx, layer.height * sy)
                 row.guarded=textures.supported(texture)
                 -- A profile without separate thaw art recedes through the same painted phases.
@@ -1387,12 +1402,12 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 -- wetness nor entering combat may allocate a new region.
                 if layer.class=="sand" and (wet or row.thaw and row.thaw~=row.phases and #row.thaw==#row.phases) then
                     if not row.wash then
-                        row.wash={texture=self.frame:CreateTexture(nil,"ARTWORK")}
+                        row.wash={texture=panel:CreateTexture(nil,"ARTWORK")}
                         row.wash.texture:Hide()
                     end
                     local extra=row.wash.texture
                     extra:ClearAllPoints()
-                    extra:SetPoint(layer.point,self.frame,layer.relativePoint,layer.x*sx,layer.y*sy)
+                    extra:SetPoint(layer.point,panel,layer.relativePoint,layer.x*sx,layer.y*sy)
                     extra:SetSize(layer.width*sx,layer.height*sy)
                     if crop then extra:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
                     else extra:SetTexCoord(0,1,0,1) end
@@ -1429,7 +1444,8 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     self.underSnow[#self.underSnow+1]=row
                 end
                 row.canFall=flight~=nil
-                if flight then prepareFlight(self.frame,row,layer,sx,sy,flight) end
+                if flight then prepareFlight(panel,row,layer,sx,sy,flight) end
+                if clip and self.activeClip.masked then A.maskGenericRow(self.activeClip,row) end
                 -- Older palette packages mark these alternatives with snowCycle.
                 if layer.snowCover or layer.snowCycle then
                     local primary=snowCovers[#snowCovers]

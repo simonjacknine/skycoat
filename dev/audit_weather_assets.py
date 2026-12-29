@@ -66,7 +66,10 @@ function api.RegisterActionBarPalette(layout,strips,key,fit,buttons)
     bank=nil
     return assert(ok,layout)
 end
-C.loadAddon("Skycoat_Palettes")
+local provider=C.loadAddon("Skycoat_Palettes")
+for _,name in ipairs({"rect_3slice_pixelborder","grid_slot_square","circle_ring_standard"}) do
+    collect(assert(provider.genericPreset(name)))
+end
 assert(not C.addons.Skycoat_BetterBlizzFrames,"unexpected eager adapter")
 C.event("ADDON_LOADED","BetterBlizzFrames")
 local adapter=assert(C.addons.Skycoat_BetterBlizzFrames)

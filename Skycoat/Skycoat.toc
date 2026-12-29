@@ -29,6 +29,7 @@ ProfileEndCaps.lua
 ProfileChat.lua
 ProfileClasses.lua
 ProfileTextures.lua
+GenericRig.lua
 ActionSlotMasks.lua
 ProfileMotion.lua
 ProfilePlayback.lua

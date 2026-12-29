@@ -4,6 +4,8 @@
 
 An integration chooses where a prepared palette can safely appear. Skycoat owns the weather, clocks, layout queue, animation, texture loading and panel lifetime. Registration works on either side of `PLAYER_LOGIN`. An external adapter needs a TOC dependency on `Skycoat` and uses the public `SkycoatWeatherProfiles` table.
 
+For a rectangular rim, square slot or circular button, use [shared FlipBook presets](generic-flipbooks.md). The generic adapter waits for the provider automatically and selects a prepared profile by size. Supply a preset name and omit the private `palettes` factory.
+
 ## Minimal adapter
 
 This example assumes a fictional `ExampleUI` with a stable `ApplyLayout` method and a verified player rim. The adapter's own namespace supplies the authored `playerRim` profile. The profile uses the same dimensions, layers and variants as `RegisterProfile`.
