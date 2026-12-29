@@ -1,6 +1,7 @@
-return function(seed,withRing,withTarget)
+return function(seed,withRing,withTarget,options)
+    options=options or {}
     local C=dofile("tests/client.lua")
-    local groups=dofile("tests/native_flight_fixture.lua")()
+    local groups=dofile("tests/native_flight_fixture.lua")(nil,options.materials)
     local units=dofile("tests/unit_fixture.lua")(C)
     local counts
     if withTarget then
@@ -34,8 +35,9 @@ return function(seed,withRing,withTarget)
         if withRing and name:lower()=="ui-hud-minimap-header-button" then return {width=152,height=23} end
         return getAtlas(name)
     end
-    SkycoatDB={player=true,minimap=withRing,target=withTarget,effekt=2,seed=seed,seedRandom=false}
-    local A=C.load()
+    SkycoatDB=options.saved or {player=true,minimap=withRing,target=withTarget,effekt=2,seed=seed,seedRandom=false}
+    if options.beforeLoad then options.beforeLoad(C) end
+    local A=C.load(options.beforeLogin)
     C.loadAddon("Skycoat_Palettes")
     return C,A,groups,counts
 end

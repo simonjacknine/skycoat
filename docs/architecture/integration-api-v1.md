@@ -1,6 +1,6 @@
 # Skycoat integration API v1
 
-[Architecture migration #73](https://github.com/simonjacknine/skycoat/issues/73) · Phases 1 and 2 · [Surface ownership #61](https://github.com/simonjacknine/skycoat/issues/61)
+[Architecture migration #73](https://github.com/simonjacknine/skycoat/issues/73) · [Phase 3 integration checks](integration-compliance.md) · [Surface ownership #61](https://github.com/simonjacknine/skycoat/issues/61)
 
 An integration chooses where a prepared palette can safely appear. Skycoat owns the weather, clocks, layout queue, animation, texture loading and panel lifetime. Registration works on either side of `PLAYER_LOGIN`. An external adapter needs a TOC dependency on `Skycoat` and uses the public `SkycoatWeatherProfiles` table.
 
