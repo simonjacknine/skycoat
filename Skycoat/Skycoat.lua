@@ -650,7 +650,7 @@ end
 -- Optional artwork and UI integrations can depend on Skycoat and register
 -- their fixed profiles without access to the addon's private namespace.
 SkycoatWeatherProfiles = {
-    WhenAddonLoaded=A.whenAddonLoaded,
+    WhenAddonLoaded=A.whenAddonLoaded, RegisterIntegration=A.registerIntegration,
     RegisterTarget=A.registerWeatherTarget, RegisterProfile=A.registerWeatherProfile,
     RegisterParticleClass=A.registerParticleClass,
     RegisterActionBarPalette=A.registerActionBarPalette, RegisterClass=A.registerProfileClass, Invalidate=A.weatherProfileChanged,
@@ -767,7 +767,7 @@ for _,event in ipairs({"PLAYER_TARGET_CHANGED","UNIT_CLASSIFICATION_CHANGED","DI
 end
 driver:SetScript("OnEvent",function(_,event,arg,action)
     if event=="ADDON_ACTION_BLOCKED" or event=="ADDON_ACTION_FORBIDDEN" then
-        if A.readableProfileValue(arg) and (arg==addonName or arg=="Skycoat_Palettes") then
+        if A.readableProfileValue(arg) and (arg==addonName or arg=="Skycoat_Palettes" or A.integrationPackage(arg)) then
             restrictionCount=restrictionCount+1
             if not A.readableProfileValue(action) or type(action)~="string" or action=="" then action=event end
             lastRestriction=arg.." "..action
@@ -790,6 +790,7 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
     if slotEvents[event] then requestActionSlots(); return end
     local now=GetTime()
     if event=="PLAYER_LOGIN" then
+        A.resumeIntegrations(true)
         if not R.clockAt and not db.effectSetupComplete then panel="setup" end
     elseif event=="LOADING_SCREEN_ENABLED" then
         loadingScreen=true
@@ -814,6 +815,7 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
         end
     elseif event=="PLAYER_REGEN_ENABLED" then
         R.combat=false
+        A.resumeIntegrations()
         -- A restricted slot may become readable without changing its action.
         requestActionSlots()
         A.updateMinimapButton(SkycoatDB,requestOptions)
@@ -841,6 +843,7 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
             R.outOfWorld=false
             if loadingScreen==false then startLiveClocks(now) end
             R.combat=InCombatLockdown and InCombatLockdown()
+            A.resumeIntegrations()
             invalidateProfiles()
             A.updateMinimapButton(SkycoatDB,requestOptions)
             openRequestedPanel()
@@ -1031,6 +1034,7 @@ local function status()
         parts[#parts+1]=A.moduleNames[k].." "..state
     end
     say(table.concat(parts," · "))
+    A.integrationStatus(say)
     if db.chat and A.chatLayoutStatus then
         local layout=profiles:boundLayout("chat") or A.chatLayoutStatus.chat or "no registered edge"
         say(("ChatFrame1 · %s · Active layers %d"):format(layout,profiles:visibleRegionCount("chat")))
@@ -1053,7 +1057,7 @@ local function help()
     say("Weather · clear, rain, snow, sandstorm, other, unknown, storm, fog, frost, wind")
     say("/skycoat temperature <cold|mild|auto> · humidity <0–100|auto>")
     say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
-    if A.profileArtwork.bbf then say("/skycoat bbf · Inspect BetterBlizzFrames player and target artwork.") end
+    A.integrationHelp(say)
     say("/skycoat on · off · icon <on|off> · motion <reduced|normal> · lightning <on|off> · fractures <on|off>")
     say("/skycoat simulation <0-200> · Material development. /skycoat speed <0-300> · Effect motion.")
     say("/skycoat module <"..table.concat(A.moduleKeys,"|").."> <on|off>")
@@ -1200,9 +1204,8 @@ local function command(input)
             readLive(GetTime()); refresh()
         end
         measurements()
-    elseif cmd=="bbf" then A.bbf.report(say)
     elseif cmd=="status" then status()
-    else help() end
+    elseif not A.integrationCommand(cmd,say) then help() end
 end
 
 

@@ -342,7 +342,8 @@ end
 -- A BBF skin can replace the visible rim with a sibling of the stock
 -- container. Resolve it before testing Blizzard's original texture/alpha.
 -- nil delegates to the original resolver, false suppresses an unsafe fallback.
-local playerBegin,playerWatch=art.observer("player",{playerAtlas})
+local playerBegin,playerWatch,_,clearPlayer=art.observer("player",{playerAtlas})
+bbf.clearPlayer=clearPlayer
 local function visible(region,dormant)
     if not dormant then return A.edgeVisible(region) and A.weatherRegionPainted(region) end
     local shown=region:IsShown()
@@ -438,7 +439,6 @@ local function inspect(key,owner)
 end
 
 function bbf.report(say)
-    if not art.bbf then say("BetterBlizzFrames is not loaded.");return end
     if InCombatLockdown and InCombatLockdown() then say("Run /skycoat bbf after combat.");return end
     for _,key in ipairs({"player","target"}) do
         local ok,details=pcall(inspect,key,key=="player" and PlayerFrame or TargetFrame)
@@ -447,31 +447,28 @@ function bbf.report(say)
     end
 end
 
-local function refreshUnits()
-    if not A.weatherProfileChanged then return end
-    for _,key in ipairs({"player","target"}) do
-        if A.builtinWeatherTargetActive(key) then A.weatherProfileChanged(key) end
-    end
-end
+-- These policies belong to this adapter. Native validation takes them as
+-- arguments only while resolving a surface owned by this integration.
+bbf.rimChanges={"SetRoundLayoutToNearestPixel"}
+for _,method in ipairs(art.textureChanges) do table.insert(bbf.rimChanges,method) end
+bbf.rimTolerance=rimTolerance
+bbf.portraitParent=portraitParent
+bbf.playerSkin={identify=bbf.playerStyle,portrait=playerSkin,tolerance=rimTolerance,rimChanges=bbf.rimChanges}
+target.rimChanges,target.tolerance,target.portraitParent=bbf.rimChanges,rimTolerance,portraitParent
+bbf.targetSkin=target
 
-A.whenAddonLoaded("BetterBlizzFrames",function()
-    art.bbf=bbf
-    art.rimChanges={"SetRoundLayoutToNearestPixel"}
-    for _,method in ipairs(art.textureChanges) do table.insert(art.rimChanges,method) end
-    art.rimTolerance=rimTolerance
-    art.portraitParent=portraitParent
-    art.playerSkin=playerSkin
-    art.targetSkin=target
-    -- BBF can build a sibling after the first bind or finish updating its
-    -- layout after SetTexture. Re-evaluate only on completed layout changes.
-    if readable(BBF) and type(BBF)=="table" then
-        A.watchWeatherMethods("bbf",BBF,{"ClassicFrames","UpdateClassicHiddenMana","UpdateBigPlayerHealthbar",
-            "UpdateBigHealthbars","ApplyRetailTextures","UpdateNoPortraitManaVisibility","PlayerElite","RefreshSelfEliteTargets"},refreshUnits)
-        A.watchWeatherMethods("bbf",BBF,{"UpdateClassicHDElite"},function(frame)
-            if readable(frame) and frame==TargetFrame and A.weatherProfileChanged and A.builtinWeatherTargetActive("target") then
-                A.weatherProfileChanged("target")
-            end
-        end)
-    end
-    refreshUnits()
-end)
+function bbf.bindUnits(invalidate,watch)
+    bbf.watchClassic=watch
+    -- Recheck only after a layout change has finished. SetTexture can run
+    -- before the replacement sibling or its metadata has been finalized.
+    if not readable(BBF) or type(BBF)~="table" then return end
+    watch(BBF,{"ClassicFrames","UpdateClassicHiddenMana","UpdateBigPlayerHealthbar",
+        "UpdateBigHealthbars","ApplyRetailTextures","UpdateNoPortraitManaVisibility",
+        "PlayerElite","RefreshSelfEliteTargets"},function()
+        invalidate("player")
+        invalidate("target")
+    end)
+    watch(BBF,{"UpdateClassicHDElite"},function(frame)
+        if readable(frame) and frame==TargetFrame then invalidate("target") end
+    end)
+end

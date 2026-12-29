@@ -15,10 +15,10 @@ end
 
 -- Compare the rim's center independently of rounding on its two edges.
 -- Never extend the tolerance to the owner, container or portrait.
-function art.unitRim(region,cx,cy,w,h,scale)
+function art.unitRim(region,cx,cy,w,h,scale,tolerance)
     local x,y,width,height=region:GetRect()
     if not (A.finite(x) and A.finite(y) and A.finite(width) and A.finite(height)) then return end
-    local limit=art.rimTolerance and art.rimTolerance(region,scale) or .01
+    local limit=tolerance or .01
     if math.abs(width-w)<limit and math.abs(height-h)<limit
         and math.abs(x+width/2-cx)<limit and math.abs(y+height/2-cy)<limit then
         return width,height
@@ -93,9 +93,12 @@ function art.observer(key,ids)
             A.weatherProfileChanged(key)
         end
     end
+    local function clear()
+        for region in pairs(observed) do observed[region] = nil end
+    end
     local function begin()
         if InCombatLockdown and InCombatLockdown() then return false end
-        for region in pairs(observed) do observed[region] = nil end
+        clear()
         return interested()
     end
     local function watch(region,kind,parent,placement,methods)
@@ -121,5 +124,5 @@ function art.observer(key,ids)
     local function visible(region)
         return observed[region] and A.edgeVisible(region)
     end
-    return begin, watch, visible
+    return begin, watch, visible, clear
 end

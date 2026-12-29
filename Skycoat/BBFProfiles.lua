@@ -452,22 +452,32 @@ end
 -- Bound the cache even when a slider resizes Pixel Border. Keep the
 -- target's separate ornament independent of the plain fit on the same rim.
 local cache={}
+-- The live panel holds the fit strongly while it is in use. A cache entry
+-- must not extend the lifetime of a retired bbfSpec and its backing frames.
+local weakValues={__mode="v"}
+function bbf.clearCache()
+    for key in pairs(cache) do cache[key]=nil end
+    bbf.clearPlayer()
+    bbf.clearClassic()
+end
+
 local geometry={"style","width","height","left","top","right","bottom","mirrored","big","ornament","retailArt","noShadow","hd",
     "dragon","dragonX","dragonY","dragonW","dragonH"}
 function bbf.fit(key,source,spec)
     if not source or not source.layers or not native[key] then return end
     local bucket=key=="target" and spec.dragon and "targetDragon" or key
     local last=cache[bucket]
-    if last and last.source==source then
+    local cached=last and last.profile
+    if cached and last.source==source then
         local same=true
         for _,field in ipairs(geometry) do
             if last[field]~=spec[field] then same=false; break end
         end
-        if same then return last.profile end
+        if same then return cached end
     end
     local profile=fit(key,source,spec)
     if not profile then return end
-    last={source=source,profile=profile}
+    last=setmetatable({source=source,profile=profile},weakValues)
     for _,field in ipairs(geometry) do last[field]=spec[field] end
     cache[bucket]=last
     return profile

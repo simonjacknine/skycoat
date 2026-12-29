@@ -51,9 +51,13 @@ local function maskedPortrait(portrait,mask)
     return readable(applied) and applied == mask and A.edgeAtlas(mask) == "circlemask"
 end
 
-local function originalPortrait(container,x,y,scale,dormant,skin)
+local function originalPortrait(container,x,y,scale,dormant,skin,parentOf)
     local portrait,mask = container.Portrait, container.PortraitMask
-    local parent=art.portraitParent and art.portraitParent(TargetFrame,container,portrait) or container
+    local parent=container
+    if parentOf then
+        parent=parentOf(TargetFrame,container,portrait)
+        if not parent then return false end
+    end
     if not watch(portrait,"Texture",parent,"local",masks) then return false end
     -- A hidden parent also hides the portrait. Observe it first so a fade
     -- back in can wake the target without another target change.
@@ -116,66 +120,58 @@ local function footMask(owner,auras,profile)
     if not ok or busy then return profile.targetFoot end
 end
 
+-- HookScript persists through profile changes. A shared callback keeps
+-- retired profiles and their foreign backing frames out of the hook closure.
+local foot=setmetatable({}, {__mode="v"})
+local function footChanged(region)
+    local owner,profile=foot.owner,foot.profile
+    if not owner or not profile or not A.builtinWeatherTargetActive("target",c60) then return end
+    if readable(foot.cast) and region==foot.cast or readable(foot.secondary) and region==foot.secondary
+        or readable(foot.auras) and region==foot.auras then
+        A.profileRenderer:setClassMask("target",profile,footMask(owner,foot.auras,profile))
+    end
+end
+
 local function watchFoot(owner,profile)
     local content=owner.TargetFrameContent
     local context=content and content.TargetFrameContentContextual
     local auras=context and context.Auras
-    local function changed()
-        local driver=A.profileRenderer
-        if A.builtinWeatherTargetActive("target",c60) then
-            driver:setClassMask("target",profile,footMask(owner,auras,profile))
-        end
-    end
-    A.watchWeatherRegion("target",owner.spellbar,changed)
-    A.watchWeatherRegion("target",owner.totFrame,changed)
-    A.watchWeatherRegion("target",auras,changed)
+    foot.owner,foot.profile,foot.auras=owner,profile,auras
+    foot.cast,foot.secondary=owner.spellbar,owner.totFrame
+    A.watchWeatherRegion("target",foot.cast,footChanged)
+    A.watchWeatherRegion("target",foot.secondary,footChanged)
+    A.watchWeatherRegion("target",auras,footChanged)
     return footMask(owner,auras,profile)
 end
 
-function A.profileVisibilityChecks.target(parent,anchor,layout,profile)
-    local exists=UnitExists("target")
-    if not readable(exists) or not exists then return false end
-    if art.bbf and profile and profile.bbfSpec then
-        return art.bbf.visible("target",TargetFrame,TargetFrame.TargetFrameContainer,parent,anchor,profile.bbfSpec)
-    end
-    local skin=art.targetSkin
-    local custom=skin and layout:sub(1,#skin.id)==skin.id
-    if not custom and not layout:find("UI-HUD-UnitFrame-Target-",1,true) then return true end
-    if TargetFrame.TargetFrameContainer~=parent or parent.FrameTexture~=anchor
-        or not A.weatherRegionPainted(anchor) then return false end
-    if art.portraitParent then
-        local portrait,mask=parent.Portrait,parent.PortraitMask
-        local host=art.portraitParent(TargetFrame,parent,portrait)
-        if not host or not A.edgeVisible(host) or not art.unmasked(anchor)
-            or not A.edgeVisible(portrait) or not A.weatherRegionPainted(portrait)
-            or not A.edgeVisible(mask) or not A.weatherRegionPainted(mask)
-            or not maskedPortrait(portrait,mask) then return false end
-    end
-    local dragon=parent.BossPortraitFrameTexture
-    local shown=dragon:IsShown()
-    if not readable(shown) then return false end
-    local shape=skin and skin.selfElite(dragon,parent)
-    local prepared=profile and profile.dragon
-    if (custom or shape or prepared) and shape~=prepared then return false end
-    if custom then
-        -- File-backed rims can both have a nil atlas. Recheck identity on
-        -- notifications without measuring or anchoring anything in combat.
-        return skin.matches(anchor)==layout
-    end
+-- Keep native measurements and the lower-edge exclusion mask identical
+-- when an adapter reuses a Blizzard container or a prepared alternate.
+local frame={layout=c60,watch=watch,ornamentLayout=ornamentLayout,maskedPortrait=maskedPortrait}
+A.targetFrame=frame
+
+function frame.visible(parent,anchor)
+    return TargetFrame.TargetFrameContainer==parent and parent.FrameTexture==anchor
+        and A.weatherRegionPainted(anchor)
+end
+
+function frame.visibleOrnament(dragon,layout,shown)
     local suffix=layout:match("(%-Boss%-.+)$")
-    if not shown or shape or layout==c60 and skin and shape==nil and skin.hiddenElite(dragon) then return not suffix end
+    if not shown then return not suffix end
     local form=ornaments[A.edgeAtlas(dragon)]
     return form and form.suffix==suffix
 end
 
-local function prepareAlternate(prepare,source,skinID,container,profile)
-    if not prepare or not art.targetSkin then return end
-    -- Unreadable player art must never invalidate a verified target.
-    local ok,other=pcall(art.targetSkin.alternate,source,skinID,container,profile)
-    if ok and other~=profile then return other end
+function A.profileVisibilityChecks.target(parent,anchor,layout)
+    local exists=UnitExists("target")
+    if not readable(exists) or not exists then return false end
+    if not layout:find("UI-HUD-UnitFrame-Target-",1,true) then return true end
+    if not frame.visible(parent,anchor) then return false end
+    local dragon=parent.BossPortraitFrameTexture
+    local shown=dragon:IsShown()
+    return readable(shown) and frame.visibleOrnament(dragon,layout,shown)
 end
 
-local function resolve(_,layouts,prepare)
+function frame.begin(prepare)
     if not begin() then return end
     local owner = TargetFrame
     if not watch(owner,"Button") or not readable(owner.unit) or owner.unit ~= "target" then return end
@@ -183,29 +179,20 @@ local function resolve(_,layouts,prepare)
     if not readable(exists) then return end
     local dormant=prepare and not exists
     if not dormant and (not exists or not visible(owner)) then return end
-    local container = owner.TargetFrameContainer
-    if art.bbf and layouts[c60] and A.availableWeatherRegion(container) then
-        local spec,profile=art.bbf.resolve("target",owner,container,layouts[c60],watch,dormant)
-        if spec==false then return end
-        if spec then
-            local blocked=profile.targetFoot and watchFoot(owner,profile)
-            local alternate=prepareAlternate(prepare,layouts[c60],nil,container,profile)
-            return "BetterBlizzFrames-Target-"..spec.style,spec.parent,spec.anchor,spec.width,spec.height,blocked,profile,dormant,alternate
-        end
-    end
+    return owner,owner.TargetFrameContainer,dormant
+end
+
+function frame.rim(owner,container,dormant,skin)
     if not watch(container,"Frame",owner,"local") or not partVisible(container,dormant) then return end
     -- Combat flashes are transient overlays, not a change to the frame art.
     local base,dragon = container.FrameTexture,container.BossPortraitFrameTexture
-    if not watch(base,"Texture",container,"local",art.rimChanges or art.textureChanges) or not partVisible(base,dormant)
+    if not watch(base,"Texture",container,"local",skin and skin.rimChanges or art.textureChanges) or not partVisible(base,dormant)
         or not watch(dragon,"Texture",container,"local",art.textureChanges) then return end
     if not art.unmasked(base) then return end
-    local id,w,h,skin
+    local id,w,h
     local dx,dy=0,0
-    local skinID=art.targetSkin and layouts[c60] and art.targetSkin.matches(base)
-    local selfElite=art.targetSkin and art.targetSkin.selfElite(dragon,container,true)
+    local skinID=skin and skin.matches(base)
     if skinID then
-        if selfElite==false then return end
-        skin=art.targetSkin
         id,w,h,dx,dy=skinID,skin.width,skin.height,skin.x,skin.y
     else
         local file,info = art.sheet(base)
@@ -217,20 +204,25 @@ local function resolve(_,layouts,prepare)
     if not A.finite(scale) or scale <= 0 or not A.finite(x) or not A.finite(y) or not near(ow,232) or not near(oh,100)
         or not fillsOwner(container,owner) or not rect(container,x,y,232,100,scale)
         or not near(base:GetEffectiveScale(),scale) or not art.anchored(base,"CENTER",container,"CENTER",dx,dy) then return end
-    local aw,ah=art.unitRim(base,x+116+dx,y+50+dy,w,h,scale)
-    if not aw or not originalPortrait(container,x,y,scale,dormant,skin) then return end
-    local fitted
-    if skin or selfElite and id==c60 then
-        fitted=art.targetSkin.fit(layouts[c60],skinID,selfElite,container)
-        if not fitted then return end
-    elseif not (id==c60 and art.targetSkin and selfElite==nil and art.targetSkin.hiddenElite(dragon)) then
-        id=ornamentLayout(dragon,container,id,x,y,scale)
-    end
-    local profile=fitted or layouts[id]
-    if not readable(profile) or not profile then return end
+    local aw,ah=art.unitRim(base,x+116+dx,y+50+dy,w,h,scale,skin and skin.tolerance(base,scale))
+    if not aw or not originalPortrait(container,x,y,scale,dormant,skinID and skin,skin and skin.portraitParent) then return end
+    return id,base,dragon,aw,ah,x,y,scale,skinID
+end
+
+function frame.binding(owner,id,parent,anchor,w,h,profile,dormant,fitted,alternate)
     local blocked=profile.targetFoot and watchFoot(owner,profile)
-    local alternate=prepareAlternate(prepare and (skin or id==c60),layouts[c60],skinID,container,profile)
-    return id,container,base,aw,ah,blocked,fitted,dormant,alternate
+    return id,parent,anchor,w,h,blocked,fitted,dormant,alternate
+end
+
+local function resolve(_,layouts,prepare)
+    local owner,container,dormant=frame.begin(prepare)
+    if not owner then return end
+    local id,base,dragon,w,h,x,y,scale=frame.rim(owner,container,dormant)
+    if not id then return end
+    id=ornamentLayout(dragon,container,id,x,y,scale)
+    local profile=layouts[id]
+    if not readable(profile) or not profile then return end
+    return frame.binding(owner,id,container,base,w,h,profile,dormant)
 end
 
 A.registerBuiltinWeatherTarget("target",resolve)

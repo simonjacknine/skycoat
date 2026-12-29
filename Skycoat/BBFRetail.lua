@@ -130,7 +130,7 @@ local function overlay(key,container,measure)
     if not A.availableWeatherRegion(dragon) then return end
     local marked=dragon.bbfSelfElite
     if not readable(marked) then return false end
-    if marked then return art.targetSkin.selfElite(dragon,container,measure) end
+    if marked then return bbf.targetSkin.selfElite(dragon,container,measure) end
 end
 
 local portraitChanges={"AddMaskTexture","RemoveMaskTexture"}
@@ -138,7 +138,7 @@ local function face(key,owner,container,spec,watch,visible)
     local player=key=="player"
     local portrait=container[player and "PlayerPortrait" or "Portrait"]
     local mask=container[player and "PlayerPortraitMask" or "PortraitMask"]
-    local host=art.portraitParent(owner,container,portrait)
+    local host=bbf.portraitParent(owner,container,portrait)
     if not host then return false end
     if watch and (not watch(portrait,"Texture",host,"local",portraitChanges)
         or not watch(mask,"MaskTexture",container,"local",art.textureChanges)
@@ -186,14 +186,14 @@ function bbf.retail(key,owner,container,watch,visible)
     local style,name,flip,w,h,mod,noShadow=identify(key,rim)
     if style==nil then return end
     if not watch(container,"Frame",owner,"local") or not visible(container)
-        or not watch(rim,"Texture",container,"local",art.rimChanges) or not style or not visible(rim) then return false end
+        or not watch(rim,"Texture",container,"local",bbf.rimChanges) or not style or not visible(rim) then return false end
     if key=="player" and (not readable(owner.state) or owner.state=="vehicle") then return false end
     local x,y,ow,oh=owner:GetRect()
     local scale=owner:GetEffectiveScale()
     if not (A.finite(scale) and scale>0 and A.finite(x) and A.finite(y) and art.near(ow,232)
         and art.near(oh,100) and art.rect(container,x,y,ow,oh,scale)
         and art.near(rim:GetEffectiveScale(),scale)) then return false end
-    local width,height=art.unitRim(rim,x+116,y+50,w,h,scale)
+    local width,height=art.unitRim(rim,x+116,y+50,w,h,scale,bbf.rimTolerance(rim,scale))
     if not width then return false end
     local spec={style=style,parent=container,anchor=rim,width=width,height=height,
         retailArt=name,mirrored=flip,big=mod and mod.big,noMana=mod and mod.noMana,noShadow=noShadow,
