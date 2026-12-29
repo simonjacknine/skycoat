@@ -30,7 +30,7 @@ jobs:
           python tests/reference_schemas.py
       - name: Test release ZIP compression and CurseForge verification
         run: |
-          python -m pip install --only-binary=:all: --require-hashes -r dev/compression-requirements.txt
+          python -m pip install --only-binary=:all: --require-hashes -r dev/pipeline/compression-requirements.txt
           python tests/weather_zip.py
           python tests/curseforge_workflow.py
       - name: Prepare ImageMagick for ActionBar reference tests
@@ -46,11 +46,13 @@ jobs:
             echo "$RUNNER_TEMP/imagemagick" >> "$GITHUB_PATH"
           fi
       - name: Enforce integration contracts for shipped and fixture add-ons
-        run: python tests/run.py --suite contracts
+        run: |
+          python tests/test_integration_inventory.py
+          python tests/run.py --suite contracts
       - run: python tests/run.py --suite unit
-      - run: node dev/tga.mjs --check
+      - run: node dev/pipeline/tga.mjs --check
       - run: node --test tests/assets/*.mjs
-      - run: python dev/audit_weather_assets.py
+      - run: python dev/pipeline/audit_weather_assets.py
       - run: python tests/generic_flipbooks.py
       - run: python dev/proof_playerframe_snow.py
-      - run: python dev/package_links.py
+      - run: python dev/release/package_links.py

@@ -68,10 +68,10 @@ node dev/export_ice_wind.mjs
 node dev/export_storm_gusts.mjs
 node --test tests/assets/*.mjs
 python tests/run.py
-node dev/preview_wyvern_winter.mjs /tmp/skycoat-wyvern
+node dev/previews/preview_wyvern_winter.mjs /tmp/skycoat-wyvern
 ```
 
-Der normale Export liest die editierbaren PNGs. `--fit` baut die Ebenen der gesamten jeweiligen Familie neu auf. Die [Vorschau](../../../dev/preview_wyvern_winter.mjs) zeigt beide Ausschnitte nebeneinander. Der Kontaktbogen erhält den grünen Hintergrund. Die MP4 zeigt V03 mit Seed 6257 bei beschleunigten Wetterwechseln. Die Variantenübersicht zeigt V01–V04 im selben Maßstab.
+Der normale Export liest die editierbaren PNGs. `--fit` baut die Ebenen der gesamten jeweiligen Familie neu auf. Die [Vorschau](../../../dev/previews/preview_wyvern_winter.mjs) zeigt beide Ausschnitte nebeneinander. Der Kontaktbogen erhält den grünen Hintergrund. Die MP4 zeigt V03 mit Seed 6257 bei beschleunigten Wetterwechseln. Die Variantenübersicht zeigt V01–V04 im selben Maßstab.
 
 **Stand 14. Dezember 2026 · Refs #5.** Produziert und offline geprüft. Der [Bildtest](../../../tests/assets/wyvern_winter.mjs) kontrolliert alle Phasen und Bewegungszellen. Der [Lua-Test](../../../tests/profiles/profile_wyvern_winter.lua) lädt beide Addons, prüft die Anker und wechselt die beiden Seiten einzeln zwischen Wyvern und Greif.
 

@@ -2,7 +2,7 @@ import {featherMotion} from './motion_edges.mjs'
 // Run from the repository root. --fit reconstructs the paint and growth
 // planes. Without it, edited PNGs are the source of truth for the deposits.
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
-import {over,pixels,randomStream,raster,pasteCell} from './atlas.mjs'
+import {over,pixels,randomStream,raster,pasteCell} from './pipeline/atlas.mjs'
 import {winterCompiler,balanceSnow} from './winter_layers.mjs'
 import {railSnow,cornice} from './rail_snow.mjs'
 import {barRime,connectSnow,fringe} from './ice_contact.mjs'

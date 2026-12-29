@@ -52,8 +52,10 @@ Use a stable, unique ID. Successful registration returns an idempotent removal f
 
 ## Activation and ownership
 
+Omit `kind` for an ordinary preset or specify `"generic"` for shared shapes or `"hero"` for fitted art. Unknown kinds fail registration. A surface's `id` controls its settings. Optional `role` only confirms that mapping. Use `unit_player` with `player` or `unit_target` with `target`. Omit it for other IDs.
+
 1. Optional `addon` gates activation on the shared, cached folder check or its `ADDON_LOADED` event. Optional `detect(ctx)` may decline activation. Skycoat retries a declined detection at login and, when there is no folder gate, on an add-on event matching the integration ID. No polling is involved.
-2. Optional `palettes(ctx)` returns a private map of preset names to profiles. A missing local preset can use a published `RegisterProfile(surfaceId, preset, profile)` layout. Loading or replacing that public profile already invalidates its surface. Integrations can reuse the same local name independently.
+2. Optional `palettes(ctx)` returns a private map of preset names to profiles. Returning the bare exported profile fails activation. A missing local preset can use a published `RegisterProfile(surfaceId, preset, profile)` layout. Loading or replacing that public profile already invalidates its surface. Integrations can reuse the same local name independently.
 3. `resolveSurfaces(ctx)` runs once per activation. Return a nonempty array with one declaration per unique surface ID. A public declaration supplies `id`, `preset` and `getFrame()`. Use existing IDs to share the corresponding settings. A new ID joins the same layout queue. Each integration gets its own `ctx.id`, `ctx.apiVersion`, `ctx.invalidate` and weak-key `ctx.frames` table.
 4. For each surface, an explicit `RegisterTarget` wins, including a resolver returning nil. Only `RegisterTarget(key, nil)` releases it. Otherwise Skycoat tries candidates by descending integer priority (default 0), then ascending case-sensitive ID. The native resolver runs last and must independently validate its artwork. One surface can never have two active owners.
 
@@ -86,13 +88,23 @@ Set `capabilities` on the integration or an individual surface. A surface value 
 
 - `bindInvalidation(invalidate, watch)` may return one teardown function for resources the adapter owns. `watch(object, methods, callback)` subscribes to supported unprotected methods. Skycoat detaches the listener on retirement. The underlying secure hook can remain installed until reload. Use ordinary layout events for protected hosts.
 - Invalidate only the affected key. A lower-ranked candidate cannot disturb a higher-ranked bound owner. A higher-ranked candidate can announce a newly available frame. The existing dirty queue coalesces bursts and retains its three-bind limit per timestamp and frame deadline.
-- During lockdown, visibility checks can hide or restore prepared panels. Frame discovery, resizing, reparenting, activation and adapter teardown wait for `PLAYER_REGEN_ENABLED` or a safe world entry. Retirement makes stale invalidators inert immediately.
+- During lockdown, visibility checks can hide or restore prepared panels. Frame discovery, resizing, reparenting, activation and adapter teardown wait for `PLAYER_REGEN_ENABLED` or a safe world entry. Size and layout invalidations suspend generic panels through the next safe rebind. Retirement makes stale invalidators inert immediately.
 - Never add fields to another add-on's frames. Store side data in `ctx.frames[frame]` and keep references to the key out of its value, including captured references in closures. Released panels forget their host and anchor. The BBF fit cache uses weak values.
 - `/skycoat status` reports owner and layout or an idle reason for registered surfaces, and names failed integrations and stages. Use `package` for the adapter's own add-on folder in restricted-action diagnostics. The optional `command`, `help` and `report(say)` fields support adapter diagnostics. Built-in commands take precedence.
 
+## External effect classes
+
+`RegisterClass` protects the four runtime callbacks individually. Treat the weather model as read-only. Top-level writes use scratch fields private to the class and model. Never mutate nested weather data or retain the view.
+
+- `sample` returns a finite amount, optionally followed by a thaw flag, serial, broken flag, mass and repair amount. Flags are booleans. Other values are finite numbers.
+- `advance` may return a finite number or nothing.
+- `steady` returns a boolean. `pulse` returns a boolean, a finite phase and a positive finite duration.
+
+On an exception or an invalid result, Skycoat disables the class for the session, stops dependent playback and reports the failing stage in `/skycoat status`. Saved preferences remain unchanged.
+
 ## Fitted layouts in a sibling add-on
 
-A custom adapter with measured artwork declares `kind = "hero"` and its own `package` folder. Each surface may use `resolve(key, lookup, prepare, ordered)` in place of the ordinary preset and getter. The first result is the layout ID, `nil` to delegate or `false` to suppress. The remaining results are the parent, anchor, width, height, blocked classes, fitted profile, dormant flag and optional alternate. The normal restrictions on parent and anchor apply. The adapter can request the measured layout helpers with `GetLayoutTools(1)`. The five-value override API stays unchanged.
+A custom adapter with measured artwork declares `kind = "hero"` and its own `package` folder. Each surface may use `resolve(key, lookup, prepare, ordered)` in place of the ordinary preset and getter. The first result is the layout ID, `nil` to delegate or `false` to suppress. The remaining results are the parent, anchor, width, height, blocked classes, fitted profile, dormant flag and optional alternate. Layout IDs, including any `alternate.layoutID`, must be readable, nonempty strings. A supplied class mask must be a table and a supplied dormant flag must be boolean. Invalid results retire the adapter. The normal restrictions on parent and anchor apply. The adapter can request the measured layout helpers with `GetLayoutTools(1)`. The five-value override API stays unchanged.
 
 - `lookup(layout)` is scoped to the current surface. It returns an isolated copy on first use and reuses it on subsequent fits. Register a replacement table to publish an updated source profile. Weak keys allow replaced sources to expire.
 - Set `requiresPalettes = true` to wait for the shared palette package. Its last TOC entry registers a versioned factory through `RegisterPaletteProvider(1, factory)`. Only that package publishes the provider. The integration receives its own tools in `ctx.tools` during activation. The host gate, palette gate and combat restrictions all apply.

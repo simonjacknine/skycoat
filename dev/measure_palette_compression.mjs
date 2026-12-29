@@ -8,7 +8,7 @@ import {join, relative} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {encodeBLP} from './onboarding_blp.mjs'
 import {decodeMotionBLP} from './motion_blp.mjs'
-import {decodeTGA,packTGA,readTGA} from './tga.mjs'
+import {decodeTGA,packTGA,readTGA} from './pipeline/tga.mjs'
 
 const root='Skycoat_Palettes/Media'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')

@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from dev import curseforge as cf
+from dev.release import curseforge as cf
 
 
 class CurseForgeWorkflow(unittest.TestCase):

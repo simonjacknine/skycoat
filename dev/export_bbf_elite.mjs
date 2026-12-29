@@ -2,7 +2,7 @@
 // set per contour, including the two tints of the same winged dragon.
 import {mkdirSync,readFileSync} from 'node:fs'
 import {bbfMedia,writeBBFPalette} from './bbf_palette.mjs'
-import {writeTGA} from './atlas.mjs'
+import {writeTGA} from './pipeline/atlas.mjs'
 import {contactRows,paintContacts} from './export_bbf_materials.mjs'
 
 const source='docs/art/BetterBlizzFrames/Elite/'

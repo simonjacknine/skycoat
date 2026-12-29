@@ -1,5 +1,5 @@
 // Geometry and shading are evaluated by the art exporters, never by WoW.
-import {over} from './atlas.mjs'
+import {over} from './pipeline/atlas.mjs'
 const {abs,cos,max,min,sin,sqrt}=Math
 const clamp=x=>max(0,min(1,x))
 

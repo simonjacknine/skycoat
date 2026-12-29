@@ -72,7 +72,7 @@ end
 
 -- A pooled material can swap its front and back while it is visible.
 -- Remember the regions themselves so release is independent of swap order.
-function A.maskGenericRow(rig,row)
+function A.maskGenericRow(rig,row,class)
     local function attach(plane)
         assert(plane.texture.RemoveMaskTexture,"generic mask removal unavailable")
         plane.texture:AddMaskTexture(rig.mask)
@@ -84,7 +84,9 @@ function A.maskGenericRow(rig,row)
     end
     attach(row)
     if row.mix then attach(row.mix) end
-    if row.dune then attach(row.wash); attach(row.dune); attach(row.dune.wash) end
+    -- Synchronous clients have a wet overlay without a second sand buffer.
+    if class=="sand" and row.wash then attach(row.wash) end
+    if row.dune then attach(row.dune); attach(row.dune.wash) end
     if row.canFall then attach(row.flight) end
 end
 

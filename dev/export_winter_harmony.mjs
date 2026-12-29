@@ -2,7 +2,7 @@ import {featherMotion} from './motion_edges.mjs'
 // S01 uses the native contact geometry for each surface.
 import {readFileSync,writeFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {raster,pixels,pasteCell} from './atlas.mjs'
+import {raster,pixels,pasteCell} from './pipeline/atlas.mjs'
 import {particles} from './particles.mjs'
 import {master as action} from './action_studio.mjs'
 import {winterCompiler} from './winter_layers.mjs'

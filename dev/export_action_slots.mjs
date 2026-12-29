@@ -1,4 +1,4 @@
-import {raster, writeTGA} from './atlas.mjs'
+import {raster, writeTGA} from './pipeline/atlas.mjs'
 
 // Each 16-pixel strip holds twelve action slots, first slot in the low bit.
 // Repeat each end twice so overhanging weather follows the outermost slot.

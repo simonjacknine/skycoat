@@ -2,8 +2,8 @@
 // corner, never the C60 portrait or its straight top snow bank.
 import {mkdirSync,readFileSync} from 'node:fs'
 import {bbfMedia} from './bbf_palette.mjs'
-import {readTGA} from './tga.mjs'
-import {raster,writeTGA} from './atlas.mjs'
+import {readTGA} from './pipeline/tga.mjs'
+import {raster,writeTGA} from './pipeline/atlas.mjs'
 const master=JSON.parse(readFileSync('docs/art/BetterBlizzFrames/Release/master.json'))
 const media='Skycoat_Palettes/Media/', dir=bbfMedia+'BBFRelease/'
 const [ox,oy,w,h]=master.window,[a,b]=master.seam

@@ -24,9 +24,9 @@ elseif scene=="icewind" then
         if t==0 then s.icicle=.995 end
     end
 elseif scene=="minimap" or target then
-    sampleSurface,duration=dofile("dev/winter_release_scene.lua"),28
+    sampleSurface,duration=dofile("dev/previews/winter_release_scene.lua"),28
 elseif scene=="surface" then
-    sampleSurface,duration=dofile("dev/playerframe_surface_scene.lua"),24
+    sampleSurface,duration=dofile("dev/previews/playerframe_surface_scene.lua"),24
 else
     duration=20
 end

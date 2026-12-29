@@ -6,7 +6,7 @@ import {saveMotion} from './motion_art.mjs'
 import {bbfMedia,writeBBFPalette} from './bbf_palette.mjs'
 import {strike} from './rain_lightning.mjs'
 import {buttonRunoff,shedDrop,waterFilm} from './water_material.mjs'
-import {raster,over,pasteCell,randomStream,writeTGA} from './atlas.mjs'
+import {raster,over,pasteCell,randomStream,writeTGA} from './pipeline/atlas.mjs'
 
 const native=JSON.parse(readFileSync('docs/art/Rain/master.json'))
 const bbf=JSON.parse(readFileSync('docs/art/BetterBlizzFrames/Rain/master.json'))

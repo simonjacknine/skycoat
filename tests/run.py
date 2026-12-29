@@ -1,30 +1,83 @@
 """Run shipped-addon tests in isolated Lua 5.1 runtimes."""
 import argparse
 import os
+import re
 from pathlib import Path
 import sys
 
 from lupa.lua51 import LuaRuntime
 
 
-def contract_cases():
-    # Every optional integration package, including development add-ons,
-    # needs a descriptor. Losing a fixture must not silently reduce coverage.
-    packages = {toc.parent.name for toc in Path(".").glob("Skycoat_*/*.toc")}
-    # Built-in artwork and preview tools do not register an external UI.
-    packages.difference_update({"Skycoat_Palettes", "Skycoat_Preview"})
-    packages.update(toc.parent.name for toc in Path("tests/addons").glob("*/*.toc"))
-    contracts = Path("tests/contracts")
-    fixtures = {
-        path.stem.removesuffix("_fixture"): path
-        for path in contracts.glob("*_fixture.lua")
-    }
-    if not packages or packages != fixtures.keys():
-        sys.exit(f"Integration coverage mismatch. Missing fixtures: {sorted(packages - fixtures.keys())}, "
-                 f"missing packages: {sorted(fixtures.keys() - packages)}")
-    for package, path in sorted(fixtures.items()):
+# Keep adapter IDs statically enumerable even when a host is absent or a
+# registration is conditional. Ignore comments and quoted Lua data.
+LUA_TOKEN = re.compile(
+    r"""--\[(=*)\[.*?\]\1\]|--[^\n]*|\[(=*)\[.*?\]\2\]|"""
+    r"""'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|[a-zA-Z_]\w*|\S""", re.S)
+BUILT_INS = {"Skycoat", "Skycoat_Palettes", "Skycoat_Preview"}
+
+
+def registrations(source):
+    text = source.read_text(encoding="utf-8-sig")
+    if "RegisterIntegration" not in text and "registerIntegration" not in text:
+        return
+    tokens = [m[0] for m in LUA_TOKEN.finditer(text) if not m[0].startswith("--")]
+    # Exempt the definition and the v1 table entry, never a call on its RHS.
+    export = ["RegisterIntegration", "=", "A", ".", "registerIntegration"]
+    for i, token in enumerate(tokens):
+        if (i and tokens[i-1] == "[" and tokens[i+1:i+2] == ["]"]
+                and token.strip("[]='\"") in {"RegisterIntegration", "registerIntegration"}):
+            raise ValueError(f"{source} requires a direct registration with a literal integration ID")
+        if token not in {"RegisterIntegration", "registerIntegration"}:
+            continue
+        if token == "registerIntegration" and tokens[i-3:i] == ["function", "A", "."]:
+            continue
+        start = i if token == "RegisterIntegration" else i - 4
+        if (start >= 0 and tokens[start:start+5] == export
+                and tokens[start+5:start+6] in ([","], ["}"])):
+            continue
+        args = tokens[i+1:i+4]
+        if (len(args) != 3 or args[0] != "(" or args[2] != ","
+                or not re.fullmatch(r"""(['"])([^'"\\]+)\1""", args[1])):
+            raise ValueError(f"{source} requires a direct registration with a literal integration ID")
+        yield args[1][1:-1]
+
+
+def contract_cases(root=Path(".")):
+    packages = sorted(root.glob("Skycoat*/*.toc")) + sorted(root.glob("tests/addons/*/*.toc"))
+    contracts = root / "tests/contracts"
+    expected, owners = set(), {}
+    for toc in packages:
+        package = toc.parent.name
+        for line in toc.read_text(encoding="utf-8-sig").splitlines():
+            path = line.strip().replace("\\", "/")
+            if path.startswith("#") or not path.endswith(".lua"):
+                continue
+            for name in registrations(toc.parent / path):
+                if name in owners:
+                    raise ValueError(f"Duplicate integration {name} in {owners[name]} and {package}")
+                owners[name] = package
+                expected.add((package, name))
+        # Also require coverage for legacy packages using the native profile API.
+        if package not in BUILT_INS and package not in owners.values():
+            expected.add((package, ""))
+
+    fixtures = {}
+    for path in sorted(contracts.glob("*_fixture.lua")):
+        spec = LuaRuntime().execute(path.read_text(encoding="utf-8"))
+        key = (spec.package, spec.integration or "")
+        if not spec.package or not spec.key or (not spec.integration and not spec.profileOnly):
+            raise ValueError(f"Incomplete integration descriptor {path}")
+        if key in fixtures:
+            raise ValueError(f"Duplicate fixture for {key}")
+        fixtures[key] = path
+
+    if not expected or expected != fixtures.keys():
+        raise ValueError(f"Integration coverage mismatch. Missing fixtures {sorted(expected - fixtures.keys())}, "
+                         f"unmatched fixtures {sorted(fixtures.keys() - expected)}")
+    for (package, name), path in sorted(fixtures.items()):
         for order in ("absent", "early", "late"):
-            yield f"{package} ({order})", contracts / "integration_compliance.lua", (path.as_posix(), order)
+            label = f"{package}/{name or 'profile'} ({order})"
+            yield label, contracts / "integration_compliance.lua", (path.as_posix(), order)
 
 
 def unit_cases():

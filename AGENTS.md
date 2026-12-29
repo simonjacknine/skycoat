@@ -26,7 +26,7 @@ Run `/skycoat inspect` outside combat and use the [request form](.github/ISSUE_T
 
 - **Documentation only** — Check links and run `git diff --check`.
 - **Runtime or assets** — Run the [full checks](README.md#development). Preserve [frame deadlines](tests/engine/frame_deadline.lua), residency, teardown, combat and archive checks.
-- **Lua tests** — `python tests/run.py` runs Lua 5.1 units and contracts. Append `--suite contracts` for integration contracts alone. Keep support files in `tests/helpers/` and `tests/fixtures/`. Pair each `tests/addons/` package with a `tests/contracts/` descriptor.
+- **Lua tests** — `python tests/run.py` runs Lua 5.1 units and contracts. Append `--suite contracts` for integration contracts alone. Keep support files in `tests/helpers/` and `tests/fixtures/`. Pair each registration with a `tests/contracts/` descriptor, including embedded integrations. Run `python tests/test_integration_inventory.py` when changing discovery.
 - Report what passed, failed or was skipped. Separate offline results from in-game observations. Compare CPU with Addon Profiler under identical HUD, scene, seed, intensity and UI scale. Visual changes require explicit review.
 
 ## Releases

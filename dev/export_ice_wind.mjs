@@ -4,7 +4,7 @@ import {featherMotion} from './motion_edges.mjs'
 import {lane,allowed,zones} from './wind_paths.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
-import {pixels,raster,pasteCell,over,randomStream} from './atlas.mjs'
+import {pixels,raster,pasteCell,over,randomStream} from './pipeline/atlas.mjs'
 import {winterCompiler} from './winter_layers.mjs'
 const dir='docs/art/IceWind/',out='Skycoat_Palettes/Media/IceWind'
 const read=name=>JSON.parse(readFileSync(dir+name))

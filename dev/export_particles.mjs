@@ -4,7 +4,7 @@ const alternate=process.argv[2]==='--motion' && process.argv[3]
 // Export each approved layout from its own reference. No per-particle data
 // or masks need to be parsed by the game.
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
-import {raster,writeTGA,pasteCell} from './atlas.mjs'
+import {raster,writeTGA,pasteCell} from './pipeline/atlas.mjs'
 import {particles} from './particles.mjs'
 
 const read=file=>JSON.parse(readFileSync(file))

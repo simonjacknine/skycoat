@@ -64,7 +64,7 @@ class BigWigsWorkflow(unittest.TestCase):
         cli = (sys.executable, "-X", "utf8", Path(GAZETTE).resolve() / "tools/gazette")
         options = ("--packager", "bigwigs", "--toc", toc, "--name", "Skycoat", "--tag", tag)
         run(*cli, "validate", *options)
-        run(sys.executable, ROOT / "dev/package_links.py", "--pin")
+        run(sys.executable, ROOT / "dev/release/package_links.py", "--pin")
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root).strip()
         for guide in ("Skycoat/README.md", f"{adapter}/README.md"):
             game[guide] = game[guide].replace(b"/main/", b"/" + sha + b"/")
@@ -72,12 +72,12 @@ class BigWigsWorkflow(unittest.TestCase):
         run("bash", Path(PACKAGER).resolve() / "release.sh", "-d", "-e", "-l", "-u", "-n", "Skycoat")
         archive = Path(".release/Skycoat.zip")
         original_size = (root / archive).stat().st_size
-        run(sys.executable, ROOT / "dev/compress_weather.py")
+        run(sys.executable, ROOT / "dev/pipeline/compress_weather.py")
         self.assertLess((root / archive).stat().st_size, original_size)
         run(*cli, "verify-zip", ".release/*.zip", *options, "--require-folder", "Skycoat_Palettes",
             "--require-folder", adapter, "--require-folder", preview,
             "--locale", "enUS", "--locale", "deDE", "--github-output", "digests")
-        run(sys.executable, ROOT / "dev/curseforge.py", "verify")
+        run(sys.executable, ROOT / "dev/release/curseforge.py", "verify")
 
         digests = json.loads((root / "digests").read_text().removeprefix("archive-digests="))
         self.assertEqual(digests, {str(archive): hashlib.sha256((root / archive).read_bytes()).hexdigest()})

@@ -70,7 +70,7 @@ node dev/export_playerframe_winter.mjs
 node dev/export_particles.mjs
 python3 tests/run.py
 node --test tests/assets/particles.mjs
-node dev/preview_particles.mjs /tmp/skycoat-particles --movie
+node dev/previews/preview_particles.mjs /tmp/skycoat-particles --movie
 ```
 
 Die Vorschau verwendet die echten Palettendateien und die Ausgaben des Lua-Treibers mit beschleunigten Wetterzuständen und emulierter nativer Wiedergabe. Die Studio-Aufnahme enthält kein Minimap-Gelände. `Overlay.png` behält den grünen Studio-Hintergrund. Die zusammengesetzte Vorschau zeigt beide Referenzen zur Kontrolle nebeneinander und in unterschiedlichen Vergrößerungen.

@@ -160,7 +160,8 @@ Want weather on another frame? [Request a UI integration](https://github.com/sim
 
 ## Development
 
-The [UI integration guide](docs/architecture/ui-integration-guide.md) covers frame inspection, shared presets, custom FlipBook export and adapter tests.
+The [UI integration guide](docs/architecture/ui-integration-guide.md) covers frame inspection, shared presets, motion and material export and adapter tests.
+Use [previews](dev/previews/) for renders and traces, [pipeline](dev/pipeline/) for texture checks and compression and [release](dev/release/) for packaging and publishing. Existing top-level preview and release commands still work.
 
 <details>
 <summary><strong>Run the tests and check the artwork</strong></summary>
@@ -173,17 +174,18 @@ add-on from its TOC and exercises weather, storage, settings, layout bindings an
 python -m pip install 'lupa>=2.2,<3' 'Pillow>=11' 'jsonschema>=4.22,<5'
 python dev/validate_references.py
 python tests/reference_schemas.py
+python tests/test_integration_inventory.py
 python tests/run.py
-node dev/tga.mjs --check
+node dev/pipeline/tga.mjs --check
 node --test tests/assets/*.mjs
-python dev/audit_weather_assets.py
+python dev/pipeline/audit_weather_assets.py
 python tests/generic_flipbooks.py
 python dev/proof_playerframe_snow.py
-python dev/package_links.py
+python dev/release/package_links.py
 ```
 
 The weather exporters write [lossless RLE textures](docs/Palettenkomprimierung.md).
-Run `node dev/tga.mjs --write` after importing raw 32-bit weather TGAs. This
+Run `node dev/pipeline/tga.mjs --write` after importing raw 32-bit weather TGAs. This
 preserves the original dimensions, colors and alpha. The check above validates
 the files on disk and their decoded pixels.
 
@@ -230,7 +232,7 @@ python -m pip install -r "$SKYCOAT_GAZETTE_DIR/tests/requirements.txt"
 2. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`, `Skycoat_Palettes/Skycoat_Palettes.toc`, `Skycoat_Preview/Skycoat_Preview.toc` and `Skycoat_BetterBlizzFrames/Skycoat_BetterBlizzFrames.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
 
 ```sh
-python dev/gazette.py update
+python dev/release/gazette.py update
 python tests/gazette_workflow.py
 python tests/run.py
 ```

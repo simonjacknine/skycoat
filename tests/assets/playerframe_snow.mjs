@@ -4,7 +4,7 @@ import {execFileSync, spawnSync} from 'node:child_process'
 import {copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {readTGA} from '../../dev/tga.mjs'
+import {readTGA} from '../../dev/pipeline/tga.mjs'
 
 const python = process.env.PYTHON || 'python'
 const exporter = 'dev/export_playerframe_snow.py'

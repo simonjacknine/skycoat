@@ -1,7 +1,7 @@
 -- Each (add-on, load order) gets its own client and Lua globals.
 local file,order=...
 local spec=dofile(file)
-assert(file:match("/([^/]+)_fixture%.lua$")==spec.package,"descriptor names the wrong package")
+assert(spec.package and (spec.integration or spec.profileOnly),"missing contract identity")
 local key=spec.key
 local saved={effectSetupComplete=true,effekt=3,seed=3007,seedRandom=false,
     player=false,target=false,minimap=false,tracker=false,xp=false,chat=false,actionbar=false}
@@ -33,6 +33,7 @@ end
 local function active(alternate)
     settle()
     assert(C.addons[spec.package] and driver:isBound(key),"missing integration or binding")
+    assert(driver:boundIntegration(key)==spec.integration,"wrong integration owns the subject")
     assert(driver:visibleRegionCount(key)>0,"no active weather on the subject")
     spec.active(C,driver,alternate,true)
 end
@@ -63,7 +64,11 @@ C.command("test night snow heavy")
 C.command("temperature cold")
 settle()
 if order~="early" then
-    assert(not C.addons[spec.package] and driver:isBound(key),"expected native startup")
+    -- An embedded adapter or a shared sibling can load before its host.
+    assert(driver:isBound(key) and not driver:boundIntegration(key),"expected native startup")
+    if spec.package~="Skycoat" and not spec.shared then
+        assert(not C.addons[spec.package],"standalone package loaded without its host")
+    end
     assert(driver:visibleRegionCount(key)>0,"native weather unavailable before integration")
     spec.absent(C,driver)
     if order=="absent" then

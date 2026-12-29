@@ -1,6 +1,6 @@
 // Offline grain trajectories in UI units, y positive down. Only the baked
 // textures and their FlipBook dimensions enter the game.
-import {randomStream} from './atlas.mjs'
+import {randomStream} from './pipeline/atlas.mjs'
 
 const {abs,cos,sin,sqrt,hypot,min,max,ceil,PI}=Math
 const gravity=375, friction=.36

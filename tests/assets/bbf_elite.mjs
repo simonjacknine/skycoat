@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 import {readFileSync,readdirSync} from 'node:fs'
-import {readTGA} from '../../dev/tga.mjs'
+import {readTGA} from '../../dev/pipeline/tga.mjs'
 
 const docs=new URL('../../docs/art/BetterBlizzFrames/Elite/',import.meta.url)
 const palette=new URL('../../Skycoat_BetterBlizzFrames/',import.meta.url)

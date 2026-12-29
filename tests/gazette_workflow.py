@@ -27,7 +27,7 @@ class GazetteWorkflow(unittest.TestCase):
 
     def generate(self, success=True):
         env = dict(os.environ, SKYCOAT_GAZETTE_DIR=str(Path(os.environ["SKYCOAT_GAZETTE_DIR"]).resolve()))
-        result = subprocess.run([sys.executable, ROOT / "dev/gazette.py", "update"],
+        result = subprocess.run([sys.executable, ROOT / "dev/release/gazette.py", "update"],
                                 cwd=self.root, env=env, capture_output=True)
         self.assertEqual(result.returncode == 0, success, result.stderr)
 

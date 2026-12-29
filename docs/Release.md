@@ -36,7 +36,7 @@ Consider protecting `v*` tags to limit creation to release managers and prevent 
 1. **Choose a new version.** Preserve the six imported Gazette entries through `0.19.0`. The first public release, `1.0.0`, has ID 7. The provider serves only the installed version in English and German. Release entries are written by hand.
 2. **Update both changelogs.** Add matching `## [X.Y.Z] - YYYY-MM-DD` headings to [CHANGELOG.md](../CHANGELOG.md) and [CHANGELOG.de.md](../CHANGELOG.de.md). Move released items out of the unpublished sections.
 3. **Update all four manifests.** Set the same WoW Forever interface and `## Version: X.Y.Z` without the leading `v` in each TOC listed above.
-4. **Update Gazette.** Run `python dev/gazette.py update` with the [pinned generator](../README.md#release-builds-with-addon-gazette-bigwigs-and-curseforge). It assigns sequential IDs and maintains schema 1. The [Gazette integration for BigWigs](https://github.com/simonjacknine/addongazette/blob/b569b31f01bc26790e0e7d14327e9489aa2a23f9/docs/BIGWIGS.md) validates this schema and the archive contents.
+4. **Update Gazette.** Run `python dev/release/gazette.py update` with the [pinned generator](../README.md#release-builds-with-addon-gazette-bigwigs-and-curseforge). It assigns sequential IDs and maintains schema 1. The [Gazette integration for BigWigs](https://github.com/simonjacknine/addongazette/blob/b569b31f01bc26790e0e7d14327e9489aa2a23f9/docs/BIGWIGS.md) validates this schema and the archive contents.
 5. **Commit the release files together.** Include both changelogs, all four TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua`.
 6. **Check the build.** Build from `main` or use **Actions → Build Skycoat with Addon Gazette and BigWigs → Run workflow**. Download `Skycoat.zip` from the `Skycoat-<Version>` artifact. With Gazette installed, run `/gazette check Skycoat`.
 7. **Test in game.** Install all four folders from the ZIP. Check native weather with BetterBlizzFrames disabled, then enable BetterBlizzFrames and check its layouts. Confirm that `Skycoat_Preview` stays unloaded during live play and setup. Start `/skycoat demo`, switch to a manual test, then return with `/skycoat live`.
@@ -63,7 +63,7 @@ export SKYCOAT_GAZETTE_ACTION_DIR=../skycoat-gazette-action
 export SKYCOAT_PACKAGER_DIR=../skycoat-packager
 git -C "$SKYCOAT_GAZETTE_ACTION_DIR" checkout --detach b569b31f01bc26790e0e7d14327e9489aa2a23f9
 git -C "$SKYCOAT_PACKAGER_DIR" checkout --detach 01e8631a69c69d7654c788d152630d5fed9e3812
-python -m pip install --only-binary=:all: --require-hashes -r dev/compression-requirements.txt
+python -m pip install --only-binary=:all: --require-hashes -r dev/pipeline/compression-requirements.txt
 python tests/weather_zip.py
 python tests/gazette_workflow.py
 python tests/bigwigs_workflow.py
@@ -72,4 +72,4 @@ python tests/curseforge_workflow.py
 
 The BigWigs smoke test builds and compresses a small fixture in a temporary Git repository. The upload test uses a mock CurseForge API.
 
-Run `python dev/compress_weather.py` to compress a local BigWigs archive at `.release/Skycoat.zip` before verification. Supply a different ZIP path as an argument if needed. The hash-pinned dependencies support Linux and Windows on x86-64. Verify the final file and use its digest for delivery.
+Run `python dev/pipeline/compress_weather.py` to compress a local BigWigs archive at `.release/Skycoat.zip` before verification. Supply a different ZIP path as an argument if needed. The hash-pinned dependencies support Linux and Windows on x86-64. Verify the final file and use its digest for delivery.

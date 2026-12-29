@@ -63,7 +63,7 @@ node dev/export_playerframe_winter.mjs
 node dev/export_particles.mjs
 node --test tests/assets/particles.mjs
 python3 tests/run.py
-node dev/preview_playerframe_winter.mjs /tmp/skycoat-winter 6257 --movie
+node dev/previews/preview_playerframe_winter.mjs /tmp/skycoat-winter 6257 --movie
 ```
 
 Der 20-Sekunden-Clip verwendet absichtlich beschleunigte Modellzustände, den Lua-Treiber und die ausgelieferten TGA-Dateien. Die Vorschau emuliert die native Bildauswahl und das Ende des Fluges. Im Studio-Foto bleibt die UI erhalten, der äußere grüne Hintergrund wird für die Übersicht ersetzt. `Overlay.png` zeigt den Ausschnitt mit Originalhintergrund. Die drei Kontaktbögen zeigen die fünf Schneeformen, die Zustände und beide Pfade ab dem Bruch. Das sind Offline-Belege. Die tatsächliche Filterung, Stapelung und CPU-Last in WoW müssen im Client geprüft werden.

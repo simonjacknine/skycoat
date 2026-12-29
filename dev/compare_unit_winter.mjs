@@ -5,14 +5,14 @@ import {mkdirSync,writeFileSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {fileURLToPath} from 'node:url'
 import assert from 'node:assert/strict'
-import {target} from './target_preview.mjs'
-import {player,compose as render} from './profile_preview.mjs'
+import {target} from './previews/target_preview.mjs'
+import {player,compose as render} from './previews/profile_preview.mjs'
 
 const [baseline,dest]=process.argv.slice(2)
 assert(baseline && dest,'Specify a reference checkout and an output directory')
 const repo=process.cwd(),out=resolve(dest)
 const geometry={player,target}
-const lua=fileURLToPath(new URL('./trace_unit_winter.lua',import.meta.url))
+const lua=fileURLToPath(new URL('./previews/trace_unit_winter.lua',import.meta.url))
 mkdirSync(out,{recursive:true})
 
 function trace(seed,full=false) {
@@ -95,7 +95,7 @@ async function measure(dir,version) {
     // Separate module instances prevent the TGA cache leaking across checkouts.
     process.chdir(dir)
     try{
-        const {compose}=await import('./profile_preview.mjs?'+version)
+        const {compose}=await import('./previews/profile_preview.mjs?'+version)
         const result={},rows=trace(6257)
         assert.equal(rows[0].seconds,11.4)
         assert.equal(rows[1].seconds,11.5)

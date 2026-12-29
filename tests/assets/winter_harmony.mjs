@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {particles} from '../../dev/particles.mjs'
-import {raster,pixels} from '../../dev/atlas.mjs'
+import {raster,pixels} from '../../dev/pipeline/atlas.mjs'
 import {readTexture} from '../helpers/winter.mjs'
 
 const read=p=>JSON.parse(readFileSync(p))

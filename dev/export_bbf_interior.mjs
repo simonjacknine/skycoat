@@ -2,8 +2,8 @@
 // Run after export_immersive_hud.mjs when the shared master changes.
 import {mkdirSync,readFileSync} from 'node:fs'
 import {bbfMedia} from './bbf_palette.mjs'
-import {readTGA} from './tga.mjs'
-import {raster,writeTGA} from './atlas.mjs'
+import {readTGA} from './pipeline/tga.mjs'
+import {raster,writeTGA} from './pipeline/atlas.mjs'
 import {featherMotion} from './motion_edges.mjs'
 
 const dir='docs/art/BetterBlizzFrames/Interior/'

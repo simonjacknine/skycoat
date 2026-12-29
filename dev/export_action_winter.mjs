@@ -2,7 +2,7 @@
 // regenerates editable planes. Normal exports preserve hand-painted changes.
 import assert from 'node:assert/strict'
 import {writeFileSync} from 'node:fs'
-import {raster,randomStream,pixels} from './atlas.mjs'
+import {raster,randomStream,pixels} from './pipeline/atlas.mjs'
 import {railSnow,cornice} from './rail_snow.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {exportActionMovie,exportFlanks} from './action_slides.mjs'

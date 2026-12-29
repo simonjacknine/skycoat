@@ -3,9 +3,9 @@ import assert from 'node:assert/strict'
 import {existsSync,readFileSync} from 'node:fs'
 import {readTexture} from '../helpers/winter.mjs'
 import {master,reference} from '../../dev/action_studio.mjs'
-import {actionBackground} from '../../dev/action_preview.mjs'
+import {actionBackground} from '../../dev/previews/action_preview.mjs'
 import {particles} from '../../dev/particles.mjs'
-import {raster} from '../../dev/atlas.mjs'
+import {raster} from '../../dev/pipeline/atlas.mjs'
 
 const brushes=JSON.parse(readFileSync('dev/particle_brushes.json'))
 test('powder inherits the actual airborne position, not the top of the rail',()=>{

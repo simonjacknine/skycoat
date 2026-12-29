@@ -4,7 +4,7 @@ import {release} from './motion_art.mjs'
 // the same timeline; the visible clump keeps its position across a change.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {raster,pasteCell} from './atlas.mjs'
+import {raster,pasteCell} from './pipeline/atlas.mjs'
 import {particles} from './particles.mjs'
 
 const master=JSON.parse(readFileSync('docs/art/ActionBar-Schneerutschen/master.json'))

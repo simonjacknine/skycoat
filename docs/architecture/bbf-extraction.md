@@ -49,7 +49,7 @@ The 124-second comparison selected the same 12 excerpts at 30 fps before and aft
 - [Absent host](../../tests/integrations/integration_optional.lua) traps accidental BBF source execution and checks native fallback and command help.
 - [Package lifecycle](../../tests/integrations/integration_package.lua) covers early and late hosts, delayed palettes, duplicate notifications, disabled integration, activation during combat, removal and reuse of existing saved variables. The sibling declares no saved variables.
 - [Isolation](../../tests/integrations/integration_isolation.lua) checks nested palette mutations, failed fitting and restricted anchors. [Lifecycle](../../tests/integrations/integration_lifecycle.lua) includes cancellation during a delayed binding.
-- The [asset audit](../../dev/audit_weather_assets.py) counts 20 core, 4,623 shared and 666 optional media paths. It loads the sibling after native profiles and checks dynamically fitted rain books. All 87 Lua files appear in their respective manifests.
+- The [asset audit](../../dev/pipeline/audit_weather_assets.py) counts 20 core, 4,623 shared and 666 optional media paths. It loads the sibling after native profiles and checks dynamically fitted rain books. All 87 Lua files appear in their respective manifests.
 - The [release workflow](../../.github/workflows/provider-generate.yml) requires all three folders. [Release checks](../Release.md#local-checks-without-credentials) cover matching interfaces and versions, lossless ZIP compression, the Gazette provider and exact archive contents. No release tag or upload is needed in the project.
 
 ### Offline results

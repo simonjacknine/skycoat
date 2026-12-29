@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {master,media,paint} from '../../dev/export_bbf_materials.mjs'
-import {readTGA} from '../../dev/tga.mjs'
+import {readTGA} from '../../dev/pipeline/tga.mjs'
 
 const root='docs/art/BetterBlizzFrames/'
 const contacts=JSON.parse(readFileSync(root+'Dragon/contacts.json'))

@@ -1,7 +1,7 @@
 // One soft bevel across the minimap, its name strip and small controls.
 // d runs away from the contact. Invert the lighting under the ring so
 // that light still comes from above, even on a hanging bank.
-import {over} from './atlas.mjs'
+import {over} from './pipeline/atlas.mjs'
 
 const {min,max,round}=Math
 const clamp=n=>max(0,min(1,n))

@@ -3,7 +3,7 @@ import {featherMotion} from './motion_edges.mjs'
 // with its quest list. --fit rebuilds the two editable planes per material.
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
-import {over,pixels,randomStream,raster,pasteCell} from './atlas.mjs'
+import {over,pixels,randomStream,raster,pasteCell} from './pipeline/atlas.mjs'
 import {fringe,rimFrost} from './ice_contact.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {particles} from './particles.mjs'

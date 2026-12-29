@@ -54,7 +54,7 @@ python tests/run.py
 The normal export reads editable RGBA PNGs. The optional `--fit` flag overwrites
 the painted planes. The three output directories under `Skycoat_Palettes/Media`
 are `Minimap/StandardRing`, `Minimap/Controls` and `IceWind`. For the motion proof,
-`capture(24,6257,false,true,"icewind")` in `dev/profile_preview.mjs` emits the
+`capture(24,6257,false,true,"icewind")` in `dev/previews/profile_preview.mjs` emits the
 player and map poses during clear cold and accelerated snow accumulation.
 
 ## In-game checks still open

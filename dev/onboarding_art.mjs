@@ -3,7 +3,7 @@
 // separate Eisgrat faces are placed once. All copy remains native text.
 import {createRequire} from 'node:module'
 import {mkdirSync,writeFileSync} from 'node:fs'
-import {raster,writeTGA} from './atlas.mjs'
+import {raster,writeTGA} from './pipeline/atlas.mjs'
 import {encodeBLP} from './onboarding_blp.mjs'
 const sharp = createRequire(import.meta.url)('sharp')
 const src='docs/art/onboarding/'

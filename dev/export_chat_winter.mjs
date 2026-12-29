@@ -4,7 +4,7 @@ const alternate=process.argv[2]==='--motion' && process.argv[3]
 // Only --fit replaces the editable rail paintings. Shipping TGAs and all
 // FlipBooks use the same local box, including their transparent margins.
 import {readFileSync,writeFileSync} from 'node:fs'
-import {raster,randomStream,over,pixels,pasteCell} from './atlas.mjs'
+import {raster,randomStream,over,pixels,pasteCell} from './pipeline/atlas.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {particles} from './particles.mjs'
 import {fringe} from './ice_contact.mjs'

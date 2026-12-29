@@ -1,7 +1,7 @@
 // The same overhanging lip has finished forming at stage seven. The rest
 // of the bank keeps growing, so three releases can share one native clip.
 import assert from 'node:assert/strict'
-import {copy,over,pasteCell,pixels,raster} from './atlas.mjs'
+import {copy,over,pasteCell,pixels,raster} from './pipeline/atlas.mjs'
 import {particles} from './particles.mjs'
 
 const {abs,atan2,cos,max,min,round,sin}=Math

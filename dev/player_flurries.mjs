@@ -1,6 +1,6 @@
 // Player S01. All distances are in the measured portrait frame's UI space.
 // Bake powder, drifting flakes and nearer crystals into a single FlipBook.
-import {over,randomStream} from './atlas.mjs'
+import {over,randomStream} from './pipeline/atlas.mjs'
 
 const {sin,cos,hypot,atan2,exp,PI}=Math
 const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x)

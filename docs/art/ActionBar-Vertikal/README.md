@@ -28,7 +28,7 @@ Im Stammverzeichnis mit Node.js, ImageMagick, Python mit `lupa.lua51` und FFmpeg
 node dev/export_action_vertical.mjs
 node --test tests/assets/action_vertical.mjs
 python tests/run.py
-node dev/preview_action_vertical.mjs /tmp/skycoat-vertical
+node dev/previews/preview_action_vertical.mjs /tmp/skycoat-vertical
 ```
 
 Der normale Export liest die 24 PNG-Ebenen, erzeugt 162 TGA-Dateien einschließlich der zwölf seitlichen Rutschatlanten in `Skycoat_Palettes/Media/ActionBarVertical/` und schreibt `ActionBarVerticalData.lua`. Nur `--fit` ersetzt die editierbaren Ebenen aus dem vorhandenen Schneematerial und den Konturen des Manifests. Die Vorschau liest die tatsächlichen Texturpfade, Anker und Zustände aus dem Lua-Testclient. Sie zeigt die geschützten Flächen, einen Kontaktbogen und 20 Sekunden beschleunigtes Wetter.

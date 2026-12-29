@@ -91,13 +91,13 @@ Sandwolken und Nebel haben eigene Verläufe für ihre Konturen. Statische Auflag
 
 ```sh
 node dev/export_motion.mjs
-node dev/preview_motion.mjs /tmp/skycoat-motion 6257
+node dev/previews/preview_motion.mjs /tmp/skycoat-motion 6257
 node --test tests/assets/motion_edges.mjs tests/assets/motion_assets.mjs tests/assets/sand_assets.mjs tests/assets/rain_assets.mjs
 python tests/run.py
 ```
 
 Der Export verarbeitet die Familien nacheinander. Ein einzelner Name wie `node dev/export_motion.mjs runoff` begrenzt den Lauf auf eine Familie aus der Quellenliste. Nach Änderungen an V01 zuerst den jeweiligen Grundexport durchführen. Die sechs transparenten Abwürfe erzeugt `node dev/export_sand.mjs`.
 
-[Die Offline-Spur](../../../dev/trace_motion.lua) liefert mit Lua 5.1 die Posen für Spielerrahmen, Schnee und Eis, Sand, Regen sowie Nebel und Wind. [Der Bildvergleich](../../../tests/assets/motion_assets.mjs) prüft Maße, BC3-Daten, unterschiedliche Alphakanäle, Zellränder der Wasserabläufe und transparente Pausen. [Der Palettentest](../../../tests/engine/profile_palette_residency.lua) prüft alle registrierten Ebenen mit sofortigen und verspäteten Texturen.
+[Die Offline-Spur](../../../dev/previews/trace_motion.lua) liefert mit Lua 5.1 die Posen für Spielerrahmen, Schnee und Eis, Sand, Regen sowie Nebel und Wind. [Der Bildvergleich](../../../tests/assets/motion_assets.mjs) prüft Maße, BC3-Daten, unterschiedliche Alphakanäle, Zellränder der Wasserabläufe und transparente Pausen. [Der Palettentest](../../../tests/engine/profile_palette_residency.lua) prüft alle registrierten Ebenen mit sofortigen und verspäteten Texturen.
 
 Offen bleibt die Ingame-Abnahme bei UI-Skala 0,75 und 1,00. Jeweils bei 0 %, 100 % und 150 % Effektgeschwindigkeit, bei Wetterwechsel, Klassen-Aus und nach Reload prüfen. Die [CPU-Zeit im Spiel](../../effect-architecture.md#ingame-messen) mit einem externen Addon wie Addon Profiler in identischen Szenen jeweils 30 Sekunden lang messen. Texturwechsel separat im [Lua-Test](../../../tests/engine/profile_texture_lifecycle.lua) prüfen.

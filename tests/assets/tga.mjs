@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {decodeTGA, packTGA} from '../../dev/tga.mjs'
+import {decodeTGA, packTGA} from '../../dev/pipeline/tga.mjs'
 
 function header(width, height, type = 2) {
     const h = Buffer.alloc(18)

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {featherMotion} from '../../dev/motion_edges.mjs'
 import {readMotionBLP} from '../../dev/motion_blp.mjs'
-import {readTGA} from '../../dev/tga.mjs'
+import {readTGA} from '../../dev/pipeline/tga.mjs'
 
 test('Moving art fades locally on every cell without tinting it or dimming the core',()=>{
     for(const size of [8,16,64]){

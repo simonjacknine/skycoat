@@ -6,7 +6,7 @@ const alternate=process.argv[2]==='--motion' && process.argv[3]
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {over,pasteCell,pixels,randomStream,raster} from './atlas.mjs'
+import {over,pasteCell,pixels,randomStream,raster} from './pipeline/atlas.mjs'
 import {particles} from './particles.mjs'
 import {bakePlate} from './ice_plate.mjs'
 import {endBevel,endGlaze,fringeEnd,sideShell} from './unit_ice.mjs'

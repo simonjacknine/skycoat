@@ -148,4 +148,35 @@ status("Visibility disabled · visibility extra")
 remove()
 C.run(.5)
 assert(not A.weatherTargets.extra and not driver:isBound("extra"))
+
+-- Reject ambiguous routing at registration, even when the host is absent.
+local badKind=spec("extra")
+badKind.kind="genric"
+assert(not api.RegisterIntegration("UnknownKind",badKind),"unexpected kind accepted")
+local role=spec("extra")
+role.resolveSurfaces=function()
+    return {{id="extra",role="unit_player",preset="rim",getFrame=function() return host end}}
+end
+assert(not api.RegisterIntegration("WrongRole",role),"role silently bypassed player settings")
+role.resolveSurfaces=function()
+    return {{id="player",role="unit_player",preset="rim",getFrame=function() return host end}}
+end
+local off=assert(api.RegisterIntegration("PlayerRole",role))
+off()
+for _,stage in ipairs({"primary","alternate"}) do
+    local bad=spec("extra")
+    bad.kind,bad.package="hero","Skycoat_BadLayout"
+    bad.resolveSurfaces=function()
+        return {{id="extra",resolve=function()
+            local layout=stage=="primary" and {} or "rim"
+            return layout,host,host,100,40,nil,profile,nil,stage=="alternate" and {layoutID={}} or nil
+        end}}
+    end
+    local id="Bad_"..stage
+    local drop=assert(api.RegisterIntegration(id,bad))
+    C.run(.5)
+    status(id.." disabled · resolve extra")
+    assert(driver:boundIntegration("extra")~=id)
+    drop()
+end
 print("Adapter failures are isolated across lifecycle, layout, observer and visibility callbacks.")

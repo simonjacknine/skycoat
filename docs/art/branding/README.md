@@ -6,8 +6,8 @@ The [source PNG](Skycoat.png) was created with the built-in Imagegen tool. Both 
 
 ```sh
 magick docs/art/branding/Skycoat.png -alpha on -filter Lanczos -resize 64x64 -depth 8 -orient TopLeft -type TrueColorAlpha -compress none Skycoat/Media/Skycoat.tga
-node dev/tga.mjs --write Skycoat/Media/Skycoat.tga
-node dev/tga.mjs --check Skycoat/Media/Skycoat.tga
+node dev/pipeline/tga.mjs --write Skycoat/Media/Skycoat.tga
+node dev/pipeline/tga.mjs --check Skycoat/Media/Skycoat.tga
 ```
 
 ## Original prompt

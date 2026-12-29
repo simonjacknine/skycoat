@@ -1,4 +1,4 @@
-local spec={key="target",package="Skycoat_BetterBlizzFrames"}
+local spec={integration="BetterBlizzFrames",key="target",package="Skycoat_BetterBlizzFrames"}
 local host="BetterBlizzFrames"
 local portrait=host.."-Target-PlayerPortrait"
 

@@ -1445,7 +1445,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 end
                 row.canFall=flight~=nil
                 if flight then prepareFlight(panel,row,layer,sx,sy,flight) end
-                if clip and self.activeClip.masked then A.maskGenericRow(self.activeClip,row) end
+                if clip and self.activeClip.masked then A.maskGenericRow(self.activeClip,row,layer.class) end
                 -- Older palette packages mark these alternatives with snowCycle.
                 if layer.snowCover or layer.snowCycle then
                     local primary=snowCovers[#snowCovers]

@@ -1,7 +1,7 @@
 // Diffuse hoarfrost in exposed ridges. I01 uses the same cool shadows and
 // powder highlights as S02, including in dry cold. The master controls
 // coverage and timing, so this pass cannot grow beyond the original mask.
-import {pixels} from './atlas.mjs'
+import {pixels} from './pipeline/atlas.mjs'
 
 const sat=x=>Math.max(0,Math.min(1,x))
 export function rime(full,mask,box) {

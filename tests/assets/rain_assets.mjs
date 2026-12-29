@@ -1,7 +1,7 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
-import {readTGA} from '../../dev/tga.mjs'
+import {readTGA} from '../../dev/pipeline/tga.mjs'
 import {readMotionBLP} from '../../dev/motion_blp.mjs'
 import {buttonRim} from '../../dev/water_material.mjs'
 
