@@ -1,7 +1,7 @@
 -- Accelerated weather samples, real TOC, native bindings and driver. The
 -- movie advances the FlipBook cell which the WoW client normally displays.
 local fps,seed,left,right,columns,slides,wyvern=...
-local C,A,groups=dofile("tests/action_winter_fixture.lua")(seed,left,right)
+local C,A,groups=dofile("tests/fixtures/action_winter_fixture.lua")(seed,left,right)
 if wyvern then
     C.setActionCap("Left","Wyvern",7948326)
     C.setActionCap("Right","Wyvern",7948326)

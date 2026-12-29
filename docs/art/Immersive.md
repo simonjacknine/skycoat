@@ -33,6 +33,6 @@ Zeitunterschiede im Mikrosekundenbereich schwanken zwischen Läufen. Das sind ke
 
 ## Reproduktion
 
-Die drei Exporter unter `dev/export_immersive_*.mjs` verwenden die zugehörigen editierbaren PNG-Ebenen. Mit `--fit` berechnen sie die Ebenen neu. Die Laufzeit lädt nur die Lua-Daten und die TGA-Dateien in `Skycoat_Palettes`. Die Tests unter `tests/immersive_*.mjs` prüfen die ausgelieferten Pixel. `tests/profile_immersive*.lua` prüft das Zusammenspiel mit den echten Addon-Dateien.
+Die drei Exporter unter `dev/export_immersive_*.mjs` verwenden die zugehörigen editierbaren PNG-Ebenen. Mit `--fit` berechnen sie die Ebenen neu. Die Laufzeit lädt nur die Lua-Daten und die TGA-Dateien in `Skycoat_Palettes`. Die Tests unter `tests/assets/immersive_*.mjs` prüfen die ausgelieferten Pixel. `tests/engine/profile_immersive*.lua` prüft das Zusammenspiel mit den echten Addon-Dateien.
 
 Zum direkten Vergleich dieselbe Szene verwenden. Nach `/skycoat test night snow heavy` und `/skycoat temperature cold` den Aufbau abwarten. Mit `/skycoat effect balanced` und `/skycoat effect immersive` wechseln. Anschließend auf warmes Wetter umschalten und die Tropfstellen beobachten. Mit `/skycoat live` zur normalen Wettersteuerung zurückkehren.

@@ -321,6 +321,6 @@ const data=[
     ...snowData.map(({thaw,after,rebuild})=>'        {thaw='+luaList(thaw)+',rebuild='+luaList(rebuild)+',after={\n'+after.map(row=>'            '+luaList(row)+',').join('\n')+'\n        }},'),
     '    },','}',''
 ]
-writeFileSync('Skycoat_Palettes/PlayerFrameSurfaceData.lua',data.join('\n'))
+writeFileSync('Skycoat_Palettes/Blizzard/PlayerFrameSurfaceData.lua',data.join('\n'))
 writeFileSync(art+'/path-ui.json',JSON.stringify(pathUI)+'\n')
 console.log(files.size+' surface textures, '+seen.size+' distinct R05 images. Protected regions clear. Exact I05 join on light and dark.')

@@ -26,6 +26,18 @@ def contract_cases():
             yield f"{package} ({order})", contracts / "integration_compliance.lua", (path.as_posix(), order)
 
 
+def unit_cases():
+    # Keep new suites discoverable. Support files and add-on entry points
+    # run only through their callers, never in an empty Lua environment.
+    root = Path("tests")
+    support = {"addons", "contracts", "fixtures", "helpers", "historical"}
+    for path in sorted(root.rglob("*.lua")):
+        if path.relative_to(root).parts[0] in support or path == root / "client.lua":
+            continue
+        if not path.stem.endswith("_fixture"):
+            yield path.as_posix(), path, ()
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--suite", choices=("all", "unit", "contracts"), default="all")
@@ -35,10 +47,10 @@ def main():
     if args.suite != "unit":
         cases.extend(contract_cases())
     if args.suite != "contracts":
-        cases.extend(
-            (path.as_posix(), path, ()) for path in sorted(Path("tests").glob("*.lua"))
-            if path.name != "client.lua" and not path.stem.endswith("_fixture")
-        )
+        units = list(unit_cases())
+        if not units:
+            sys.exit("No Lua unit tests discovered")
+        cases.extend(units)
     failures = []
     for label, path, params in cases:
         try:

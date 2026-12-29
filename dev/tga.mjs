@@ -77,7 +77,7 @@ export function packTGA(raw) {
     return packed.subarray(0, dst)
 }
 
-// Repack existing exports, including the PlayerFrame artwork from PowerShell.
+// Repack existing exports, including the PlayerFrame artwork from Pillow.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const [mode, ...files] = process.argv.slice(2)
     if (mode !== '--write' && mode !== '--check') throw Error('Use --check or --write [files...]')

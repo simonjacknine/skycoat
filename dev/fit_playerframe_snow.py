@@ -1,6 +1,6 @@
 """Offline entry point for the current crown and legacy painted masters.
 Use dev/fit_playerframe_crown.mjs directly for the current player profiles.
-Then run export_playerframe_snow.ps1 to bake the game assets.
+Then run export_playerframe_snow.py to bake the game assets.
 """
 import json
 import math

@@ -21,9 +21,9 @@ local C
 local kind=assert(({clear=0,snow=2,rain=1,sand=3})[scene])
 local function setup(client)
     C=client
-    dofile("tests/tracker_fixture.lua")(C,8268353)
-    local units=dofile("tests/unit_fixture.lua")(C)
-    dofile("tests/target_frame_fixture.lua")(units,8036209)
+    dofile("tests/fixtures/tracker_fixture.lua")(C,8268353)
+    local units=dofile("tests/fixtures/unit_fixture.lua")(C)
+    dofile("tests/fixtures/target_frame_fixture.lua")(units,8036209)
     local atlas=C_Texture.GetAtlasInfo
     function C_Texture.GetAtlasInfo(name)
         if name:lower()=="ui-hud-unitframe-player-portraiton" then return {width=198,height=71} end
@@ -45,7 +45,7 @@ end}
 function GetTimePreciseSec() return sampleTime() end
 function debugprofilestop() return sampleTime()*1000 end
 -- The fixture installs native animation mocks and loads the native HUD and shared palettes.
-local _,A=dofile("tests/action_winter_fixture.lua")(1729,true,true,setup)
+local _,A=dofile("tests/fixtures/action_winter_fixture.lua")(1729,true,true,setup)
 local driver
 for _,frame in ipairs(C.frames) do if frame.events.WEATHER_CHANGED then driver=frame end end
 assert(driver,"missing weather driver")

@@ -6,7 +6,7 @@ Die [fünf Wettersituationen](../../concepts/skycoat_minimap_concept.jpg) gelten
 
 ## Geometrie und Montage
 
-Der [Adapter](../../../../Skycoat/ProfileMinimap.lua) bindet das Profil `minimap` / `UI-HUD-Minimap-Frame` an die globale Textur `MinimapCompassTexture` im Elternframe `MinimapBackdrop`. Die [Originalaufnahme](../WoWScrnShot_121026_201335.jpg) und der [Studio-Export](../studio-export.json) stammen aus WoW Forever 1.60.1, Build 71346, 3840 × 2160, effektive UI-Skala 0,640, Vorschau 100 %.
+Der [Adapter](../../../../Skycoat/Profiles/Blizzard/ProfileMinimap.lua) bindet das Profil `minimap` / `UI-HUD-Minimap-Frame` an die globale Textur `MinimapCompassTexture` im Elternframe `MinimapBackdrop`. Die [Originalaufnahme](../WoWScrnShot_121026_201335.jpg) und der [Studio-Export](../studio-export.json) stammen aus WoW Forever 1.60.1, Build 71346, 3840 × 2160, effektive UI-Skala 0,640, Vorschau 100 %.
 
 Der Kompass beginnt in der Aufnahme bei (1692,3 / 879,3) px. Seine 253 × 253 UI-Einheiten umfassen transparenten Rand. Die Bildmitte der Kartenscheibe liegt bei (1920 / 1107) px. In 15°-Schritten außerhalb des Nordpfeils gemessen beginnt das sichtbare Metall etwa bei Radius 171–173 px und endet bei 187–188 px. Der Kontakt für die Auflagen liegt bei Radius 103,8 UI-Einheiten. Diese Näherung am grünen JPEG ersetzt keine genaue native Alpha-Messung.
 
@@ -14,7 +14,7 @@ Die Scheibe mit Radius 99 und die Nordmarke zwischen (110 / 7) und (143 / 34) bl
 
 ### Obere Gebietsleiste
 
-Der [zweite Anker](../../../../Skycoat/ProfileMinimapHeader.lua) verwendet die Hintergrundtextur `MinimapCluster.ZoneTextButton.StateTexture` im Profil `minimapHeader` mit Atlas `ui-hud-minimap-header-button`. Der gemeinsame Modulschalter ist `minimap`. Die Leiste misst 152 × 23 UI-Einheiten. Der Studio-Versatz (50,5 / −30) zum Kompass gilt nur für die Vorschau. Die Leiste hat im Spiel eine eigene Skalierung. Der Adapter prüft beim Binden die feste Ringform, die obere Position, den Hintergrund und den Anker des Gebietsnamens. Bei einer unteren oder unpassenden Leiste bleibt der Ring unabhängig aktiv. Symbole erhalten keine Effekte und werden weder ausgelesen noch maskiert.
+Der [zweite Anker](../../../../Skycoat/Profiles/Blizzard/ProfileMinimapHeader.lua) verwendet die Hintergrundtextur `MinimapCluster.ZoneTextButton.StateTexture` im Profil `minimapHeader` mit Atlas `ui-hud-minimap-header-button`. Der gemeinsame Modulschalter ist `minimap`. Die Leiste misst 152 × 23 UI-Einheiten. Der Studio-Versatz (50,5 / −30) zum Kompass gilt nur für die Vorschau. Die Leiste hat im Spiel eine eigene Skalierung. Der Adapter prüft beim Binden die feste Ringform, die obere Position, den Hintergrund und den Anker des Gebietsnamens. Bei einer unteren oder unpassenden Leiste bleibt der Ring unabhängig aktiv. Symbole erhalten keine Effekte und werden weder ausgelesen noch maskiert.
 
 Die Schriftfläche liegt lokal zwischen (8 / 6,5) und (118 / 18,5). Im Master bleibt das Rechteck von (6 / 5) bis (120 / 20) transparent. Die obere Schneeauflage reicht maximal 12 UI-Einheiten über die Leiste. Die acht kurzen Zapfen und ihre Tropfen liegen in zwei seitlichen Gruppen an der Unterkante. Die Tropfen enden spätestens bei Y = 48. Die kurzen Spitzen tauen am Ansatz, ein eigener Bruch ist dafür nicht vorgesehen. Die Winterschichten heißen `HeaderS02` mit `HeaderR05`, `HeaderI01`, `HeaderI03` und `HeaderR04`. Der Wasserfilm nutzt die vier `HeaderR03`-Stufen der [Regenpalette](../../Rain/master.json).
 
@@ -50,7 +50,7 @@ Der [Ebenenmaster](master.json) enthält Zeichenfolge, Bezugssystem, Bögen, Mas
 | I05 | Eigene Eisscholle am äußeren Bogen 99–118° im Uhrzeigersinn ab Norden. Ab 75 % Last löst die erste Erwärmung den Abriss aus. Abschaltbar über **Breakable ice plates**. |
 | R04 | Neun zeitversetzte Ablaufstellen am Ring und acht an der Gebietsleiste. Pro Fläche 32 native Bilder über 2,6 s. |
 
-Der Export misst die Höhen der gemalten Vorlage und fasst überlappende Bögen je Winkel zu einem gemeinsamen Schneerücken zusammen. Die [Schattierung](../../../../dev/minimap_snow.mjs) folgt auf Ring, Gebietsleiste und den drei separat vermessenen Knöpfen derselben Lichtrichtung. S03 setzt seitlich erst bei 74° an. So bleiben die obere Krone und die ablösbare Lippe frei. Der Eisfilm I02 folgt dem Ring auch bei fehlendem Schnee. Die ablösbare Eisplatte I05 läuft an beiden Enden weich auf dem Metall aus. Der [Test](../../../../tests/minimap_winter.mjs) prüft beide Übergänge.
+Der Export misst die Höhen der gemalten Vorlage und fasst überlappende Bögen je Winkel zu einem gemeinsamen Schneerücken zusammen. Die [Schattierung](../../../../dev/minimap_snow.mjs) folgt auf Ring, Gebietsleiste und den drei separat vermessenen Knöpfen derselben Lichtrichtung. S03 setzt seitlich erst bei 74° an. So bleiben die obere Krone und die ablösbare Lippe frei. Der Eisfilm I02 folgt dem Ring auch bei fehlendem Schnee. Die ablösbare Eisplatte I05 läuft an beiden Enden weich auf dem Metall aus. Der [Test](../../../../tests/assets/minimap_winter.mjs) prüft beide Übergänge.
 
 Der Export sortiert die Wachstumsschwellen von S02 und S03 nach aufsummierter Deckkraft. Bei mittlerer Schneemenge (0,62) erreicht die sichtbare Alpha-Summe am oberen Ring rund 65–66 % der vollen Decke, an den Taschen 78 % und an der Leiste 64–65 %. Dadurch bleibt bis zum Tiefschnee sichtbarer Zuwachs. Der normale Spielbetrieb liest ausschließlich die vorbereiteten Stufen.
 
@@ -62,7 +62,7 @@ Vom Repository-Stamm mit Node 20+, ImageMagick 7, FFmpeg, DejaVu Sans und Python
 
 ```sh
 node dev/export_minimap_winter.mjs
-node --test tests/particles.mjs tests/minimap_winter.mjs
+node --test tests/assets/particles.mjs tests/assets/minimap_winter.mjs
 python tests/run.py
 node dev/preview_minimap_winter.mjs /tmp/skycoat-minimap 6257 --movie
 python dev/replay_playerframe.py /pfad/zum/Skycoat-Minimap-Testbuild.zip --with-minimap

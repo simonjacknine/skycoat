@@ -84,4 +84,4 @@ for(const [id,spec] of Object.entries(master.surfaces)){
     lua.push('    '+id+'={class="snowfall",x='+x+',y='+(-y)+',width='+w+',height='+h+
         ',loop={columns='+cols+',rows='+rows+',frames='+n+',seconds='+period+'}},')
 }
-writeFileSync('Skycoat_Palettes/WinterHarmony.lua',[...lua,'}',''].join('\n'))
+writeFileSync('Skycoat_Palettes/Blizzard/WinterHarmony.lua',[...lua,'}',''].join('\n'))

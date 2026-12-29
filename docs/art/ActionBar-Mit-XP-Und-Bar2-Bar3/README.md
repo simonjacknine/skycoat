@@ -14,7 +14,7 @@ Im Studio stehen beide horizontalen Zusatzleisten nebeneinander über der durchg
 | ActionBar 2 links | `MultiBarBottomLeft`, 12 Plätze auf 562 × 45 UI-Einheiten |
 | ActionBar 3 rechts | `MultiBarBottomRight`, 12 Plätze auf 562 × 45 UI-Einheiten |
 
-Maße und Koordinaten der Slots und ihrer Rahmen entsprechen den Einzelaufnahmen für [ActionBar 2 links](../ActionBar-Mit-XP-Und-Bar2-Links/README.md) und [ActionBar 3 rechts](../ActionBar-Mit-XP-Und-Bar3-Rechts/README.md). Der [ActionBar-Adapter](../../../Skycoat/ProfileActionBars.lua) verwendet für jede Zusatzleiste das Layout `Blizzard-ActionBar-Horizontal` mit ihrem eigenen Anker. Die [EXP-Bindung](../../../Skycoat/ProfileBindings.lua) bestimmt den aktiven Ausschnitt im Client separat. Die volle EXP-Leiste in der Studio-Ansicht belegt nur den gezeigten Vorschauzustand.
+Maße und Koordinaten der Slots und ihrer Rahmen entsprechen den Einzelaufnahmen für [ActionBar 2 links](../ActionBar-Mit-XP-Und-Bar2-Links/README.md) und [ActionBar 3 rechts](../ActionBar-Mit-XP-Und-Bar3-Rechts/README.md). Der [ActionBar-Adapter](../../../Skycoat/Profiles/Blizzard/ProfileActionBars.lua) verwendet für jede Zusatzleiste das Layout `Blizzard-ActionBar-Horizontal` mit ihrem eigenen Anker. Die [EXP-Bindung](../../../Skycoat/Engine/ProfileBindings.lua) bestimmt den aktiven Ausschnitt im Client separat. Die volle EXP-Leiste in der Studio-Ansicht belegt nur den gezeigten Vorschauzustand.
 
 Die Alpha-Konturen und die native Abnahme bleiben offen.
 

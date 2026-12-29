@@ -5,16 +5,16 @@ local scene,fps,samples,seed=...
 local C,A,groups
 local keys,panels
 if scene=="action" then
-    C,A,groups=dofile("tests/action_winter_fixture.lua")(seed,true,true)
+    C,A,groups=dofile("tests/fixtures/action_winter_fixture.lua")(seed,true,true)
     C.verticalBars(true)
     keys={"actionbar","actionbar2","actionbar3","actioncapleft","actioncapright","actionbar4","actionbar5"}
 elseif scene=="chat" then
-    C,A,groups=dofile("tests/primary_chat_fixture.lua")(seed)
+    C,A,groups=dofile("tests/fixtures/primary_chat_fixture.lua")(seed)
     keys={"chat"}
 else
-    C,A,groups=dofile("tests/player_winter_fixture.lua")(seed,true,true)
+    C,A,groups=dofile("tests/fixtures/player_winter_fixture.lua")(seed,true,true)
     keys={"player","target","tracker","minimap","minimapHeader"}
-    dofile("tests/tracker_fixture.lua")(C,8268353)
+    dofile("tests/fixtures/tracker_fixture.lua")(C,8268353)
 end
 -- The transition ramps change support on individual captured frames.
 -- Sample the fast category on the same ticks as those inputs.

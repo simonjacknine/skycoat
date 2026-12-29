@@ -283,7 +283,7 @@ ${layerData.join('\n')}
             width=${b.cell[0]*tip.box[2]/tip.size[0]}, height=${b.cell[1]*tip.box[3]/tip.size[1]}}},
 }
 `
-writeFileSync('Skycoat_Palettes/PlayerFrameWinterData.lua', data)
+writeFileSync('Skycoat_Palettes/Blizzard/PlayerFrameWinterData.lua', data)
 
 // Validate the actual BGRA files, including every individual atlas cell.
 function exported(name) {

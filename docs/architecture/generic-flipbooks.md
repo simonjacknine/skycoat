@@ -30,13 +30,13 @@ The endcaps are always 30.6 × 8.4 units. Only the left static cap reverses its 
 | 600 | 560 | 518 | 562 × 44 | Action bar |
 | 1,060 | 900 | 858 | 1,020 × 38 | XP bar |
 
-[GenericRig.lua](../../Skycoat/GenericRig.lua) selects the first fitting bucket. The provider constructs a requested family once, and each surface caches a private copy of each selected bucket. Width changes within a bucket keep the same source dimensions. The two widest buckets use existing wide canvases, so they need no repeated tiles.
+[GenericRig.lua](../../Skycoat/Engine/GenericRig.lua) selects the first fitting bucket. The provider constructs a requested family once, and each surface caches a private copy of each selected bucket. Width changes within a bucket keep the same source dimensions. The two widest buckets use existing wide canvases, so they need no repeated tiles.
 
 When a mask is cold the affected layers remain idle. Once the mask is ready the existing scheduler repaints those layers. An expired mask leaves the affected rows hidden until a rebind. A binding change cancels pending mask work and detaches the mask from both material buffers. Center and outer textures stay on their original frames when reused.
 
 ## Verification
 
 - Run `python tests/run.py --suite contracts` for absent, early and late loading, combat, error isolation, teardown and scheduling.
-- Run `python tests/run.py` for the full Lua suite. [Placement and lifecycle](../../tests/generic_rig.lua) covers dimensions, isolation, clipping, mirroring, mask expiry, failed attachment and switching shapes. [Frame deadlines](../../tests/frame_deadline.lua) compares a single active snowfall FlipBook with the native player at 30 and 144 Hz. It checks work counts and preserves the 1.5 ms and 0.8 ms scheduler limits.
+- Run `python tests/run.py` for the full Lua suite. [Placement and lifecycle](../../tests/engine/generic_rig.lua) covers dimensions, isolation, clipping, mirroring, mask expiry, failed attachment and switching shapes. [Frame deadlines](../../tests/engine/frame_deadline.lua) compares a single active snowfall FlipBook with the native player at 30 and 144 Hz. It checks work counts and preserves the 1.5 ms and 0.8 ms scheduler limits.
 - Run `python tests/generic_flipbooks.py` to inspect the mask lanes and all 160 snowfall cells at the five example widths. Run `python dev/audit_weather_assets.py` to verify paths against the shipped TOCs.
 - In WoW Forever, check scale 0.75 and 1.00, seams during growth and thaw, clipping during resize, click-through and protected actions. Use an in-game profiler for CPU measurements. Offline checks cover anchors, assets and scheduler behavior, leaving visual and live performance approval to the client.

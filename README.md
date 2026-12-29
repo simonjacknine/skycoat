@@ -150,9 +150,13 @@ Read the [English patch notes](CHANGELOG.md) or [German patch notes](CHANGELOG.d
 your WoW Forever build, Skycoat version, UI scale, affected frame and steps
 to reproduce the problem. If you used a preview, include the command and seed.
 
+To capture a frame, type `/skycoat inspect` outside combat, hover over the frame and press Enter. Review the selected JSON before sharing it.
+
 Want weather on another frame? [Request a UI integration](https://github.com/simonjacknine/skycoat/issues/new?template=ui-integration.yml).
 
 ## Development
+
+The [UI integration guide](docs/architecture/ui-integration-guide.md) covers frame inspection, shared presets, custom FlipBook export and adapter tests.
 
 <details>
 <summary><strong>Run the tests and check the artwork</strong></summary>
@@ -162,11 +166,14 @@ Use Python 3.12, Node.js 24 and ImageMagick 7 to match the
 add-on from its TOC and exercises weather, storage, settings, layout bindings and playback.
 
 ```sh
-python -m pip install 'lupa>=2.2,<3' 'Pillow>=11'
+python -m pip install 'lupa>=2.2,<3' 'Pillow>=11' 'jsonschema>=4.22,<5'
+python dev/validate_references.py
+python tests/reference_schemas.py
 python tests/run.py
 node dev/tga.mjs --check
-node --test tests/*.mjs
+node --test tests/assets/*.mjs
 python dev/audit_weather_assets.py
+python tests/generic_flipbooks.py
 python dev/proof_playerframe_snow.py
 python dev/package_links.py
 ```

@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "profile": "minimapHeader",
+  "size": [152, 23],
+  "layers": [
+    {
+      "id": "HeaderS01",
+      "class": "snowfall",
+      "box": [0, 10, 152, 12],
+      "book": [4, 8, 32, 2.4],
+      "motionKey": "v1.Harmony.HeaderS01"
+    }
+  ]
+}

@@ -255,4 +255,4 @@ for(const [key,config] of Object.entries(master.profiles)) {
     }
     bindings.push('    },')
 }
-writeFileSync('Skycoat_Palettes/ImmersiveHUD.lua',bindings.concat('}','').join('\n'))
+writeFileSync('Skycoat_Palettes/Blizzard/ImmersiveHUD.lua',bindings.concat('}','').join('\n'))

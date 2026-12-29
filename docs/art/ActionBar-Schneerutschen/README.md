@@ -20,7 +20,7 @@ Aufbau eines lockeren Klumpens → Gleiten an der Kante → freier Fall → Zers
 
 Die vorhandene Klasse `snowslide` verwendet bei Schneefall die Niederschlagsstärke und bei Wind oder Sturm die Windstärke. Während des Tauens zählt der Schmelzwasserfluss. Der verfügbare Anteil steigt zwischen 20 und 72 Prozent Schneebedeckung von null auf eins. Dieser Anteil mal Wettersignal ergibt die Intensität. Bei null ruht die Animation.
 
-Die Tabelle beschreibt die vorbereiteten Motive. [Die gemeinsame Bewegungssteuerung](../../../Skycoat/ProfileMotion.lua) variiert pro Flanke Vorlauf, Abstände und Laufzeit. Die Intensität begrenzt das größte erlaubte Motiv. Manchmal bleibt die Flanke ganz ruhig. Nur sichtbarer Schnee an einer freien Kante kann lose Klümpchen abgeben.
+Die Tabelle beschreibt die vorbereiteten Motive. [Die gemeinsame Bewegungssteuerung](../../../Skycoat/Engine/ProfileMotion.lua) variiert pro Flanke Vorlauf, Abstände und Laufzeit. Die Intensität begrenzt das größte erlaubte Motiv. Manchmal bleibt die Flanke ganz ruhig. Nur sichtbarer Schnee an einer freien Kante kann lose Klümpchen abgeben.
 
 | Intensität | Max. Abgänge pro oberer Ecke je Motiv | Klümpchen je Endstück links / rechts |
 |---|---:|---:|
@@ -37,7 +37,7 @@ Das [Manifest](master.json) enthält die Kontaktkurven, Abwurfzeiten, zusätzlic
 ```sh
 node dev/export_action_winter.mjs
 node dev/export_action_vertical.mjs
-node --test tests/*.mjs
+node --test tests/assets/*.mjs
 python tests/run.py
 node dev/preview_action_slides.mjs /tmp/skycoat-slides
 ```

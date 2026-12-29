@@ -22,7 +22,7 @@ unterschiedliche Kontakte, Radien, Namensfelder und Abstände zu den Statusleist
 ## Reproduktion
 
 Bei Änderungen an `crown` zuerst `node dev/fit_playerframe_crown.mjs`, dann
-`powershell -NoProfile -File dev/export_playerframe_snow.ps1` ausführen.
+`python dev/export_playerframe_snow.py` ausführen.
 Danach folgen `node dev/export_playerframe_surface.mjs --fit`,
 `node dev/export_playerframe_winter.mjs --fit`, `node dev/export_target_winter.mjs --fit`
 und zuletzt `node dev/export_immersive_hud.mjs --fit`. Bei handbearbeiteten
@@ -39,6 +39,6 @@ Das Modell ergänzt an abgelagertem Schnee einen optischen Reifanteil von
 Diese Unterlage hat keinen Einfluss auf Wasserbilanz und Bruchzustände.
 Bei ausgeschalteter Schneeklasse bleibt nur die eigenständige Vereisung.
 
-Studio-Build 71346. Offline mit `tests/unit_snow.mjs`, `tests/target_winter.mjs`,
-`tests/player_surface.mjs`, `tests/profile_classes.lua` und dem S04-Prüflauf
+Studio-Build 71346. Offline mit `tests/assets/unit_snow.mjs`, `tests/assets/target_winter.mjs`,
+`tests/assets/player_surface.mjs`, `tests/engine/profile_classes.lua` und dem S04-Prüflauf
 `dev/proof_playerframe_snow.py` geprüft. Ingame-Abnahme bei 0,75 und 1,00 offen.

@@ -128,4 +128,4 @@ for(const [id,overrides] of Object.entries(master.tracks)) {
         '},loop={columns='+columns+',rows='+rows+',frames='+frames+',seconds='+seconds+',gust=true}},')
     console.log(id+' '+names.join(' '))
 }
-writeFileSync('Skycoat_Palettes/StormGusts.lua',[...lua,'}',''].join('\n'))
+writeFileSync('Skycoat_Palettes/Blizzard/StormGusts.lua',[...lua,'}',''].join('\n'))

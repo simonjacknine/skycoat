@@ -93,4 +93,4 @@ for(const [id,s] of Object.entries(master.profiles)) {
         book('D01Spill'+letter,t=>grains(id,source,motif<3?2:1,t,tracks,motif%3))
     }
 }
-if(!alternate&&!barWind) writeFileSync('Skycoat_Palettes/SandData.lua',lua.join('\n')+'\n}\n')
+if(!alternate&&!barWind) writeFileSync('Skycoat_Palettes/Blizzard/SandData.lua',lua.join('\n')+'\n}\n')

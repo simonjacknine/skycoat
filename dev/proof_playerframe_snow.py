@@ -18,7 +18,7 @@ def snow_layers():
     return LuaRuntime().execute("""
         local palette={}
         for _, name in ipairs({"PlayerFrameSnow","PlayerFrameSurfaceData","PlayerFrameSurface"}) do
-            assert(loadfile("Skycoat_Palettes/"..name..".lua"))("Skycoat_Palettes",palette)
+            assert(loadfile("Skycoat_Palettes/Blizzard/"..name..".lua"))("Skycoat_Palettes",palette)
         end
         return palette.playerSnow
     """)
@@ -36,7 +36,7 @@ def sequence(paths):
 
 
 def exported_color(pixel):
-    # Match Tga() in export_playerframe_snow.ps1. The source PNGs retain
+    # Match the color conversion in export_playerframe_snow.py. The source PNGs retain
     # their painted colors, while the shipped banks use diffuse winter light.
     r, g, b, a = pixel
     light = .32*r + .55*g + .13*b

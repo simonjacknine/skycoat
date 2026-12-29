@@ -56,7 +56,7 @@ Weitere Quellen können beliebige vorhandene numerische Modellfelder auswählen.
 
 1. Pro Layout die verifizierte Referenz, Schutzflächen und Bahnen im Ebenenmaster festhalten. `box` enthält links, oben, Breite, Höhe. Y zeigt in der Quelle nach unten. `size` ist die Zellgröße in Pixeln. `loop` enthält Spalten, Zeilen, Bildanzahl und Sekunden. Alle Zellen teilen sich den gleichen Ursprung.
 2. In [particles.json](PlayerFrame-Winter/particles.json) legt `path` den Emissionspunkt oder eine kubische Bézierkurve aus Start, zwei Kontrollpunkten und Ende fest. `slide` gibt die Kontaktzeit vor. Danach bestimmen `velocity`, `spread` und `gravity` die freie Flugbahn. `at`, `duration`, `count`, `life`, `scatter`, `spin` und `radius` steuern Beginn, Emissionsdauer, Anzahl, Lebenszeit, Streuung, Drehung und Größe. Der feste Seed pro Bahn macht die Ausgaben reproduzierbar. [Pinsel](../../dev/particle_brushes.json) bestimmen Farbverlauf, Form und Facetten.
-3. [Offline-Export](../../dev/export_particles.mjs) und [Emitter](../../dev/particles.mjs) verpacken die Bewegung in transparente TGA-Atlanten. Einen weiteren Masterordner in die Exportliste aufnehmen. Das Profil bindet die vorbereitete Ebene mit `palette.emitter("ID")` ein. Die TOC lädt die generierten Daten vor der [Registrierung](../../Skycoat_Palettes/Particles.lua).
+3. [Offline-Export](../../dev/export_particles.mjs) und [Emitter](../../dev/particles.mjs) verpacken die Bewegung in transparente TGA-Atlanten. Einen weiteren Masterordner in die Exportliste aufnehmen. Das Profil bindet die vorbereitete Ebene mit `palette.emitter("ID")` ein. Die TOC lädt die generierten Daten vor der [Registrierung](../../Skycoat_Palettes/Blizzard/Particles.lua).
 4. Für einzelne Ereignisse die Partikel direkt in die Zellen des bestehenden Bruchclips zeichnen. Der [I04-Export](../../dev/export_playerframe_winter.mjs) nutzt die gleiche Berechnung ohne Schleifenperiode.
 
 ## Prüfung und Kosten
@@ -69,7 +69,7 @@ Befehle im Repository-Stamm mit den [Werkzeugen der Winterpalette](PlayerFrame-W
 node dev/export_playerframe_winter.mjs
 node dev/export_particles.mjs
 python3 tests/run.py
-node --test tests/particles.mjs
+node --test tests/assets/particles.mjs
 node dev/preview_particles.mjs /tmp/skycoat-particles --movie
 ```
 

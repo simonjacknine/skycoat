@@ -46,7 +46,7 @@ Aus dem Repository mit Node, ImageMagick, Python mit Lupa und FFmpeg ausführen.
 
 ```sh
 node dev/export_action_winter.mjs
-node --test tests/action_winter.mjs
+node --test tests/assets/action_winter.mjs
 python tests/run.py
 node dev/preview_action_winter.mjs /tmp/skycoat-action
 ```

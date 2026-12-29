@@ -35,7 +35,7 @@
     }
   },
   "rendererAnchor": {
-    "adapter": "Skycoat/ProfileTarget.lua",
+    "adapter": "Skycoat/Profiles/Blizzard/ProfileTarget.lua",
     "frame": "TargetFrame.TargetFrameContainer",
     "region": "FrameTexture",
     "studioRegion": "TargetFrame.TargetFrameContainer.FrameTexture",

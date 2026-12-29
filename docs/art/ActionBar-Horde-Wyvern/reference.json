@@ -37,7 +37,7 @@
   "mainActionBar": {
     "target": "actionbar",
     "layoutID": "UI-HUD-ActionBar-Frame-Horizontal",
-    "adapter": "Skycoat/ProfileActionBars.lua",
+    "adapter": "Skycoat/Profiles/Blizzard/ProfileActionBars.lua",
     "rendererAnchor": "MainActionBar.BorderArt",
     "slots": {"columns": 12, "rows": 1, "buttonSizeUI": 45, "paddingUI": 2},
     "frame": {
@@ -49,7 +49,7 @@
     }
   },
   "endCaps": {
-    "adapter": "Skycoat/ProfileEndCaps.lua",
+    "adapter": "Skycoat/Profiles/Blizzard/ProfileEndCaps.lua",
     "left": {
       "template": "Wyvern-Left.svg",
       "target": "actioncapleft",

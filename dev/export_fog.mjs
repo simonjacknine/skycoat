@@ -108,4 +108,4 @@ for(const [id,profile] of Object.entries(profiles)) {
     }
     if(alternate) for(const depth of [-1,1]) saveMotion('Fog',id+'H02',depth<0?2:3,book(depth))
 }
-if(fit||!alternate) writeFileSync('Skycoat_Palettes/FogData.lua',lua.join('\n')+'\n}\n')
+if(fit||!alternate) writeFileSync('Skycoat_Palettes/Blizzard/FogData.lua',lua.join('\n')+'\n}\n')

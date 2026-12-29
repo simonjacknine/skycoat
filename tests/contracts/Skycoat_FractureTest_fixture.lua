@@ -11,7 +11,7 @@ function spec.open(order,options)
             spec.load(C)
         end
     end
-    return dofile("tests/player_winter_fixture.lua")(options.saved.seed,false,false,options)
+    return dofile("tests/fixtures/player_winter_fixture.lua")(options.saved.seed,false,false,options)
 end
 
 function spec.load(C)

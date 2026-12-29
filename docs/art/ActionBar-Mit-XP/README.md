@@ -14,7 +14,7 @@ Die Aufnahme zeigt die Hauptleiste mit EXP-Leiste, beiden Greifen, Mikromenü, S
 | EXP-Anzeige in der Aufnahme | Volle Leistenbreite mit 19 Teilstrichen, zu 47,5 % gefüllt |
 | Greifen-Endstücke | Je 154 × 95 UI-Einheiten in der Studio-Komposition |
 
-Der [ActionBar-Adapter](../../../Skycoat/ProfileActionBars.lua) verwendet für die gezeigte Rahmenform `MainActionBar.BorderArt` und das Layout `UI-HUD-ActionBar-Frame-Horizontal`. Die [Endstücke](../../../Skycoat/ProfileEndCaps.lua) haben je einen eigenen Anker. Der [EXP-Adapter](../../../Skycoat/ProfileBindings.lua) bindet an die `BarFrameTexture` des aktiven Statusleisten-Containers und prüft dafür die native Atlasgröße. Im Export steht die Atlasgröße 1020 × 13 neben der auf 1192 × 17 gestreckten Studio-Darstellung. Die native Ankergröße und der aktive EXP-Ausschnitt im HUD sind daher noch offen.
+Der [ActionBar-Adapter](../../../Skycoat/Profiles/Blizzard/ProfileActionBars.lua) verwendet für die gezeigte Rahmenform `MainActionBar.BorderArt` und das Layout `UI-HUD-ActionBar-Frame-Horizontal`. Die [Endstücke](../../../Skycoat/Profiles/Blizzard/ProfileEndCaps.lua) haben je einen eigenen Anker. Der [EXP-Adapter](../../../Skycoat/Engine/ProfileBindings.lua) bindet an die `BarFrameTexture` des aktiven Statusleisten-Containers und prüft dafür die native Atlasgröße. Im Export steht die Atlasgröße 1020 × 13 neben der auf 1192 × 17 gestreckten Studio-Darstellung. Die native Ankergröße und der aktive EXP-Ausschnitt im HUD sind daher noch offen.
 
 Aktionssymbole, Hotkeys, Bedienleisten, EXP-Füllung, Teilstriche und Tooltip bleiben für die Palettenarbeit frei. Die Alpha-Konturen und die native Abnahme sind offen.
 

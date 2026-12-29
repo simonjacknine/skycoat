@@ -26,7 +26,7 @@ Im Stammverzeichnis mit Node.js, ImageMagick, Python mit `lupa.lua51` und FFmpeg
 
 ```sh
 node dev/export_action_vertical.mjs
-node --test tests/action_vertical.mjs
+node --test tests/assets/action_vertical.mjs
 python tests/run.py
 node dev/preview_action_vertical.mjs /tmp/skycoat-vertical
 ```

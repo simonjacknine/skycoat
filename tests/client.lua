@@ -2,7 +2,7 @@
 -- and texture calls come from the packaged TOC. Native regions have no setters.
 local C={clock=0,frames={},messages={},reads=0,weather={type=0,intensity=0}}
 GetLocale=GetLocale or function() return "enUS" end
-dofile("tests/settings_fixture.lua")(C)
+dofile("tests/fixtures/settings_fixture.lua")(C)
 local Native={}
 Native.__index=Native
 function Native:GetParent() return self.parent end
@@ -221,7 +221,7 @@ end
 SkycoatMinimapButton=nil
 SkycoatOnboarding=nil
 -- Keep setup previews out of native HUD animation measurements.
-C.setupGroups=dofile("tests/native_flight_fixture.lua")(true)
+C.setupGroups=dofile("tests/fixtures/native_flight_fixture.lua")(true)
 GameTooltip={}
 function GameTooltip:SetOwner(owner,anchor) self.owner,self.anchor=owner,anchor end
 function GameTooltip:IsOwned(owner) return self.owner==owner end
