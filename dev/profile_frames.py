@@ -44,7 +44,7 @@ C_Timer={NewTimer=function(delay,callback)
 end}
 function GetTimePreciseSec() return sampleTime() end
 function debugprofilestop() return sampleTime()*1000 end
--- The fixture installs native animation mocks and loads both shipped TOCs.
+-- The fixture installs native animation mocks and loads the native HUD and shared palettes.
 local _,A=dofile("tests/action_winter_fixture.lua")(1729,true,true,setup)
 local driver
 for _,frame in ipairs(C.frames) do if frame.events.WEATHER_CHANGED then driver=frame end end
@@ -130,7 +130,7 @@ def main():
                 root = Path(tmp) / str(i)
                 with ZipFile(path) as archive:
                     for name in archive.namelist():
-                        if name.startswith(("Skycoat/", "Skycoat_Palettes/")) and name.endswith((".lua", ".toc")):
+                        if name.startswith(("Skycoat/", "Skycoat_Palettes/", "Skycoat_BetterBlizzFrames/")) and name.endswith((".lua", ".toc")):
                             dest = (root / name).resolve()
                             if root not in dest.parents:
                                 raise ValueError(name)

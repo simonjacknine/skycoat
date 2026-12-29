@@ -1,10 +1,11 @@
 -- D01 on a portrait frame may leave the exposed end of the bar. The
 -- opposite end joins the portrait or a dragon, so it has no free drop.
 local C,A,target,layout=dofile("tests/bbf_fixture.lua")(true)
+local bbf=C.addons.Skycoat_BetterBlizzFrames.bbf
 local tga=dofile("tests/helpers/tga.lua")
 local function check(key,spec,w,h,edge,top,bottom)
     local parent,anchor,source=A.resolveWeatherProfile(key)
-    local profile=assert(A.bbf.fit(key,source,spec))
+    local profile=assert(bbf.fit(key,source,spec))
     local label=key.." "..spec.style.." "..(spec.dragon or "")
     local view=A.newProfilePlayback(key)
     for _,scale in ipairs({1,.75}) do
@@ -46,7 +47,7 @@ for _,key in ipairs({"player","target"}) do
     local player=key=="player"
     -- Starter still owns its full-width release motifs, including the arc.
     local source=select(3,A.resolveWeatherProfile(key))
-    local starter=A.bbf.fit(key,source,{style="forever"})
+    local starter=bbf.fit(key,source,{style="forever"})
     local native
     for _,row in ipairs(starter.layers) do
         if row.class=="sandstorm" and row.loop.support=="sand" then native=row end

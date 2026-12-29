@@ -5,6 +5,7 @@ InputUtil={IsGamepadUIEnabled=function() return gamepad end}
 SkycoatDB={effectSetupComplete=true}
 local A=C.load()
 C.loadAddon("Skycoat_Palettes")
+assert(not C.addons.Skycoat_BetterBlizzFrames,"native controls loaded an optional integration")
 local P=A.profileRenderer
 local hookAttempts=0
 local hook=hooksecurefunc
@@ -96,7 +97,7 @@ assert(hookAttempts==0,"gamepad input path acquired Skycoat hooks: "..hookAttemp
 local function snowSlot(t,slots)
     if not t.shown or not t.path then return end
     local cap=t.path:find("HeadS02",1,true)
-    local circle=t.path:find("BBFPortrait/ArcS02",1,true)
+    local circle=t.path:find("PortraitArc/ArcS02",1,true)
     if not (cap or circle) then return end
     assert(t.relative=="CENTER")
     for i,slot in ipairs(slots) do
@@ -380,7 +381,7 @@ for _,tier in ipairs({1,3,2}) do
     expect("Immersive/Buttons/ButtonB",tier==3 and 2 or 0)
     expect("MinimapLip",tier==3 and 4 or 0)
     expect("HeadI01",4)
-    expect("ArcI01",4)
+    expect("PortraitArc/ArcI01",4)
     expect("RailS01",1)
     icon.scripts.OnClick(icon,"LeftButton")
 end
@@ -401,13 +402,13 @@ expect("StandardRing/R04",3)
 C.command("test night sandstorm heavy")
 C.run(40,20)
 expect("HeadD02",4)
-expect("ArcD02",4)
+expect("PortraitArc/ArcD02",4)
 expect("GridBD01",1)
 expect("TrackerW01",0)
 C.command("test night rain heavy")
 C.run(3,20)
 expect("HeadD03",4)
-expect("ArcD03",4)
+expect("PortraitArc/ArcD03",4)
 expect("HeadR01",3)
 expect("TrackingR01",3)
 expect("PadSquareR03",4)

@@ -7,8 +7,8 @@ local skin=bbf.targetSkin
 
 -- A replacement sibling owns its surface even if its art is unsafe.
 -- Only an unclaimed surface may fall through to the stock resolver.
-local function resolvePlayer(key,layouts)
-    local source=layouts and layouts[player.layout]
+local function resolvePlayer(key,lookup)
+    local source=lookup(player.layout)
     if not source then return end
     local owner,container=player.begin()
     if not owner or not readable(owner.unit) or owner.unit~=key or not A.availableWeatherRegion(container) then return false end
@@ -49,8 +49,8 @@ local function alternate(prepare,source,skinID,container,profile)
     if ok and other~=profile then return other end
 end
 
-local function resolveTarget(key,layouts,prepare)
-    local source=layouts and layouts[target.layout]
+local function resolveTarget(key,lookup,prepare)
+    local source=lookup(target.layout)
     if not source then return end
     local owner,container,dormant=target.begin(prepare)
     if not owner or not A.availableWeatherRegion(container) then return false end
@@ -73,7 +73,7 @@ local function resolveTarget(key,layouts,prepare)
     elseif not (id==target.layout and selfElite==nil and skin.hiddenElite(dragon)) then
         id=target.ornamentLayout(dragon,container,id,x,y,scale)
     end
-    profile=fitted or layouts[id]
+    profile=fitted or lookup(id)
     if not readable(profile) or not profile then return false end
     local other=alternate(prepare and (skinID or id==target.layout),source,skinID,container,profile)
     return target.binding(owner,id,container,rim,w,h,profile,dormant,fitted,other)

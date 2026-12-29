@@ -41,6 +41,11 @@ local function changed(key, membershipChanged)
     if A.weatherProfileChanged then A.weatherProfileChanged(key, membershipChanged, true) end
 end
 
+function A.profileForLayout(key,layout)
+    local layouts=profiles[key]
+    return layouts and layouts[layout]
+end
+
 function A.hasWeatherProfile(key, layout)
     local layouts = profiles[key]
     if not layout and not overrides[key] and automatic[key] then return true end
@@ -113,7 +118,7 @@ local function subscribe(key, region, event, callback, script, before)
                 if owner~=first and owner~=primary then
                     local renderer=A.profileRenderer
                     local surface=type(owner)=="string" and renderer and renderer:boundSurface(owner)
-                    if not surface or surface.owner.builtin then pcall(listener, ...) end
+                    if not surface or surface.owner.hero then pcall(listener, ...) end
                 end
             end
         end
@@ -595,7 +600,7 @@ function A.resolveWeatherProfile(key,prepare,ordered)
     if not name(key) or not targets[key] then return end
     if automatic[key] and not overrides[key] then
         local parent, anchor, profile, w, h, layout, span, blocked, dormant, alternate, surface =
-            A.resolveIntegration(key, profiles[key], prepare, ordered)
+            A.resolveIntegration(key, prepare, ordered)
         if parent == false then return end
         if parent then return parent, anchor, profile, w, h, layout, span, blocked, dormant, alternate, surface end
     end

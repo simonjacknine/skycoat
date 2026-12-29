@@ -2,8 +2,6 @@
 -- A layer (or a fitted strip) can supply its own motion table instead.
 local _,palette=...
 local api=SkycoatWeatherProfiles
--- Unit skins share the straight tracker ledges and have dedicated rims.
-palette.unitShapes={}
 local material={
     snow={mode="material",blendSeconds=.52},
     ice={mode="material",blendSeconds=.42},
@@ -68,7 +66,7 @@ local function addVariants(row,id)
     row.motionVariants=variants
 end
 
-local function configure(row,id)
+local function configure(row,id,copy)
     if not row then return end
     local loop=row.loop
     if not row.motion then
@@ -78,34 +76,20 @@ local function configure(row,id)
         else row.motion=flow[id] end
     end
     addVariants(row,id)
-    if row.compact then configure(row.compact,id) end
-    for _,extra in pairs(row.byCover or {}) do configure(extra,id) end
+    if copy then
+        row.motion=copy(row.motion)
+        row.motionVariants=copy(row.motionVariants)
+    end
+    if row.compact then configure(row.compact,id,copy) end
+    for _,extra in pairs(row.byCover or {}) do configure(extra,id,copy) end
 end
 
-local function configureRows(rows)
-    for _,row in ipairs(rows or {}) do configure(row,row.class) end
+local function configureRows(rows,copy)
+    for _,row in ipairs(rows or {}) do configure(row,row.class,copy) end
 end
 palette.configureRows=configureRows
 
-function palette.registerClassic(layers)
-    configureRows(layers)
-    palette.unitShapes.classic=layers
-end
-
-function palette.registerElite(shapes)
-    for _,layers in pairs(shapes) do configureRows(layers) end
-    palette.unitShapes.elite=shapes
-end
-
-function palette.registerPortrait(radius,arc,flat,glass)
-    configureRows(arc)
-    configureRows(flat)
-    configureRows(glass)
-    palette.unitShapes.portrait={radius=radius,arc=arc,flat=flat,glass=glass}
-end
-
 function palette.RegisterProfile(key,layout,profile)
-    if profile.unitFace then profile.unitShapes=palette.unitShapes end
     configureRows(profile.layers)
     configureRows(profile.immersive)
     for _,family in ipairs(profile.variants or {}) do configureRows(family) end

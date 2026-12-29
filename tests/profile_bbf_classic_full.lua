@@ -1,6 +1,7 @@
 -- Inspect the layers playback actually binds, including the selected
 -- portrait variant and the painted (rather than padded) fracture sockets.
-local _,A=dofile("tests/bbf_fixture.lua")(true)
+local C,A=dofile("tests/bbf_fixture.lua")(true)
+local bbf=C.addons.Skycoat_BetterBlizzFrames.bbf
 dofile("tests/native_flight_fixture.lua")(nil,{cold={}})
 local tga=dofile("tests/helpers/tga.lua")
 local function find(view,class,fragment)
@@ -39,7 +40,7 @@ for _,key in ipairs({"player","target"}) do
     for _,big in ipairs({false,true}) do
         for _,name in ipairs({"classic","elite","rare","rareElite"}) do
             local label=key.." "..name..(big and " big" or "")
-            local profile=A.bbf.fit(key,source,{style=big and "classicBig" or name,big=big,ornament=name})
+            local profile=bbf.fit(key,source,{style=big and "classicBig" or name,big=big,ornament=name})
             local function bind(tier,variant,scale)
                 assert(view:bind(parent,anchor,profile,232*scale,100*scale,nil,tier,variant))
             end

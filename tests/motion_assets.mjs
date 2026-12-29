@@ -5,22 +5,32 @@ import {createHash} from 'node:crypto'
 import {readMotionBLP} from '../dev/motion_blp.mjs'
 import {release} from '../dev/motion_art.mjs'
 
-const media='Skycoat_Palettes/Media/'
-const root=media+'Motion/'
+const packs=[
+    ['Skycoat_Palettes','RainData.lua'],
+    ['Skycoat_BetterBlizzFrames','Palettes/BBFRainData.lua'],
+]
 const pulses=new Map()
 const outlets=new Map()
-for(const line of readFileSync('Skycoat_Palettes/RainData.lua','utf8').split('\n')){
+for(const [addon,data] of packs) for(const line of readFileSync(addon+'/'+data,'utf8').split('\n')){
     const outlet=line.match(/id="(\w+)".+class="runoff".+columns=(\d+),rows=(\d+)/)
     if(outlet) outlets.set('Rain/'+outlet[1],outlet.slice(2).map(Number))
     const match=line.match(/id="(\w+)".+pulse=true,columns=(\d+),rows=(\d+),frames=(\d+)/)
     if(match) pulses.set('Rain/'+match[1],match.slice(2).map(Number))
 }
 
+function* sheets(){
+    for(const [addon] of packs){
+        const media=addon+'/Media/',root=media+'Motion/'
+        for(const file of readdirSync(root,{recursive:true}).sort()){
+            if(file.endsWith('.blp')) yield {media,root,file}
+        }
+    }
+}
+
 test('Motion BC3 sheets match V01, have distinct visible pixels and preserve runoff pauses',()=>{
     const seen=new Map()
     let tested=0
-    for(const file of readdirSync(root,{recursive:true}).sort()){
-        if(!file.endsWith('.blp')) continue
+    for(const {media,root,file} of sheets()){
         const base=file.replaceAll('\\','/').replace(/V\d+\.blp$/,'')
         const {width,height,d}=readMotionBLP(root+file)
         if(!seen.has(base)){

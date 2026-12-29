@@ -1,15 +1,13 @@
--- Simulate removal of the optional runtime files while shared gamepad
--- artwork still ships with the palette addon.
+-- Use the shipped TOCs unchanged. Even executing a single optional source
+-- file would violate the native-only startup contract.
 local original=loadfile
 function loadfile(path,...)
-    if path=="Skycoat/BetterBlizzFrames.lua" or path:match("^Skycoat/BBF") then
-        return function() end
-    end
+    assert(not path:find("BetterBlizzFrames",1,true) and not path:find("/BBF",1,true),path)
     return original(path,...)
 end
 local C,A=dofile("tests/player_winter_fixture.lua")(863,true,true)
 loadfile=original
-assert(not A.bbf)
+assert(not A.bbf and not C.addons.Skycoat_BetterBlizzFrames and not C.addonQueries.BetterBlizzFrames)
 C.command("test night snow heavy")
 C.run(1)
 local driver=A.profileRenderer

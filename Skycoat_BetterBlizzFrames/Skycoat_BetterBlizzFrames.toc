@@ -1,0 +1,26 @@
+## Interface: 16001
+## Title: Skycoat |cff88c0d0[BetterBlizzFrames]|r
+## IconTexture: Interface\AddOns\Skycoat\Media\Skycoat.tga
+## Notes: Weather on BetterBlizzFrames unit frames and the Classic minimap.
+## Version: 1.0.3
+## Dependencies: Skycoat
+## LoadOnDemand: 1
+## LoadWith: BetterBlizzFrames
+## X-Part-Of: Skycoat
+
+Bootstrap.lua
+BetterBlizzFrames.lua
+BBFClassic.lua
+BBFCompact.lua
+BBFRetail.lua
+BBFProfiles.lua
+BBFUnits.lua
+BBFMinimap.lua
+Palettes\BBFClassic.lua
+Palettes\BBFElite.lua
+Palettes\BBFPortrait.lua
+Palettes\BBFContacts.lua
+Palettes\BBFSlides.lua
+Palettes\BBFRainData.lua
+Palettes\BBFRain.lua
+BBFIntegration.lua

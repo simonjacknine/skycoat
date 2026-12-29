@@ -1,8 +1,9 @@
-local _, A = ...
+local packageName, A = ...
 local bbf = A.bbf
 
-A.registerBuiltinIntegration("BetterBlizzFrames", {
-    apiVersion=1, kind="hero", addon="BetterBlizzFrames",
+A.unregister, A.failure = SkycoatWeatherProfiles.RegisterIntegration("BetterBlizzFrames", {
+    apiVersion=1, kind="hero", addon="BetterBlizzFrames", package=packageName,
+    requiresPalettes=true, palettes=A.preparePalettes,
     resolveSurfaces=function()
         return {bbf.playerSurface, bbf.targetSurface, bbf.mapSurface, bbf.headerSurface}
     end,

@@ -5,7 +5,7 @@ import {readFileSync,readdirSync} from 'node:fs'
 import {readTGA} from '../dev/tga.mjs'
 
 const docs=new URL('../docs/art/BetterBlizzFrames/Elite/',import.meta.url)
-const palette=new URL('../Skycoat_Palettes/',import.meta.url)
+const palette=new URL('../Skycoat_BetterBlizzFrames/',import.meta.url)
 const media=new URL('Media/BBFElite/',palette)
 const json=name=>JSON.parse(readFileSync(new URL(name,docs)))
 const refs=json('reference.json')
@@ -47,9 +47,14 @@ test('Separate BBF dragons retain all four original Studio measurements and thei
 })
 
 test('The palette loads the separate Elite materials once',()=>{
-    const toc=readFileSync(new URL('Skycoat_Palettes.toc',palette),'utf8').split(/\r?\n/)
-    assert.equal(toc.filter(line=>line.trim()==='BBFElite.lua').length,1)
-    const lua=readFileSync(new URL('BBFElite.lua',palette),'utf8')
+    const toc=readFileSync(new URL('Skycoat_BetterBlizzFrames.toc',palette),'utf8').split(/\r?\n/)
+    for(const file of ['BBFElite','BBFClassic','BBFPortrait','BBFRainData']){
+        const path='Palettes/'+file+'.lua'
+        assert.equal(toc.filter(line=>line.trim().replaceAll('\\','/')===path).length,1,path)
+        const code=readFileSync(new URL(path,palette),'utf8')
+        assert.match(code,/local addon,palette=\.\.\.\s+palette\.onPalettes\(function\(\)/,path)
+    }
+    const lua=readFileSync(new URL('Palettes/BBFElite.lua',palette),'utf8')
     assert.ok(lua.includes('Media\\\\BBFElite\\\\'))
     for(const shape of shapes)assert.ok(lua.includes(shape),shape+' is absent from the palette')
 })

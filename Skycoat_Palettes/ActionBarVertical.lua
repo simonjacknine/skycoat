@@ -8,9 +8,9 @@ local media = "Interface\\AddOns\\" .. addonName .. "\\Media\\ActionBarVertical\
 local function strip(id, layer, depth, book)
     local row = palette.winterLayer(media,id..layer.id,{
         stages=layer.stages, thaw=layer.thaw and id..layer.thaw, loop=book,
-    })
+    },nil,"ActionBarVertical")
     return {depth=depth,phases=row.phases,thaw=row.thaw,loop=row.loop,
-        motion=layer.motion,motionVariants=layer.motionVariants}
+        motion=layer.motion,motionKey=row.motionKey,motionVariants=layer.motionVariants}
 end
 
 for _,bar in ipairs(data.bars) do
@@ -28,7 +28,7 @@ for _,bar in ipairs(data.bars) do
         }
     end
     local gustIndex=#rows+1
-    palette.addActionFlanks(rows,media,bar)
+    palette.addActionFlanks(rows,media,bar,"ActionBarVertical")
     palette.addBarWind(rows,"Head",bar,gustIndex)
     palette.addBarRain(rows,"Head",bar)
     palette.addBarSand(rows,"Head",bar)

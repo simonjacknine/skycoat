@@ -4,6 +4,7 @@ local _, A = ...
 local readable, available = A.readableProfileValue, A.availableWeatherRegion
 local registry, routes, commands, deferred = {}, {}, {}, {}
 local failures, idle = {}, {}
+local paletteProvider
 local function name(value)
     return readable(value) and type(value)=="string" and value~=""
 end
@@ -77,7 +78,7 @@ local function watch(owner,object,methods,callback,before)
         if not owner.active then return end
         local ok,err=pcall(callback,...)
         if not ok then retire(owner,"observer",err) end
-    end, owner.builtin and before)
+    end, owner.hero and before)
 end
 
 local function context(owner)
@@ -131,17 +132,42 @@ local function insets(values)
     end
     return result
 end
+-- Give each adapter its own writable data. Preserve repeated references
+-- (including staged flight tables) and only copy a layout on its first fit.
+local function snapshot(source,seen)
+    if type(source)~="table" then return source end
+    seen=seen or {}
+    if seen[source] then return seen[source] end
+    local copy={}
+    seen[source]=copy
+    for key,value in pairs(source) do copy[snapshot(key,seen)]=snapshot(value,seen) end
+    return copy
+end
+local function layoutLookup(key)
+    local cache=setmetatable({},{__mode="k"})
+    return function(layout)
+        local source=A.profileForLayout(key,layout)
+        if not source then return end
+        local profile=cache[source]
+        if not profile then
+            profile=snapshot(source)
+            cache[source]=profile
+        end
+        return profile
+    end
+end
 local function declare(owner,rows)
     assert(type(rows)=="table" and #rows>0,"expected a surface list")
     local surfaces={}
     for _,row in ipairs(rows) do
         local key=row.id
         assert(name(key) and not surfaces[key],"invalid or duplicate surface")
-        local resolve=owner.builtin and row.resolve or nil
+        local resolve=owner.hero and row.resolve or nil
         assert(type(resolve)=="function" or type(row.getFrame)=="function" and name(row.preset),
             "expected getFrame and preset")
         assert(row.visible==nil or type(row.visible)=="function","invalid visibility check")
         surfaces[key]={owner=owner,id=key,preset=row.preset,getFrame=row.getFrame,resolve=resolve,
+            lookup=layoutLookup(key),
             visible=row.visible,anchors=insets(row.anchors),
             capabilities=capabilities(owner.spec.capabilities,row.capabilities)}
     end
@@ -153,24 +179,36 @@ local function initialize(owner)
     owner.stage="detect"
     if spec.detect then
         local detected=spec.detect(ctx)
+        if owner.retired then return end
         if not readable(detected) or not detected then owner.waiting=true; return end
     end
     owner.stage="palettes"
+    if spec.requiresPalettes then ctx.tools=paletteProvider(snapshot) end
     if spec.palettes then
-        owner.palettes=spec.palettes(ctx)
+        local palettes=spec.palettes(ctx)
+        if owner.retired then return end
+        owner.palettes=palettes
         assert(type(owner.palettes)=="table","expected a preset table")
     end
     owner.stage="resolveSurfaces"
-    declare(owner,spec.resolveSurfaces(ctx))
+    local rows=spec.resolveSurfaces(ctx)
+    if owner.retired then return end
+    declare(owner,rows)
     owner.stage="bindInvalidation"
     if spec.bindInvalidation then
         local teardown=spec.bindInvalidation(ctx.invalidate,function(...) watch(owner,...) end)
         assert(teardown==nil or type(teardown)=="function","expected a teardown function")
         owner.teardown=teardown
+        -- A late binding may unregister itself before returning its cleanup.
+        if owner.retired and not deferred[owner] then finish(owner) end
     end
 end
 local function activate(owner)
     if owner.active or owner.retired then return end
+    if owner.spec.requiresPalettes and not paletteProvider then
+        owner.waitingForPalette=true
+        return
+    end
     if locked() then deferred[owner]=activate; return end
     deferred[owner],owner.waiting=nil,nil
     local ok,err=pcall(initialize,owner)
@@ -180,7 +218,21 @@ local function activate(owner)
     publish(owner,true)
 end
 
-local function register(id,spec,builtin)
+-- LoadWith can run before or after the palette TOC. Publish only after
+-- the last native registration. Never probe an optional add-on from core.
+function A.registerPaletteProvider(version,factory)
+    if version~=1 or type(factory)~="function" or paletteProvider then return false end
+    paletteProvider=factory
+    for _,owner in pairs(registry) do
+        if owner.waitingForPalette then
+            owner.waitingForPalette=nil
+            activate(owner)
+        end
+    end
+    return true
+end
+
+function A.registerIntegration(id,spec)
     if not name(id) or registry[id] then return nil,"Invalid or duplicate integration ID" end
     if not readable(spec) or type(spec)~="table" or rawget(spec,"apiVersion")~=1 then
         return nil,"Expected apiVersion = 1"
@@ -201,7 +253,12 @@ local function register(id,spec,builtin)
     if spec.package~=nil and not name(spec.package) then return nil,"Invalid package name" end
     if spec.command and (not name(spec.command) or commands[spec.command] or type(spec.report)~="function"
         or not name(spec.help)) then return nil,"Invalid integration command" end
-    local owner={id=id,spec=spec,builtin=builtin,priority=priority,command=spec.command,package=spec.package}
+    if spec.requiresPalettes~=nil and type(spec.requiresPalettes)~="boolean" then
+        return nil,"Invalid palette requirement"
+    end
+    local hero=spec.kind=="hero"
+    if hero and not spec.package then return nil,"A fitted integration needs a package name" end
+    local owner={id=id,spec=spec,hero=hero,priority=priority,command=spec.command,package=spec.package}
     registry[id],failures[id]=owner,nil
     if owner.command then commands[owner.command]=owner end
     if spec.addon then
@@ -210,11 +267,6 @@ local function register(id,spec,builtin)
     if owner.retired then return nil,failures[id] end
     return function() retire(owner) end
 end
-function A.registerIntegration(id,spec) return register(id,spec,false) end
--- Only bundled resolvers can inspect the native registry and return fitted
--- artwork, class masks, dormant panels and combat-ready alternates.
-function A.registerBuiltinIntegration(id,spec) return register(id,spec,true) end
-
 function A.resumeIntegrations(login)
     if locked() then return end
     A.releaseIntegrationPanels()
@@ -235,18 +287,17 @@ end
 
 -- nil delegates, false rejects unsafe artwork. A claimed surface with
 -- missing art stays idle until its provider publishes the matching preset.
-local empty={}
 local function anchorable(region)
     if not available(region) then return false end
     if not region.IsAnchoringSecret then return true end
     local restricted=region:IsAnchoringSecret()
     return readable(restricted) and not restricted
 end
-local function resolve(surface,layouts,prepare,ordered)
+local function resolve(surface,prepare,ordered)
     local key=surface.id
     local layout,parent,anchor,w,h,blocked,fitted,dormant,alternate
     if surface.resolve then
-        layout,parent,anchor,w,h,blocked,fitted,dormant,alternate=surface.resolve(key,layouts,prepare,ordered)
+        layout,parent,anchor,w,h,blocked,fitted,dormant,alternate=surface.resolve(key,surface.lookup,prepare,ordered)
         if not readable(layout) or layout==false then return false,"unsupported artwork" end
         if layout==nil then return end
     else
@@ -256,20 +307,20 @@ local function resolve(surface,layouts,prepare,ordered)
         if not readable(anchor) then return false,"unavailable anchor" end
         if anchor==nil then anchor=parent end
         layout=surface.preset
-        if not anchorable(parent) or anchor~=parent and not anchorable(anchor) then
-            return false,"restricted anchor"
-        end
-        if anchor.GetRect then
-            local _,_,width,height=anchor:GetRect()
-            w,h=width,height
-            local inset=surface.anchors
-            if inset and A.finite(w) and A.finite(h) then
-                w,h=w-inset.left-inset.right,h-inset.top-inset.bottom
-            end
+    end
+    if not anchorable(parent) or anchor~=parent and not anchorable(anchor) then
+        return false,"restricted anchor"
+    end
+    if not surface.resolve and anchor.GetRect then
+        local _,_,width,height=anchor:GetRect()
+        w,h=width,height
+        local inset=surface.anchors
+        if inset and A.finite(w) and A.finite(h) then
+            w,h=w-inset.left-inset.right,h-inset.top-inset.bottom
         end
     end
     local palettes=surface.owner.palettes
-    local profile=fitted or palettes and palettes[layout] or layouts[layout]
+    local profile=fitted or palettes and palettes[layout] or surface.lookup(layout)
     if not readable(profile) or type(profile)~="table" then return false,"missing preset" end
     if not available(parent) or not parent.GetFrameLevel or not available(anchor) or not anchor.GetRect
         or not A.finite(w) or w<=0 or not A.finite(h) or h<=0 then return false,"invalid geometry" end
@@ -282,14 +333,14 @@ local function resolve(surface,layouts,prepare,ordered)
     end
     return parent,anchor,profile,w,h,layout,blocked,dormant,alternate
 end
-function A.resolveIntegration(key,layouts,prepare,ordered)
+function A.resolveIntegration(key,prepare,ordered)
     if locked() then return false end
     if prepare then idle[key]=nil end
     for _,surface in ipairs(routes[key]) do
         local owner=surface.owner
         if owner.active then
             local ok,parent,anchor,profile,w,h,layout,blocked,dormant,alternate=
-                pcall(resolve,surface,layouts or empty,prepare,ordered)
+                pcall(resolve,surface,prepare,ordered)
             if not ok then
                 retire(owner,"resolve "..key,parent,prepare and key)
             elseif owner.active and parent==false then
@@ -312,7 +363,15 @@ function A.integrationVisible(surface,...)
     return readable(visible) and visible,contour
 end
 
+local function waitingReason(owner)
+    if owner.waitingForPalette then return owner.id.." is waiting for shared palettes." end
+    if deferred[owner] then return owner.id.." is waiting for combat to end." end
+end
 function A.integrationStatus(say)
+    for _,owner in pairs(registry) do
+        local reason=waitingReason(owner)
+        if reason then say(reason) end
+    end
     for id,message in pairs(failures) do say("Integration "..id.." disabled · "..message) end
     for key in pairs(routes) do
         local renderer=A.profileRenderer
@@ -335,7 +394,7 @@ end
 function A.integrationCommand(cmd,say)
     local owner=commands[cmd]
     if not owner then return false end
-    if not owner.active then say(owner.id.." is not loaded."); return true end
+    if not owner.active then say(waitingReason(owner) or owner.id.." is not loaded."); return true end
     local ok,err=pcall(owner.spec.report,say)
     if not ok then retire(owner,"report",err) end
     return true

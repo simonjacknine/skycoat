@@ -3,7 +3,7 @@ local data=palette.minimapWinter
 local media="Interface\\AddOns\\" .. addonName .. "\\Media\\Minimap\\StandardRing\\"
 -- Both anchors use the same draw for the lifetime of a deposit.
 local coverSalt=271
-local layers=palette.winterLayers(media,data)
+local layers=palette.winterLayers(media,data,nil,"Minimap.StandardRing")
 local interior=palette.interior("minimap")
 -- Place blowing snow just below the final meltwater layer.
 palette.addWinds(layers,"Ring",false,#layers)
@@ -17,7 +17,7 @@ palette.RegisterProfile("minimap","UI-HUD-Minimap-Frame",{
     immersive=interior,
 })
 
-local header=palette.winterLayers(media,data,data.headerOrder)
+local header=palette.winterLayers(media,data,data.headerOrder,"Minimap.StandardRing")
 header[#header+1]=palette.flurry("Header")
 palette.addWinds(header,"Header")
 palette.addSand(header,"Header")
@@ -27,36 +27,7 @@ palette.RegisterProfile("minimapHeader","ui-hud-minimap-header-button",{
     width=152,height=23,layers=header,snowCoverSalt=coverSalt,
 })
 
--- UI-Minimap-Border (136468), BBF 2.2.6. Keep the original layer units so
--- the renderer scales every fracture and its flight with the same contact.
-local function shifted(rows,x,y)
-    local result={}
-    for i,source in ipairs(rows) do
-        local row={}
-        for field,value in pairs(source) do row[field]=value end
-        row.x,row.y=source.x+x,source.y-y
-        result[i]=row
-    end
-    return result
-end
-local function registerClassic()
-    local classic="BetterBlizzFrames-Minimap-Classic"
-    -- Metal circle centered at (104,73) in the 192-square crop, radius 72.
-    local k=103.8/72
-    local x,y=104*k-126.5,73*k-126.5
-    palette.RegisterProfile("minimap",classic,{
-        width=192*k,height=192*k,layers=shifted(layers,x,y),snowCoverSalt=coverSalt,
-        immersive=shifted(interior,x,y),
-    })
-    -- The 176x28 title has a 168x22 metal strip starting at (4,2).
-    local sx,sy=152/168,23/22
-    palette.RegisterProfile("minimapHeader",classic.."-Header",{
-        width=176*sx,height=28*sy,layers=shifted(header,4*sx,2*sy),snowCoverSalt=coverSalt,
-    })
-end
-if SkycoatWeatherProfiles.WhenAddonLoaded then
-    SkycoatWeatherProfiles.WhenAddonLoaded("BetterBlizzFrames",registerClassic)
-end
+palette.mapProfiles={layers=layers,header=header,interior=interior,coverSalt=coverSalt}
 
 local controls="Interface\\AddOns\\" .. addonName .. "\\Media\\Minimap\\Controls\\"
 local function button(name,suffix,h)

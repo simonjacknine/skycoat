@@ -10,7 +10,7 @@ local filmIndex,gustIndex
 for _,spec in ipairs(data.layers) do
     if spec.class=="meltwater" then filmIndex=#layers+1 end
     if spec.class=="snowslide" then gustIndex=#layers+1 end
-    local row=palette.winterLayer(media,spec.id,spec)
+    local row=palette.winterLayer(media,spec.id,spec,nil,"Chat")
     layers[#layers+1]=row
     if not row.loop then typingLayers[#typingLayers+1]=row end
 end

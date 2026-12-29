@@ -7,9 +7,6 @@
 ## X-Part-Of: Skycoat
 
 Motion.lua
-BBFClassic.lua
-BBFElite.lua
-BBFPortrait.lua
 PlayerFrameSnow.lua
 PlayerFrameWinterData.lua
 ParticleData.lua
@@ -44,6 +41,6 @@ ChatWinterData.lua
 ChatWinter.lua
 TrackerWeatherData.lua
 TrackerWeather.lua
-BBFSlides.lua
-BBFRain.lua
+PortraitArc.lua
 Gamepad.lua
+PaletteTools.lua

@@ -25,8 +25,8 @@ local function nativeOnly()
     end
 end
 nativeOnly()
-assert(calls.BetterBlizzFrames==1 and SkycoatDB.next==nil and SkycoatDB.nextbar==nil)
-for name in pairs(calls) do assert(name=="BetterBlizzFrames","unexpected addon query "..name) end
+assert(not next(calls),"native startup must not probe optional addons")
+assert(not C.addons.Skycoat_BetterBlizzFrames and SkycoatDB.next==nil and SkycoatDB.nextbar==nil)
 
 local when=SkycoatWeatherProfiles.WhenAddonLoaded
 local seen={}
@@ -41,6 +41,13 @@ end)
 local cancel=when("LOADING",record("canceled"))
 cancel()
 when("Loading",record("palette"))
+local weak=setmetatable({},{__mode="v"})
+local function queueTransient()
+    local state={}
+    weak[1]=state
+    when("Loading",function() assert(weak[1]==state) end)
+end
+queueTransient()
 when("Missing",record("missing"))
 assert(table.concat(seen)== "ready")
 C.event("ADDON_LOADED","Other")
@@ -49,6 +56,12 @@ C.event("ADDON_LOADED","LOADING")
 when("Loading",record("post"))
 assert(table.concat(seen,",")=="ready,late,nested,palette,post")
 assert(calls.Loading==1 and not calls.LOADING and calls.Missing==1)
+
+-- A retained cancellation handle must not pin already delivered callbacks.
+collectgarbage()
+collectgarbage()
+assert(not weak[1],"completed callback captures retained")
+cancel()
 
 -- Old saved options and late load notifications must have no effect.
 SkycoatDB.next,SkycoatDB.nextbar=true,true

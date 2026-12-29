@@ -8,6 +8,29 @@ import {buttonRim} from '../dev/water_material.mjs'
 const media='Skycoat_Palettes/Media/Rain/'
 const master=JSON.parse(readFileSync('docs/art/Rain/master.json'))
 const meta=readFileSync('Skycoat_Palettes/RainData.lua','utf8')
+const bbfMedia='Skycoat_BetterBlizzFrames/Media/Rain/'
+const bbfMaster=JSON.parse(readFileSync('docs/art/BetterBlizzFrames/Rain/master.json'))
+const bbfMeta=readFileSync('Skycoat_BetterBlizzFrames/Palettes/BBFRainData.lua','utf8')
+
+test('The native and BBF rain packs have disjoint sources, tables and playback books',()=>{
+    assert.ok(Object.keys(master).every(name=>!name.startsWith('BBF')))
+    assert.equal(Object.keys(bbfMaster).length,11)
+    assert.doesNotMatch(meta,/BBF/)
+    for(const name of Object.keys(bbfMaster)){
+        assert.ok(name.startsWith('BBF'))
+        assert.ok(bbfMeta.includes('palette.rainData.'+name+'={'))
+    }
+    const motion=[]
+    for(const {name,key,id} of plates()){
+        if(!Object.hasOwn(bbfMaster,name)) continue
+        const takes={R01:3,W02:3,R04:6}[id]
+        if(!takes) continue
+        for(const level of id==='R01'?['Light','Medium','']:['']){
+            for(let i=2;i<=takes;i++) motion.push(key+level+'V'+i+'.blp')
+        }
+    }
+    assert.deepEqual(readdirSync('Skycoat_BetterBlizzFrames/Media/Motion/Rain').sort(),motion.sort())
+})
 
 test('concept surfaces include showers, wind, runoff and a single protected lightning pulse',()=>{
     for(const name of ['Player','Target','Ring','Tracker','Main','Grid','GridB','XP','XPLeft','XPRight','Sill']){
@@ -43,7 +66,7 @@ test('only level ledges retain film, rounded and upright contours drain downhill
             for(const drop of row.drops||[]) assert.ok(drop[2]>0 && (drop[4] || row.wall),name)
         }
     }
-    for(const [name,layers] of Object.entries(master)) for(const row of layers){
+    for(const [name,layers] of Object.entries({...master,...bbfMaster})) for(const row of layers){
         if(!row.effects.includes('R03')||row.flow) continue
         if(row.rim){
             assert.ok(row.effects.includes('R04') && row.protect.length>0,name)
@@ -55,7 +78,7 @@ test('only level ledges retain film, rounded and upright contours drain downhill
 })
 
 function* plates(){
-    for(const [name,rows] of Object.entries(master)){
+    for(const [name,rows] of Object.entries({...master,...bbfMaster})){
         for(const row of rows) for(const id of row.effects){
             const count=row.independent?(row.drops||row.flow).length:row.streams||1
             for(let i=0;i<count;i++){
@@ -70,7 +93,8 @@ test('rain plates ship straight-alpha cells with safe boundaries, real motion an
     const seen=new Set()
     let bytes=0
     for(const {name,row,key,id} of plates()){
-        const entry=meta.split('\n').find(line=>line.includes('id="'+key+'"'))
+        const bbf=Object.hasOwn(bbfMaster,name)
+        const entry=(bbf?bbfMeta:meta).split('\n').find(line=>line.includes('id="'+key+'"'))
         assert.ok(entry,key)
         const density=id==='R01' && row.density
         if(id==='R01') assert.equal(density.length,2,key)
@@ -93,7 +117,7 @@ test('rain plates ship straight-alpha cells with safe boundaries, real motion an
             const file=key+phase+'.tga'
             assert.ok(!seen.has(file))
             seen.add(file)
-            const raw=readTGA(media+file)
+            const raw=readTGA((bbf?bbfMedia:media)+file)
             bytes+=raw.length
             assert.deepEqual([raw[2],raw[16],raw[17]],[2,32,40])
             assert.equal(raw.length,18+w*h*4*frames)
@@ -133,7 +157,7 @@ test('rain plates ship straight-alpha cells with safe boundaries, real motion an
             previous=coverage
         }
     }
-    assert.deepEqual([...seen].sort(),readdirSync(media).sort())
+    assert.deepEqual([...seen].sort(),[...readdirSync(media),...readdirSync(bbfMedia)].sort())
     assert.ok(bytes<64*1024*1024,'review texture budget before adding new atlases')
 })
 

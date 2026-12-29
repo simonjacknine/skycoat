@@ -1,11 +1,12 @@
 -- Reconstruct the visible pixels from the shipped materials and the UVs
 -- actually bound by playback. Coordinates are local to the BBF border.
-local _,A=dofile("tests/bbf_fixture.lua")(true)
+local C,A=dofile("tests/bbf_fixture.lua")(true)
+local bbf=C.addons.Skycoat_BetterBlizzFrames.bbf
 local tga=dofile("tests/helpers/tga.lua")
 local materials={"ice","glaze","snow","rainfilm","sand"}
 local function check(key,spec,w,h,cx,cy,r,bx,by)
     local parent,anchor,source=A.resolveWeatherProfile(key)
-    local p=assert(A.bbf.fit(key,source,spec))
+    local p=assert(bbf.fit(key,source,spec))
     local v=A.newProfilePlayback(key)
     assert(v:bind(parent,anchor,p,w,h,nil,3,1))
     local label=key.." "..spec.style.." "..tostring(spec.big)

@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readTGA} from '../dev/tga.mjs'
 
-const root=new URL('../Skycoat_Palettes/Media/BBFLedge/',import.meta.url)
+const root=new URL('../Skycoat_BetterBlizzFrames/Media/BBFLedge/',import.meta.url)
 for(const [kind,count] of [['S02Grow',9],['S02Thaw',9],['D02P',8],['D03P',8]]) {
     test(kind+' keeps two shoulders, a continuous seat and room for both floating names',()=>{
         let last=0

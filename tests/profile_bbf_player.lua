@@ -1,9 +1,5 @@
 -- Only physical pixel rounding may loosen the measured player rim.
-local queries,height=0,1080
-C_AddOns={IsAddOnLoaded=function(name)
-    if name=="BetterBlizzFrames" then queries=queries+1 end
-    return false
-end}
+local height=1080
 PixelUtil={GetPixelToUIUnitFactor=function() return 768/height end}
 local C,A=dofile("tests/player_winter_fixture.lua")(6257,false,false)
 local owner=PlayerFrame
@@ -16,10 +12,11 @@ rim.w,rim.h,rim.x=198.25,70.75,owner.x+.2
 C.command("test night snow heavy")
 C.run(1,60)
 assert(not matches() and not A.profileRenderer:isBound("player"),"flags alone cannot activate a skin")
+assert(not C.addonQueries.BetterBlizzFrames and not C.addons.Skycoat_BetterBlizzFrames)
 C.event("ADDON_LOADED","BetterBlizzFrames")
 C.run(.5,60)
 assert(matches() and A.profileRenderer:visibleRegionCount("player")>0,"late BBF must wake the rounded player")
-assert(queries==1,"one load check per addon")
+assert(C.addonQueries.BetterBlizzFrames==1,"one load check after the sibling starts")
 local _,anchor,_,w,h=A.resolveWeatherProfile("player")
 assert(anchor==rim and w==198.25 and h==70.75)
 rim.bbfPixelRounded=nil

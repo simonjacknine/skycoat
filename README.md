@@ -22,16 +22,18 @@
 
 ## Installation
 
-Skycoat is available as a test build for **WoW Forever**. Install `Skycoat`
-and its artwork folder, `Skycoat_Palettes`, from the same build.
+Skycoat is available as a test build for **WoW Forever**. Each build includes
+the core, native weather artwork and an optional BetterBlizzFrames integration.
 
 1. Sign in to GitHub and open the newest [successful build on `main`](https://github.com/simonjacknine/skycoat/actions/workflows/provider-generate.yml?query=branch%3Amain+is%3Asuccess).
 2. Under **Artifacts**, download `Skycoat-<version>`. Open the downloaded archive to find `Skycoat.zip` inside.
 3. Close WoW and extract `Skycoat.zip` into your client's `Interface/AddOns` folder.
 4. Start WoW and enable **Skycoat** and **Skycoat Weather Palettes** on the AddOns screen.
+   If you use BetterBlizzFrames, also enable **Skycoat [BetterBlizzFrames]**.
 
-**Installing from source?** Copy `Skycoat/` and `Skycoat_Palettes/` directly into
-`Interface/AddOns`. On updates, replace both folders together.
+**Installing from source?** Copy `Skycoat/`, `Skycoat_Palettes/` and
+`Skycoat_BetterBlizzFrames/` side by side into `Interface/AddOns`. Replace
+all three folders together on updates. The integration loads only with BetterBlizzFrames.
 
 ## Your first snowfall
 
@@ -100,7 +102,7 @@ Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
 
 Every login and `/reload` starts with clean frames. Your settings carry over.
 Try `/skycoat test night snow heavy` and allow time for snow to settle. If the
-frames stay clear, check that both add-ons are enabled, **Simulation speed** is
+frames stay clear, check that Skycoat and its palettes are enabled, **Simulation speed** is
 above 0% and the frame is selected under **Frames**.
 
 Skycoat only draws on layouts it recognizes. A custom frame or a different
@@ -179,7 +181,7 @@ files. Missing or unregistered media fail the check. Configure **Lua, Node and
 weather assets** as a required status check for `main`.
 
 For [in-game CPU comparisons](docs/effect-architecture.md#ingame-messen), measure
-both add-on folders with Addon Profiler. Keep the HUD, seed, weather and UI scale
+all loaded Skycoat modules with Addon Profiler. Keep the HUD, seed, weather and UI scale
 the same across runs.
 
 Use the [public registration API](docs/effect-architecture.md) to add artwork or
@@ -196,7 +198,7 @@ See the [asset inventory](docs/Effektbestand.md) for export dependencies.
 ### Release builds with Addon Gazette, BigWigs and CurseForge
 
 The [build workflow](.github/workflows/provider-generate.yml) uses
-[BigWigs](.pkgmeta) to package both folders in `Skycoat.zip`. It pins the
+[BigWigs](.pkgmeta) to package all three folders in `Skycoat.zip`. It pins the
 packaged guides to the source commit and verifies the archive against the checkout.
 Pushes to `main` and manual runs produce GitHub Actions artifacts. The workflow
 has read-only repository access and creates no GitHub release.
@@ -214,7 +216,7 @@ python -m pip install -r "$SKYCOAT_GAZETTE_DIR/tests/requirements.txt"
 **For each release**
 
 1. Review the player-facing changes with the [Patch Notes Editor](https://github.com/simonjacknine/addongazette/blob/main/docs/PATCH_NOTES_EDITOR.md). Move the relevant entries from the unreleased sections into matching `## [X.Y.Z] - YYYY-MM-DD` sections in [English](CHANGELOG.md) and [German](CHANGELOG.de.md), newest first. Use `Added`, `Changed`, `Fixed` or `Important` and their German equivalents.
-2. Set `## Version: X.Y.Z` in both `Skycoat/Skycoat.toc` and `Skycoat_Palettes/Skycoat_Palettes.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
+2. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`, `Skycoat_Palettes/Skycoat_Palettes.toc` and `Skycoat_BetterBlizzFrames/Skycoat_BetterBlizzFrames.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
 
 ```sh
 python dev/gazette.py update
@@ -222,7 +224,7 @@ python tests/gazette_workflow.py
 python tests/run.py
 ```
 
-3. Review both language previews and commit both changelogs, both TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together.
+3. Review both language previews and commit both changelogs, all three TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together.
 
 Keep the [sequence ledger](.gazette/Skycoat.json) in Git. Its imported profiles,
 translations, headlines and IDs 1–6 through 0.19.0 take precedence over their

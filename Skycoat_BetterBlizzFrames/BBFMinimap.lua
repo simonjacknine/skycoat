@@ -6,7 +6,7 @@ local header = layout.."-Header"
 
 -- BBF 2.2.6 shared/classicMinimap.lua moves the compass to a masked frame.
 -- The first published texture is the stationary border, even in rotate mode.
-local begin, observe, shown, clear = art.observer("minimap", {layout})
+local begin, observe, shown, clear = art.observer("minimap", {"UI-HUD-Minimap-Frame"})
 bbf.clearMap = clear
 local function border()
     if not readable(BBF) then return false end
@@ -63,11 +63,11 @@ end
 local function resolveHeader(_, _, _, ordered)
     if not A.builtinWeatherTargetActive("minimap") then return end
     if ordered then
-        if A.profileRenderer:boundLayout("minimap") ~= layout then return end
-    elseif not border() or select(6, A.resolveWeatherProfile("minimap")) ~= layout then
+        if A.boundLayout("minimap") ~= layout then return end
+    elseif not border() or A.resolveLayout("minimap") ~= layout then
         return
     end
-    local watch, visible, sized = art.beginMinimapHeader(header)
+    local watch, visible, sized = art.beginMinimapHeader("ui-hud-minimap-header-button")
     if not watch or not readable(BBF) or type(BBF) ~= "table" then return false end
     local bg = BBF.classicMinimapHeader
     if not available(bg) then return false end
@@ -89,7 +89,7 @@ local function resolveHeader(_, _, _, ordered)
     return header, title, bg, 176, 28
 end
 local function headerVisible(_, bg)
-    return A.profileRenderer:boundLayout("minimap") == layout and readable(BBF) and type(BBF) == "table"
+    return A.boundLayout("minimap") == layout and readable(BBF) and type(BBF) == "table"
         and rawequal(bg, BBF.classicMinimapHeader) and headerMatches(bg)
 end
 

@@ -3,8 +3,9 @@ import assert from 'node:assert/strict'
 import {readTGA} from '../dev/tga.mjs'
 import {readFileSync} from 'node:fs'
 
-const media=new URL('../Skycoat_Palettes/Media/',import.meta.url)
-const read=path=>readTGA(new URL(path+'.tga',media))
+const media=new URL('../Skycoat_BetterBlizzFrames/Media/',import.meta.url)
+const native=new URL('../Skycoat_Palettes/Media/',import.meta.url)
+const read=path=>readTGA(new URL(path+'.tga',path.startsWith('Target/')?native:media))
 const alpha=(data,x,y)=>data[21+4*(y*data.readUInt16LE(12)+x)]
 const master=JSON.parse(readFileSync(new URL('../docs/art/BetterBlizzFrames/Interior/master.json',import.meta.url)))
 test('BBF health interior preserves both rails and the protected portrait centre',()=>{

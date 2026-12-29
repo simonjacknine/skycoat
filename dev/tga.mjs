@@ -81,10 +81,11 @@ export function packTGA(raw) {
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
     const [mode, ...files] = process.argv.slice(2)
     if (mode !== '--write' && mode !== '--check') throw Error('Use --check or --write [files...]')
-    const root = 'Skycoat_Palettes/Media'
     if (!files.length) {
-        for (const name of readdirSync(root, {recursive: true})) {
-            if (name.endsWith('.tga')) files.push(join(root, name))
+        for (const root of ['Skycoat_Palettes/Media', 'Skycoat_BetterBlizzFrames/Media']) {
+            for (const name of readdirSync(root, {recursive: true})) {
+                if (name.endsWith('.tga')) files.push(join(root, name))
+            }
         }
     }
     let saved = 0, changed = 0

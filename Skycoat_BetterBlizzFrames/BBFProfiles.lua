@@ -179,11 +179,11 @@ local function unitWeather(profile,source,key,g)
         local left=player and rim and rim.x+rim.radius or g.left
         local right=not player and rim and rim.x-rim.radius or g.right
         local startY=rim and rim.health or top
-        for i,layer in ipairs(source.unitShapes.interior or {}) do
+        for i,layer in ipairs(A.unitShapes.interior or {}) do
             profile.immersive[i]=place(layer,left,-startY,(right-left)/layer.width,(bottom-startY)/layer.height)
         end
         if rim then
-            for _,layer in ipairs(source.unitShapes.insideRim or {}) do
+            for _,layer in ipairs(A.unitShapes.insideRim or {}) do
                 local s=rim.radius/33
                 local row=place(layer,rim.x-33*s,33*s-rim.y,s,s)
                 row.mirrorX=not player
@@ -194,7 +194,7 @@ local function unitWeather(profile,source,key,g)
 end
 
 local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
-    local shapes=source.unitShapes
+    local shapes=A.unitShapes
     if not shapes or not shapes.rails or rim and not shapes.portrait then return end
     local profile={width=w,height=h,layers={},immersive={},unitFace=true,
         snowContinuity=true,snowCoverSalt=source.snowCoverSalt}
@@ -307,7 +307,7 @@ local function classic(key,source,spec)
     if not player then
         profile.targetFoot={icefringe="hide",icicle="hide",icechips="hide",runoff="hide",meltwater="hide"}
     end
-    for _,layer in ipairs(source.unitShapes.classic) do
+    for _,layer in ipairs(A.unitShapes.classic) do
         local row=copy(layer)
         local bank=layer.contours[contour]
         if not bank then return end
@@ -333,7 +333,7 @@ local function classic(key,source,spec)
     for _,layer in ipairs(source.layers) do
         local class=layer.class
         local row
-        local custom=source.unitShapes.addRain and showers[class]
+        local custom=A.unitShapes.addRain and showers[class]
         if not custom and (air[class] or class=="sandstorm" and layer.loop and not layer.loop.support) then
             row=interior(layer,1)
         elseif class=="icechips" or class=="meltwater" then
@@ -357,7 +357,7 @@ local function classic(key,source,spec)
         end
         if row then profile.layers[#profile.layers+1]=row end
     end
-    sandFlank(profile,source.unitShapes,edge,21,66)
+    sandFlank(profile,A.unitShapes,edge,21,66)
     for _,layer in ipairs(source.immersive or {}) do
         table.insert(profile.immersive,interior(layer,1))
     end
@@ -376,7 +376,7 @@ local function classic(key,source,spec)
         if plate then table.insert(family,1,plate) end
         if residue then table.insert(family,1,residue) end
     end
-    addMotion(source.unitShapes,profile,key,spec,{left=left,right=left+108,top=21,bottom=66,classic=true,
+    addMotion(A.unitShapes,profile,key,spec,{left=left,right=left+108,top=21,bottom=66,classic=true,
         rim={x=cx,y=cy,radius=33}})
     return profile
 end
@@ -439,7 +439,7 @@ local function fit(key,source,spec)
         if not player then return unit(key,source,198,71,161.5,35.5,2.5,11.5,60,60) end
         return copy(source)
     end
-    if not spec.hd and source.unitShapes and source.unitShapes.classic then
+    if not spec.hd and A.unitShapes and A.unitShapes.classic then
         return classic(key,source,spec)
     end
     -- Classic HD dragons are separate atlas regions, not part of this sheet.

@@ -37,7 +37,9 @@ function A.addonModuleLoaded(name)
     local pending = modules[key]
     if not pending or pending == true then return end
     modules[key] = true
-    for _, callback in ipairs(pending) do
+    for index, callback in ipairs(pending) do
+        -- A caller can retain its cancellation handle after delivery.
+        pending[index] = false
         if callback then start(callback) end
     end
 end

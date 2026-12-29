@@ -11,7 +11,7 @@ import secrets
 from zipfile import ZipFile
 
 
-ADDONS = ("Skycoat", "Skycoat_Palettes")
+ADDONS = ("Skycoat", "Skycoat_Palettes", "Skycoat_BetterBlizzFrames")
 ZIP = Path(".release/Skycoat.zip")
 NOTES = Path(".release/release-notes.md")
 LEDGER = Path(".gazette/Skycoat.json")
@@ -23,22 +23,31 @@ def require(condition, message):
         raise SystemExit(message)
 
 
-def client_version(archive):
+def client_version(archive, expected_version=None):
     interfaces = []
+    versions = []
     for addon in ADDONS:
-        toc = archive.read(f"{addon}/{addon}.toc").decode("utf-8-sig")
+        name = f"{addon}/{addon}.toc"
+        require(name in archive.namelist(), f"Missing packaged manifest: {name}")
+        toc = archive.read(name).decode("utf-8-sig")
         values = re.findall(r"^## Interface: ([^\r\n]+)", toc, re.M)
         require(len(values) == 1 and re.fullmatch(r"16[0-9]{3}", values[0]),
                 f"Expected one WoW Forever interface for {addon}.")
         interfaces.append(values[0])
-    require(interfaces[0] == interfaces[1], "The two packaged interfaces differ.")
+        values = re.findall(r"^## Version: ([^\r\n]+)", toc, re.M)
+        require(len(values) == 1, f"Expected one version for {addon}.")
+        versions.append(values[0])
+    require(len(set(interfaces)) == 1, "Packaged interfaces differ.")
+    require(len(set(versions)) == 1, "Packaged addon versions differ.")
+    if expected_version is not None:
+        require(versions[0] == expected_version, "Tag and packaged Skycoat version differ.")
     interface = interfaces[0]
     return f"1.{int(interface[1:3])}.{int(interface[3:])}"
 
 
 def verify():
     # Gazette checks the manifests and provider. Also catch lost artwork, token
-    # expansion, line-ending conversion or extra files in either addon.
+    # expansion, line-ending conversion or extra files in any addon.
     files = {path.as_posix(): path for addon in ADDONS
              for path in Path(addon).rglob("*") if path.is_file()}
     # BigWigs puts the repository license inside the primary addon folder.
@@ -93,9 +102,7 @@ def publish():
     notes = NOTES.read_text(encoding="utf-8").strip()
     require(notes, "Empty release notes.")
     with ZipFile(ZIP) as archive:
-        client = client_version(archive)
-        toc = archive.read("Skycoat/Skycoat.toc").decode("utf-8-sig").splitlines()
-        require(f"## Version: {version}" in toc, "Tag and packaged Skycoat version differ.")
+        client = client_version(archive, expected_version=version)
 
     rows = request("/game/versions", token)
     require(isinstance(rows, list), "Invalid CurseForge version list.")

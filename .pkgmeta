@@ -1,15 +1,17 @@
 package-as: Skycoat
 
-# Install two sibling addons. The second TOC depends on the first.
+# Ship the core, native palettes and optional integration side by side.
 move-folders:
   Skycoat/Skycoat: Skycoat
   Skycoat/Skycoat_Palettes: Skycoat_Palettes
+  Skycoat/Skycoat_BetterBlizzFrames: Skycoat_BetterBlizzFrames
 
 # No token expansion or line-ending changes in the verified game files.
 plain-copy:
   - Skycoat
   - Skycoat/GazetteProvider.lua
   - Skycoat_Palettes
+  - Skycoat_BetterBlizzFrames
 
 optional-dependencies:
   - addon-gazette

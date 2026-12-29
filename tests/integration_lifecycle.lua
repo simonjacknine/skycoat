@@ -114,4 +114,20 @@ late.remove()
 early.remove()
 C.run(1)
 assert(late.teardowns==1 and early.teardowns==1 and not A.profileRenderer:isBound("player"))
+-- A delayed adapter already has its cancellation handle when callbacks run.
+-- A teardown returned by a self-cancelling binding must still run once.
+local retired,teardowns=nil,0
+retired=assert(api.RegisterIntegration("Transient",{
+    apiVersion=1,addon="TransientUI",
+    resolveSurfaces=function()
+        return {{id="player",preset="rim",getFrame=function() error("retired") end}}
+    end,
+    bindInvalidation=function()
+        retired()
+        return function() teardowns=teardowns+1 end
+    end,
+}))
+C.event("ADDON_LOADED","TransientUI")
+retired()
+assert(teardowns==1 and not A.profileRenderer:isBound("player"))
 print("Login, late activation, invalidation batching, combat deferral and teardown passed.")

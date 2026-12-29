@@ -37,7 +37,7 @@ Der Vergleich verwendet [das Paket von `1768ac9`](https://github.com/simonjackni
 
 **Der Download ist 6.317.562 Byte (5,68 %) kleiner.** Bei 4.794 von 4.804 Palettentexturen und allen 14 Medien des Hauptaddons sank die Größe. Zehn Texturen blieben in der ursprünglichen Komprimierung.
 
-Das Skript entpackt jeden Eintrag zum Vergleich im Speicher und ersetzt das Original nur bei identischem Inhalt, gleicher Pfadreihenfolge und kleinerem Archiv. Danach prüfen Gazette und die [Paketprüfung](../dev/curseforge.py) die endgültige ZIP. Die Texturformate, Pixel, Animationsphasen und der Speicherbedarf nach der Installation bleiben gleich. Die [lokalen Prüfschritte](Release.md#lokale-prüfungen-ohne-zugangsdaten) verwenden Python 3.12.
+Das Skript entpackt jeden Eintrag zum Vergleich im Speicher und ersetzt das Original nur bei identischem Inhalt, gleicher Pfadreihenfolge und kleinerem Archiv. Danach prüfen Gazette und die [Paketprüfung](../dev/curseforge.py) die endgültige ZIP. Die Texturformate, Pixel, Animationsphasen und der Speicherbedarf nach der Installation bleiben gleich. Die [lokalen Prüfschritte](Release.md#local-checks-without-credentials) verwenden Python 3.12.
 
 ## Ergebnis der Umstellung für Issue #34
 

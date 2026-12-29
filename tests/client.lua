@@ -65,6 +65,7 @@ local Region={}
 Region.__index=Region
 -- Test-only texture identifiers may use legacy basenames. This stub does not read media files.
 function Region:SetTexture(path)
+    self.sourcePath=path
     if self.owner.setup or self.owner==C.minimapButton and path:match("^Interface\\") then
         self.path=path
     else
@@ -72,7 +73,7 @@ function Region:SetTexture(path)
     end
     self.atlas=nil
 end
-function Region:SetAtlas(atlas) self.atlas=atlas; self.path=nil end
+function Region:SetAtlas(atlas) self.atlas=atlas; self.path=nil; self.sourcePath=nil end
 function Region:SetTexCoord(...) self.uv={...} end
 function Region:RemoveMaskTexture(mask) for i,m in ipairs(self.masks) do if m==mask then table.remove(self.masks,i); return end end end
 function Region:SetAllPoints(target) self.all=target or self.owner end
@@ -217,8 +218,49 @@ C_Weather={GetCurrentWeather=function() C.reads=C.reads+1; return C.weather end}
 C_EventUtils={IsEventValid=function() return true end}
 SlashCmdList={}
 DEFAULT_CHAT_FRAME={AddMessage=function(_,msg) table.insert(C.messages,msg) end}
+
+-- The client reads TOC metadata even when an optional addon's Lua never
+-- runs. Keep file execution and the private namespace separate per addon.
+C.addons,C.loaded,C.disabled,C.manifests,C.addonQueries={},{},{},{},{}
+local function manifest(name)
+    if C.manifests[name] then return C.manifests[name] end
+    local toc=io.open(name.."/"..name..".toc")
+    if not toc then return end
+    local info={files={}}
+    for line in toc:lines() do
+        local field,value=line:match("^##%s*([%w_%-]+):%s*(.-)%s*$")
+        if field then info[field]=value end
+        local path=line:gsub("\\","/"):match("^%s*([%w_/%-]+%.lua)%s*$")
+        if path then info.files[#info.files+1]=path end
+    end
+    toc:close()
+    C.manifests[name]=info
+    return info
+end
+local function dependenciesReady(info)
+    for dependency in (info.Dependencies or ""):gmatch("[^,%s]+") do
+        if not C.loaded[dependency] then return false end
+    end
+    return true
+end
+-- Tests that simulate a specific client API can supply their own queries.
+if not C_AddOns or C_AddOns.testClient then
+    C_AddOns={testClient=true,IsAddOnLoaded=function(name)
+        C.addonQueries[name]=(C.addonQueries[name] or 0)+1
+        return C.loaded[name]==true
+    end}
+end
+local sibling="Skycoat_BetterBlizzFrames"
+manifest(sibling)
 function C.event(k,...)
+    local name=k=="ADDON_LOADED" and ...
+    if name then C.loaded[name]=true end
     for _,f in ipairs(C.frames) do if f.events[k] then f.scripts.OnEvent(f,k,...) end end
+    if name then
+        local info=C.manifests[sibling]
+        if info and info.LoadOnDemand=="1" and C.loaded[info.LoadWith] and dependenciesReady(info)
+            and not C.disabled[sibling] and not C.addons[sibling] then C.loadAddon(sibling) end
+    end
 end
 function C.advance(dt)
     C.clock=C.clock+dt
@@ -233,13 +275,12 @@ function C.run(seconds,rate)
     for i=1,math.floor(seconds*rate+.5) do C.advance(1/rate) end
 end
 function C.loadAddon(name)
+    if C.addons[name] then return C.addons[name] end
+    local info=assert(manifest(name),"missing TOC for "..name)
+    assert(not C.disabled[name] and dependenciesReady(info),"unavailable addon "..name)
     local namespace={}
-    local toc=assert(io.open(name.."/"..name..".toc"))
-    for line in toc:lines() do
-        local path=line:match("^([%w]+%.lua)%s*$")
-        if path then assert(loadfile(name.."/"..path))(name,namespace) end
-    end
-    toc:close()
+    C.addons[name]=namespace
+    for _,path in ipairs(info.files) do assert(loadfile(name.."/"..path))(name,namespace) end
     C.event("ADDON_LOADED",name)
     return namespace
 end

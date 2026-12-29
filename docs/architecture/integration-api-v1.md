@@ -1,6 +1,6 @@
 # Skycoat integration API v1
 
-[Architecture migration #73](https://github.com/simonjacknine/skycoat/issues/73) · Phase 1 · [Surface ownership #61](https://github.com/simonjacknine/skycoat/issues/61)
+[Architecture migration #73](https://github.com/simonjacknine/skycoat/issues/73) · Phases 1 and 2 · [Surface ownership #61](https://github.com/simonjacknine/skycoat/issues/61)
 
 An integration chooses where a prepared palette can safely appear. Skycoat owns the weather, clocks, layout queue, animation, texture loading and panel lifetime. Registration works on either side of `PLAYER_LOGIN`. An external adapter needs a TOC dependency on `Skycoat` and uses the public `SkycoatWeatherProfiles` table.
 
@@ -61,7 +61,7 @@ Use a stable, unique ID. Successful registration returns an idempotent removal f
 | Hidden, restricted or invalid region, missing preset or failed visibility check | Retire the previous overlay and wait for invalidation. |
 | Callback throws | Disable the failing integration for all its keys, release its listeners and allow eligible alternatives to resolve. |
 
-The optional `visible(parent, anchor, preset, profile)` predicate runs at selection and may recheck a prepared panel during combat. Keep it read-only and free of geometry queries. The bundled adapter can also pass a fitted profile, class mask, dormant state, alternate panel and contour through the private resolver. The public five-value `RegisterTarget` contract remains unchanged.
+The optional `visible(parent, anchor, preset, profile)` predicate runs at selection and may recheck a prepared panel during combat. Keep it read-only and free of geometry queries. A fitted adapter can also supply a profile, class mask, dormant state, alternate panel and contour through its layout resolver. The public five-value `RegisterTarget` contract remains unchanged.
 
 ## Placement and capabilities
 
@@ -86,11 +86,29 @@ Set `capabilities` on the integration or an individual surface. A surface value 
 - Never add fields to another add-on's frames. Store side data in `ctx.frames[frame]` and keep references to the key out of its value, including captured references in closures. Released panels forget their host and anchor. The BBF fit cache uses weak values.
 - `/skycoat status` reports owner and layout or an idle reason for registered surfaces, and names failed integrations and stages. Use `package` for the adapter's own add-on folder in restricted-action diagnostics. The optional `command`, `help` and `report(say)` fields support adapter diagnostics. Built-in commands take precedence.
 
-## Phase boundary and verification
+## Fitted layouts in a sibling add-on
 
-[The Phase 0 audit](bbf-decoupling-audit.md) records the baseline. Phase 1 routes BBF player, target, minimap and title behavior through [BBFIntegration.lua](../../Skycoat/BBFIntegration.lua). Native artwork policies remain local. The shared gamepad arcs, palette sources, assets and two-folder package stay in place until Phase 2.
+A custom adapter with measured artwork declares `kind = "hero"` and its own `package` folder. Each surface may use `resolve(key, lookup, prepare, ordered)` in place of the ordinary preset and getter. The first result is the layout ID, `nil` to delegate or `false` to suppress. The remaining results are the parent, anchor, width, height, blocked classes, fitted profile, dormant flag and optional alternate. The normal restrictions on parent and anchor apply. The adapter can request the measured layout helpers with `GetLayoutTools(1)`. The five-value override API stays unchanged.
 
-With BBF absent, the Lua client fixture observed one folder query and no active BBF owner. Both shipping TOCs still execute eight BBF runtime files and five BBF palette files. Omitting the runtime files in [the optional adapter test](../../tests/integration_optional.lua) also leaves native player, target, map and title bindings usable. The uncompressed `Skycoat` directory grew by 27,208 bytes against `8abc15f0`. `Skycoat_Palettes` remained at 321,692,634 bytes. These measurements describe source loading and packaged files. Live texture residency and CPU cost require the game client.
+- `lookup(layout)` is scoped to the current surface. It returns an isolated copy on first use and reuses it on subsequent fits. Register a replacement table to publish an updated source profile. Weak keys allow replaced sources to expire.
+- Set `requiresPalettes = true` to wait for the shared palette package. Its last TOC entry registers a versioned factory through `RegisterPaletteProvider(1, factory)`. Only that package publishes the provider. The integration receives its own tools in `ctx.tools` during activation. The host gate, palette gate and combat restrictions all apply.
+- Store fitted profiles and adapter-only presets in the sibling namespace. Return the preset map from `palettes(ctx)`. Skycoat resolves the fitted profile first, followed by a private preset and finally a registered layout for this surface.
+
+See [the BBF registration](../../Skycoat_BetterBlizzFrames/BBFIntegration.lua), [the shared provider](../../Skycoat_Palettes/PaletteTools.lua) and [the Phase 2 extraction report](bbf-extraction.md).
+
+## Stable motion identities
+
+Give every repeating FlipBook and every timed file strip a case-sensitive `motionKey`. Put the key on the layer itself or on each action bar strip (`top`, `left`, `right`). Use letters, digits, underscores, dots and hyphens, beginning with a letter, digit or underscore. For example, two outlets that share the same texture can use `player.rain.runoff.left` and `player.rain.runoff.right`. Keep that identity when fitting the contact to another profile, renaming the art or moving the package.
+
+[ProfileMotion](../../Skycoat/ProfileMotion.lua) combines the target, effect class, key and duplicate ordinal at bind time. The scene seed initializes separate streams for timing and motif selection. A compatible rebind retains their positions. The current texture paths still select the actual variant banks. Static deposits, lightning and one-shot clips need no motion identity.
+
+The `v1.` prefix is reserved for the shipped Phase 1 streams. Its fixed encoding preserves the old seed inputs across the package split. New lanes should use their own descriptive IDs. Older external layers without keys still play, but their timing now follows the order of anonymous layers within the class. Explicit IDs keep their sequence stable when other lanes move.
+
+See the [relocation and rebind tests](../../tests/profile_motion_sequences.lua) and the [BBF compatibility fixtures](../../tests/profile_bbf_rain.lua).
+
+## Phase 1 baseline and verification
+
+[The Phase 0 audit](bbf-decoupling-audit.md) records the baseline. Phase 1 routed BBF player, target, minimap and title behavior through one integration. At [the Phase 1 commit](https://github.com/simonjacknine/skycoat/commit/667b00bcb82115e50b633ec37b14537617efd46a), the two shipping TOCs still executed eight BBF runtime files and five BBF palette files even with the host absent. The fixture observed one folder query and no active BBF owner. The uncompressed `Skycoat` directory grew by 27,208 bytes against `8abc15f0`. `Skycoat_Palettes` remained at 321,692,634 bytes.
 
 Run `python tests/run.py` for the ownership, lifecycle, observer, capability, cleanup and failure regressions in `tests/integration_*.lua`, the Classic cache regression in `tests/profile_bbf_lifecycle.lua` and all existing playback checks. Before extraction sign-off, check native and BBF layouts in WoW Forever at UI scales 0.75 and 1.00, including reload, Big Debuffs, first combat target, minimap rotation, protected actions and click-through.
 

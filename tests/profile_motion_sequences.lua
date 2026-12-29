@@ -14,6 +14,56 @@ local function settle(row)
     complete(row.mix and row.mix.group)
     complete(row.envelope)
 end
+
+-- A package move or rename may change the variant bank, but the same lane
+-- must keep both its rate stream and its position in the motif sequence.
+local M=A.profileMotion
+local original="Interface\\AddOns\\Example\\Media\\Drops"
+local moved="Interface\\AddOns\\Example_Extra\\Media\\Drops"
+local renamed="Interface\\AddOns\\Example_Extra\\Media\\Rivulets"
+local function runoffTrace(key,stem,replacement)
+    local view={motionSalt=6257,motionSeed=3007}
+    local function bind(prefix)
+        local bank={}
+        for i=1,6 do bank[i]=prefix..i..".blp" end
+        local layer={class="runoff",motionKey=key,phases={bank[1]},motionVariants={[bank[1]]=bank},
+            loop={columns=4,rows=4,frames=16,seconds=2},
+            motion={mode="continuous",speedMin=.78,speedMax=1.15,avoidRepeats=3}}
+        return {owner=view,loop=layer.loop,motion=M.bind(view,layer,{})},bank
+    end
+    local row,bank=bind(stem)
+    local events={}
+    for pass=1,32 do
+        if pass==17 and replacement then
+            M.retire(view,row)
+            row,bank=bind(replacement)
+        end
+        local m=row.motion
+        if m.active then M.advance(row) else M.sample(row,1) end
+        assert(M.asset(m,bank[1])==bank[m.index or 1],"rebound lane used a stale variant bank")
+        M.present(m,M.nextVariant(m))
+        events[pass]=table.concat({m.rate,m.index},"/")
+    end
+    return table.concat(events,"|")
+end
+local key="example.runoff.left"
+local baseline=runoffTrace(key,original)
+assert(baseline==runoffTrace(key,moved),"addon relocation changed the motion stream")
+assert(baseline==runoffTrace(key,renamed),"texture rename changed the motion stream")
+assert(baseline==runoffTrace(key,original,renamed),"rebind lost the motion history")
+assert(baseline~=runoffTrace("example.runoff.right",original),"shared artwork synchronized distinct keys")
+
+local function stripTrace(stem)
+    local view={motionSalt=6257,motionSeed=3007}
+    local layer={class="strip",frameSeconds=.125,motionKey="example.strip",phases={}}
+    for i=1,8 do layer.phases[i]=stem..i..".tga" end
+    local row={owner=view,frameSeconds=layer.frameSeconds,motion=M.bind(view,layer,{})}
+    local steps={}
+    for i=1,480 do steps[i]=M.step(row,i/60,#layer.phases) end
+    return table.concat(steps,",")
+end
+assert(stripTrace(original)==stripTrace(renamed),"file strip timing depended on its path")
+
 local function trace(id,power,seed,interrupt)
     local s=A.newWeatherState(seed)
     local sand=id=="sandstorm"
