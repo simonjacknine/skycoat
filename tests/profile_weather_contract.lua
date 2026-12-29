@@ -96,7 +96,7 @@ expect("minimapTracking","ui-hud-minimap-tracking-button",rim)
 expect("minimapCalendar","ui-hud-minimap-calendar-button",rim)
 expect("minimapAddons","ui-hud-minimap-addon-indicator",rim)
 for _,suffix in ipairs({"","-C60"}) do expect("tracker","UI-QuestTracker-Primary-Objective-Header"..suffix,tracker) end
-for _,suffix in ipairs({"","-Left","-Right"}) do expect("xp","UI-HUD-ExperienceBar-Frame"..suffix,tracker) end
+for _,suffix in ipairs({"","-Left","-Right","-Gamepad"}) do expect("xp","UI-HUD-ExperienceBar-Frame"..suffix,tracker) end
 
 local bar="snow ice snowfall snowdrift icewind snowslide"..wet..lit..sand
 for _,axis in ipairs({"Horizontal","Vertical"}) do

@@ -1,0 +1,21 @@
+{
+  "source": "../../TargetFrame-PortraitOn-C60/Winter/master.json",
+  "variant": "V02",
+  "layout": "BBF body, unsupported upper corner opposite the portrait",
+  "reference": ["../Forever-Big/studio-export-player.json","../Forever-Big/studio-export-target.json"],
+  "canvas": [512,256],
+  "window": [8,32,32,32],
+  "uiSize": [13.5,13.5],
+  "contact": [7.325,9.3],
+  "seam": [24,31],
+  "upperFeather": [7,11],
+  "brief": "Keep the complete native cornice crack, release and landing pose. Feather the supported side into each layout's own bank. Mirror player cells individually to keep gravity and timing unchanged.",
+  "order": ["S02","R05","S04Crack","S04Motion","S04Rest","S04Repair"],
+  "states": {
+    "supported": [1,2,3,4,5,6],
+    "release": [7,8,9],
+    "after": "Match the same mass on S04Rest and let it recede with the frame.",
+    "repair": [1,2,3]
+  },
+  "flight": {"grid":[4,4],"frames":16,"offsetUI":[-40.5,11.8125],"seconds":0.84,"fade":0.18}
+}

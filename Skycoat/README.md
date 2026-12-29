@@ -15,9 +15,15 @@ On a new account the two-step guide compares Subtle, Balanced and Immersive, the
 | **Weather effects** | Choose snow, frost and icicles, breaks and fragments, rain and meltwater, wind, fog, storms or sand. **Material fractures** controls breakage. Switching off a parent leaves each dependent preference saved. |
 | **Demos** | Select **Live**, **Manual test** or a preset and choose whether to randomize the demo seed. Manual tests let you set time, weather and intensity. |
 
+In the gamepad UI, use the sliders for **Effect profile**, **Mode**, **Time of day**, **Weather** and **Weather intensity**. You can also move them with a mouse. Switching to the mouse and keyboard UI restores the dropdowns and keeps your selections.
+
 To slow snow buildup and melting, lower **Simulation speed**. To slow falling flakes and sliding snow, lower **Effect speed**. Both default to 100%. For lightning, allow flashes on the main page and enable **Lightning** under **Weather effects**. Reduce motion and 0% effect speed both suppress flashes.
 
 ## Profiles and artwork
+
+On WoW Forever’s native gamepad bars, weather follows the square and round buttons as focus moves between groups. The shorter experience bar has its own weather. Use **Action Bars** and **Experience Bar** under **Frames** to control them separately.
+
+With the BetterBlizzFrames Classic minimap, weather follows the ring and the zone title above it. If you move the title below the map, only the ring gets weather.
 
 Skycoat simulates a light breeze from 50% rain or snow intensity. At 80% the wind becomes moderate in snow and strong in rain. The Wind switch controls these gusts. Lightning still requires a thunderstorm and the separate lightning setting.
 

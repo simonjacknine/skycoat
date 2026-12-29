@@ -85,6 +85,7 @@ end
 local function configureRows(rows)
     for _,row in ipairs(rows or {}) do configure(row,row.class) end
 end
+palette.configureRows=configureRows
 
 function palette.registerClassic(layers)
     configureRows(layers)

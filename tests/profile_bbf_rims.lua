@@ -21,6 +21,12 @@ local function check(key,spec,w,h,cx,cy,r,bx,by)
                 local x=(u+.5)/width
                 x=t.x+(flipped and 1-x or x)*t.w
                 y=-t.y+(y+.5)*t.h/height
+                -- On the reduced Forever bar the glyphs sit above the
+                -- ledge. Covering the last two glyph rows hides descenders.
+                if (spec.style=="big" or spec.style=="xl") and (class=="snow" or class=="sand") and a>=35 then
+                    local dx=x-(key=="player" and 130 or 68)
+                    assert(math.abs(dx)>44 or y>=(spec.style=="xl" and 10 or 18),label.." covers the floating name")
+                end
                 if (x-bx)^2+(y-by)^2<15.5^2 then
                     error(label.." level plate crossed by "..file)
                 end
@@ -46,7 +52,7 @@ local function check(key,spec,w,h,cx,cy,r,bx,by)
     end
     v:bind(nil)
 end
-for _,style in ipairs({"big","noNameBg"}) do
+for _,style in ipairs({"big","xl","noNameBg"}) do
     check("player",{style=style},198,71,36.5,35.5,33.3,15.5,59)
     check("target",{style=style},198,71,161.5,35.5,33.3,181.5,61)
 end

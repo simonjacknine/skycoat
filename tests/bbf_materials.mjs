@@ -10,6 +10,33 @@ const [w,h]=master.canvasPx
 const [ox,oy]=master.originUI
 const scale=master.scale
 
+test('BBF water retains wet patches as it grows, with dark metal and short reflections on every rim',()=>{
+    for(const dir of [media,media+'Elite',media+'Portrait']){
+        const rims=readdirSync(dir).filter(name=>name.endsWith('R03V01P1.tga'))
+        assert.ok(rims.length,dir)
+        for(const first of rims){
+            let previous
+            for(let stage=1;stage<=4;stage++){
+                const file=first.replace('P1.tga','P'+stage+'.tga')
+                const b=readTGA(dir+'/'+file)
+                let dark=0,light=0
+                for(let i=18;i<b.length;i+=4){
+                    const alpha=b[i+3]
+                    // A glint can shift within a bead, but an occupied
+                    // patch must not dry out as more water arrives.
+                    if(previous&&previous[i+3]>35&&alpha<12)assert.fail(file+' lost a wet patch')
+                    if(alpha<=35)continue
+                    const green=b[i+1]
+                    if(green<80)dark++
+                    if(green>175)light++
+                }
+                assert.ok(dark>light&&light>0,file+' lost the wet surface contrast')
+                previous=b
+            }
+        }
+    }
+})
+
 test('Classic dragon sheets mirror on the original Studio border, including the padding',()=>{
     for(const dir of ['Classic','Classic-Elite','Classic-Rare']){
         for(const unit of ['player','target']){

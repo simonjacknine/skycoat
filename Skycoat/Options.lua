@@ -11,8 +11,17 @@ A.modeNames = {
     material = "Surface deposits", test = "Manual test",
 }
 
-local root, weatherEffects
+local root, weatherEffects, generalPage, demosPage
 local entries = {}
+local pendingRanges = {}
+
+local function useStepper()
+    return A.gamepadInterface() ~= false
+end
+
+function A.demoSlidersVisible()
+    return demosPage and demosPage.frame:IsVisible() and useStepper()
+end
 
 local function confirmDefaults(category, title)
     if InCombatLockdown() or not StaticPopupDialogs or not StaticPopup_Show then return end
@@ -60,16 +69,32 @@ local function proxy(page, key, kind, name, default, get, set)
     end
     entry.setting = Settings.RegisterProxySetting(page.category, "SKYCOAT_" .. key, kind, name, default, get, write)
     entries[#entries + 1] = entry
-    return entry.setting
+    return entry.setting, entry
 end
 
 function A.refreshOptions()
     for _, entry in ipairs(entries) do
         local value = entry.get()
-        if entry.last ~= value then
-            entry.last = value
-            entry.setting:NotifyUpdate()
+        local notify = entry.last ~= value
+        if entry.extraLabel then
+            local label = value == 0 and entry.extraLabel() or nil
+            if label ~= entry.lastLabel then
+                if not label or not entry.lastLabel then
+                    -- The old slider cannot accept a value outside its range.
+                    -- Rebind the row after the callback, before the next draw.
+                    if A.demoSlidersVisible() then
+                        pendingRanges[entry.setting] = true
+                        A.requestInputOptionsRefresh()
+                    end
+                    notify = false
+                else
+                    notify = true -- another exact time at the same slider position
+                end
+                entry.lastLabel = label
+            end
         end
+        entry.last = value
+        if notify then entry.setting:NotifyUpdate() end
     end
 end
 
@@ -205,14 +230,51 @@ local function profileOptions()
     return options:GetData()
 end
 
-local function modeOptions()
-    local options = Settings.CreateControlTextContainer()
-    for _, mode in ipairs({"live", "test", "demo", "lang", "loop", "kanten", "material",
-        "schmelze", "schmiede", "klimawechsel", "sandsturm"}) do
-        options:Add(mode, A.modeNames[mode])
-    end
-    return options:GetData()
+-- Closing a menu in Forever restores controller focus and updates the
+-- protected interact target. Use an inline stepper on the private canvas
+-- instead. Only one initializer for a setting is ever displayed.
+local function showMenu()
+    return not useStepper()
 end
+
+local function sliderRow(page, setting, tip, low, high, label, shown)
+    local range = Settings.CreateSliderOptions(low, high, 1)
+    range:SetLabelFormatter(MinimalSliderWithSteppersMixin.Label.Right, label)
+    local slider = page.layout:AddInitializer(Settings.CreateSliderInitializer(setting, range, tip))
+    slider:AddShownPredicate(shown)
+    return slider
+end
+
+local function addProfileChoice(page)
+    generalPage = page
+    local setting = proxy(page, "effekt", Settings.VarType.Number, "Effect profile", 2,
+        settingValue("effekt"), function(value) A.runOptionCommand("effect " .. value) end)
+    local tip = "Choose how much detail appears along the edges and inside frames."
+    local dropdown = page.layout:AddInitializer(Settings.CreateDropdownInitializer(setting, profileOptions, tip))
+    dropdown:AddShownPredicate(showMenu)
+    sliderRow(page, setting, tip, 1, #A.effectProfileNames, function(value)
+        return A.effectProfileNames[value]
+    end, useStepper)
+end
+
+function A.refreshInputOptions()
+    if generalPage and generalPage.frame:IsVisible() then
+        generalPage.frame:RepairDisplay(generalPage.layout)
+    end
+    if demosPage and demosPage.frame:IsVisible() then
+        demosPage.frame:RepairDisplay(demosPage.layout)
+    end
+    for setting in pairs(pendingRanges) do
+        pendingRanges[setting] = nil
+        if A.demoSlidersVisible() then setting:NotifyUpdate() end
+    end
+end
+
+local modes = {"live", "test", "demo", "lang", "loop", "kanten", "material",
+    "schmelze", "schmiede", "klimawechsel", "sandsturm"}
+local weather = {"clear", "snow", "frost", "rain", "fog", "wind", "storm", "sand", "misc", "unknown"}
+local times = {390, 780, 1170, 1380}
+local timeNames = {"Morning", "Day", "Dusk", "Night"}
 
 local function timeText(minute)
     return ("%02d:%02d"):format(math.floor(minute / 60) % 24, math.floor(minute) % 60)
@@ -220,69 +282,106 @@ end
 
 local function testTime() return math.floor(A.runtime.manual.minute) % 1440 end
 
-local function timeOptions()
-    local options = Settings.CreateControlTextContainer()
-    local current, preset = testTime(), false
-    for _, entry in ipairs({{390, "Morning"}, {780, "Day"}, {1170, "Dusk"}, {1380, "Night"}}) do
-        options:Add(entry[1], entry[2] .. " · " .. timeText(entry[1]))
-        if entry[1] == current then preset = true end
+-- Dropdowns keep their existing values. A slider needs numeric positions,
+-- so both controls translate through the same ordered list and command.
+local function demoChoice(page, key, title, tip, choice)
+    local values, get, parent = choice.values, choice.get, choice.parent
+    local function index()
+        local current = get()
+        for i, value in ipairs(values) do
+            if value == current then return i end
+        end
+        return 0
     end
-    if not preset then options:Add(current, timeText(current)) end
-    return options:GetData()
-end
+    local function label(i)
+        if i == 0 and choice.extra then return choice.extra() end
+        return choice.names[values[i]]
+    end
+    local function options()
+        local list = Settings.CreateControlTextContainer()
+        local extra = choice.extra and index() == 0
+        if extra and choice.hasLevels then list:Add(get(), choice.extra()) end
+        if not choice.hasLevels or choice.hasLevels() then
+            for i, value in ipairs(values) do list:Add(value, label(i)) end
+        end
+        if extra and not choice.hasLevels then list:Add(get(), choice.extra()) end
+        return list:GetData()
+    end
+    local function apply(value)
+        if not choice.enabled or choice.enabled() then choice.set(value) end
+    end
+    local function depend(control, owner, weatherKey)
+        if owner then setParent(control, owner, choice.enabled) end
+        if choice.hasLevels and control.AddEvaluateStateCVar then
+            control:AddEvaluateStateCVar(weatherKey)
+        end
+    end
+    local kind = type(values[1]) == "number" and Settings.VarType.Number or Settings.VarType.String
+    local menuSetting = proxy(page, key, kind, title, choice.default, get, apply)
+    local menu = page.layout:AddInitializer(Settings.CreateDropdownInitializer(menuSetting, options, tip))
+    menu:AddShownPredicate(showMenu)
+    depend(menu, parent and parent.menu, "SKYCOAT_testWeather")
 
-local function weatherOptions()
-    local options = Settings.CreateControlTextContainer()
-    for _, key in ipairs({"clear", "snow", "frost", "rain", "fog", "wind", "storm", "sand", "misc", "unknown"}) do
-        options:Add(key, A.weatherNames[key])
+    local padSetting, entry = proxy(page, key.."Pad", Settings.VarType.Number, title, nil, index,
+        function(i) if values[i] then apply(values[i]) end end)
+    local function normal() return useStepper() and (not choice.extra or index() ~= 0) end
+    local pad = sliderRow(page, padSetting, tip, 1, #values, label, normal)
+    depend(pad, parent and parent.pad, "SKYCOAT_testWeatherPad")
+    if choice.extra then
+        -- Exact times, indoor scenes and absent intensities have no preset.
+        -- Position zero exists only while displaying such a value.
+        entry.extraLabel = choice.extra
+        entry.lastLabel = index() == 0 and choice.extra() or nil
+        local extra = sliderRow(page, padSetting, tip, 0, #values, label,
+            function() return useStepper() and index() == 0 end)
+        extra.reinitializeOnValueChanged = true
+        depend(extra, parent.pad, "SKYCOAT_testWeatherPad")
     end
-    return options:GetData()
-end
-
-local function levelOptions()
-    local options = Settings.CreateControlTextContainer()
-    if not A.runtime.manual.level then options:Add(0, "None") end
-    if A.weatherHasLevel(A.runtime.manual.kind) then
-        for level, name in ipairs(A.levelNames) do options:Add(level, name) end
-    end
-    return options:GetData()
+    return {menu=menu, pad=pad}
 end
 
 local function addPresentations(page)
+    demosPage = page
     local layout = page.layout
     section(layout, "Playback")
-    local mode = proxy(page, "mode", Settings.VarType.String, "Mode", "live",
-        function() return A.runtime.mode end, function(value)
-            A.runOptionCommand(value == "test" and "test dusk rain moderate" or A.modeCommands[value] or value)
-        end)
-    local modeControl = layout:AddInitializer(Settings.CreateDropdownInitializer(mode, modeOptions,
-        "Live uses your current zone, time, and weather. Manual test lets you choose the time and weather."))
+    local mode = demoChoice(page, "mode", "Mode",
+        "Live uses your current zone, time, and weather. Manual test lets you choose the time and weather.",
+        {
+            values=modes, names=A.modeNames, default="live",
+            get=function() return A.runtime.mode end,
+            set=function(value)
+                A.runOptionCommand(value == "test" and "test dusk rain moderate" or A.modeCommands[value] or value)
+            end,
+        })
     checkbox(page, "seedRandom", "Randomize demo seed",
         "When off, demos use a fixed seed. Use /skycoat seed 1729 to set it. Changing the seed restarts the current demo.",
         false, "seed random", "seed fixed")
 
     section(layout, "Manual test")
     local function inTest() return A.runtime.mode == "test" end
-    local function testDropdown(key, kind, label, tip, options, get, set, enabled)
-        -- These session values belong to the running test. Resetting the addon
-        -- to defaults returns to Live without starting another test.
-        local setting = proxy(page, key, kind, label, nil, get, function(value)
-            if inTest() then set(value) end
-        end)
-        local control = layout:AddInitializer(Settings.CreateDropdownInitializer(setting, options, tip))
-        setParent(control, modeControl, enabled or inTest)
-        return control
-    end
-    testDropdown("testTime", Settings.VarType.Number, "Time of day", "Use /skycoat time 06:45 to set an exact time.",
-        timeOptions, testTime, function(value) A.runOptionCommand("time " .. timeText(value)) end)
-    testDropdown("testWeather", Settings.VarType.String, "Weather", "Changes the weather in the current manual test.",
-        weatherOptions, function() return A.runtime.manual.kind end,
-        function(value) A.runOptionCommand("weather " .. value) end)
-    local level = testDropdown("testLevel", Settings.VarType.Number, "Weather intensity", "Changes the strength of precipitation, wind, fog or a simulated storm.",
-        levelOptions, function() return A.runtime.manual.level or 0 end,
-        function(value) if A.levelNames[value] then A.runOptionCommand("intensity " .. A.levelNames[value]:lower()) end end,
-        function() return inTest() and A.weatherHasLevel(A.runtime.manual.kind) end)
-    if level.AddEvaluateStateCVar then level:AddEvaluateStateCVar("SKYCOAT_testWeather") end
+    local function hasLevels() return A.weatherHasLevel(A.runtime.manual.kind) end
+    local labels = {}
+    for i, minute in ipairs(times) do labels[minute] = timeNames[i] .. " · " .. timeText(minute) end
+    demoChoice(page, "testTime", "Time of day", "Use /skycoat time 06:45 to set an exact time.", {
+        values=times, names=labels, parent=mode, enabled=inTest,
+        get=testTime, extra=function() return timeText(testTime()) end,
+        set=function(value) A.runOptionCommand("time " .. timeText(value)) end,
+    })
+    demoChoice(page, "testWeather", "Weather", "Changes the weather in the current manual test.", {
+        values=weather, names=A.weatherNames, parent=mode, enabled=inTest,
+        get=function() return A.runtime.manual.kind end,
+        extra=function() return A.weatherNames[A.runtime.manual.kind] end,
+        set=function(value) A.runOptionCommand("weather " .. value) end,
+    })
+    demoChoice(page, "testLevel", "Weather intensity", "Changes the strength of precipitation, wind, fog or a simulated storm.", {
+        values={1,2,3}, names=A.levelNames, parent=mode, hasLevels=hasLevels,
+        enabled=function() return inTest() and hasLevels() end,
+        get=function() return A.runtime.manual.level or 0 end,
+        extra=function() return "None" end,
+        set=function(value)
+            if A.levelNames[value] then A.runOptionCommand("intensity " .. A.levelNames[value]:lower()) end
+        end,
+    })
 end
 
 local function speedSlider(page, key, label, command, maximum, tip)
@@ -300,9 +399,7 @@ local function addGeneral(page)
     section(layout, "General")
     checkbox(page, "enabled", "Enable frame weather", "Show weather on the surfaces selected under Frames.",
         true, "on", "off")
-    local profile = proxy(page, "effekt", Settings.VarType.Number, "Effect profile", 2,
-        settingValue("effekt"), function(value) A.runOptionCommand("effect " .. value) end)
-    layout:AddInitializer(Settings.CreateDropdownInitializer(profile, profileOptions, "Choose how much detail appears along the edges and inside frames."))
+    addProfileChoice(page)
     checkbox(page, "minimapIcon", "Show minimap button", "Open Skycoat settings from the minimap. Weather on the minimap is controlled under Frames.",
         true, "icon on", "icon off")
     if layout and layout.AddInitializer and CreateSettingsButtonInitializer then

@@ -22,15 +22,30 @@ end
 
 local sandHead=palette.sandLayers("Head",true)[1]
 local shower=palette.addRain({},"Head")
-local squareRain={}
-for _,row in ipairs(buttons.water.tiles) do squareRain[row.class]=row end
+-- The water books are authored around each button centre, in focus units.
+-- Film and travel share one transform, including the free fall below the rim.
+local squareWater=palette.addRain({},"PadSquare")
+local roundWater=palette.addRain({},"PadRound")
+-- The upper button drains into the narrow gap above its neighbour.
+-- These short takes keep both icons clear even at compact size.
+local upper={
+    [squareWater]=palette.addRain({},"PadSquareUpper")[1],
+    [roundWater]=palette.addRain({},"PadRoundUpper")[1],
+}
+local function water(rows,book,i,c,k)
+    for _,source in ipairs(book) do
+        local row=i==2 and source.class=="runoff" and upper[book] or source
+        local layer=place(rows,row,c.x+row.x*k,c.y+row.y*k,row.width*k,row.height*k,"TOPLEFT")
+        if row.class=="rainfilm" and i>=3 then layer.crop={1,0,0,1} end
+    end
+end
 
 local function squareSlot(p,i,c)
     local size,rows=p.size,p.layers
     local x,y=c.x,c.y+size/2
     local span=size-2
     local head=i==2 and "Bar5Head" or "Bar4Head"
-    place(rows,squareRain.rainfilm,x,y,size,size/9,"CENTER",1)
+    water(rows,squareWater,i,c,size/40)
     local frost=palette.winterLayer(vertical,head.."I01",{class="ice",stages=4})
     place(rows,frost,x,y-1,span,span/4,"BOTTOM")
     -- Only 2 or 6 UI units separate up and down. Seat the lower deposit
@@ -51,7 +66,6 @@ local function squareSlot(p,i,c)
             end
         end
     end
-    place(rows,squareRain.runoff,x,c.y,size,size,"CENTER",2)
     place(rows,buttons.drops,x,c.y,size,size,"CENTER",2)
 end
 
@@ -66,10 +80,10 @@ end
 local ringDiameter=207.6
 local function roundSlot(p,i,c)
     local diameter,rows=p.diameter,p.layers
+    water(rows,roundWater,i,c,diameter/38)
     local scale=diameter/23
     for _,row in ipairs(circleRain) do
-        local drain=row.class=="runoff" and i~=2 and (row.loop.pulse==true)==(i==3)
-        if drain or i~=4 and (row.class=="rain" or row.class=="storm") then
+        if i~=4 and (row.class=="rain" or row.class=="storm") then
             place(rows,row,c.x+(row.x-11.5)*scale,c.y+(row.y+11.5)*scale,
                 row.width*scale,row.height*scale,"TOPLEFT")
         end
@@ -86,7 +100,7 @@ local function roundSlot(p,i,c)
     end
     local arc=diameter/(2*portrait.radius)
     for _,row in ipairs(portrait.arc) do
-        if row.class=="rainfilm" or row.class=="ice" or row.class=="sand" or row.class=="snow" then
+        if row.class=="ice" or row.class=="sand" or row.class=="snow" then
             local cap=place(rows,row,c.x,c.y,row.width*arc,row.height*arc)
             if i==3 or i==4 then cap.crop={1,0,0,1} end
         end

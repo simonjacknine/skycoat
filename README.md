@@ -62,12 +62,19 @@ starts to melt. Enter Coldridge Pass in Dun Morogh and it stays frozen.
 | Experience bar | Weather reaches the exposed rim, including gaps between buttons on Action Bars 2 and 3. |
 | Quest tracker and chat | Weather follows the **All Objectives** header and chat edges. Chat animations pause while you type. |
 
+**Playing with a gamepad?** Weather follows the square and round buttons on
+WoW Forever’s native gamepad bars and the shorter experience bar. Under
+**Skycoat → Frames**, you can switch **Action Bars** and **Experience Bar**
+on or off separately. The gamepad UI uses sliders for **Effect profile**
+and the four choices under **Demos**, even when you use a mouse.
+
 **Using BetterBlizzFrames?** Skycoat follows the player and target frames in
 Classic, Classic HD, Forever, Retail and Pre-patch layouts. This includes
 decorated Classic frames, Big and XL health bars, hidden mana, No Portrait
 and Pixel Border. On Classic frames, snow, ice, rain and sand follow the
 wings of Elite and Rare Elite dragons and the separate spines of Rare dragons.
-Use `/skycoat status` to check the active layout.
+The Classic minimap also gets weather on its ring and on the zone title
+when it sits above the map. Use `/skycoat status` to check the active layout.
 Outside combat, `/skycoat bbf` shows the player and target artwork,
 texture coordinates and measured bounds separately.
 [Supported layouts and checks](docs/effect-architecture.md#betterblizzframes)

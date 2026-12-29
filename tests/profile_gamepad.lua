@@ -2,18 +2,21 @@ local C=dofile("tests/client.lua")
 dofile("tests/native_flight_fixture.lua")()
 local gamepad=false
 InputUtil={IsGamepadUIEnabled=function() return gamepad end}
+SkycoatDB={effectSetupComplete=true}
 local A=C.load()
 C.loadAddon("Skycoat_Palettes")
 local P=A.profileRenderer
+local hookAttempts=0
+local hook=hooksecurefunc
+function hooksecurefunc(object,...)
+    if type(object)=="table" and object.pad then hookAttempts=hookAttempts+1; return end
+    if hook then return hook(object,...) end
+end
 local function frame(parent,kind,w,h)
     local f=C.native(parent,kind or "Frame",450,300,w or 208,h or 68)
-    f.signals={}
+    f.pad=true
     function f:IsProtected() return true end
-    function f:HookScript(event,fn)
-        assert(not C.combat and not self.signals[event])
-        self.signals[event]=fn
-    end
-    function f:emit(event) assert(self.signals[event],event)(self) end
+    function f:HookScript() hookAttempts=hookAttempts+1 end
     return f
 end
 local root=frame(UIParent)
@@ -89,6 +92,7 @@ assert(not P:isBound("gamepadtop"))
 gamepad=true
 C.event("INPUT_DEVICE_INTERFACE_TRANSITION")
 C.run(.5,30)
+assert(hookAttempts==0,"gamepad input path acquired Skycoat hooks: "..hookAttempts)
 local function snowSlot(t,slots)
     if not t.shown or not t.path then return end
     local cap=t.path:find("HeadS02",1,true)
@@ -153,6 +157,28 @@ check("gamepadleft",left,false)
 check("gamepadbottom",page.actionBars.bottomBar,false)
 check("gamepadstance",stance,false)
 assert(not P:isBound("gamepadright"))
+-- Frequent focus checks must not rescan all button geometry at that rate
+-- or keep asking for fresh bindings while the native layout is stable.
+do
+    local b=left.Left.ActionButton1
+    local sizeOf,changed=b.GetSize,A.weatherProfileChanged
+    local reads,changes=0,0
+    function b:GetSize() reads=reads+1; return sizeOf(self) end
+    function A.weatherProfileChanged(key,...)
+        if A.gamepadBars[key] then changes=changes+1 end
+        return changed(key,...)
+    end
+    C.run(1,120)
+    b.GetSize,A.weatherProfileChanged=sizeOf,changed
+    assert(reads>0 and reads<=5,"idle gamepad button size reads per second: "..reads)
+    assert(changes==0,"stable gamepad layout kept invalidating")
+    b.visible=false
+    C.run(.35,30)
+    assert(not P:isBound("gamepadleft"),"hidden button remained coated")
+    b.visible=true
+    C.run(.15,30)
+    check("gamepadleft",left,false)
+end
 -- The same modifier transitions should reuse the two prepared panels
 -- outside combat as well, even with a full set of weather animations.
 local function activePanel(bar)
@@ -167,7 +193,6 @@ end
 local first=assert(activePanel(left))
 for _,expanded in ipairs({true,false}) do
     size(left,expanded)
-    left:emit("OnSizeChanged")
     C.run(.3,30)
     check("gamepadleft",left,expanded)
     assert((activePanel(left)==first)==not expanded,"focus did not reuse prepared panel")
@@ -175,9 +200,7 @@ end
 C.command("status")
 assert(table.concat(C.messages,"\n"):find("Gamepad Top",1,true))
 stance.visible=false
-stance:emit("OnHide")
 right.visible=true
-right:emit("OnShow")
 C.run(.3,30)
 check("gamepadright",right,false)
 assert(not P:isBound("gamepadstance"))
@@ -251,34 +274,29 @@ local count=#C.frames
 size(left,true)
 -- The native bar can announce its own size before the last button updates.
 bottom.h,bottom.w=30,30
-left:emit("OnSizeChanged")
+C.run(.1,30)
 assert(not P:isBound("gamepadleft"),"mixed focus sizes")
 bottom.h,bottom.w=38,38
-bottom:emit("OnSizeChanged")
 size(top,false)
-top:emit("OnSizeChanged")
 C.run(.4,30)
 check("gamepadleft",left,true)
 check("gamepadtop",top,false)
 local jump=top.Right.ActionButton4
 press(jump,true,true)
-jump:emit("OnSizeChanged")
+C.run(.1,30)
 assert(P:isBound("gamepadtop"),"compact key press hid the weather")
 press(jump,false,true)
-jump:emit("OnSizeChanged")
+C.run(.1,30)
 check("gamepadtop",top,false)
 circles.visible=false
-circles:emit("OnHide")
+C.run(.1,30)
 assert(not P:isBound("gamepadleft"),"hidden round group")
 circles.visible=true
-circles:emit("OnShow")
 C.run(.2,30)
 check("gamepadleft",left,true)
 -- Compact layout and override bars can reveal a group first seen hidden.
 right.visible=false
-right:emit("OnHide")
 stance.visible=true
-stance:emit("OnShow")
 C.run(.3,30)
 check("gamepadstance",stance,false)
 assert(not P:isBound("gamepadright"))
@@ -287,11 +305,10 @@ assert(not P:isBound("gamepadright"))
 local function flyout(button,panel)
     button.popup,button.flyout=true,panel
     panel.visible=true
-    panel:emit("OnShow")
+    C.run(.1,30)
     assert(not P:isBound("gamepadleft"))
     assert(P:isBound("gamepadtop"),"unrelated group lost weather")
     panel.visible=false
-    panel:emit("OnHide")
     button.popup,button.flyout=false,nil
     C.run(.2,30)
     check("gamepadleft",left,true)
@@ -304,6 +321,8 @@ assert(#C.frames==count,"a focus change built frames during combat")
 gamepad=false
 C.event("INPUT_DEVICE_INTERFACE_TRANSITION")
 assert(not P:isBound("gamepadtop") and not P:isBound("gamepadleft"))
+C.run(.2,30)
+assert(A.nextGamepadPoll==math.huge,"gamepad checks continued in keyboard mode")
 C.combat=false
 C.event("PLAYER_REGEN_ENABLED")
 gamepad=true
@@ -311,11 +330,9 @@ C.event("GAME_PAD_ACTIVE_CHANGED")
 C.run(.4,30)
 check("gamepadleft",left,true)
 GamepadActionBarEditFrame.visible=true
-GamepadActionBarEditFrame:emit("OnShow")
 C.run(.3,30)
 assert(not P:isBound("gamepadleft"))
 GamepadActionBarEditFrame.visible=false
-GamepadActionBarEditFrame:emit("OnHide")
 C.run(.3,30)
 check("gamepadleft",left,true)
 -- Use the actual simulated weather with both focus sizes on screen.
@@ -336,9 +353,27 @@ local function expect(pattern,n)
         assert(actual==n,("%s at %d expected %d got %d"):format(pattern,bar.w,n,actual))
     end
 end
+-- Reproduce the reported path via the minimap, starting at Balanced. A
+-- popup menu would involve Blizzard's controller binding stack. No HUD
+-- binding should happen from inside the control's value-change callback.
+local icon=assert(C.minimapButton)
+icon.scripts.OnClick(icon,"LeftButton")
+local profileSetting=assert(C.settings.variables.SKYCOAT_effekt)
+assert(C.settings.visible[profileSetting] and profileSetting.widget=="slider","gamepad opened a dropdown")
+local range=profileSetting.options
+assert(range.low==1 and range.high==3 and range.step==1)
+for i,label in ipairs({"Subtle","Balanced","Immersive"}) do assert(range.right(i)==label) end
 for _,tier in ipairs({1,3,2}) do
-    C.command("effect "..tier)
+    local work=C.observeProfiles(A)
+    C.settings.select("effekt",tier)
+    work.stop()
+    assert(work.resolutions==0 and work.assignments==0,"profile rebuilt from inside gamepad settings")
+    SettingsPanel:Close()
     C.run(.6,30)
+    press(jump,true,true)
+    C.run(.1,30)
+    press(jump,false,true)
+    C.run(.1,30)
     assert(A.profileEffectTier()==tier)
     check("gamepadtop",top,false)
     check("gamepadleft",left,true)
@@ -347,7 +382,17 @@ for _,tier in ipairs({1,3,2}) do
     expect("HeadI01",4)
     expect("ArcI01",4)
     expect("RailS01",1)
+    icon.scripts.OnClick(icon,"LeftButton")
 end
+gamepad=false
+C.event("INPUT_DEVICE_INTERFACE_TRANSITION")
+C.run(.4,30)
+assert(profileSetting.widget=="dropdown" and profileSetting.displayed==2)
+gamepad=true
+C.event("INPUT_DEVICE_INTERFACE_TRANSITION")
+C.run(.6,30)
+assert(profileSetting.widget=="slider" and profileSetting.displayed==2)
+SettingsPanel:Close()
 C.command("test day clear")
 C.run(5,20)
 expect("HeadR05",4)
@@ -365,16 +410,83 @@ expect("HeadD03",4)
 expect("ArcD03",4)
 expect("HeadR01",3)
 expect("TrackingR01",3)
-expect("ButtonR03",4)
-expect("ArcR03",4)
-expect("TrackingR04",3)
+expect("PadSquareR03",4)
+expect("PadRoundR03",4)
+expect("PadSquareR04",3)
+expect("PadRoundR04",3)
+expect("PadSquareUpperR04",1)
+expect("PadRoundUpperR04",1)
+expect("ArcR03",0)
+expect("TrackingR04",0)
+expect("Rain/ButtonR04",0)
 expect("TrackerW01",1)
+-- Check the actual layer boxes against the independent Blizzard contacts.
+-- The stationary textures may mirror, a native flipbook may not.
+for bar,slots in pairs({[top]=compactSlots,[left]=expandedSlots}) do
+    local panel=assert(activePanel(bar))
+    for i,slot in ipairs(slots) do
+        local x,y,side=unpack(slot)
+        local name=i<=4 and "PadSquare" or "PadRound"
+        local scale=side/(i<=4 and 40 or 38)
+        local film,runoff=false,false
+        for _,t in ipairs(panel.textures) do
+            if t.shown and t.path and t.path:find(name,1,true)
+                and math.abs(t.x+24*scale-x)<.001 and math.abs(t.y-24*scale-y)<.001 then
+                assert(t.point=="TOPLEFT" and t.relative=="CENTER")
+                assert(math.abs(t.w-48*scale)<.001 and math.abs(t.h-60*scale)<.001)
+                if t.path:find("R03",1,true) then
+                    film=true
+                    assert((t.uv and t.uv[1] or 0)==((i-1)%4>=2 and 1 or 0))
+                else
+                    runoff=true
+                    assert((t.path:find("UpperR04",1,true)~=nil)==(i==2 or i==6))
+                    assert(not t.uv or t.uv[1]~=1)
+                end
+            end
+        end
+        assert(film and runoff,"water at wrong contact "..i)
+    end
+end
 A.setProfileClassEnabled("rain",false)
 C.run(1,20)
 expect("HeadR01",0)
 expect("TrackingR01",0)
-expect("ButtonR03",4)
+expect("PadSquareR03",4)
+expect("PadRoundR03",4)
 A.setProfileClassEnabled("rain",true)
+A.setProfileClassEnabled("runoff",false)
+C.run(.5,20)
+expect("PadSquareR04",0)
+expect("PadRoundR04",0)
+expect("PadSquareUpperR04",0)
+expect("PadRoundUpperR04",0)
+expect("PadRoundR03",4)
+A.setProfileClassEnabled("runoff",true)
+A.setProfileClassEnabled("rainfilm",false)
+C.run(.5,20)
+expect("PadRoundR03",0)
+expect("PadSquareR03",0)
+expect("PadRoundR04",3)
+expect("PadRoundUpperR04",1)
+A.setProfileClassEnabled("rainfilm",true)
+-- Select Manual test, close Settings, then press a native action button.
+-- The fixture checks the addon side only. Blizzard focus requires the client.
+C.command("live")
+C.run(.5,30)
+Settings.OpenToCategory(C.settings.variables.SKYCOAT_mode.category:GetID())
+local demoWork=C.observeProfiles(A)
+C.settings.select("modePad",2)
+demoWork.stop()
+assert(demoWork.resolutions==0 and demoWork.assignments==0 and demoWork.updates==0)
+SettingsPanel:Close()
+press(jump,true,true)
+C.run(.1,30)
+press(jump,false,true)
+C.run(3,30)
+assert(A.runtime.mode=="test" and A.runtime.manual.kind=="rain" and A.runtime.manual.level==2)
+assert(P:isBound("gamepadtop") and P:isBound("gamepadleft") and hookAttempts==0)
+expect("PadSquareR03",4)
+expect("PadRoundR03",4)
 C.command("test night storm heavy")
 C.run(4,20)
 expect("HeadW02",3)
@@ -382,7 +494,50 @@ expect("TrackingW02",3)
 C.command("test day fog heavy")
 C.run(12,20)
 expect("TrackerH02",1)
+-- Exercise real variant swaps as well as the single-texture fallback
+-- above. A loop boundary may change the take, never the slot geometry.
+local function runoffSequence(seed)
+    local key="gamepadtop"
+    local parent,anchor,profile,w,h=A.resolveWeatherProfile(key)
+    local view=A.newProfilePlayback(key)
+    assert(view:bind(parent,anchor,profile,w,h,nil,2))
+    view:setClass("runoff",1,0,false,false,true,.05,false,nil,{seed=seed})
+    local streams,seen={},{}
+    for i,row in ipairs(view.classes.runoff) do
+        local events,previous={},nil
+        local group=row.repeatGroup
+        assert(row.mix and #row.motion.bank==6 and group.playing)
+        for n=1,36 do
+            for _,g in ipairs({row.mix.group,row.envelope}) do
+                if g.playing then
+                    g.playing=false
+                    g.scripts.OnFinished(g)
+                end
+            end
+            local take=row.motion.rest and 0 or assert(row.motion.index)
+            if take~=0 then
+                assert(take~=previous,"repeated the same visible drop")
+                previous=take
+            end
+            events[n]=take
+            group.scripts.OnLoop(group)
+        end
+        streams[i]=table.concat(events)
+        assert(not seen[streams[i]],"two buttons share a runoff sequence")
+        seen[streams[i]]=true
+    end
+    assert(#streams==8)
+    view:hide()
+    return table.concat(streams,"/")
+end
+dofile("tests/native_flight_fixture.lua")(nil,{cold={}})
+C_Timer={After=function() error("warm runoff scheduled a timer") end}
+local sequence=runoffSequence(6257)
+assert(sequence==runoffSequence(6257) and sequence~=runoffSequence(6258))
 C.command("module actionbar off")
 expect("TrackerH02",0)
+C.run(.2,30)
+assert(A.nextGamepadPoll==math.huge,"disabled module kept checking buttons")
 assert(not P:isBound("gamepadleft") and not P:isBound("gamepadright"))
+assert(hookAttempts==0,"native buttons, flyouts and bars must remain hook-free")
 print("Native gamepad square and round slots, stance replacement, flyouts, focus and keyboard transitions passed.")

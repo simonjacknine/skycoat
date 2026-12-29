@@ -10,12 +10,15 @@ for _, suffix in ipairs({"", "-C60"}) do
 end
 
 local readable, available = A.readableProfileValue, A.availableWeatherRegion
+local art = A.profileArtwork
+local classic = {layout="BetterBlizzFrames-Minimap-Classic"}
+art.classicMinimap = classic
 
 local function interested()
     for _, form in pairs(forms) do
         if A.builtinWeatherTargetActive(key, form.layout) then return true end
     end
-    return false
+    return A.builtinWeatherTargetActive(key, classic.layout)
 end
 
 -- Only the currently named regions can wake this binding. A replaced region's
@@ -88,6 +91,53 @@ local function hidden(region)
     return readable(shown) and shown == false
 end
 
+-- BBF 2.2.6 shared/classicMinimap.lua moves the compass to a masked frame.
+-- The first published texture is the stationary border, even in rotate mode.
+local beginClassic, observe, shown = art.observer(key, {classic.layout})
+local function border()
+    if not art.bbf or not readable(BBF) or type(BBF) ~= "table" then return end
+    local textures = BBF.classicMinimapTextures
+    if readable(textures) and type(textures) == "table" then return textures[1] end
+end
+function classic.matches(region, w, h, ...)
+    local file = region:GetTextureFileID()
+    return readable(file) and file == 136468 and A.weatherRegionPainted(region)
+        and art.unmasked(region) and art.original(region, w, h, ...)
+end
+local function ringMatches(ring)
+    return classic.matches(ring, 192, 192, .25, 1, .125, .875)
+end
+local function resolveClassic(map, ring)
+    if not available(ring) then return end
+    local skin = ring:GetParent()
+    if not observe(ring, "Texture", skin, "local", art.textureChanges)
+        or not observe(skin, "Frame", map, "local") or not shown(skin) or not shown(ring)
+        or not ringMatches(ring) or not art.anchored(skin, "CENTER", map, "CENTER", 0, 0)
+        or ring:GetNumPoints() ~= 2 or not art.point(ring, 1, "TOPLEFT", skin, "TOPLEFT", -8, -24)
+        or not art.point(ring, 2, "BOTTOMRIGHT", skin, "BOTTOMRIGHT", -8, -24) then return end
+    local w, h = map:GetSize()
+    local scale = map:GetEffectiveScale()
+    if not A.finite(scale) or scale <= 0 or not art.near(w, h) or w <= 0 then return end
+    local sw, sh = skin:GetSize()
+    local rw, rh = ring:GetSize()
+    if not art.near(sw, 192) or not art.near(sh, 192) or not art.near(rw, 192) or not art.near(rh, 192)
+        or not art.near(skin:GetEffectiveScale(), scale*w/140)
+        or not art.near(ring:GetEffectiveScale(), skin:GetEffectiveScale()) then return end
+    return classic.layout, skin, ring, 192, 192
+end
+function A.profileVisibilityChecks.minimap(skin, ring, layout)
+    return layout ~= classic.layout or rawequal(ring, border()) and child(ring, skin) and ringMatches(ring)
+end
+local function classicChanged()
+    if A.weatherProfileChanged and A.builtinWeatherTargetActive(key, classic.layout) then
+        A.weatherProfileChanged(key)
+    end
+end
+A.whenAddonLoaded("BetterBlizzFrames", function()
+    A.watchWeatherMethods(key, BBF, {"ClassicMinimap"}, classicChanged)
+    classicChanged()
+end)
+
 -- Mainline/Minimap.xml centers the disc and the two named artwork regions.
 -- Camelot/Minimap.lua:UpdateMinimapConfig selects the displayed artwork and
 -- sizes it from the atlas. UIMinimapC60 (8026705) has 253 x 253 frame tiles.
@@ -103,18 +153,26 @@ local function resolve()
     watch(cluster, configuration, true)
     watch(container, scales)
     watch(map, scales)
+    local ready = beginClassic()
+    if not child(container, cluster) or not rawequal(container.Minimap, map)
+        or not child(map, container) or map:GetObjectType() ~= "Minimap" then return end
+    local round = not GetMinimapShape or GetMinimapShape() == "ROUND"
+    local bbfRing = border()
+    if not readable(bbfRing) then return end
+    if bbfRing then
+        if ready and round then return resolveClassic(map, bbfRing) end
+        return
+    end
     watch(host, placement)
     watch(compass, placement)
     watch(underlay, placement)
     A.watchWeatherMethods(key, compass, artwork, changed)
     A.watchWeatherMethods(key, underlay, artwork, changed)
-    if not child(container, cluster) or not rawequal(container.Minimap, map)
-        or not child(map, container) or map:GetObjectType() ~= "Minimap"
-        or not child(host, map) or not attached(host, map)
+    if not child(host, map) or not attached(host, map)
         or not child(compass, host) or compass:GetObjectType() ~= "Texture" or not attached(compass, map, host) then return end
     local overlay = host.StaticOverlayTexture
     watch(overlay)
-    if not hidden(overlay) or GetMinimapShape and GetMinimapShape() ~= "ROUND" then return end
+    if not hidden(overlay) or not round then return end
 
     local form = forms[A.edgeAtlas(compass)]
     if not form or not A.hasWeatherProfile(key, form.layout) then return end

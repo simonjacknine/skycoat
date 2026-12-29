@@ -55,6 +55,30 @@ Die drei Reifmuster stammen aus dem [Porträtmaster](../PortraitFrost/Player/mas
 
 Die Ausgabe mit `node dev/export_bbf_portraits.mjs` im Projektstamm erneuern. [Texturtest](../../../tests/bbf_portraits.mjs) und [Wiedergabetest](../../../tests/profile_bbf_rims.lua) prüfen die Pixel der Auflagen, ihre Spiegelung und den Abstand zur Stufenplakette.
 
+## Bewegungen und Classic-Minimap
+
+Die fünf lokalen Aufnahmen vom 29. Dezember 2026 zeigen starken Regen bei Starter, Classic, Forever, Bodify und einer vergrößerten Classic-Leiste. Starter dient als Referenz für die Standardrahmen. Die Aufnahmen zeigen den Stand vor der Korrektur. Schnee und Sand lassen sich auf den Studio-Bildern getrennt beurteilen.
+
+- [Regen](../../../Skycoat_Palettes/BBFRain.lua) trifft die obere Leiste und die Rundung oder den Drachen auf getrennten Bahnen. Classic hat seine obere Kante bei 21, Forever bei 11,5 und die reduzierte Leiste bei 19,5 UI-Einheiten ab Oberkante der Textur. Am unteren Rand ändern sich nur die Positionen der Austritte. Die Tropfen behalten die Größe und die Varianten des Spielerrahmens. Auren am Ziel sperren den unteren Abfluss. Der seitliche Wasserfilm bleibt sichtbar.
+- [Schneerutsche](../../../Skycoat_Palettes/BBFSlides.lua) nutzen die Bahnen der Aktionsleiste und des Minimap-Rings. Bei Classic wechselt mit der Verzierung nur die betroffene Bahn. Sand rieselt an der freien Außenkante. Die Windrichtung ändert nur den Sandflug über der Leiste.
+- Die [Classic-Minimap](../../../Skycoat/ProfileMinimap.lua) von BBF 2.2.6 hat eine feste Randtextur mit dem Mittelpunkt (104, 73) und dem Radius 72 im 192 × 192 großen Ausschnitt. Die Drehung des Kompasses beeinflusst die Auflage nicht. Die obere Titelleiste hat eine eigene Skalierung. Bei Titel unterhalb der Karte bleibt nur der Ring aktiv.
+
+Die [Regenvorlage](../Rain/master.json) enthält die Kontaktlinien für beide Seiten. `node dev/export_rain.mjs` schreibt die Basisbilder und die Registrierung. Für die Varianten `node dev/export_rain.mjs --motion rain`, `node dev/export_rain.mjs --motion storm` und `node dev/export_rain.mjs --motion runoff` ausführen.
+
+Im Client bei 75 % und 100 % UI-Skala Spieler und Ziel vergleichen. Mit `/skycoat test night rain heavy` auf die erste Berührung und den Abfluss mit und ohne Zielauren achten. Mit `/skycoat test night snow heavy` und `/skycoat test day sandstorm heavy` die Auflage wachsen lassen und mehrere Ablösungen abwarten. Bei Classic zwischen normalen, seltenen und Elite-Zielen wechseln und anschließend mit `/skycoat live` zum Spielwetter zurückkehren.
+
+## Immersive auf den BBF-Rahmen
+
+Der Vergleich verwendet Starter als Referenz. Auf beiden Seiten sind die 20 Effektklassen aus dem nativen Profil vorgesehen. Sichtbarkeit und Bewegung hängen weiterhin von Wetter, Effektstufe, Bewegungsoptionen und belegter Aura-Zeile ab. Bei Classic bestimmt die Kontur den äußeren Rand, während Reif, innere Schneeauflage, Flocken und Schmelzwasser gemeinsam über Porträt und Leisten liegen.
+
+Bei getrennten Leisten haben drei Teile eigene Anker.
+
+- Die [Schnee- und Sandauflage](Forever-Big/Ledge/master.json) lässt in der Mitte Platz für den Namen. Bodify mit zusätzlichem Zielporträt erhält eine Aussparung an der inneren Schulter. Big und XL verwenden eigene Kontaktpunkte, auch bei gespiegelter Zielgrafik. Mit `node dev/export_bbf_ledge.mjs` die Phasen aus den editierbaren Ebenen erzeugen. `--fit` berechnet die Ebenen neu und überschreibt manuelle Änderungen am Master.
+- Die [Innenseite](Interior/master.json) verwendet die Wachstums- und Taustufen aus dem nativen HUD. Bei verschobener Namenszeile sitzen die beiden inneren Kanten auf Gesundheit und Ressource. Der Reif am Porträt behält seine Kreisform. Nach Änderungen an den HUD-Texturen `node dev/export_bbf_interior.mjs` ausführen.
+- Die [freie Ecke](Release/master.json) übernimmt die Ablösung des C60-Motivs V02. `node dev/export_bbf_release.mjs` exportiert die Kontaktfläche für beide Seiten und spiegelt jede Zelle des Spieler-Flugbogens. Die Bewegung läuft auf beiden Seiten zeitlich vorwärts. Platte und Zapfen verwenden die nativen I05- und I04-Animationen.
+
+Die [Prüfung der Effektklassen](../../../tests/profile_bbf_parity.lua) umfasst Bewegungen, Bruchflächen und den Wechsel der Effektstufe. [Classic](../../../tests/profile_bbf_classic_full.lua) hat eine eigene Prüfung für die wechselnden Konturen. Der [Pixeltest](../../../tests/bbf_interior.mjs) kontrolliert den freien Bereich um das kleine Zielporträt und die Zellgrenzen der Animationen.
+
 ## Prüfstand
 
 Die Einzelbilder auf Weiß und die grünen Gesamtansichten liegen für alle acht Varianten vor. Acht der 16 Einzelansichten haben zusätzlich eine Aufnahme auf Schwarz. Die JPEGs dienen dem Sichtvergleich. Für Classic stammen die [Kontaktlinien](Dragon/contacts.json) aus dem Alphakanal der jeweiligen Original-PNG von BBF 2.2.5. Für Rare Elite liegt nur die Texturmessung vor.

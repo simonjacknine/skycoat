@@ -469,11 +469,12 @@ local function schedule(now)
         if loadingScreen or firstFrameEvent then stopDriver() else wakeDriver() end
         return
     end
-    if slotsDirty or R.climatePending or A.liveWorkPending() or next(profileDirty) and not layoutLocked() then
+    if slotsDirty or R.presentationPending or R.climatePending or A.liveWorkPending()
+        or (R.inputOptionsPending or next(profileDirty)) and not layoutLocked() then
         wakeDriver()
         return
     end
-    local due=profiles.nextAlpha
+    local due=math.min(profiles.nextAlpha,A.nextGamepadPoll)
     if not R.paused then due=math.min(due,R.nextDraw,profiles.nextDue,R.nextRead) end
     if due==math.huge then stopDriver(); return end
     local delay=due-now
@@ -484,6 +485,10 @@ local function schedule(now)
 end
 onUpdate=function()
     local now=GetTime()
+    if R.inputOptionsPending and not layoutLocked() then
+        R.inputOptionsPending=nil
+        A.refreshInputOptions()
+    end
     -- OnUpdate can run behind the login screen. Use it only as a fallback
     -- on clients that cannot report their first rendered frame.
     if not R.realAt and not firstFrameEvent then startLiveClocks(now) end
@@ -498,12 +503,15 @@ onUpdate=function()
         if R.climatePending and timeLeft() then readClimate(now,timeLeft) end
     end
     if not R.paused and now>=R.nextRead then readLive(now,timeLeft) end
+    if now+.000001>=A.nextGamepadPoll then A.pollGamepad(now) end
     if db.enabled and now+.000001>=profiles.nextAlpha then profiles:pollAlpha(now) end
     if slotsDirty then
         slotsDirty=nil
         profiles:refreshActionSlots()
     end
-    paint(now,false)
+    local force=R.presentationPending
+    R.presentationPending=nil
+    paint(now,force)
     schedule(now)
 end
 
@@ -512,11 +520,26 @@ function A.deferLayoutRefresh()
     R.layoutPending=true
     wakeDriver()
 end
+function A.requestInputOptionsRefresh()
+    R.inputOptionsPending=true
+    wakeDriver()
+end
 refresh=function()
     if R.outOfWorld then return end
     local now=GetTime()
     paint(now,true)
     schedule(now)
+end
+
+-- A controller slider can deliver several selections in one frame. Commit
+-- each choice immediately but paint only the final one outside Settings.
+local function refreshPresentation()
+    if A.demoSlidersVisible() then
+        R.presentationPending=true
+        wakeDriver()
+    else
+        refresh()
+    end
 end
 
 -- Settle both clocks at the old rates. Callers refresh after all edits.
@@ -650,7 +673,7 @@ local function activate(mode)
     end
     local state=mode=="live" and R.real or R.sim
     if not previous or previous.seed~=state.seed then profiles:invalidateVariants() end
-    refresh()
+    refreshPresentation()
 end
 
 local function initialize()
@@ -794,13 +817,16 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
         -- A restricted slot may become readable without changing its action.
         requestActionSlots()
         A.updateMinimapButton(SkycoatDB,requestOptions)
-        if next(profileDirty) or R.layoutPending then wakeDriver() end
+        if next(profileDirty) or R.layoutPending or R.inputOptionsPending then wakeDriver() end
         openRequestedPanel()
     elseif event=="CVAR_UPDATE" then
         if type(arg)=="string" and arg:lower()=="rotateminimap" then A.weatherProfileChanged("minimap",nil,true) end
     elseif event=="PLAYER_TARGET_CHANGED" or event=="UNIT_CLASSIFICATION_CHANGED" then
         if event=="PLAYER_TARGET_CHANGED" or A.readableProfileValue(arg) and arg=="target" then requestLayout(single.target) end
     elseif barEvents[event] then
+        if event=="INPUT_DEVICE_INTERFACE_TRANSITION" or event=="GAME_PAD_ACTIVE_CHANGED" then
+            A.requestInputOptionsRefresh()
+        end
         requestActionSlots()
         requestLayout(barKeys)
         if event=="UPDATE_SHAPESHIFT_FORM" or event=="PLAYER_SPECIALIZATION_CHANGED" then requestLayout(single.player) end
@@ -901,7 +927,7 @@ local function manual(m,k,n,thermal,copyWeather,place,base,humidity,power)
     t.zoneAmbient,t.humidityOverride=base,humidity
     t.ambient=humidity and {humidity=humidity,sand=base and base.sand or 0,fog=base and base.fog} or base
     if R.simulationRate>0 or not R.sim.kind then A.advanceWeather(R.sim,m,k,n,1,0,nil,thermal,t.ambient,power) end
-    refresh()
+    refreshPresentation()
     say("Manual test · "..timeText(m).." · "..label(k,n,power).." · Simulated air "..airText(thermal,place)..ambientText(t.ambient))
 end
 local function currentSelection()
@@ -1120,7 +1146,9 @@ local function command(input)
         refresh()
     elseif cmd=="effekt" and #words==2 and (effectLevels[arg] or levels[arg]) then
         setEffect(effectLevels[arg] or levels[arg])
-        refresh()
+        -- Finish the controller's settings callback before resolving
+        -- native frames or exchanging the two prepared focus layouts.
+        if A.gamepadInterface() then wakeDriver() else refresh() end
         say("Effect intensity "..A.effectProfileNames[db.effekt]..".")
     elseif (cmd=="aus" or cmd=="an") and #words==1 then
         db.enabled=cmd=="an"; invalidateProfiles(); refresh(); say("Skycoat "..(db.enabled and "on" or "off")..".")
