@@ -1,6 +1,7 @@
 local C=dofile("tests/client.lua")
 local A={}
 assert(loadfile("Skycoat/Core/Live.lua"))("Skycoat",A)
+assert(loadfile("Skycoat/Core/Math.lua"))("Skycoat",A)
 assert(loadfile("Skycoat/Core/Model.lua"))("Skycoat",A)
 assert(loadfile("Skycoat/Engine/ProfileGeometry.lua"))("Skycoat",A)
 assert(loadfile("Skycoat/Engine/ProfileBindings.lua"))("Skycoat",A)

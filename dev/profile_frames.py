@@ -130,7 +130,7 @@ def main():
                 root = Path(tmp) / str(i)
                 with ZipFile(path) as archive:
                     for name in archive.namelist():
-                        if name.startswith(("Skycoat/", "Skycoat_Palettes/", "Skycoat_BetterBlizzFrames/")) and name.endswith((".lua", ".toc")):
+                        if name.startswith(("Skycoat/", "Skycoat_Palettes/", "Skycoat_Preview/", "Skycoat_BetterBlizzFrames/")) and name.endswith((".lua", ".toc")):
                             dest = (root / name).resolve()
                             if root not in dest.parents:
                                 raise ValueError(name)

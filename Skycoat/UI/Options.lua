@@ -2,14 +2,6 @@ local addon, A = ...
 
 A.iconTexture = "Interface\\AddOns\\" .. addon .. "\\Media\\Skycoat.tga"
 A.effectProfileNames = A.effectProfiles
-A.modeCommands = {lang="extended", kanten="edges", schmelze="thaw", schmiede="forge",
-    klimawechsel="climate-tour", sandsturm="sandstorm"}
-A.modeNames = {
-    live = "Live", demo = "Weather journey", lang = "Extended weather study", loop = "Five-second loop",
-    schmelze = "Snow to sunshine", kanten = "Weathered edges", schmiede = "Mountain to forge",
-    klimawechsel = "Jungle and desert", sandsturm = "Tanaris sandstorm",
-    material = "Surface deposits", test = "Manual test",
-}
 
 local root, weatherEffects, generalPage, demosPage
 local entries = {}

@@ -104,6 +104,7 @@ for level=1,3 do
         assert(db.effekt==level and db.simulationSpeed==speed and db.effectSetupComplete)
         assert(controls.SKYCOAT_effekt.displayed==level and controls.SKYCOAT_simulationSpeed.displayed==speed)
         assert(A.runtime.simulationRate==speed/100 and A.runtime.effectRate==1)
+        assert(not C.loadRequests.Skycoat_Preview and not A.preview,"setup must use its own built-in clips")
         hidden(C)
     end
 end

@@ -6,8 +6,9 @@
 ## X-AddonGazette: 1
 ## SavedVariables: SkycoatDB
 
-Climate\Scene.lua
-Climate\WeatherJourney.lua
+Core\Constants.lua
+Core\Math.lua
+Climate\Daylight.lua
 Core\Live.lua
 Climate\ClimateCatalog.lua
 Climate\ZoneClimate.lua
@@ -15,6 +16,7 @@ Core\Model.lua
 Engine\ProfileWeather.lua
 Engine\ProfileGeometry.lua
 Core\AddonModules.lua
+Core\Preview.lua
 Engine\ProfileBindings.lua
 Core\Integrations.lua
 Engine\ProfileArtwork.lua

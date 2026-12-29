@@ -29,11 +29,11 @@ the core, native weather artwork and an optional BetterBlizzFrames integration.
 2. Under **Artifacts**, download `Skycoat-<version>`. Open the downloaded archive to find `Skycoat.zip` inside.
 3. Close WoW and extract `Skycoat.zip` into your client's `Interface/AddOns` folder.
 4. Start WoW and enable **Skycoat** and **Skycoat Weather Palettes** on the AddOns screen.
-   If you use BetterBlizzFrames, also enable **Skycoat [BetterBlizzFrames]**.
+   Enable **Skycoat Preview** for demos and manual weather tests. If you use BetterBlizzFrames, also enable **Skycoat [BetterBlizzFrames]**.
 
-**Installing from source?** Copy `Skycoat/`, `Skycoat_Palettes/` and
-`Skycoat_BetterBlizzFrames/` side by side into `Interface/AddOns`. Replace
-all three folders together on updates. The integration loads only with BetterBlizzFrames.
+**Installing from source?** Copy `Skycoat/`, `Skycoat_Palettes/`, `Skycoat_Preview/` and
+`Skycoat_BetterBlizzFrames/` side by side into `Interface/AddOns`. Update
+all four folders together. The integration loads only with BetterBlizzFrames.
 
 ## Your first snowfall
 
@@ -114,7 +114,11 @@ the active frames and `/skycoat live` to end the test.
 <details>
 <summary><strong>How do I try other weather?</strong></summary>
 
-Open **Demos** to choose a preset or use a manual test.
+Open **Demos** to choose a preset or use a manual test. Skycoat loads
+[Skycoat Preview](Skycoat_Preview/Skycoat_Preview.toc) the first time you start one.
+Live weather, setup and browsing settings work without it. If the first request
+comes during combat, Skycoat starts the last requested preview after combat.
+Type `/skycoat live` to cancel.
 
 | Command | What it does |
 | --- | --- |
@@ -205,7 +209,7 @@ See the [asset inventory](docs/Effektbestand.md) for export dependencies.
 ### Release builds with Addon Gazette, BigWigs and CurseForge
 
 The [build workflow](.github/workflows/provider-generate.yml) uses
-[BigWigs](.pkgmeta) to package all three folders in `Skycoat.zip`. It pins the
+[BigWigs](.pkgmeta) to package all four folders in `Skycoat.zip`. It pins the
 packaged guides to the source commit and verifies the archive against the checkout.
 Pushes to `main` and manual runs produce GitHub Actions artifacts. The workflow
 has read-only repository access and creates no GitHub release.
@@ -223,7 +227,7 @@ python -m pip install -r "$SKYCOAT_GAZETTE_DIR/tests/requirements.txt"
 **For each release**
 
 1. Review the player-facing changes with the [Patch Notes Editor](https://github.com/simonjacknine/addongazette/blob/main/docs/PATCH_NOTES_EDITOR.md). Move the relevant entries from the unreleased sections into matching `## [X.Y.Z] - YYYY-MM-DD` sections in [English](CHANGELOG.md) and [German](CHANGELOG.de.md), newest first. Use `Added`, `Changed`, `Fixed` or `Important` and their German equivalents.
-2. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`, `Skycoat_Palettes/Skycoat_Palettes.toc` and `Skycoat_BetterBlizzFrames/Skycoat_BetterBlizzFrames.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
+2. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`, `Skycoat_Palettes/Skycoat_Palettes.toc`, `Skycoat_Preview/Skycoat_Preview.toc` and `Skycoat_BetterBlizzFrames/Skycoat_BetterBlizzFrames.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
 
 ```sh
 python dev/gazette.py update
@@ -231,7 +235,7 @@ python tests/gazette_workflow.py
 python tests/run.py
 ```
 
-3. Review both language previews and commit both changelogs, all three TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together.
+3. Review both language previews and commit both changelogs, all four TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together.
 
 Keep the [sequence ledger](.gazette/Skycoat.json) in Git. Its imported profiles,
 translations, headlines and IDs 1–6 through 0.19.0 take precedence over their

@@ -11,7 +11,7 @@ import secrets
 from zipfile import ZipFile
 
 
-ADDONS = ("Skycoat", "Skycoat_Palettes", "Skycoat_BetterBlizzFrames")
+ADDONS = ("Skycoat", "Skycoat_Palettes", "Skycoat_Preview", "Skycoat_BetterBlizzFrames")
 ZIP = Path(".release/Skycoat.zip")
 NOTES = Path(".release/release-notes.md")
 LEDGER = Path(".gazette/Skycoat.json")

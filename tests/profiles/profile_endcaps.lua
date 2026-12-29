@@ -3,7 +3,7 @@ local fixture = dofile("tests/fixtures/action_fixture.lua")(C)
 local bar, caps = fixture.bar, fixture.bar.EndCaps
 local left, right = caps.LeftEndCap, caps.RightEndCap
 local A = {}
-for _, module in ipairs({"Core/Live", "Core/Model", "Engine/ProfileGeometry", "Engine/ProfileBindings", "Profiles/Blizzard/ProfileEndCaps"}) do
+for _, module in ipairs({"Core/Math", "Core/Live", "Core/Model", "Engine/ProfileGeometry", "Engine/ProfileBindings", "Profiles/Blizzard/ProfileEndCaps"}) do
     assert(loadfile("Skycoat/"..module..".lua"))("Skycoat", A)
 end
 local signals = {actioncapleft=0, actioncapright=0}

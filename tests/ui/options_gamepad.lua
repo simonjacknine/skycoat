@@ -47,9 +47,11 @@ end
 Settings.OpenToCategory(page:GetID())
 checkPage()
 assert(label("mode")=="Live" and not setting("testTime").enabled())
+assert(not C.loadRequests.Skycoat_Preview,"opening Demos must not load any scenes")
 local work=C.observeProfiles(A)
 selectStep("mode",2)
 work.stop()
+assert(C.loadRequests.Skycoat_Preview==1)
 assert(work.updates==0 and work.assignments==0 and work.resolutions==0)
 assert(label("mode")=="Manual test" and R.mode=="test")
 assert(label("testTime")=="Dusk · 19:30" and label("testWeather")=="Rain" and label("testLevel")=="Moderate")
@@ -116,8 +118,8 @@ assert(label("testWeather")=="Snow" and label("mode")=="Manual test")
 -- A manual time entered during the Ironforge chapter inherits Indoors.
 C.command("seed 1729")
 C.command("demo")
-for t=0,A.period.demo-1 do
-    if select(2,A.demoScene(t,1729))=="indoors" then R.scenePlay=t; break end
+for t=0,A.preview.period.demo-1 do
+    if select(2,A.preview.demoScene(t,1729))=="indoors" then R.scenePlay=t; break end
 end
 C.command("time 13:15")
 C.run(.2,30)
