@@ -41,10 +41,14 @@ def verify():
     # expansion, line-ending conversion or extra files in either addon.
     files = {path.as_posix(): path for addon in ADDONS
              for path in Path(addon).rglob("*") if path.is_file()}
+    # BigWigs puts the repository license inside the primary addon folder.
+    license_path = Path("LICENSE")
+    require(license_path.is_file(), "Missing repository LICENSE.")
+    files["Skycoat/LICENSE"] = license_path
     with ZipFile(ZIP) as archive:
         version = client_version(archive)
         names = [entry.filename for entry in archive.infolist() if not entry.is_dir()]
-        require(sorted(names) == sorted(files), "Package file list differs from the two addon folders.")
+        require(sorted(names) == sorted(files), "Package file list differs from the expected addon files.")
         for name, path in files.items():
             require(archive.read(name) == path.read_bytes(), f"Packaged file differs: {name}")
     print(f"Verified {len(files)} files for WoW Forever {version}.")
