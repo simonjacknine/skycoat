@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-29
+
+### Added
+
+- Weather now follows the square and round buttons on WoW Forever’s native gamepad action bars and the shorter experience bar. You can turn each off separately under **Skycoat → Frames**.
+- On the BetterBlizzFrames Classic minimap, weather covers the ring and the zone title above it. If the title sits below the map, only the ring gets weather.
+
+### Changed
+
+- In the gamepad UI, **Effect profile** and the four choices under **Demos** now use sliders. The mouse and keyboard UI keeps the dropdowns. Your selections carry over when you switch.
+- On supported BetterBlizzFrames player and target frames, snow and sand slide off exposed edges. **Immersive** adds frost and snow along the inner edges of portraits and bars.
+- Rain follows the contours of buttons and bars more closely. On BetterBlizzFrames target frames, drops stop falling from the lower edge when buffs or debuffs appear below it.
+
+### Fixed
+
+- After selecting **Manual test** with the mouse in the gamepad UI and closing settings, you can press gamepad buttons without triggering Blizzard’s blocked action warning.
+
 ## [1.0.2] - 2026-12-28
 
 ### Added

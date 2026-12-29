@@ -2,7 +2,7 @@
 ## Title: Skycoat Weather Palettes
 ## IconTexture: Interface\AddOns\Skycoat\Media\Skycoat.tga
 ## Notes: Prepared weather artwork for supported Skycoat layouts.
-## Version: 1.0.2
+## Version: 1.0.3
 ## Dependencies: Skycoat
 ## X-Part-Of: Skycoat
 
@@ -44,3 +44,6 @@ ChatWinterData.lua
 ChatWinter.lua
 TrackerWeatherData.lua
 TrackerWeather.lua
+BBFSlides.lua
+BBFRain.lua
+Gamepad.lua

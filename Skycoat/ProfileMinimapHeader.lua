@@ -4,7 +4,9 @@ local _,A=...
 local key,layout="minimapHeader","ui-hud-minimap-header-button"
 local fixed="UI-HUD-Minimap-Frame"
 local art=A.profileArtwork
-local begin,watch,visible=art.observer(key,{layout})
+local classic=art.classicMinimap
+local classicHeader=classic.layout.."-Header"
+local begin,watch,visible=art.observer(key,{layout,classicHeader})
 local near=art.near
 -- OnButtonStateChanged reapplies StateTexture's atlas on every hover.
 -- Only an actual artwork change may retire the binding during combat.
@@ -38,12 +40,44 @@ local function sized(region,w,h,scale)
     return near(width,w) and near(height,h) and near(region:GetEffectiveScale(),scale)
 end
 
+-- BBF publishes the cropped title separately. Its scale and visibility
+-- can change independently of the circular border.
+local function headerMatches(bg)
+    return classic.matches(bg,176,28,.3125,1,0,.109375)
+end
+local function resolveClassic()
+    if not A.builtinWeatherTargetActive(key,classicHeader) then return end
+    local bg=BBF.classicMinimapHeader
+    if not A.availableWeatherRegion(bg) then return end
+    local title,bar,label=bg:GetParent(),MinimapCluster.ZoneTextButton,MinimapZoneText
+    local container=MinimapCluster.MinimapContainer
+    if not watch(bg,"Texture",title,"local",art.textureChanges) or not visible(bg)
+        or not watch(title,"Frame",container,"local") or not visible(title)
+        or not watch(bar,"Button",title,"local") or not visible(bar)
+        or not watch(label,"FontString",bar,"local") or not visible(label)
+        or not headerMatches(bg) or not art.anchored(bg,"BOTTOM",title,"BOTTOM",0,0)
+        or not art.anchored(bar,"CENTER",bg,"CENTER",0,0)
+        or not art.anchored(label,"CENTER",bar,"CENTER",0,1) then return end
+    local _,_,_,_,offset=title:GetPoint(1)
+    local scale=title:GetEffectiveScale()
+    if not A.finite(offset) or offset<=0 or not art.anchored(title,"BOTTOM",container,"CENTER",0,offset)
+        or not A.finite(scale) or scale<=0 or not sized(title,176,28,scale)
+        or not sized(bg,176,28,scale) or not sized(bar,156,12,scale) or not sized(label,140,12,scale) then return end
+    return classicHeader,title,bg,176,28
+end
+function A.profileVisibilityChecks.minimapHeader(_,bg,id)
+    return id~=classicHeader or A.profileRenderer:boundLayout("minimap")==classic.layout
+        and rawequal(bg,BBF.classicMinimapHeader) and headerMatches(bg)
+end
+
 local function resolve(_,_,_,ordered)
-    if not begin() or not A.builtinWeatherTargetActive("minimap",fixed) then return end
+    if not begin() or not A.builtinWeatherTargetActive("minimap") then return end
     if ordered then
+        if A.profileRenderer:boundLayout("minimap")==classic.layout then return resolveClassic() end
         if not A.profileRenderer:matchesAnchor("minimap",fixed,MinimapBackdrop,MinimapCompassTexture) then return end
     else
         local host,ring,_,_,_,id=A.resolveWeatherProfile("minimap")
+        if id==classic.layout then return resolveClassic() end
         if id~=fixed or host~=MinimapBackdrop or ring~=MinimapCompassTexture then return end
     end
     -- Camelot/MinimapZoneTextButton.xml, above the map only. No button
@@ -74,7 +108,11 @@ local function control(id,suffix,h,owner)
     local start,observe,shown=art.observer(id,{resource})
     local texture=artwork(id,resource,observe,shown,23,h)
     A.registerBuiltinWeatherTarget(id,function(_,_,_,ordered)
-        if not start() or not A.availableWeatherRegion(MinimapCluster) then return end
+        if not start() or not A.availableWeatherRegion(MinimapCluster)
+            or not A.builtinWeatherTargetActive(key,layout) then return end
+        if ordered then
+            if A.profileRenderer:boundLayout(key)~=layout then return end
+        elseif select(6,A.resolveWeatherProfile(key))~=layout then return end
         local button,parent=owner(observe,shown)
         if not A.availableWeatherRegion(button) then return end
         local kind=button:GetObjectType()
@@ -83,11 +121,7 @@ local function control(id,suffix,h,owner)
         local bg=texture(button)
         if not bg then return end
         local scale=button:GetEffectiveScale()
-        if not A.finite(scale) or scale<=0 or not sized(button,23,h,scale) or not sized(bg,23,h,scale)
-            or not A.builtinWeatherTargetActive(key,layout) then return end
-        if ordered then
-            if A.profileRenderer:boundLayout(key)~=layout then return end
-        elseif not A.resolveWeatherProfile(key) then return end
+        if not A.finite(scale) or scale<=0 or not sized(button,23,h,scale) or not sized(bg,23,h,scale) then return end
         return resource,button,bg,23,h
     end)
 end

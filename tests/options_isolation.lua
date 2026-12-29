@@ -22,8 +22,9 @@ for _,page in ipairs({root,frames,demos,effects}) do
     local title=page==root and ("|T"..C.minimapButton.icon.path..":24:24|t Skycoat") or page.name
     assert(panel.Header.Title.text==title and panel.Header.DefaultsButton.Text.text==SETTINGS_DEFAULTS)
     seen[panel]=true
-    for _,setting in pairs(ui.variables) do
-        assert((setting.category==page)==(ui.visible[setting]==true))
+    for key,setting in pairs(ui.variables) do
+        local desktop = not key:match("Pad$")
+        assert((setting.category==page and desktop)==(ui.visible[setting]==true),key)
     end
 end
 -- Late changes repaint only the private visible list.

@@ -2,6 +2,8 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {readTGA} from '../dev/tga.mjs'
+import {readMotionBLP} from '../dev/motion_blp.mjs'
+import {buttonRim} from '../dev/water_material.mjs'
 
 const media='Skycoat_Palettes/Media/Rain/'
 const master=JSON.parse(readFileSync('docs/art/Rain/master.json'))
@@ -43,6 +45,10 @@ test('only level ledges retain film, rounded and upright contours drain downhill
     }
     for(const [name,layers] of Object.entries(master)) for(const row of layers){
         if(!row.effects.includes('R03')||row.flow) continue
+        if(row.rim){
+            assert.ok(row.effects.includes('R04') && row.protect.length>0,name)
+            continue
+        }
         for(const line of row.rails)
             for(let i=3;i<line.length;i+=2) assert.equal(line[i],line[1],name+' standing water off a ledge')
     }
@@ -71,13 +77,13 @@ test('rain plates ship straight-alpha cells with safe boundaries, real motion an
         if(density) assert.match(entry,/byAmount=true/)
         const [x,y,width,height]=entry.match(/,x=([^,]+),y=([^,]+),width=([^,]+),height=([^,]+)/).slice(1).map(Number)
         const [left,top,span,depth]=row.box
-        const [cw,ch]=row.cell
+        const stat=id==='R03'&&!row.flow
+        const [cw,ch]=stat && row.filmCell ? row.filmCell : row.cell
         const cell=[width*cw/span,height*ch/depth]
         assert.ok(x>=left && -y>=top && x+width<=left+span && height-y<=top+depth,key+' outside its master')
         assert.ok(cell.every(Number.isInteger) && Number.isInteger((x-left)*cw/span) &&
             Number.isInteger((-y-top)*ch/depth),key+' shifted off the original pixel grid')
-        if(!row.independent) assert.deepEqual(cell,row.cell)
-        const stat=id==='R03'&&!row.flow
+        if(!row.independent) assert.deepEqual(cell,[cw,ch])
         const frames=stat?1:row.frames||16
         const [cols,lines]=stat?[1,1]:entry.match(/columns=(\d+),rows=(\d+)/).slice(1).map(Number)
         assert.equal(frames,cols*lines)
@@ -129,4 +135,80 @@ test('rain plates ship straight-alpha cells with safe boundaries, real motion an
     }
     assert.deepEqual([...seen].sort(),readdirSync(media).sort())
     assert.ok(bytes<64*1024*1024,'review texture budget before adding new atlases')
+})
+
+test('gamepad film keeps a thin reflection at the outlets without permanent lenses',()=>{
+    const ref=JSON.parse(readFileSync('docs/art/ActionBar-Gamepad/reference.json'))
+    const px=ref.baseUnitToPixels*ref.effectiveScale
+    for(const name of ['PadSquare','PadRound']){
+        const [row]=master[name]
+        const {outlet}=buttonRim(row.rim)
+        const [l,t,w,h]=row.box
+        const [fw,fh]=row.filmCell
+        for(let stage=1;stage<=4;stage++){
+            const film=readTGA(media+name+'R03'+stage+'.tga')
+            const wet=[]
+            for(let j=0;j<fh;j++) for(let i=0;i<fw;i++){
+                const alpha=film[21+4*(j*fw+i)]
+                assert.ok(alpha<=176,name+' has a permanent opaque bead')
+                if(alpha>=26) wet.push([l+(i+.5)*w/fw,t+(j+.5)*h/fh])
+            }
+            for(let take=1;take<=6;take++){
+                const [x,y]=outlet(take).at(1)
+                for(const side of [-1,1]) assert.ok(wet.some(([u,v])=>
+                    Math.hypot(u-x*side,v-y)*px<1),name+' dry outlet at stage '+stage)
+            }
+        }
+    }
+})
+
+test('all gamepad takes gather, detach vertically and clear the rim before restarting',()=>{
+    for(const name of ['PadSquare','PadRound','PadSquareUpper','PadRoundUpper']){
+        const [row]=master[name]
+        const {outlet}=buttonRim(row.rim)
+        const [l,t,w,h]=row.box
+        const [cw,ch]=row.cell
+        const cols=Number(meta.split('\n').find(line=>line.includes('id="'+name+'R04"')).match(/columns=(\d+)/)[1])
+        const positions=new Set(),releaseFrames=new Set()
+        for(let take=1;take<=6;take++){
+            const stem=name+'R04'
+            const data=take===1?readTGA(media+stem+'.tga'):
+                readMotionBLP('Skycoat_Palettes/Media/Motion/Rain/'+stem+'V'+take+'.blp').d
+            const [x,y]=outlet(take).at(1)
+            let flank=false,gather=0,flight=0
+            for(let f=0;f<row.frames;f++){
+                let touches=false,weight=0,dx=0
+                for(let j=0;j<ch;j++) for(let i=0;i<cw;i++){
+                    const k=(Math.floor(f/cols)*ch+j)*cw*cols+f%cols*cw+i
+                    const alpha=data[21+4*k]
+                    if(alpha<26) continue
+                    const u=l+(i+.5)*w/cw,v=t+(j+.5)*h/ch
+                    if(name.endsWith('Upper')){
+                        // Compact and focused layouts share the same art.
+                        const limit=name.includes('Square')?Math.min(34*40/32,46)-20:Math.min(36*38/30,46)-19
+                        assert.ok(v<limit,name+' intrudes on the lower button')
+                    }
+                    if(Math.abs(v)<3 && Math.abs(u)>row.rim.size/2-3) flank=true
+                    if(Math.hypot(u-x,v-y)<1) touches=true
+                    if(v>y+4){
+                        weight+=alpha
+                        dx+=alpha*u
+                    }
+                }
+                if(touches){
+                    assert.ok(flank && !flight,name+' drop skipped its flank or reattached')
+                    gather++
+                }else if(weight){
+                    assert.ok(gather>=3 && Math.abs(dx/weight-x)<1,name+' detached outside its outlet')
+                    if(!flight){
+                        positions.add(Math.round(dx/weight*2))
+                        releaseFrames.add(f)
+                    }
+                    flight++
+                }
+            }
+            assert.ok(flight>=(name.endsWith('Upper')?2:4),name+' insufficient flight in take '+take)
+        }
+        assert.ok(positions.size>=3 && releaseFrames.size>=2,name+' repeats one release')
+    }
 })

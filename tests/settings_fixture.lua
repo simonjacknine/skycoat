@@ -32,14 +32,17 @@ return function(C)
             self.initializers={}
             C.settings.visible={}
             for _,control in ipairs(initializers) do
-                self.initializers[#self.initializers+1]=control
-                if control.button then
-                    C.settings.visible[control]=true
-                elseif not control.heading then
-                    local setting=control.setting
-                    assert(setting.category.frame==self)
-                    C.settings.visible[setting]=true
-                    setting:NotifyUpdate()
+                if not control.shown or control.shown() then
+                    self.initializers[#self.initializers+1]=control
+                    if control.button then
+                        C.settings.visible[control]=true
+                    elseif not control.heading then
+                        local setting=control.setting
+                        assert(setting.category.frame==self and not C.settings.visible[setting])
+                        setting.control,setting.widget,setting.options=control,control.widget,control.options
+                        C.settings.visible[setting]=true
+                        setting:NotifyUpdate()
+                    end
                 end
             end
         end
@@ -104,9 +107,9 @@ return function(C)
         return container
     end
     local function control(setting, widget, options)
-        assert(not setting.widget)
-        setting.widget, setting.options = widget, options
-        local initializer={setting=setting}
+        assert(not setting.control or setting.control.shown, "duplicate control without a visibility predicate")
+        local initializer={setting=setting,widget=widget,options=options}
+        function initializer:AddShownPredicate(predicate) self.shown=predicate end
         function initializer:SetParentInitializer(parent, predicate)
             assert(parent.setting.category==setting.category and type(predicate)=="function")
             setting.parentControl,setting.enabled=parent.setting,predicate
@@ -114,7 +117,7 @@ return function(C)
         function initializer:AddEvaluateStateCVar(variable)
             setting.watch=assert(variables[variable])
         end
-        setting.control=initializer
+        if not setting.control then setting.control,setting.widget,setting.options=initializer,widget,options end
         setting:NotifyUpdate()
         return initializer
     end
@@ -124,7 +127,10 @@ return function(C)
         function options:SetLabelFormatter(side,formatter) self[side]=formatter end
         return options
     end
-    function api.CreateSliderInitializer(setting, options) return control(setting, "slider", options) end
+    function api.CreateSliderInitializer(setting, options)
+        assert(setting.kind==api.VarType.Number and options.high>options.low and options.step>0)
+        return control(setting, "slider", options)
+    end
     function api.CreateCheckboxInitializer(setting, options, tooltip)
         assert(setting.kind==api.VarType.Boolean and options==nil)
         return control(setting, "checkbox")

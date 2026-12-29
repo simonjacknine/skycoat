@@ -85,7 +85,7 @@ local xl={big=true,keepArt=false}
 local hidden={noMana=true}
 for _,case in ipairs({
     {"-BigHealthbar-Reduced",reduced,"big","-big"},
-    {"-BigHealthbar",xl,"xl",""},
+    {"-BigHealthbar",xl,"xl","-xl"},
     {"-NoMana",hidden,"noMana",""},
     {"-NoMana",reduced,"noMana","-big"},
     {"-BigHealthbar-Reduced-NoMana",hidden,"big",""},

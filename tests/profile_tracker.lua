@@ -130,7 +130,7 @@ for _,file in ipairs({8268353,5320671}) do
     local wet=A.newWeatherState(38)
     wet.surfaceC,wet.kind,wet.wet,wet.rain=12,"rain",1,1
     driver:update(wet,223,223,true,1)
-    assert(painted("Rain/LedgeR03") and painted("Rain/TrackerR01") and not painted("I03") and not painted("S02"),
+    assert(painted("Rain/LedgeR03") and painted("Rain/LowerLedgeR03") and painted("Rain/TrackerR01") and not painted("I03") and not painted("S02"),
         "tracker did not resume current weather")
     assert(painted("TrackerR04") and not painted("Rain/TrackerW02"))
     wet.kind,wet.charge="storm",1

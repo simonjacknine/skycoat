@@ -55,12 +55,13 @@ local crests={
 -- and all XP spans use the same draw. Extra bars draw independently.
 local function register(spec,alternate)
     local layers = {}
+    local rim=spec.rim or spec.id
     local function add(id, class, stages, suffix, movie)
         local box = movie and movie.box or spec.box
         local cover = class=="snow" or nil
         local row = palette.winterLayer(media,id,{
             class=class, x=box[1], y=-box[2], width=box[3], height=box[4],
-            stages=stages, thaw=cover and spec.id.."R05",
+            stages=stages, thaw=cover and rim.."R05",
             loop=movie and movie.loop, minEffect=movie and movie.minEffect,
             motion=movie and movie.motion, motionVariants=movie and movie.motionVariants,
         },suffix)
@@ -81,9 +82,9 @@ local function register(spec,alternate)
         end
         layers[#layers+1]=row
     end
-    add(spec.id.."I01","ice",data.frostStages,alternate and "V02" or nil)
+    add(rim.."I01","ice",data.frostStages,alternate and "V02" or nil)
     for i=1,data.motifs do
-        add(spec.id.."S02","snow",data.snowStages,i>1 and ("V%02d"):format(i) or "")
+        add(rim.."S02","snow",data.snowStages,i>1 and ("V%02d"):format(i) or "")
         if spec.id=="Grid" and crests[i] then
             layers[#layers].top.crowns=crestWindows(crests[i])
         end
@@ -137,4 +138,12 @@ end
 for _,spec in ipairs(data) do
     register(spec)
     if spec.id=="Grid" then register(spec,true) end
+    if spec.id=="XPLeft" then
+        -- Gamepad has the width of one desktop half. Its own two ends
+        -- need a complete winter contour, with the half-width motion.
+        local pad={}
+        for k,v in pairs(spec) do pad[k]=v end
+        pad.layout,pad.rim="UI-HUD-ExperienceBar-Frame-Gamepad","XP"
+        register(pad)
+    end
 end

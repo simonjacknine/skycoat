@@ -61,7 +61,11 @@ for _,key in ipairs({"player","target"}) do
             assert(profile.contour==shape and profile.width==232 and profile.height==100)
             local classes={}
             for _,layer in ipairs(profile.layers) do
-                classes[layer.class]=(classes[layer.class] or 0)+1
+                -- The passive rim is unique. Moving water follows
+                -- independent side tracks on top of it.
+                if layer.class~="rainfilm" or not layer.loop then
+                    classes[layer.class]=(classes[layer.class] or 0)+1
+                end
                 if layer.contours then
                     assert(layer.mirrorX==player and layer.phases==layer.contours[shape].phases)
                     assert(layer.thaw==layer.contours[shape].thaw)

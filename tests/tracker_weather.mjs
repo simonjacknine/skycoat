@@ -72,13 +72,18 @@ test('shipped tracker layers stay on the rails throughout growth, thaw and every
     assert.deepEqual(names,new Set(readdirSync(media)))
 })
 
-test('the shared water film touches both tracker rails without covering the title',()=>{
-    const [film]=JSON.parse(readFileSync('docs/art/Rain/master.json')).Ledge
+test('distinct water films touch both tracker rails without covering the title',()=>{
+    const rain=JSON.parse(readFileSync('docs/art/Rain/master.json'))
+    assert.notDeepEqual(readTexture('LedgeR034','Skycoat_Palettes/Media/Rain/').bytes,
+        readTexture('LowerLedgeR034','Skycoat_Palettes/Media/Rain/').bytes)
+    for(const name of ['Ledge','LowerLedge']) checkFilm(name,rain[name][0])
+})
+function checkFilm(name,film){
     const [x,y,w,h]=film.box
     assert.deepEqual([x,w],[0,right-left])
     let previous=0
     for(let i=1;i<=4;i++) {
-        const {width,height,bytes}=readTexture('LedgeR03'+i,'Skycoat_Palettes/Media/Rain/')
+        const {width,height,bytes}=readTexture(name+'R03'+i,'Skycoat_Palettes/Media/Rain/')
         assert.deepEqual([width,height],film.cell)
         let mass=0,attached=false
         for(let j=0;j<height;j++) for(let k=0;k<width;k++) {
@@ -92,4 +97,4 @@ test('the shared water film touches both tracker rails without covering the titl
         assert(attached && mass>previous)
         previous=mass
     }
-})
+}

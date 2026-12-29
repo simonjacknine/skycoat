@@ -106,11 +106,17 @@ local function active(query,...)
     return not readable(value) or not not value
 end
 
-function A.specialActionMode()
+function A.gamepadInterface()
+    if not InputUtil or not InputUtil.IsGamepadUIEnabled then return false end
+    local ok,pad=pcall(InputUtil.IsGamepadUIEnabled)
+    if ok and readable(pad) and type(pad)=="boolean" then return pad end
+end
+
+function A.specialActionMode(gamepad)
     if A.actionRegionVisible(OverrideActionBar) or A.actionRegionVisible(PetBattleFrame) then return true end
     if not readable(EditModeManagerFrame) then return true end
     if EditModeManagerFrame and active(EditModeManagerFrame.IsEditModeActive,EditModeManagerFrame) then return true end
-    if InputUtil and active(InputUtil.IsGamepadUIEnabled) then return true end
+    if A.gamepadInterface()~=(gamepad==true) then return true end
     if active(KeybindFrames_InQuickKeybindMode) then return true end
     if ActionBarController_GetCurrentActionBarState then
         local state = ActionBarController_GetCurrentActionBarState()
