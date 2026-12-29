@@ -1,7 +1,7 @@
 -- Snapshot the static, visible palette poses from the two actual bindings.
 -- Excluding moving FlipBooks keeps one drifting flake from skewing a delta.
 local seed,full=...
-local C,A,groups=dofile("tests/player_winter_fixture.lua")(seed,false,true)
+local C,A,groups=dofile("tests/fixtures/player_winter_fixture.lua")(seed,false,true)
 C.command("effect immersive")
 C.command("fractures off")
 C.command("test night snow heavy")

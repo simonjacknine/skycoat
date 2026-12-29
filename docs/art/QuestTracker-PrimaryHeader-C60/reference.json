@@ -17,7 +17,7 @@
     "backgroundRGB": "00FF00"
   },
   "rendererAnchor": {
-    "adapter": "Skycoat/ProfileTracker.lua",
+    "adapter": "Skycoat/Profiles/Blizzard/ProfileTracker.lua",
     "frame": "ObjectiveTrackerFrame.Header",
     "region": "Background",
     "atlas": "UI-QuestTracker-Primary-Objective-Header",

@@ -1,0 +1,227 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Skycoat artwork reference",
+  "type": "object",
+  "oneOf": [
+    {
+      "title": "Native frame or tracker",
+      "required": ["target", "layoutID", "rendererAnchor", "client", "capture", "verification", "paletteConstraints"],
+      "oneOf": [{"required": ["studioExport"]}, {"required": ["measurements"]}]
+    },
+    {
+      "title": "Composite action bar",
+      "required": ["mainActionBar", "nativeFrame", "studioExport", "client", "capture", "verification", "paletteConstraints"]
+    },
+    {
+      "title": "Gamepad capture with external Studio export",
+      "required": ["profileId", "nativeFrame", "studioExportSha256", "client", "effectiveScale", "screenPx", "screenshots", "layouts", "verification"],
+      "properties": {"verification": {"$ref": "#/$defs/text"}}
+    },
+    {
+      "title": "Add-on variants",
+      "required": ["addon", "version", "clientBuild", "resolutionPx", "effectiveScale", "variants", "alphaContourVerified"]
+    }
+  ],
+  "dependentSchemas": {"capture": {"properties": {"verification": {"type": "object"}}}},
+  "dependentRequired": {"studioExport": ["studioProfileID", "studioVariant"]},
+  "properties": {
+    "client": {
+      "type": "object",
+      "required": ["build", "interface", "version"],
+      "properties": {
+        "build": {"$ref": "#/$defs/build"},
+        "interface": {"type": "integer", "minimum": 1},
+        "version": {"$ref": "#/$defs/text"}
+      }
+    },
+    "capture": {
+      "type": "object",
+      "required": ["screenResolutionPx", "previewScale", "effectiveUIScale"],
+      "properties": {
+        "screenResolutionPx": {
+          "type": "object",
+          "required": ["width", "height"],
+          "properties": {"width": {"type": "integer", "minimum": 1}, "height": {"type": "integer", "minimum": 1}}
+        },
+        "previewScale": {"$ref": "#/$defs/size"},
+        "effectiveUIScale": {"$ref": "#/$defs/size"},
+        "backgroundRGB": {"type": "string", "pattern": "^[0-9A-Fa-f]{6}$"},
+        "original": {"$ref": "#/$defs/image"},
+        "originals": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/image"}},
+        "measurement": {"$ref": "#/$defs/image"}
+      }
+    },
+    "verification": {
+      "oneOf": [
+        {"$ref": "#/$defs/text"},
+        {
+          "type": "object",
+          "required": ["status", "nativeClientVerified"],
+          "properties": {"status": {"$ref": "#/$defs/text"}, "nativeClientVerified": {"type": "boolean"}}
+        }
+      ]
+    },
+    "paletteConstraints": {
+      "type": "object",
+      "required": ["protect", "keepControlsClickable"],
+      "properties": {"protect": {"$ref": "#/$defs/names"}, "keepControlsClickable": {"const": true}}
+    },
+    "studioExport": {"$ref": "#/$defs/exportFile"},
+    "studioExportSHA256": {"$ref": "#/$defs/digest"},
+    "studioProfileID": {"$ref": "#/$defs/text"},
+    "studioVariant": {"$ref": "#/$defs/text"},
+    "measurements": {
+      "type": "object", "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["studioExport", "studioProfileID", "studioVariant", "original", "measurement"],
+        "properties": {
+          "studioExport": {"$ref": "#/$defs/exportFile"},
+          "studioProfileID": {"$ref": "#/$defs/text"},
+          "studioVariant": {"$ref": "#/$defs/text"},
+          "original": {"$ref": "#/$defs/image"},
+          "measurement": {"$ref": "#/$defs/image"}
+        }
+      }
+    },
+    "target": {"$ref": "#/$defs/text"},
+    "layoutID": {"type": ["string", "null"], "pattern": "\\S"},
+    "candidateLayoutIDs": {"$ref": "#/$defs/names"},
+    "rendererAnchor": {
+      "type": "object",
+      "required": ["adapter", "frame", "region", "point", "widthUI"],
+      "properties": {
+        "adapter": {"$ref": "#/$defs/text"},
+        "frame": {"$ref": "#/$defs/text"},
+        "region": {"$ref": "#/$defs/text"},
+        "point": {"$ref": "#/$defs/text"},
+        "widthUI": {"$ref": "#/$defs/size"},
+        "heightUI": {"$ref": "#/$defs/size"},
+        "measuredHeightUI": {"$ref": "#/$defs/size"},
+        "heightFollowsWindow": {"type": "boolean"}
+      },
+      "oneOf": [{"required": ["heightUI"]}, {"required": ["measuredHeightUI", "heightFollowsWindow"]}]
+    },
+    "nativeFrame": {"$ref": "#/$defs/text"},
+    "mainActionBar": {
+      "type": "object",
+      "required": ["target", "adapter", "layoutID", "rendererAnchor", "frame", "slots"],
+      "properties": {
+        "target": {"$ref": "#/$defs/text"},
+        "adapter": {"$ref": "#/$defs/text"},
+        "layoutID": {"$ref": "#/$defs/text"},
+        "rendererAnchor": {"$ref": "#/$defs/text"},
+        "frame": {"$ref": "#/$defs/dimensions"},
+        "slots": {
+          "type": "object",
+          "required": ["columns", "rows", "buttonSizeUI"],
+          "properties": {
+            "columns": {"type": "integer", "minimum": 1},
+            "rows": {"type": "integer", "minimum": 1},
+            "buttonSizeUI": {"$ref": "#/$defs/size"}
+          }
+        }
+      }
+    },
+    "profileId": {"$ref": "#/$defs/text"},
+    "studioExportSha256": {"$ref": "#/$defs/digest"},
+    "screenPx": {"$ref": "#/$defs/resolution"},
+    "screenshots": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["file", "sha256"],
+        "properties": {"file": {"$ref": "#/$defs/text"}, "sha256": {"$ref": "#/$defs/digest"}}
+      }
+    },
+    "layouts": {
+      "type": "object", "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/dimensions",
+        "required": ["buttons", "circleButtons"],
+        "properties": {"buttons": {"$ref": "#/$defs/buttons"}, "circleButtons": {"$ref": "#/$defs/buttons"}}
+      }
+    },
+    "addon": {"$ref": "#/$defs/text"},
+    "version": {"$ref": "#/$defs/text"},
+    "clientBuild": {"$ref": "#/$defs/build"},
+    "resolutionPx": {"$ref": "#/$defs/resolution"},
+    "effectiveScale": {"$ref": "#/$defs/size"},
+    "alphaContourVerified": {"type": "boolean"},
+    "variants": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "type": "object",
+        "oneOf": [
+          {"required": ["directory", "style", "player", "target", "screenshots"]},
+          {"required": ["unit", "bar", "anchor", "studioExport", "sha256", "referenceLTRBpx", "screenshots"]}
+        ],
+        "properties": {
+          "directory": {"type": "string", "pattern": "^[a-zA-Z0-9][a-zA-Z0-9 _-]*$"},
+          "style": {"$ref": "#/$defs/text"},
+          "player": {"$ref": "#/$defs/unit"},
+          "target": {"$ref": "#/$defs/unit"},
+          "unit": {"$ref": "#/$defs/text"},
+          "bar": {"$ref": "#/$defs/text"},
+          "anchor": {"$ref": "#/$defs/text"},
+          "studioExport": {"$ref": "#/$defs/exportFile"},
+          "sha256": {"$ref": "#/$defs/digest"},
+          "referenceLTRBpx": {"$ref": "#/$defs/ltrb"},
+          "screenshots": {"type": "object", "minProperties": 1, "additionalProperties": {
+            "oneOf": [
+              {"$ref": "#/$defs/image"},
+              {
+                "type": "object", "required": ["fingerprint", "sha256"], "additionalProperties": false,
+                "properties": {
+                  "fingerprint": {"type": "string", "pattern": "^player-big-(green|white)[.]json$"},
+                  "sha256": {"$ref": "#/$defs/digest"}
+                }
+              }
+            ]
+          }}
+        }
+      }
+    }
+  },
+  "if": {"required": ["layoutID"], "properties": {"layoutID": {"type": "null"}}},
+  "then": {"required": ["candidateLayoutIDs"]},
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "names": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/$defs/text"}},
+    "build": {"type": ["integer", "string"], "minimum": 1, "pattern": "^[1-9][0-9]*$"},
+    "digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+    "exportFile": {"type": "string", "pattern": "^studio-export(-[A-Za-z0-9_-]+)?\\.json$"},
+    "size": {"type": "number", "exclusiveMinimum": 0},
+    "resolution": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}},
+    "ltrb": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
+    "image": {
+      "type": "object",
+      "required": ["filename", "sha256"],
+      "properties": {"filename": {"$ref": "#/$defs/text"}, "sha256": {"$ref": "#/$defs/digest"}}
+    },
+    "dimensions": {
+      "type": "object",
+      "required": ["widthUI", "heightUI"],
+      "properties": {"widthUI": {"$ref": "#/$defs/size"}, "heightUI": {"$ref": "#/$defs/size"}}
+    },
+    "buttons": {
+      "type": "array", "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/dimensions",
+        "required": ["dxUI", "dyUI"],
+        "properties": {"dxUI": {"type": "number"}, "dyUI": {"type": "number"}}
+      }
+    },
+    "unit": {
+      "type": "object",
+      "required": ["profileId", "studioExport", "sha256", "anchorRegions", "referenceLTRBpx"],
+      "properties": {
+        "profileId": {"$ref": "#/$defs/text"},
+        "studioExport": {"$ref": "#/$defs/exportFile"},
+        "sha256": {"$ref": "#/$defs/digest"},
+        "anchorRegions": {"$ref": "#/$defs/names"},
+        "referenceLTRBpx": {"$ref": "#/$defs/ltrb"}
+      }
+    }
+  }
+}

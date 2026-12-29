@@ -12,7 +12,7 @@ function spec.open(order,options)
         if early then layout("sheet") end
         beforeLoad(C)
     end
-    local C,A,_,layout,_,_,groups=dofile("tests/bbf_fixture.lua")(early,options)
+    local C,A,_,layout,_,_,groups=dofile("tests/fixtures/bbf_fixture.lua")(early,options)
     return C,A,groups,layout
 end
 

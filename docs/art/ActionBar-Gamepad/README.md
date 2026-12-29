@@ -8,7 +8,7 @@ Die nativen Leisten verwenden die Wetterklassen der normalen Aktionsleisten. Jed
 
 Vier Originalaufnahmen vom 27. Dezember 2026 zeigen die Leisten vor grauem, schwarzem, weißem und grünem Hintergrund. Der Export `actions.gamepad` stammt aus Forever UI Studio bei 100 % Vorschaugröße in WoW Forever 1.60.1, Build 71619. Bei 3840 × 2160 und UI-Skala 0,64 entsprechen 1,8 Bildpixel einer UI-Einheit. Die Messdaten enthalten die Prüfsummen und Positionen. Die Originale bleiben lokal.
 
-Der [Adapter](../../../Skycoat/ProfileGamepad.lua) folgt den Gruppen in `GamepadMainActionBarFrame.PageUnit.actionBars`. Rechts ersetzt auf den Aufnahmen die Haltungsleiste die reguläre Gruppe. Die Anker folgen der jeweils sichtbaren Gruppe, auch wenn Blizzard im Kompaktmodus mehrere Gruppen auf dieselbe Position legt.
+Der [Adapter](../../../Skycoat/Profiles/Blizzard/ProfileGamepad.lua) folgt den Gruppen in `GamepadMainActionBarFrame.PageUnit.actionBars`. Rechts ersetzt auf den Aufnahmen die Haltungsleiste die reguläre Gruppe. Die Anker folgen der jeweils sichtbaren Gruppe, auch wenn Blizzard im Kompaktmodus mehrere Gruppen auf dieselbe Position legt.
 
 | Profil | Breite × Höhe in UI-Einheiten | Tastenform und Größe | Mittelpunkte links, oben, rechts und unten relativ zur Gruppenmitte, Y nach oben |
 |---|---|---|---|
@@ -27,11 +27,11 @@ Die Profilauswahl im Gamepad-Modus ist ein dreistufiger Regler. Der Profilwechse
 
 Unter **Demos** verwenden **Mode**, **Time of day**, **Weather** und **Weather intensity** in der Gamepad-UI ebenfalls beschriftete Regler. Sie bleiben bei Mausbedienung aktiv. Im Maus- und Tastaturmodus erscheinen die vier Auswahlmenüs. Beim Wechsel der Oberfläche bleiben die Testwerte erhalten, auch eine mit `/skycoat time` gesetzte genaue Uhrzeit.
 
-Die [Gamepad-EP-Leiste](../../../tests/profile_xp_gamepad.lua) hat zehn Segmente. Das Profil `UI-HUD-ExperienceBar-Frame-Gamepad` folgt dem 596 × 17 Einheiten großen Rahmen mit einer 593 × 14 Einheiten großen Füllung. Die Belegung der Desktop-Leisten 2 und 3 hat darauf keinen Einfluss. Schnee, Eis und Schmelze nutzen eine Kontur mit zwei auslaufenden Enden.
+Die [Gamepad-EP-Leiste](../../../tests/profiles/profile_xp_gamepad.lua) hat zehn Segmente. Das Profil `UI-HUD-ExperienceBar-Frame-Gamepad` folgt dem 596 × 17 Einheiten großen Rahmen mit einer 593 × 14 Einheiten großen Füllung. Die Belegung der Desktop-Leisten 2 und 3 hat darauf keinen Einfluss. Schnee, Eis und Schmelze nutzen eine Kontur mit zwei auslaufenden Enden.
 
 ## Wetterauflagen
 
-Die [Palette](../../../Skycoat_Palettes/Gamepad.lua) verwendet eigene Wasserfilme und Ablaufbahnen für beide Tastenformen. Die [automatischen Tests](../../../tests/profile_gamepad.lua) prüfen beide Größen, die drei Effektstufen und Wetterwechsel.
+Die [Palette](../../../Skycoat_Palettes/Blizzard/Gamepad.lua) verwendet eigene Wasserfilme und Ablaufbahnen für beide Tastenformen. Die [automatischen Tests](../../../tests/profiles/profile_gamepad.lua) prüfen beide Größen, die drei Effektstufen und Wetterwechsel.
 
 | Effekt | Platzierung |
 |---|---|

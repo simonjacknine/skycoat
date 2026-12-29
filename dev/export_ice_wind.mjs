@@ -85,5 +85,5 @@ for(const [id,spec] of Object.entries(tracks)) {
     lua.push('    '+id+'={class="icewind",x='+x+',y='+(-y)+',width='+w+',height='+h+
         ',loop={columns='+columns+',rows='+rows+',frames='+frames+',seconds='+spec.seconds+',once=true}},')
 }
-writeFileSync('Skycoat_Palettes/IceWindData.lua',[...lua,'}',''].join('\n'))
+writeFileSync('Skycoat_Palettes/Blizzard/IceWindData.lua',[...lua,'}',''].join('\n'))
 console.log(Object.keys(tracks).length+' cold-air paths with '+frames+' native frames each')

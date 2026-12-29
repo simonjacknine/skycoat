@@ -18,7 +18,19 @@ mkdirSync(out,{recursive:true})
 function trace(seed,full=false) {
     const script=`from lupa.lua51 import LuaRuntime
 import sys
-print(LuaRuntime().execute(open(sys.argv[1]).read(),int(sys.argv[2]),sys.argv[3]=='full'))`
+from pathlib import Path
+script = Path(sys.argv[1])
+runtime = LuaRuntime()
+# Share the test client across revisions, but read each revision's own TOCs.
+runtime.globals().fixture = (script.parents[1] / "tests").as_posix()
+runtime.execute("""
+    local original=dofile
+    function dofile(path)
+        if path:sub(1,6)=="tests/" then path=fixture..path:sub(6) end
+        return original(path)
+    end
+""")
+print(runtime.execute(script.read_text(encoding="utf-8"),int(sys.argv[2]),sys.argv[3]=='full'))`
     const rows=execFileSync(process.env.PYTHON||'python3',
         ['-c',script,lua,String(seed),full?'full':'thaw'],{encoding:'utf8',maxBuffer:8<<20})
     return rows.trimEnd().split('\n').map(line=>{

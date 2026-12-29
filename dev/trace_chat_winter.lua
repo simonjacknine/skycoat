@@ -1,7 +1,7 @@
 -- Accelerated weather input, real chat adapter and profile playback. Only
 -- native FlipBook cell selection is emulated for offline presentation.
 local fps,seed=...
-local C,A,groups=dofile("tests/chat_winter_fixture.lua")(seed)
+local C,A,groups=dofile("tests/fixtures/chat_winter_fixture.lua")(seed)
 C.command("test night snow heavy")
 C.run(.5,60)
 local panel=C.chatPanel(ChatFrame1)

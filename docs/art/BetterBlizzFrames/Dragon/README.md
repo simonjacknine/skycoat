@@ -30,7 +30,7 @@ Vom Projektstamm aus ausführen. Für die erneute Messung und die Vorschau wird 
 ```powershell
 node dev/measure_bbf_classic.mjs "C:\Games\World of Warcraft\_forever_\Interface\AddOns\BetterBlizzFrames\media\classicTextures\Original"
 node dev/export_bbf_materials.mjs
-node --test tests/bbf_materials.mjs
+node --test tests/assets/bbf_materials.mjs
 node dev/preview_bbf_classic.mjs .cache/BBF-Dragon --motion
 ```
 

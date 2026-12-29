@@ -48,7 +48,7 @@ tile edges. No frame samples live UI geometry.
 | Pause | Current cell | Effect speed reaches zero |
 | Hidden | None | Stop the animation and ignore loop notifications until shown |
 
-[ProfileMotion](../../../Skycoat/ProfileMotion.lua) varies the duration, gain
+[ProfileMotion](../../../Skycoat/Engine/ProfileMotion.lua) varies the duration, gain
 and quiet passes for each ledge at native loop boundaries. The next motif
 loads on a spare region. A late sheet costs a gust. A discarded prefetch
 never counts as the last visible motif. The timing and motif streams are
@@ -63,7 +63,7 @@ layers in the master. The ordinary export reads the edited PNGs.
 
 ```sh
 node dev/export_storm_gusts.mjs
-node --test tests/storm_gusts.mjs tests/ice_wind.mjs
+node --test tests/assets/storm_gusts.mjs tests/assets/ice_wind.mjs
 python tests/run.py
 node dev/preview_storm_gusts.mjs ../dist/wind-review
 ```

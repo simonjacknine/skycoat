@@ -1,0 +1,125 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Forever UI Studio export v1",
+  "type": "object",
+  "required": [
+    "schemaVersion", "profileId", "variant", "nativeFrame", "client", "verification",
+    "widthUI", "heightUI", "baseUnitToPixels", "effectiveScale", "previewScale", "screenResolution",
+    "coordinates", "referenceAnchor", "reference", "nativeFrameBounds", "anchors", "regions", "protection"
+  ],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "profileId": {"$ref": "#/$defs/text"},
+    "variant": {"$ref": "#/$defs/text"},
+    "nativeFrame": {"$ref": "#/$defs/text"},
+    "client": {
+      "type": "object",
+      "required": ["build", "interface", "version"],
+      "properties": {
+        "build": {"type": "string", "pattern": "^[0-9]+$"},
+        "interface": {"type": "integer", "minimum": 1},
+        "version": {"$ref": "#/$defs/text"}
+      }
+    },
+    "verification": {"$ref": "#/$defs/text"},
+    "widthUI": {"$ref": "#/$defs/size"},
+    "heightUI": {"$ref": "#/$defs/size"},
+    "baseUnitToPixels": {"$ref": "#/$defs/size"},
+    "effectiveScale": {"$ref": "#/$defs/size"},
+    "previewScale": {"$ref": "#/$defs/size"},
+    "globalUIScale": {"$ref": "#/$defs/size"},
+    "screenResolution": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": {"type": "integer", "minimum": 1},
+        "height": {"type": "integer", "minimum": 1}
+      }
+    },
+    "coordinates": {"$ref": "#/$defs/text"},
+    "referenceAnchor": {"const": "TOPLEFT"},
+    "reference": {"$ref": "#/$defs/bounds"},
+    "nativeFrameBounds": {"$ref": "#/$defs/bounds"},
+    "anchors": {
+      "type": "object",
+      "required": ["TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT"],
+      "additionalProperties": {
+        "type": "object",
+        "required": ["dx", "dy", "u", "v", "previewPx"],
+        "properties": {
+          "dx": {"type": "number"}, "dy": {"type": "number"},
+          "u": {"type": "number"}, "v": {"type": "number"},
+          "previewPx": {"$ref": "#/$defs/xy"}
+        }
+      }
+    },
+    "regions": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/region"}},
+    "protection": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["region", "normalized"],
+        "properties": {
+          "region": {"$ref": "#/$defs/text"},
+          "normalized": {"$ref": "#/$defs/rectangle"}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "text": {"type": "string", "pattern": "\\S"},
+    "size": {"type": "number", "exclusiveMinimum": 0},
+    "xy": {
+      "type": "object",
+      "required": ["x", "y"],
+      "properties": {"x": {"type": "number"}, "y": {"type": "number"}}
+    },
+    "rectangle": {
+      "description": "UI artwork may overhang its frame, even in normalized coordinates.",
+      "type": "object",
+      "required": ["left", "top", "right", "bottom"],
+      "properties": {
+        "left": {"type": "number"}, "top": {"type": "number"},
+        "right": {"type": "number"}, "bottom": {"type": "number"}
+      }
+    },
+    "bounds": {
+      "type": "object",
+      "required": ["localUI", "normalized", "previewPx", "pixelRange"],
+      "properties": {
+        "localUI": {"$ref": "#/$defs/rectangle"},
+        "normalized": {"$ref": "#/$defs/rectangle"},
+        "previewPx": {"$ref": "#/$defs/rectangle"},
+        "pixelRange": {
+          "$ref": "#/$defs/rectangle",
+          "required": ["width", "height"],
+          "properties": {
+            "width": {"type": "integer", "minimum": 1},
+            "height": {"type": "integer", "minimum": 1},
+            "left": {"type": "integer"}, "top": {"type": "integer"},
+            "right": {"type": "integer"}, "bottom": {"type": "integer"}
+          }
+        }
+      }
+    },
+    "region": {
+      "$ref": "#/$defs/bounds",
+      "required": ["id", "role", "resource", "anchor"],
+      "properties": {
+        "id": {"$ref": "#/$defs/text"},
+        "role": {"$ref": "#/$defs/text"},
+        "resource": {"$ref": "#/$defs/text"},
+        "anchor": {
+          "type": "object",
+          "required": ["point", "localUI", "normalized", "previewPx"],
+          "properties": {
+            "point": {"enum": ["TOPLEFT", "TOP", "TOPRIGHT", "LEFT", "CENTER", "RIGHT", "BOTTOMLEFT", "BOTTOM", "BOTTOMRIGHT"]},
+            "localUI": {"$ref": "#/$defs/xy"},
+            "normalized": {"$ref": "#/$defs/xy"},
+            "previewPx": {"$ref": "#/$defs/xy"}
+          }
+        }
+      }
+    }
+  }
+}

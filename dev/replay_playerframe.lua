@@ -1,7 +1,7 @@
 -- CPU per weather sample (not per rendered frame). Run the same script and
 -- client fixtures against each addon's TOC from its own working directory.
 local scene,withRing,withTarget=...
-local _,A,groups=dofile("tests/player_winter_fixture.lua")(6257,withRing,withTarget)
+local _,A,groups=dofile("tests/fixtures/player_winter_fixture.lua")(6257,withRing,withTarget)
 local driver=A.profileRenderer
 local targets=withRing and {"player","minimap"} or {"player"}
 if withRing and A.hasWeatherProfile("minimapHeader") then targets[#targets+1]="minimapHeader" end

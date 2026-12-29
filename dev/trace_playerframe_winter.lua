@@ -5,7 +5,7 @@ local sampleSurface,duration
 local target=scene=="target" or scene=="rainTarget"
 local steady=scene=="rainSteady"
 local rain=steady or scene=="rain" or scene=="rainTarget"
-local C,A,groups=dofile("tests/player_winter_fixture.lua")(seed,withRing,target)
+local C,A,groups=dofile("tests/fixtures/player_winter_fixture.lua")(seed,withRing,target)
 if rain then
     duration=steady and 20 or 10
     sampleSurface=function(s,t)
@@ -33,7 +33,7 @@ end
 if tier then C.command("effect "..tier) end
 local buttons={}
 if withRing then
-    local owners=dofile("tests/minimap_controls_fixture.lua")(C)
+    local owners=dofile("tests/fixtures/minimap_controls_fixture.lua")(C)
     for i,key in ipairs(A.minimapControls) do
         buttons[owners[key]]=i+3
         A.weatherProfileChanged(key)

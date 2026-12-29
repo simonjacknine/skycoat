@@ -427,6 +427,6 @@ for(const [name,layers] of Object.entries(profiles)){
     output.push(exclusive?'    }':'    },')
 }
 if(!alternate){
-    writeFileSync('Skycoat_Palettes/RainData.lua',lua.join('\n')+'\n}\n')
+    writeFileSync('Skycoat_Palettes/Blizzard/RainData.lua',lua.join('\n')+'\n}\n')
     writeBBFPalette('BBFRainData',sibling)
 }

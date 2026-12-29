@@ -2,7 +2,7 @@
 
 ## Next! integration
 
-The [last integrated revision](https://github.com/simonjacknine/skycoat/tree/23240a556660cc8f88e229b61e7ad2f88b528dda) preserves the adapter, weather palettes, artwork and compatibility tests for a future standalone add-on. Use that revision for the original `tests/next_integration.py` workflow. The current [loader test](../addon_modules.lua) verifies that Skycoat leaves third-party frames alone.
+The [last integrated revision](https://github.com/simonjacknine/skycoat/tree/23240a556660cc8f88e229b61e7ad2f88b528dda) preserves the adapter, weather palettes, artwork and compatibility tests for a future standalone add-on. Use that revision for the original `tests/next_integration.py` workflow. The current [loader test](../integrations/addon_modules.lua) verifies that Skycoat leaves third-party frames alone.
 
 ## Contour renderer
 

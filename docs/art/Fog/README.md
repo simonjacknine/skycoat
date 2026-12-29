@@ -28,7 +28,7 @@ Jedes Motiv enthält 128 Phasen in acht Spalten und 16 Zeilen. Der native FlipBo
 
 ```sh
 node dev/export_fog.mjs --fit --motion
-node --test tests/fog_assets.mjs tests/motion_assets.mjs
+node --test tests/assets/fog_assets.mjs tests/assets/motion_assets.mjs
 python tests/run.py
 node dev/preview_fog.mjs dist/fog
 ```

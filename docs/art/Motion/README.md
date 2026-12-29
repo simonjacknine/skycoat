@@ -1,10 +1,10 @@
 # Bewegungen in Wetterpaletten
 
-[Motion.lua](../../../Skycoat_Palettes/Motion.lua) enthält die Vorgaben für die ausgelieferten Effekte. Eine Ebene oder ein ActionBar-Streifen kann mit einem eigenen `motion`-Block die Vorgabe vollständig ersetzen. Die [Quellenliste](master.json) verweist auf die jeweiligen Studio-Referenzen und Bahnen. Die Geometrie, die Wetterstärke und die Materialmenge bleiben bei der dafür zuständigen Palette bzw. Simulation.
+[Motion.lua](../../../Skycoat_Palettes/Blizzard/Motion.lua) enthält die Vorgaben für die ausgelieferten Effekte. Eine Ebene oder ein ActionBar-Streifen kann mit einem eigenen `motion`-Block die Vorgabe vollständig ersetzen. Die [Quellenliste](master.json) verweist auf die jeweiligen Studio-Referenzen und Bahnen. Die Geometrie, die Wetterstärke und die Materialmenge bleiben bei der dafür zuständigen Palette bzw. Simulation.
 
 ## Stable motion keys
 
-Set a [stable motion key](../../architecture/integration-api-v1.md#stable-motion-identities) on every repeating layer and fitted strip. Use the same key across densities, directions and package moves. Give independent contacts different keys. Reserve `v1.` for existing Phase 1 identities. The `winterLayer` helper accepts `spec.asset` for a renamed texture stem while retaining the authored ID. The [palette coverage test](../../../tests/profile_palette_residency.lua) checks the shipped motion keys.
+Set a [stable motion key](../../architecture/integration-api-v1.md#stable-motion-identities) on every repeating layer and fitted strip. Use the same key across densities, directions and package moves. Give independent contacts different keys. Reserve `v1.` for existing Phase 1 identities. The `winterLayer` helper accepts `spec.asset` for a renamed texture stem while retaining the authored ID. The [palette coverage test](../../../tests/engine/profile_palette_residency.lua) checks the shipped motion keys.
 
 ## Eine Spur konfigurieren
 
@@ -70,7 +70,7 @@ Für jede Dichte und Sonderlage in `phases` und `thaw` braucht die Ebene gleich 
 
 Für horizontalen D01-Sandflug mit `loop.byAmount=true` aktiviert `loop.reverseWest=true` die native Rückwärtswiedergabe. Die Windrichtung gilt für beide FlipBooks der Überblendung. Bei einem Richtungswechsel bleiben Motiv und Dichte erhalten. Fallbahnen mit `loop.support="sand"` und Abwurfmotive mit `loop.gust` laufen immer vorwärts.
 
-[ProfileMotion](../../../Skycoat/ProfileMotion.lua) zieht bei Start und am nativen Schleifenende. Laufzeit und Bildauswahl haben getrennte Zufallsfolgen. [ProfilePlayback](../../../Skycoat/ProfilePlayback.lua) zeigt das neue Blatt erst nach erfolgreicher Ladeprüfung. Zwei Regionen teilen dieselbe Uhr. Bei verspäteten durchgehenden Blättern bleibt das letzte Bildmaterial aktiv. Eine verpasste transparente Böe fällt aus. Ohne Ladeprüfung und Timer bleibt bei fortlaufenden Varianten das Grundblatt mit Zeitvariation erhalten. Es gibt keine zusätzliche Abfrage pro Bild oder Partikel.
+[ProfileMotion](../../../Skycoat/Engine/ProfileMotion.lua) zieht bei Start und am nativen Schleifenende. Laufzeit und Bildauswahl haben getrennte Zufallsfolgen. [ProfilePlayback](../../../Skycoat/Engine/ProfilePlayback.lua) zeigt das neue Blatt erst nach erfolgreicher Ladeprüfung. Zwei Regionen teilen dieselbe Uhr. Bei verspäteten durchgehenden Blättern bleibt das letzte Bildmaterial aktiv. Eine verpasste transparente Böe fällt aus. Ohne Ladeprüfung und Timer bleibt bei fortlaufenden Varianten das Grundblatt mit Zeitvariation erhalten. Es gibt keine zusätzliche Abfrage pro Bild oder Partikel.
 
 ## Weiche Außenkanten
 
@@ -92,12 +92,12 @@ Sandwolken und Nebel haben eigene Verläufe für ihre Konturen. Statische Auflag
 ```sh
 node dev/export_motion.mjs
 node dev/preview_motion.mjs /tmp/skycoat-motion 6257
-node --test tests/motion_edges.mjs tests/motion_assets.mjs tests/sand_assets.mjs tests/rain_assets.mjs
+node --test tests/assets/motion_edges.mjs tests/assets/motion_assets.mjs tests/assets/sand_assets.mjs tests/assets/rain_assets.mjs
 python tests/run.py
 ```
 
 Der Export verarbeitet die Familien nacheinander. Ein einzelner Name wie `node dev/export_motion.mjs runoff` begrenzt den Lauf auf eine Familie aus der Quellenliste. Nach Änderungen an V01 zuerst den jeweiligen Grundexport durchführen. Die sechs transparenten Abwürfe erzeugt `node dev/export_sand.mjs`.
 
-[Die Offline-Spur](../../../dev/trace_motion.lua) liefert mit Lua 5.1 die Posen für Spielerrahmen, Schnee und Eis, Sand, Regen sowie Nebel und Wind. [Der Bildvergleich](../../../tests/motion_assets.mjs) prüft Maße, BC3-Daten, unterschiedliche Alphakanäle, Zellränder der Wasserabläufe und transparente Pausen. [Der Palettentest](../../../tests/profile_palette_residency.lua) prüft alle registrierten Ebenen mit sofortigen und verspäteten Texturen.
+[Die Offline-Spur](../../../dev/trace_motion.lua) liefert mit Lua 5.1 die Posen für Spielerrahmen, Schnee und Eis, Sand, Regen sowie Nebel und Wind. [Der Bildvergleich](../../../tests/assets/motion_assets.mjs) prüft Maße, BC3-Daten, unterschiedliche Alphakanäle, Zellränder der Wasserabläufe und transparente Pausen. [Der Palettentest](../../../tests/engine/profile_palette_residency.lua) prüft alle registrierten Ebenen mit sofortigen und verspäteten Texturen.
 
-Offen bleibt die Ingame-Abnahme bei UI-Skala 0,75 und 1,00. Jeweils bei 0 %, 100 % und 150 % Effektgeschwindigkeit, bei Wetterwechsel, Klassen-Aus und nach Reload prüfen. Die [CPU-Zeit im Spiel](../../effect-architecture.md#ingame-messen) mit einem externen Addon wie Addon Profiler in identischen Szenen jeweils 30 Sekunden lang messen. Texturwechsel separat im [Lua-Test](../../../tests/profile_texture_lifecycle.lua) prüfen.
+Offen bleibt die Ingame-Abnahme bei UI-Skala 0,75 und 1,00. Jeweils bei 0 %, 100 % und 150 % Effektgeschwindigkeit, bei Wetterwechsel, Klassen-Aus und nach Reload prüfen. Die [CPU-Zeit im Spiel](../../effect-architecture.md#ingame-messen) mit einem externen Addon wie Addon Profiler in identischen Szenen jeweils 30 Sekunden lang messen. Texturwechsel separat im [Lua-Test](../../../tests/engine/profile_texture_lifecycle.lua) prüfen.

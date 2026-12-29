@@ -14,7 +14,7 @@ Refs #5
 | Nativer Nachrichtenrahmen | 430 × 170 UI-Einheiten |
 | Anker für [Winter V01](Winter/README.md) | `ChatFrame1RightTexture`, 16 × 171 UI-Einheiten in der Aufnahme, Studio-Messbox 30 × 308 px |
 
-Der [Chat-Adapter](../../../Skycoat/ProfileChat.lua) bindet Effekte an die rechte Außenkante. Ihre Höhe folgt der Fenstergröße. Nachrichten, Links, Tabs, Eingabezeile, Caret und Bedienelemente sind Schutzflächen. Die Aufnahmen zeigen das Chatfenster ohne sichtbare Eingabezeile. Andockzustand und Eingabefokus lassen sich aus den erfassten Daten nicht bestätigen. Die Zuordnung zu `Blizzard-Chat-Docked` oder `Blizzard-Chat-Undocked` und die Referenz für die jeweilige Eingabevariante bleiben offen.
+Der [Chat-Adapter](../../../Skycoat/Profiles/Blizzard/ProfileChat.lua) bindet Effekte an die rechte Außenkante. Ihre Höhe folgt der Fenstergröße. Nachrichten, Links, Tabs, Eingabezeile, Caret und Bedienelemente sind Schutzflächen. Die Aufnahmen zeigen das Chatfenster ohne sichtbare Eingabezeile. Andockzustand und Eingabefokus lassen sich aus den erfassten Daten nicht bestätigen. Die Zuordnung zu `Blizzard-Chat-Docked` oder `Blizzard-Chat-Undocked` und die Referenz für die jeweilige Eingabevariante bleiben offen.
 
 Die Alpha-Kontur und die native Abnahme sind offen. Die Bilddateien sind 3840 px breit. Der gerundete Vorschauwert 3841 unter `previewResolution.width` ist im Studio-Originalexport erhalten.
 

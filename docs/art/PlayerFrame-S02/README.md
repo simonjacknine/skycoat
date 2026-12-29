@@ -53,7 +53,7 @@ Bei Wind oder Sturm mit mindestens 0,4 Windstärke kann eine reife Decke brechen
 
 ## Export und Abnahme
 
-1. `powershell -NoProfile -File dev/export_playerframe_snow.ps1` erzeugt die Wachstumsphasen, Rissbilder, Restkanten, Bewegungsatlanten und die zugehörigen Lua-Daten.
+1. `python dev/export_playerframe_snow.py` erzeugt die Wachstumsphasen, Rissbilder, Restkanten, Bewegungsatlanten und die zugehörigen Lua-Daten.
 2. `node dev/export_playerframe_surface.mjs` leitet aus Wachstum und Restkanten die R05-Tauphasen und den Wiederaufbau ab.
 
 Die Originalaufnahme steht unten als Referenz bereit. Prüfvorschauen mit Spielbild bleiben lokal.

@@ -32,6 +32,12 @@ body:
       label: "Project link"
       description: "A CurseForge, GitHub, or other official project link, if available."
   - type: textarea
+    id: inspector
+    attributes:
+      label: "Frame layout from Skycoat"
+      description: "Optional. Outside combat, type `/skycoat inspect`, hover over the frame, then press Enter. Copy the selected JSON with Ctrl+C and close with Esc. Review frame names for private information before pasting. Dimensions are in UI units. The first parent is the closest one."
+      render: json
+  - type: textarea
     id: references
     attributes:
       label: "Screenshots or layout details"

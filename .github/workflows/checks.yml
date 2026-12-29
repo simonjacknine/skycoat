@@ -23,7 +23,11 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - run: python -m pip install 'lupa>=2.2,<3' 'Pillow>=11'
+      - run: python -m pip install 'lupa>=2.2,<3' 'Pillow>=11' 'jsonschema>=4.22,<5'
+      - name: Check UI references against Forever UI Studio exports
+        run: |
+          python dev/validate_references.py
+          python tests/reference_schemas.py
       - name: Test release ZIP compression and CurseForge verification
         run: |
           python -m pip install --only-binary=:all: --require-hashes -r dev/compression-requirements.txt
@@ -45,7 +49,7 @@ jobs:
         run: python tests/run.py --suite contracts
       - run: python tests/run.py --suite unit
       - run: node dev/tga.mjs --check
-      - run: node --test tests/*.mjs
+      - run: node --test tests/assets/*.mjs
       - run: python dev/audit_weather_assets.py
       - run: python tests/generic_flipbooks.py
       - run: python dev/proof_playerframe_snow.py

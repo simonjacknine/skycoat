@@ -6,6 +6,8 @@ An integration chooses where a prepared palette can safely appear. Skycoat owns 
 
 For a rectangular rim, square slot or circular button, use [shared FlipBook presets](generic-flipbooks.md). The generic adapter waits for the provider automatically and selects a prepared profile by size. Supply a preset name and omit the private `palettes` factory.
 
+For inspection, references and custom exports, see the [UI integration guide](ui-integration-guide.md).
+
 ## Minimal adapter
 
 This example assumes a fictional `ExampleUI` with a stable `ApplyLayout` method and a verified player rim. The adapter's own namespace supplies the authored `playerRim` profile. The profile uses the same dimensions, layers and variants as `RegisterProfile`.
@@ -102,17 +104,17 @@ See [the BBF registration](../../Skycoat_BetterBlizzFrames/BBFIntegration.lua), 
 
 Give every repeating FlipBook and every timed file strip a case-sensitive `motionKey`. Put the key on the layer itself or on each action bar strip (`top`, `left`, `right`). Use letters, digits, underscores, dots and hyphens, beginning with a letter, digit or underscore. For example, two outlets that share the same texture can use `player.rain.runoff.left` and `player.rain.runoff.right`. Keep that identity when fitting the contact to another profile, renaming the art or moving the package.
 
-[ProfileMotion](../../Skycoat/ProfileMotion.lua) combines the target, effect class, key and duplicate ordinal at bind time. The scene seed initializes separate streams for timing and motif selection. A compatible rebind retains their positions. The current texture paths still select the actual variant banks. Static deposits, lightning and one-shot clips need no motion identity.
+[ProfileMotion](../../Skycoat/Engine/ProfileMotion.lua) combines the target, effect class, key and duplicate ordinal at bind time. The scene seed initializes separate streams for timing and motif selection. A compatible rebind retains their positions. The current texture paths still select the actual variant banks. Static deposits, lightning and one-shot clips need no motion identity.
 
 The `v1.` prefix is reserved for the shipped Phase 1 streams. Its fixed encoding preserves the old seed inputs across the package split. New lanes should use their own descriptive IDs. Older external layers without keys still play, but their timing now follows the order of anonymous layers within the class. Explicit IDs keep their sequence stable when other lanes move.
 
-See the [relocation and rebind tests](../../tests/profile_motion_sequences.lua) and the [BBF compatibility fixtures](../../tests/profile_bbf_rain.lua).
+See the [relocation and rebind tests](../../tests/engine/profile_motion_sequences.lua) and the [BBF compatibility fixtures](../../tests/integrations/bbf/profile_bbf_rain.lua).
 
 ## Phase 1 baseline and verification
 
 [The Phase 0 audit](bbf-decoupling-audit.md) records the baseline. Phase 1 routed BBF player, target, minimap and title behavior through one integration. At [the Phase 1 commit](https://github.com/simonjacknine/skycoat/commit/667b00bcb82115e50b633ec37b14537617efd46a), the two shipping TOCs still executed eight BBF runtime files and five BBF palette files even with the host absent. The fixture observed one folder query and no active BBF owner. The uncompressed `Skycoat` directory grew by 27,208 bytes against `8abc15f0`. `Skycoat_Palettes` remained at 321,692,634 bytes.
 
-Run `python tests/run.py` for the ownership, lifecycle, observer, capability, cleanup and failure regressions in `tests/integration_*.lua`, the Classic cache regression in `tests/profile_bbf_lifecycle.lua` and all existing playback checks. Before extraction sign-off, check native and BBF layouts in WoW Forever at UI scales 0.75 and 1.00, including reload, Big Debuffs, first combat target, minimap rotation, protected actions and click-through.
+Run `python tests/run.py` for the ownership, lifecycle, observer, capability, cleanup and failure regressions in `tests/integrations/integration_*.lua`, the Classic cache regression in `tests/integrations/bbf/profile_bbf_lifecycle.lua` and all existing playback checks. Before extraction sign-off, check native and BBF layouts in WoW Forever at UI scales 0.75 and 1.00, including reload, Big Debuffs, first combat target, minimap rotation, protected actions and click-through.
 
 ### Offline results
 

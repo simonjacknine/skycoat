@@ -1,7 +1,7 @@
 -- Both profiles share the same accelerated material input. Isolate only the
 -- new I01 layer so the existing frame weather is identical in each column.
 local fps=...
-local C,A,groups=dofile("tests/player_winter_fixture.lua")(6257,false,true)
+local C,A,groups=dofile("tests/fixtures/player_winter_fixture.lua")(6257,false,true)
 local panels,frames={},{}
 local driver=A.profileRenderer
 for _,key in ipairs({"player","target"}) do

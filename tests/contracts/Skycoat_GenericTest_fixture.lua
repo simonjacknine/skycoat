@@ -29,7 +29,7 @@ function spec.open(order,options)
     if order=="early" then
         options.beforeLogin=function(C) C.loadAddon(spec.package) end
     end
-    local C,A,groups=dofile("tests/player_winter_fixture.lua")(options.saved.seed,false,false,options)
+    local C,A,groups=dofile("tests/fixtures/player_winter_fixture.lua")(options.saved.seed,false,false,options)
     return C,A,groups,context
 end
 

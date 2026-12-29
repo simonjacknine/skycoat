@@ -1,8 +1,8 @@
 -- Sample the native player overlays at fixed weather intensities. The game
 -- controls the FlipBook and blend clocks, simulated here for offline review.
 local fps,seconds,seed=...
-local C,A=dofile("tests/player_winter_fixture.lua")(seed)
-dofile("tests/native_flight_fixture.lua")(nil,{cold={}})
+local C,A=dofile("tests/fixtures/player_winter_fixture.lua")(seed)
+dofile("tests/fixtures/native_flight_fixture.lua")(nil,{cold={}})
 C_Timer={After=function() error("All preview sheets should be ready") end}
 local parent,anchor,profile,w,h=A.resolveWeatherProfile("player")
 local definitions={}

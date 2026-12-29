@@ -29,7 +29,7 @@ Für Spieltexturen ausschließlich das eigene Wetter exportieren. Die Aussparung
 
 - **Bezugspunkt** ist jeweils `TOPLEFT` der eigenen Textur unter `MainActionBar.EndCaps.LeftEndCap.Texture` bzw. `MainActionBar.EndCaps.RightEndCap.Texture`. Die rechte Position bleibt unabhängig von der Breite der Tastenreihe.
 - **Umrechnung** bei 100 % Vorschau und UI-Skala 0,640 ergibt 1,8 px je UI-Einheit. Zu `previewPx` kommt vor dem Runden `previewOriginPx` hinzu, hier rund +511 px in X und 0 px in Y. Die exakte Darstellung misst rund 277,2 × 171 px. Abrunden des Anfangs und Aufrunden des Endes ergeben für beide Seiten eine Messbox von 279 × 172 px.
-- **Vorlagenkoordinaten** laufen von links oben nach rechts und unten. Für die Y-Verschiebung im WoW-Anker das Vorzeichen wechseln. Der [Adapter](../../../Skycoat/ProfileEndCaps.lua) erkennt die Datei 7948326 als C60 und ordnet die unsuffigierten Wyvern-Atlanten getrennt zu. Die Atlasangabe 240 × 140 beschreibt die Ressource. Maßgeblich für die Vorlage ist die gerenderte Textur.
+- **Vorlagenkoordinaten** laufen von links oben nach rechts und unten. Für die Y-Verschiebung im WoW-Anker das Vorzeichen wechseln. Der [Adapter](../../../Skycoat/Profiles/Blizzard/ProfileEndCaps.lua) erkennt die Datei 7948326 als C60 und ordnet die unsuffigierten Wyvern-Atlanten getrennt zu. Die Atlasangabe 240 × 140 beschreibt die Ressource. Maßgeblich für die Vorlage ist die gerenderte Textur.
 - **Schutzflächen** stammen aus dem Studio-Export und sind auf den lokalen Ausschnitt begrenzt. Die Gesichtsfelder sind bewusst großzügig gewählt. Auf der rechten Seite fehlen im Bild benachbarte Bedienelemente. Ihre Abstände im vollständigen HUD bleiben zu prüfen.
 
 ## Gestaltungsbrief für die Winterpaletten
@@ -55,24 +55,24 @@ Der [Studio-Import](../../../dev/action_studio.mjs) übernimmt je Seite Ziel, La
 | [S01](../WinterHarmony/master.json) | X 0, Y −15, 154 × 66 UI. 256 × 64 px pro Zelle. | `Harmony` |
 | [W01](../IceWind/master.json) und [W02](../StormGusts/master.json) | X 0, Y −10, 154 × 60 UI. 256 × 64 px pro Zelle. | `IceWind` und `Gusts` |
 
-Die Dateien beginnen mit `WyvernLeft` oder `WyvernRight`. Pro Seite entstehen 75 Standbilder und acht native FlipBooks mit je 32 Zellen. Die [Registrierung](../../../Skycoat_Palettes/ActionBarWinter.lua) zieht das Schneemotiv gemeinsam mit der Haupt- und EXP-Leiste. Bei ruhiger Kälte hält die Auflage. Wind und lockere Klumpen können aussetzen, ohne das Motiv zu wechseln.
+Die Dateien beginnen mit `WyvernLeft` oder `WyvernRight`. Pro Seite entstehen 75 Standbilder und acht native FlipBooks mit je 32 Zellen. Die [Registrierung](../../../Skycoat_Palettes/Blizzard/ActionBarWinter.lua) zieht das Schneemotiv gemeinsam mit der Haupt- und EXP-Leiste. Bei ruhiger Kälte hält die Auflage. Wind und lockere Klumpen können aussetzen, ohne das Motiv zu wechseln.
 
 ## Export und Prüfstand
 
-Die Bilddateien und der JSON-Export liegen unverändert vor. Die Positionen beider Wyvern stimmen in Messbild und Original überein. Die [Prüfung](../../../tests/wyvern_reference.mjs) kontrolliert Prüfsummen, beide Anker, Koordinaten und Vorlagenebenen.
+Die Bilddateien und der JSON-Export liegen unverändert vor. Die Positionen beider Wyvern stimmen in Messbild und Original überein. Die [Prüfung](../../../tests/assets/wyvern_reference.mjs) kontrolliert Prüfsummen, beide Anker, Koordinaten und Vorlagenebenen.
 
 ```sh
 node dev/export_action_winter.mjs
 node dev/export_winter_harmony.mjs
 node dev/export_ice_wind.mjs
 node dev/export_storm_gusts.mjs
-node --test tests/*.mjs
+node --test tests/assets/*.mjs
 python tests/run.py
 node dev/preview_wyvern_winter.mjs /tmp/skycoat-wyvern
 ```
 
 Der normale Export liest die editierbaren PNGs. `--fit` baut die Ebenen der gesamten jeweiligen Familie neu auf. Die [Vorschau](../../../dev/preview_wyvern_winter.mjs) zeigt beide Ausschnitte nebeneinander. Der Kontaktbogen erhält den grünen Hintergrund. Die MP4 zeigt V03 mit Seed 6257 bei beschleunigten Wetterwechseln. Die Variantenübersicht zeigt V01–V04 im selben Maßstab.
 
-**Stand 14. Dezember 2026 · Refs #5.** Produziert und offline geprüft. Der [Bildtest](../../../tests/wyvern_winter.mjs) kontrolliert alle Phasen und Bewegungszellen. Der [Lua-Test](../../../tests/profile_wyvern_winter.lua) lädt beide Addons, prüft die Anker und wechselt die beiden Seiten einzeln zwischen Wyvern und Greif.
+**Stand 14. Dezember 2026 · Refs #5.** Produziert und offline geprüft. Der [Bildtest](../../../tests/assets/wyvern_winter.mjs) kontrolliert alle Phasen und Bewegungszellen. Der [Lua-Test](../../../tests/profiles/profile_wyvern_winter.lua) lädt beide Addons, prüft die Anker und wechselt die beiden Seiten einzeln zwischen Wyvern und Greif.
 
 **Im Client offen.** Bei 0,75 und 1,00 zuerst V01 mit `/skycoat seed 6261`, `/skycoat test night snow heavy` und `/skycoat temperature cold` prüfen. Danach V02–V04, Windstille, `/skycoat weather clear` und `/skycoat temperature mild` prüfen. Dabei XP, Mikromenü, Taschen und Zusatzleisten einblenden. Augen, Flügelöffnungen, erste Taste, Seitenwechsel, Klicks und Reload prüfen. Mit `/skycoat live` zurückkehren.

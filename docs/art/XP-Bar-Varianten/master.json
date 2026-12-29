@@ -3,7 +3,7 @@
   "target": "xp",
   "layout": "UI-HUD-ExperienceBar-Frame",
   "anchor": "BarFrameTexture",
-  "adapter": "Skycoat/ProfileBindings.lua",
+  "adapter": "Skycoat/Engine/ProfileBindings.lua",
   "winterMaster": "../ActionBar-Winter/master.json",
   "coordinateSystem": "UI from the centered atlas TOPLEFT, x right and y down. Boxes are x, y, width, height. Screen and export ranges are half-open.",
   "nativeAtlasUI": [1020,13],

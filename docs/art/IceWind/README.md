@@ -47,7 +47,7 @@ Run the exporters from the repository root with Node and ImageMagick.
 node dev/export_minimap_winter.mjs
 node dev/export_minimap_controls.mjs
 node dev/export_ice_wind.mjs
-node --test tests/minimap_winter.mjs tests/ice_wind.mjs
+node --test tests/assets/minimap_winter.mjs tests/assets/ice_wind.mjs
 python tests/run.py
 ```
 
