@@ -1,6 +1,6 @@
 {
   "addon": "Skycoat",
-  "checksum": "0f4177b72aab1d35bc4967eb53d0f4969dec546b1ee00b286c2c33bc9d87dadd",
+  "checksum": "d300ad191d7a6edf86fdab9b272b1266b2110021954f1d2851f122528fd704c3",
   "entries": [
     {
       "id": 1,
@@ -587,6 +587,74 @@
         "enUS": "acb385e22939af9c8e17e47de8702a477be3ff1da2b56c5e7b8ea568f0387e2b"
       },
       "version": "1.0.2"
+    },
+    {
+      "id": 10,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Wettereffekte folgen jetzt den eckigen und runden Tasten der nativen Gamepad-Aktionsleisten von WoW Forever und der kürzeren EP-Leiste. Unter Skycoat → Frames kannst du die Effekte für beide getrennt ausschalten.",
+              "type": "new"
+            },
+            {
+              "text": "Auf der Classic-Minimap von BetterBlizzFrames erscheinen Wettereffekte am Ring und am Gebietsnamen darüber. Steht der Name unter der Karte, trägt nur der Ring Wettereffekte.",
+              "type": "new"
+            },
+            {
+              "text": "In der Gamepad-Oberfläche gibt es jetzt Regler für Effect profile und die vier Auswahlfelder unter Demos. Die Oberfläche für Maus und Tastatur behält die Dropdowns. Deine Auswahl bleibt beim Wechsel erhalten.",
+              "type": "improved"
+            },
+            {
+              "text": "Auf unterstützten Spieler- und Zielrahmen von BetterBlizzFrames rutschen Schnee und Sand von freien Kanten. Immersive ergänzt Reif und Schnee an den Innenkanten von Porträts und Leisten.",
+              "type": "improved"
+            },
+            {
+              "text": "Regen folgt den Konturen von Tasten und Leisten genauer. Am Zielrahmen von BetterBlizzFrames tropft kein Wasser von der Unterkante, wenn darunter Buffs oder Debuffs erscheinen.",
+              "type": "improved"
+            },
+            {
+              "text": "Wenn du in der Gamepad-Oberfläche Manual test mit der Maus auswählst und die Einstellungen schließt, kannst du anschließend wieder Gamepad-Tasten drücken, ohne dass Blizzard eine blockierte Aktion meldet.",
+              "type": "fixed"
+            }
+          ],
+          "date": "2026-12-29"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "Weather now follows the square and round buttons on WoW Forever’s native gamepad action bars and the shorter experience bar. You can turn each off separately under Skycoat → Frames.",
+              "type": "new"
+            },
+            {
+              "text": "On the BetterBlizzFrames Classic minimap, weather covers the ring and the zone title above it. If the title sits below the map, only the ring gets weather.",
+              "type": "new"
+            },
+            {
+              "text": "In the gamepad UI, Effect profile and the four choices under Demos now use sliders. The mouse and keyboard UI keeps the dropdowns. Your selections carry over when you switch.",
+              "type": "improved"
+            },
+            {
+              "text": "On supported BetterBlizzFrames player and target frames, snow and sand slide off exposed edges. Immersive adds frost and snow along the inner edges of portraits and bars.",
+              "type": "improved"
+            },
+            {
+              "text": "Rain follows the contours of buttons and bars more closely. On BetterBlizzFrames target frames, drops stop falling from the lower edge when buffs or debuffs appear below it.",
+              "type": "improved"
+            },
+            {
+              "text": "After selecting Manual test with the mouse in the gamepad UI and closing settings, you can press gamepad buttons without triggering Blizzard’s blocked action warning.",
+              "type": "fixed"
+            }
+          ],
+          "date": "2026-12-29"
+        }
+      },
+      "sha256": {
+        "deDE": "69e9f9aecc84e0bb84eb6fdb7178390bbd8820a53cc308cd80c65defc3228b83",
+        "enUS": "5340a7517a4b4172bc65e0b15e2bd0dbd10e02e04cc0a55120e3239ceeb5e60d"
+      },
+      "version": "1.0.3"
     }
   ],
   "fallback": "enUS",

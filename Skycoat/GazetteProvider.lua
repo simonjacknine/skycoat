@@ -15,33 +15,33 @@ if language == "deDE" then
         {
             ["changes"] = {
                 {
-                    ["text"] = "Skycoat erkennt BetterBlizzFrames automatisch und zeigt Wettereffekte auf unterstützten Spieler- und Zielrahmen. Unter Skycoat → Frames kannst du die Effekte für beide Rahmen einzeln ausschalten.",
+                    ["text"] = "Wettereffekte folgen jetzt den eckigen und runden Tasten der nativen Gamepad-Aktionsleisten von WoW Forever und der kürzeren EP-Leiste. Unter Skycoat → Frames kannst du die Effekte für beide getrennt ausschalten.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Skycoat unterstützt die BBF-Layouts Classic, Classic HD, Forever, Retail und Pre-patch. Dazu gehören auch gespiegelte Zielrahmen und Porträts mit aktiviertem Big Debuffs.",
+                    ["text"] = "Auf der Classic-Minimap von BetterBlizzFrames erscheinen Wettereffekte am Ring und am Gebietsnamen darüber. Steht der Name unter der Karte, trägt nur der Ring Wettereffekte.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Die Effekte passen sich großen Lebensleisten (Big und XL), ausgeblendeten Manaleisten sowie No Portrait und Pixel Border an.",
-                    ["type"] = "new",
+                    ["text"] = "In der Gamepad-Oberfläche gibt es jetzt Regler für Effect profile und die vier Auswahlfelder unter Demos. Die Oberfläche für Maus und Tastatur behält die Dropdowns. Deine Auswahl bleibt beim Wechsel erhalten.",
+                    ["type"] = "improved",
                 },
                 {
-                    ["text"] = "Schnee, Eis, Regen und Sand folgen den Konturen der Drachen bei Elite, Rare und Rare Elite. Das gilt auch für die separaten Drachentexturen in Starter und Bodify.",
-                    ["type"] = "new",
+                    ["text"] = "Auf unterstützten Spieler- und Zielrahmen von BetterBlizzFrames rutschen Schnee und Sand von freien Kanten. Immersive ergänzt Reif und Schnee an den Innenkanten von Porträts und Leisten.",
+                    ["type"] = "improved",
                 },
                 {
-                    ["text"] = "Beim Wechsel zwischen kompatiblen Zielen im Kampf bleiben die Effekte sichtbar. Muss Skycoat eine neue Rahmenform vermessen, pausieren die Effekte auf diesem Rahmen bis zum Kampfende.",
-                    ["type"] = "new",
+                    ["text"] = "Regen folgt den Konturen von Tasten und Leisten genauer. Am Zielrahmen von BetterBlizzFrames tropft kein Wasser von der Unterkante, wenn darunter Buffs oder Debuffs erscheinen.",
+                    ["type"] = "improved",
                 },
                 {
-                    ["text"] = "Mit /skycoat bbf kannst du außerhalb des Kampfes das erkannte Layout und die Maße für Spieler- und Zielrahmen getrennt prüfen.",
-                    ["type"] = "new",
+                    ["text"] = "Wenn du in der Gamepad-Oberfläche Manual test mit der Maus auswählst und die Einstellungen schließt, kannst du anschließend wieder Gamepad-Tasten drücken, ohne dass Blizzard eine blockierte Aktion meldet.",
+                    ["type"] = "fixed",
                 },
             },
-            ["date"] = "2026-12-28",
-            ["id"] = 9,
-            ["version"] = "1.0.2",
+            ["date"] = "2026-12-29",
+            ["id"] = 10,
+            ["version"] = "1.0.3",
         },
     }
 else
@@ -58,33 +58,33 @@ else
         {
             ["changes"] = {
                 {
-                    ["text"] = "Skycoat now detects BetterBlizzFrames automatically and adds weather to supported player and target frames. You can turn each frame off separately under Skycoat → Frames.",
+                    ["text"] = "Weather now follows the square and round buttons on WoW Forever’s native gamepad action bars and the shorter experience bar. You can turn each off separately under Skycoat → Frames.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Skycoat supports BBF’s Classic, Classic HD, Forever, Retail and Pre-patch layouts, including mirrored target frames and portraits with Big Debuffs enabled.",
+                    ["text"] = "On the BetterBlizzFrames Classic minimap, weather covers the ring and the zone title above it. If the title sits below the map, only the ring gets weather.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Weather adapts to Big and XL health bars, hidden mana bars, No Portrait and Pixel Border.",
-                    ["type"] = "new",
+                    ["text"] = "In the gamepad UI, Effect profile and the four choices under Demos now use sliders. The mouse and keyboard UI keeps the dropdowns. Your selections carry over when you switch.",
+                    ["type"] = "improved",
                 },
                 {
-                    ["text"] = "Snow, ice, rain and sand follow the contours of Elite, Rare and Rare Elite dragons, including the separate dragon textures in Starter and Bodify.",
-                    ["type"] = "new",
+                    ["text"] = "On supported BetterBlizzFrames player and target frames, snow and sand slide off exposed edges. Immersive adds frost and snow along the inner edges of portraits and bars.",
+                    ["type"] = "improved",
                 },
                 {
-                    ["text"] = "Weather stays visible when you switch between compatible targets in combat. If a new frame shape needs to be measured, effects on that frame pause until combat ends.",
-                    ["type"] = "new",
+                    ["text"] = "Rain follows the contours of buttons and bars more closely. On BetterBlizzFrames target frames, drops stop falling from the lower edge when buffs or debuffs appear below it.",
+                    ["type"] = "improved",
                 },
                 {
-                    ["text"] = "Use /skycoat bbf outside combat to check which layout Skycoat detected for each frame and see its measurements.",
-                    ["type"] = "new",
+                    ["text"] = "After selecting Manual test with the mouse in the gamepad UI and closing settings, you can press gamepad buttons without triggering Blizzard’s blocked action warning.",
+                    ["type"] = "fixed",
                 },
             },
-            ["date"] = "2026-12-28",
-            ["id"] = 9,
-            ["version"] = "1.0.2",
+            ["date"] = "2026-12-29",
+            ["id"] = 10,
+            ["version"] = "1.0.3",
         },
     }
 end
