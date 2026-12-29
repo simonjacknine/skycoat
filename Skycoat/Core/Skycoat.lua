@@ -110,13 +110,9 @@ function A.effectClock(now)
 end
 
 local lastLoopCycle,lastModelCycle
-local function loopPosition(clock)
-    local cycle=math.floor((clock+.000001)/A.period.loop)
-    return math.max(0,clock-cycle*A.period.loop),cycle
-end
 local function paletteClock(now)
     local clock=A.effectClock(now)
-    if R.mode=="loop" then return loopPosition(clock) end
+    if R.mode=="loop" then return A.preview.loopPosition(clock) end
     return clock
 end
 
@@ -272,66 +268,14 @@ local function syncReal(now)
 end
 
 local function sceneAt(t)
-    if R.mode=="demo" then return A.demoScene(t,R.sim.seed) end
-    if R.mode=="schmelze" then return A.thawScene(t) end
-    if R.mode=="schmiede" then return A.forgeScene(t) end
-    if R.mode=="klimawechsel" then return A.ambientScene(t) end
-    if R.mode=="sandsturm" then return A.sandScene(t) end
-    if R.mode=="material" then return A.materialScene(t) end
-    if R.mode=="lang" then return A.longScene(t) end
-    if R.mode=="kanten" then return A.contourScene(t) end
-    if R.mode=="loop" then return A.loopScene(t) end
-    local src=R.mode=="live" and R.live or R.manual
+    if R.mode~="live" then return A.preview.sceneAt(R,t) end
+    local src=R.live
     return src.minute,src.kind,src.level,1,src.day,src.thermal,src.place,src.ambient,src.power
 end
 
-local function presentationTime(now)
-    if R.mode~="demo" then return R.modelPlay end
-    if R.previewAsleep then return R.scenePlay end
-    return R.scenePlay+math.max(0,now-R.playAt)
-end
-
-local function sampleLoop(state,t,dt)
-    local minute,kind,level,rain=A.loopScene(t)
-    A.advanceWeather(state,minute,kind,level,rain,dt)
-    state.rain,state.wind,state.mist,state.wet=A.loopRainPose(t,rain)
-    -- This five-second recording has a fixed 62% peak and no warm-up.
-    -- Ease the breeze over the same phase on the first and last frame.
-    state.airWind=A.levelPower(1)*A.smooth((state.rain-.5)/(A.levelPower(2)-.5))
-    state.windX=state.wind*state.windBearing
-end
-
-local simulationSpeeds={demo=3,schmelze=3,lang=1.5}
 local function simulation(now)
     if R.mode=="live" then advanceReal(now); return R.real end
-    local elapsed=math.max(0,now-R.playAt)
-    R.playAt=now
-    local playElapsed=elapsed
-    -- Loading screens or a sleeping client can return minutes in a single frame.
-    -- The analytic loop is seekable. Other demos resume at the suspended tick.
-    if elapsed>2 and R.mode~="loop" then elapsed=0 end
-    local previousModel=R.modelPlay
-    R.scenePlay=R.scenePlay+(R.mode=="demo" and playElapsed or elapsed)
-    R.play=R.play+playElapsed*R.effectRate
-    local rate=R.simulationRate
-    R.modelPlay=R.modelPlay+elapsed*rate
-    local finish=math.floor(R.modelPlay*20+.000001)
-    if R.mode=="loop" then
-        if finish~=R.ticks then sampleLoop(R.sim,finish/20,(finish-R.ticks)/20) end
-        R.ticks=finish
-        return R.sim
-    end
-    -- Sample scripted weather at a fixed 20 Hz in simulation time.
-    local sceneSpeed=simulationSpeeds[R.mode] or 1
-    local dt=sceneSpeed/20
-    for i=R.ticks+1,finish do
-        local sample=(i-.5)/20
-        if R.mode=="demo" then sample=R.scenePlay-elapsed+(sample-previousModel)/rate end
-        local minute,kind,level,gain,day,thermal,_,ambient,power=sceneAt(sample)
-        A.advanceWeather(R.sim,minute,kind,level,gain,dt,day,thermal,ambient,power)
-    end
-    R.ticks=finish
-    return R.sim
+    return A.preview.advance(R,now,A.advanceWeather)
 end
 
 local function suspendPreview(now)
@@ -445,8 +389,8 @@ local function paint(now,force)
             if not sample and now+.000001<profiles.nextDue then return end
         end
         if R.mode=="loop" and modelRate>0 then
-            local phase,cycle=loopPosition(R.modelPlay)
-            R.nextDraw=math.min(R.nextDraw,now+(A.period.loop-phase)/modelRate)
+            local phase,cycle=A.preview.loopPosition(R.modelPlay)
+            R.nextDraw=math.min(R.nextDraw,now+(A.preview.period.loop-phase)/modelRate)
             modelRestart=cycle~=lastModelCycle
             lastModelCycle=cycle
         end
@@ -456,7 +400,7 @@ local function paint(now,force)
     lastLoopCycle=cycle
     if cycle and rate>0 and profiles.nextDue<math.huge then
         -- A capture boundary can fall between both the model and strip deadlines.
-        R.nextDraw=math.min(R.nextDraw,now+(A.period.loop-clock)/rate)
+        R.nextDraw=math.min(R.nextDraw,now+(A.preview.period.loop-clock)/rate)
     end
 end
 local function driverTimer()
@@ -650,6 +594,7 @@ end
 -- Optional artwork and UI integrations can depend on Skycoat and register
 -- their fixed profiles without access to the addon's private namespace.
 SkycoatWeatherProfiles = {
+    RegisterPreview=A.registerPreview,
     WhenAddonLoaded=A.whenAddonLoaded, RegisterIntegration=A.registerIntegration,
     GetLayoutTools=A.getLayoutTools, RegisterPaletteProvider=A.registerPaletteProvider,
     RegisterTarget=A.registerWeatherTarget, RegisterProfile=A.registerWeatherProfile,
@@ -665,12 +610,7 @@ local function activate(mode)
     else
         local seed=db.seedRandom and newSeed() or db.seed
         R.sim=A.newWeatherState(seed)
-        if mode=="loop" then
-            sampleLoop(R.sim,0,0)
-        else
-            local m,k,n,g,day,thermal,_,ambient,power=sceneAt(0)
-            A.advanceWeather(R.sim,m,k,n,g,0,day,thermal,ambient,power)
-        end
+        A.preview.start(R,A.advanceWeather)
     end
     local state=mode=="live" and R.real or R.sim
     if not previous or previous.seed~=state.seed then profiles:invalidateVariants() end
@@ -768,7 +708,7 @@ for _,event in ipairs({"PLAYER_TARGET_CHANGED","UNIT_CLASSIFICATION_CHANGED","DI
 end
 driver:SetScript("OnEvent",function(_,event,arg,action)
     if event=="ADDON_ACTION_BLOCKED" or event=="ADDON_ACTION_FORBIDDEN" then
-        if A.readableProfileValue(arg) and (arg==addonName or arg=="Skycoat_Palettes" or A.integrationPackage(arg)) then
+        if A.readableProfileValue(arg) and (arg==addonName or arg=="Skycoat_Palettes" or arg=="Skycoat_Preview" or A.integrationPackage(arg)) then
             restrictionCount=restrictionCount+1
             if not A.readableProfileValue(action) or type(action)~="string" or action=="" then action=event end
             lastRestriction=arg.." "..action
@@ -817,6 +757,7 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
     elseif event=="PLAYER_REGEN_ENABLED" then
         R.combat=false
         A.resumeIntegrations()
+        A.resumePreviewRequest()
         -- A restricted slot may become readable without changing its action.
         requestActionSlots()
         A.updateMinimapButton(SkycoatDB,requestOptions)
@@ -852,6 +793,7 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
         if event=="PLAYER_ENTERING_WORLD" or event:find("^ZONE_CHANGED") then A.invalidateZoneClimate() end
         if event=="WEATHER_CHANGED" then R.events=R.events+1 end
         readLive(now,timeLeft,true)
+        if event=="PLAYER_ENTERING_WORLD" then A.resumePreviewRequest() end
         refresh()
     end
 end)
@@ -908,8 +850,8 @@ local function describeClimate()
             ..metalText(R.mode=="live" and R.real.surfaceC))
     end
 end
-local function manual(m,k,n,thermal,copyWeather,place,base,humidity,power)
-    local t=R.manual
+local function manual(input,m,k,n,thermal,copyWeather,place,base,humidity,power)
+    if not A.requestPreview(input,say) then return end
     local now=GetTime()
     local previous=R.mode=="live" and R.real or R.sim
     if R.mode~="live" and not R.paused then simulation(now) end
@@ -922,17 +864,9 @@ local function manual(m,k,n,thermal,copyWeather,place,base,humidity,power)
         else R.sim=A.newWeatherState(db.seedRandom and newSeed() or db.seed) end
     end
     if previous.seed~=R.sim.seed then profiles:invalidateVariants() end
-    if R.mode~="test" then
-        R.ticks,R.play,R.modelPlay,R.scenePlay=0,0,0,0
-        R.playAt=now
-    end
-    R.mode="test"
-    t.minute,t.kind,t.level,t.thermal,t.place,t.power=m,k,hasLevel(k) and n or nil,thermal,place,power
-    t.zoneAmbient,t.humidityOverride=base,humidity
-    t.ambient=humidity and {humidity=humidity,sand=base and base.sand or 0,fog=base and base.fog} or base
-    if R.simulationRate>0 or not R.sim.kind then A.advanceWeather(R.sim,m,k,n,1,0,nil,thermal,t.ambient,power) end
+    A.preview.manual(R,now,A.advanceWeather,m,k,hasLevel(k) and n or nil,thermal,place,base,humidity,power)
     refreshPresentation()
-    say("Manual test · "..timeText(m).." · "..label(k,n,power).." · Simulated air "..airText(thermal,place)..ambientText(t.ambient))
+    say("Manual test · "..timeText(m).." · "..label(k,n,power).." · Simulated air "..airText(thermal,place)..ambientText(R.manual.ambient))
 end
 local function currentSelection()
     if R.mode=="live" then
@@ -942,7 +876,7 @@ local function currentSelection()
         local t=R.manual
         return t.minute,t.kind,t.level,1,t.day,t.thermal,t.place,t.zoneAmbient,t.humidityOverride,t.power
     end
-    return sceneAt(presentationTime(GetTime()))
+    return sceneAt(A.preview.presentationTime(R,GetTime()))
 end
 local function nameKey(text)
     -- Lua 5.1 lowercases bytes using the host locale. Keep UTF-8 bytes intact.
@@ -950,12 +884,12 @@ local function nameKey(text)
         :gsub("Ü","ue"):gsub("ü","ue"):gsub("ß","ss"):gsub("[A-Z]",string.lower)
         :gsub("%s+"," "):match("^%s*(.-)%s*$"))
 end
-local function probeZone(name)
+local function probeZone(input,name)
     local wanted=nameKey(name)
     for place,temperature in pairs(A.climateCatalog.names) do
         if nameKey(place)==wanted then
             local m,k,n,_,_,_,_,_,_,power=currentSelection()
-            manual(m,k,n,temperature,true,place,A.climateCatalog.ambientByName[place],nil,power)
+            manual(input,m,k,n,temperature,true,place,A.climateCatalog.ambientByName[place],nil,power)
             return
         end
     end
@@ -986,13 +920,13 @@ end
 local function status()
     local now=GetTime()
     readLive(now)
-    local t=presentationTime(now)
+    local t=R.mode~="live" and A.preview.presentationTime(R,now)
     local m,k,n,_,_,thermal,place,ambient=sceneAt(t)
     say(modes[R.mode].." · "..timeText(m).." · "..label(k,n,R.mode=="test" and R.manual.power).." · Effect "..A.effectProfileNames[db.effekt]
         ..(R.mode~="live" and (" · Seed "..R.sim.seed.." · Air "..airText(thermal,place)..ambientText(ambient)..metalText(R.sim.surfaceC)) or ""))
     if R.mode=="demo" then
-        local chapter=A.demoChapter(t,R.sim.seed)
-        say(("Weather journey · %s · %d / %d s"):format(chapter,t%A.period.demo,A.period.demo))
+        local chapter=A.preview.demoChapter(t,R.sim.seed)
+        say(("Weather journey · %s · %d / %d s"):format(chapter,t%A.preview.period.demo,A.preview.period.demo))
     end
     say("Client · "..signal().." · WEATHER_CHANGED "..(weatherEvent and (R.events.." received") or "unavailable"))
     describeClimate()
@@ -1104,9 +1038,12 @@ local function command(input)
         return
     end
     if modes[cmd] and cmd~="test" and #words==1 then
-        activate(cmd); say(modes[cmd]..(cmd=="live" and " · current game data." or (" · Simulation · Seed "..R.sim.seed)))
+        if cmd=="live" then A.cancelPreviewRequest()
+        elseif not A.requestPreview(input,say) then return end
+        activate(cmd)
+        say(modes[cmd]..(cmd=="live" and " · current game data." or (" · Simulation · Seed "..R.sim.seed)))
     elseif cmd=="klima" then
-        if arg then probeZone(input:match("^%s*%S+%s+(.+)$"))
+        if arg then probeZone(input,input:match("^%s*%S+%s+(.+)$"))
         else readLive(GetTime()); describeClimate() end
     elseif (cmd=="test" and kinds[third]=="dew") or (cmd=="wetter" and kinds[arg]=="dew") then
         say("Humidity is climate information only. Use /skycoat climate for details or test rain to see water.")
@@ -1115,7 +1052,7 @@ local function command(input)
         local n,power=intensityArgument(k,argumentAliases[words[4]] or words[4] or "leicht")
         if not m or not k or (not n and power~=0) or (not hasLevel(k) and k~="misc" and k~="frost" and words[4]) then help(); return end
         local selection=R.mode=="test" and R.manual or nil
-        manual(m,k,hasLevel(k) and n or nil,selection and selection.thermal,false,selection and selection.place,
+        manual(input,m,k,hasLevel(k) and n or nil,selection and selection.thermal,false,selection and selection.place,
             selection and selection.zoneAmbient,selection and selection.humidityOverride,power)
     elseif (cmd=="zeit" or cmd=="wetter" or cmd=="staerke" or cmd=="temperatur" or cmd=="feuchte") and #words==2 then
         local m,k,n,_,_,thermal,place,base,humidity,power=currentSelection()
@@ -1138,7 +1075,7 @@ local function command(input)
             n,power=intensityArgument(k,arg)
         end
         if not m or not k or (hasLevel(k) and not n and power~=0) then help(); return end
-        manual(m,k,n,thermal,cmd=="temperatur" or cmd=="feuchte" or cmd=="zeit",cmd~="temperatur" and place or nil,base,humidity,power)
+        manual(input,m,k,n,thermal,cmd=="temperatur" or cmd=="feuchte" or cmd=="zeit",cmd~="temperatur" and place or nil,base,humidity,power)
     elseif cmd=="setup" and #words==1 then
         if panel~="shown" and panel~="suspended" then panel="repeat" end
         openRequestedPanel()

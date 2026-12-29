@@ -12,20 +12,21 @@ local _,onlyDay=A.light(nil,true)
 local _,_,_,onlyMoon=A.light(nil,false)
 assert(onlyDay==1 and onlyMoon==1)
 local dawn,day,dusk,night=A.light(nil); assert(dawn+day+dusk+night==0)
+C.command("demo")
 local function itinerary(seed)
     local order,weather={},{}
     local previous
-    for t=0,A.period.demo-1 do
-        local chapter=A.demoChapter(t,seed)
+    for t=0,A.preview.period.demo-1 do
+        local chapter=A.preview.demoChapter(t,seed)
         if chapter~=previous then order[#order+1]=chapter; previous=chapter end
-        local _,kind=A.demoScene(t,seed)
+        local _,kind=A.preview.demoScene(t,seed)
         assert(kind~="dew","climate-only placeholder in demo")
         weather[kind]=true
     end
     for _,kind in ipairs({"clear","indoors","rain","snow","frost","storm","sand","fog","wind"}) do
         assert(weather[kind],"missing weather in journey: "..kind)
     end
-    assert(A.demoChapter(0,seed)==A.demoChapter(A.period.demo,seed))
+    assert(A.preview.demoChapter(0,seed)==A.preview.demoChapter(A.preview.period.demo,seed))
     return table.concat(order,",")
 end
 local journey=itinerary(1729)

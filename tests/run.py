@@ -11,7 +11,8 @@ def contract_cases():
     # Every optional integration package, including development add-ons,
     # needs a descriptor. Losing a fixture must not silently reduce coverage.
     packages = {toc.parent.name for toc in Path(".").glob("Skycoat_*/*.toc")}
-    packages.discard("Skycoat_Palettes")
+    # Built-in artwork and preview tools do not register an external UI.
+    packages.difference_update({"Skycoat_Palettes", "Skycoat_Preview"})
     packages.update(toc.parent.name for toc in Path("tests/addons").glob("*/*.toc"))
     contracts = Path("tests/contracts")
     fixtures = {

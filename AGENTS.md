@@ -4,7 +4,8 @@ Start with the requested behavior and its owning module. Use the relevant row be
 
 | Task | Start here | Tests |
 | --- | --- | --- |
-| Weather input, zones, simulation | [Core](Skycoat/Core/) for live data, model and startup, [Climate](Skycoat/Climate/) for scenes, journeys and zones | [Climate](tests/climate/) |
+| Weather input, zones, simulation | [Core](Skycoat/Core/) for live data, model and startup, [Climate](Skycoat/Climate/) for daylight and zones | [Climate](tests/climate/) |
+| Demos and manual weather | [Preview loader](Skycoat/Core/Preview.lua) and [on-demand scenarios](Skycoat_Preview/Skycoat_Preview.toc) | [Loading](tests/climate/preview_loading.lua) and [scenes](tests/climate/scenes.lua) |
 | Binding, playback, motion, scheduling | [Engine](Skycoat/Engine/) | [Engine](tests/engine/) |
 | Native frame anchors, masks, classes | [Blizzard profiles](Skycoat/Profiles/Blizzard/) | [Profiles](tests/profiles/) |
 | Options, onboarding, inspector, minimap button | [UI](Skycoat/UI/) | [UI](tests/ui/) |

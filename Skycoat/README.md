@@ -1,6 +1,6 @@
 # Skycoat
 
-Skycoat adds prepared weather effects to the WoW Forever UI. Install `Skycoat`, `Skycoat_Palettes` and `Skycoat_BetterBlizzFrames` from the same build side by side under `Interface/AddOns`. The bundled integration loads only with BetterBlizzFrames. Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
+Skycoat adds prepared weather effects to the WoW Forever UI. Install `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview` and `Skycoat_BetterBlizzFrames` from the same build side by side under `Interface/AddOns`. The bundled integration loads only with BetterBlizzFrames. Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
 
 Every login and `/reload` starts with bare frames. Weather builds up from zero when you enter the world. Skycoat keeps your settings, including effect and simulation speeds. Moving between zones or entering an instance preserves the current deposits so they can react to the new climate.
 
@@ -14,6 +14,8 @@ On a new account the two-step guide compares Subtle, Balanced and Immersive, the
 | **Frames** | Choose where weather appears. Player and target come first, followed by action and experience bars, minimap, quest tracker and chat windows. The minimap weather switch leaves the settings button alone. |
 | **Weather effects** | Choose snow, frost and icicles, breaks and fragments, rain and meltwater, wind, fog, storms or sand. **Material fractures** controls breakage. Switching off a parent leaves each dependent preference saved. |
 | **Demos** | Select **Live**, **Manual test** or a preset and choose whether to randomize the demo seed. Manual tests let you set time, weather and intensity. |
+
+Skycoat Preview loads on the first demo or manual weather test. Live weather and the setup guide work independently. If the first load is requested during combat, only the last preview request runs after combat. Use `/skycoat live` to cancel or return to live weather. WoW keeps the module loaded until the next UI reload or logout.
 
 In the gamepad UI, use the sliders for **Effect profile**, **Mode**, **Time of day**, **Weather** and **Weather intensity**. You can also move them with a mouse. Switching to the mouse and keyboard UI restores the dropdowns and keeps your selections.
 

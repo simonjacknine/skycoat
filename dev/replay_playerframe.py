@@ -18,7 +18,7 @@ script = (root / "dev/replay_playerframe.lua").read_text()
 with tempfile.TemporaryDirectory() as old:
     with ZipFile(args.baseline) as archive:
         for name in archive.namelist():
-            if name.startswith(("Skycoat/", "Skycoat_Palettes/", "Skycoat_BetterBlizzFrames/")):
+            if name.startswith(("Skycoat/", "Skycoat_Palettes/", "Skycoat_Preview/", "Skycoat_BetterBlizzFrames/")):
                 archive.extract(name, old)
     (Path(old) / "tests").symlink_to(root / "tests", target_is_directory=True)
     for scene in ("snow", "frozen", "hidden"):

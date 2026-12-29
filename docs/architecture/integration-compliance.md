@@ -26,7 +26,7 @@ The simulated clock checks scheduling decisions. Measure CPU cost with a profile
 
 ## Adding an integration
 
-1. Add `tests/contracts/<package>_fixture.lua` for each top-level `Skycoat_*` add-on with a TOC, excluding the shared `Skycoat_Palettes` provider, and each TOC folder under `tests/addons/`. The runner rejects missing or unmatched fixtures. The descriptor's `package` must match its filename.
+1. Add `tests/contracts/<package>_fixture.lua` for each top-level `Skycoat_*` add-on with a TOC, and each TOC folder under `tests/addons/`. The two built-in providers are exempt. `Skycoat_Palettes` supplies shared artwork and [Skycoat_Preview](../../tests/climate/preview_loading.lua) supplies test scenarios. The runner rejects missing or unmatched fixtures. The descriptor's `package` must match its filename.
 2. Select one supported surface as `key`. Implement `open(order, options)` returning the test client, Skycoat namespace, captured animation groups and optional host context. Pass through the isolated settings and material readiness table. Build the native frame tree and call `options.beforeLoad(client)` before any Skycoat Lua runs.
 3. Implement `load` for late activation, `absent` for the native baseline and `active` for the expected binding. Check actual artwork when the fourth argument to `active` is true. Keep assertions read-only so they cannot trigger a new layout resolution.
 4. Implement `switch(client, guard, context, alternate)` with a real reversible layout or profile change. Use `guard.host` only around simulated host edits. Implement `remove(client)` using the integration's unregister handle or the profile API. Run the contracts and the full suite.

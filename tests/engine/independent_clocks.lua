@@ -53,11 +53,11 @@ local initialAge=R.sim.age
 C.run(38.25,20)
 C.command("status")
 local report=table.concat(C.messages,"\n")
-local chapter=A.demoChapter(38,R.sim.seed)
+local chapter=A.preview.demoChapter(38,R.sim.seed)
 assert(report:find("Weather journey · "..chapter.." · 38 / 129 s",1,true),
     "a frozen material clock must leave the visible journey clock running")
 close(R.sim.age,initialAge,"frozen journey material")
 C.command("simulation 100")
 C.run(.1,20)
-local _,expected=A.demoScene(C.clock-demoStart,R.sim.seed)
+local _,expected=A.preview.demoScene(C.clock-demoStart,R.sim.seed)
 assert(R.sim.kind==expected,"resuming simulation must enter the current journey weather")

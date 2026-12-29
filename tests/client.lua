@@ -244,6 +244,7 @@ DEFAULT_CHAT_FRAME={AddMessage=function(_,msg) table.insert(C.messages,msg) end}
 -- The client reads TOC metadata even when an optional addon's Lua never
 -- runs. Keep file execution and the private namespace separate per addon.
 C.addons,C.loaded,C.disabled,C.manifests,C.addonQueries={},{},{},{},{}
+C.loadRequests={}
 local function manifest(name)
     if C.manifests[name] then return C.manifests[name] end
     local folder=name
@@ -272,10 +273,22 @@ local function dependenciesReady(info)
 end
 -- Tests that simulate a specific client API can supply their own queries.
 if not C_AddOns or C_AddOns.testClient then
-    C_AddOns={testClient=true,IsAddOnLoaded=function(name)
+    C_AddOns={testClient=true}
+    function C_AddOns.IsAddOnLoaded(name)
         C.addonQueries[name]=(C.addonQueries[name] or 0)+1
         return C.loaded[name]==true
-    end}
+    end
+    function C_AddOns.LoadAddOn(name)
+        C.loadRequests[name]=(C.loadRequests[name] or 0)+1
+        if C.loaded[name] then return true end
+        local info=manifest(name)
+        if not info then return false,"MISSING" end
+        if C.disabled[name] then return false,"DISABLED" end
+        if info.LoadOnDemand~="1" then return false,"NOT_DEMAND_LOADED" end
+        if not dependenciesReady(info) then return false,"DEP_MISSING" end
+        C.loadAddon(name)
+        return true
+    end
 end
 local sibling="Skycoat_BetterBlizzFrames"
 manifest(sibling)

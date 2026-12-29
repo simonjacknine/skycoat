@@ -6,6 +6,6 @@ GetCursorPosition,GetMouseFoci,GetMouseFocus=readPointer,readPointer,readPointer
 local C,A=dofile("tests/fixtures/player_winter_fixture.lua")(1729,true,true)
 assert(A.journeyStroke==nil and A.pollBrush==nil)
 C.command("demo")
-C.run(A.period.demo+1,20)
+C.run(A.preview.period.demo+1,20)
 assert(A.profileRenderer:isBound("player") and calls==0)
 print("A complete weather journey runs without pointer sampling.")

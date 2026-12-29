@@ -18,15 +18,21 @@ GAZETTE = os.environ.get("SKYCOAT_GAZETTE_ACTION_DIR")
 
 @unittest.skipUnless(PACKAGER and GAZETTE, "Set SKYCOAT_PACKAGER_DIR and SKYCOAT_GAZETTE_ACTION_DIR")
 class BigWigsWorkflow(unittest.TestCase):
-    def test_verified_three_folder_archive(self):
+    def test_verified_four_folder_archive(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         root = Path(work.name)
         toc = "Skycoat/Skycoat.toc"
         adapter = "Skycoat_BetterBlizzFrames"
+        preview = "Skycoat_Preview"
         game = {path: (ROOT / path).read_bytes() for path in
                 (toc, "Skycoat/GazetteProvider.lua", "Skycoat_Palettes/Skycoat_Palettes.toc",
-                 f"{adapter}/{adapter}.toc")}
+                 f"{adapter}/{adapter}.toc", f"{preview}/{preview}.toc")}
+        # Include every on-demand script so a missing file cannot pass as a complete preview.
+        for line in game[f"{preview}/{preview}.toc"].decode().splitlines():
+            if line.endswith(".lua") and not line.startswith("#"):
+                script = f"{preview}/{line}".replace("\\", "/")
+                game[script] = (ROOT / script).read_bytes()
         game["Skycoat/Media/Onboarding/Art.blp"] = b"BLP2\x00\r\n@project-version@\xff"
         game["Skycoat_Palettes/Media/Snow.tga"] = bytes(range(256)) * 100
         game[f"{adapter}/Media/Motion/Rain/Test.blp"] = b"BLP2\x00\r\n@project-version@\xff" * 100
@@ -69,7 +75,7 @@ class BigWigsWorkflow(unittest.TestCase):
         run(sys.executable, ROOT / "dev/compress_weather.py")
         self.assertLess((root / archive).stat().st_size, original_size)
         run(*cli, "verify-zip", ".release/*.zip", *options, "--require-folder", "Skycoat_Palettes",
-            "--require-folder", adapter,
+            "--require-folder", adapter, "--require-folder", preview,
             "--locale", "enUS", "--locale", "deDE", "--github-output", "digests")
         run(sys.executable, ROOT / "dev/curseforge.py", "verify")
 

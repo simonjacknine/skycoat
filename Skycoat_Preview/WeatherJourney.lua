@@ -1,4 +1,4 @@
-local _, A = ...
+local _, P = ...
 
 -- Shuffle whole chapters. Rain must still follow the dune, and the forge must
 -- receive a cold, wet surface. Times are real preview seconds.
@@ -30,7 +30,7 @@ local duration=0
 for _,chapter in ipairs(chapters) do
     for _,phase in ipairs(chapter.phases) do duration=duration+phase[1] end
 end
-A.period.demo=duration
+P.period.demo=duration
 
 local plan,lastSeed,cursor
 local function arrange(seed)
@@ -40,7 +40,7 @@ local function arrange(seed)
     for i=#order,2,-1 do
         -- Advance the private stream between draws. Reusing the original seed
         -- with adjacent salts makes the draws correlate and skips chapter orders.
-        random=A.hash(random,7900+i)
+        random=P.hash(random,7900+i)
         local j=1+random%i
         order[i],order[j]=order[j],order[i]
     end
@@ -67,19 +67,19 @@ local function segment(t,seed)
     while offset>=plan[cursor].finish do cursor=cursor+1 end
     return plan[cursor],offset
 end
-function A.demoChapter(t,seed)
+function P.demoChapter(t,seed)
     local entry,offset=segment(t,seed)
     return entry.chapter,offset-entry.chapterStart
 end
-function A.demoScene(t,seed)
+function P.demoScene(t,seed)
     local entry,offset=segment(t,seed)
     local phase=entry.phase
     local kind,zone,minute=phase[2],phase[3],phase[4]
     local age=offset-entry.start
     if entry.minuteChange~=0 and age<2 then
-        minute=(entry.fromMinute+entry.minuteChange*A.smooth(age/2))%1440
+        minute=(entry.fromMinute+entry.minuteChange*P.smooth(age/2))%1440
     end
-    local catalog=A.climateCatalog
+    local temperature,ambient=P.climate(zone)
     return minute,kind,kind~="clear" and kind~="indoors" and (phase[5] or 3) or nil,1,
-        nil,catalog.maps[zone],places[zone],kind~="indoors" and catalog.ambientByMap[zone] or nil
+        nil,temperature,places[zone],kind~="indoors" and ambient or nil
 end

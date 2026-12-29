@@ -29,27 +29,13 @@ for index=2,10 do
     A.chatWindowKeys[index]=key
     A.edgeSettings[key]="chat"
 end
-local modulus = 2147483647
--- A private Park–Miller sequence. Products stay exact in Lua 5.1 doubles.
-function A.hash(seed, salt)
-    local n = ((seed + salt*69621) % (modulus-1))+1
-    n=(n*48271)%modulus
-    return (n*48271)%modulus
-end
-function A.unit(seed, salt) return A.hash(seed,salt)/modulus end
 
 local strength = { .32, .62, 1 }
 function A.levelPower(level) return strength[level] or 0 end
 function A.sandyGround(profile)
     return profile and A.finite(profile.sand) and profile.sand>=.5
 end
-local function approach(value, target, rate, dt)
-    if value==target then return target end
-    local v=target+(value-target)*exp(-rate*dt)
-    if math.abs(target-v)<.00025 then return target end
-    return v
-end
-A.approach=approach
+local approach=A.approach
 
 -- A thin deposit loses its last layer at the rate it had at the crossover.
 -- Match both value and slope, including a tick that crosses the boundary.

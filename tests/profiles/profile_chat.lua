@@ -1,6 +1,6 @@
 local C=dofile("tests/client.lua")
 local A={}
-for _,name in ipairs({"Core/Live","Climate/Scene","Core/Model","Engine/ProfileGeometry","Engine/ProfileBindings","Profiles/Blizzard/ProfileClasses","Engine/ProfileTextures","Engine/ProfileMotion","Engine/ProfilePlayback","Engine/ProfileDriver"}) do
+for _,name in ipairs({"Core/Constants","Core/Math","Climate/Daylight","Core/Live","Core/Model","Engine/ProfileGeometry","Engine/ProfileBindings","Profiles/Blizzard/ProfileClasses","Engine/ProfileTextures","Engine/ProfileMotion","Engine/ProfilePlayback","Engine/ProfileDriver"}) do
     assert(loadfile("Skycoat/"..name..".lua"))("Skycoat",A)
 end
 local chatModule=loadfile("Skycoat/Profiles/Blizzard/ProfileChat.lua")
