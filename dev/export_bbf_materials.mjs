@@ -3,12 +3,13 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {raster,writeTGA,over} from './atlas.mjs'
+import {wetGlass} from './water_material.mjs'
 
 const source='docs/art/BetterBlizzFrames/Dragon/'
 export const master=JSON.parse(readFileSync(source+'master.json'))
 const contours=JSON.parse(readFileSync(source+'contacts.json'))
 export const media='Skycoat_Palettes/Media/BBF'
-const {min,max,sin,cos,floor,exp,pow,round}=Math
+const {min,max,sin,cos,floor,exp,pow}=Math
 const clamp=x=>max(0,min(1,x))
 const soft=x=>clamp(x)**2*(3-2*clamp(x))
 const bell=(x,c,w)=>exp(-((x-c)**2)/(w*w))
@@ -127,34 +128,37 @@ function deposit(bytes,row,kind,mass){
     })
 }
 function coating(bytes,row,kind,mass){
-    const {x,fade,dir,rail,name,small}=row
-    const wet=kind==='R03',glaze=kind==='I02'
+    const {x,fade,rail,name,small}=row
+    const glaze=kind==='I02'
     const foot=name==='foot',tail=name==='tail'
     const smooth=rail||foot||name==='outer'
     const slope=tail||name==='flank'||small
+    const weight=tail ? .55:slope ? .75:1
+    if(kind==='R03'){
+        // The traces start at the outer shadow. Sit on the metal just
+        // inside it, especially on the wider shadow below the frame.
+        const seat=foot||tail ? 1.5:.65
+        const seed=(row.side?2:0)+(row.flip?1:0)
+        stroke(bytes,row,seat-1.35,seat+1.6,v=>{
+            const [r,g,b,a]=wetGlass(x,v-seat,mass,seed,rail||foot)
+            return [r,g,b,a*fade*weight]
+        })
+        return
+    }
     const wave=.5+.24*sin(.24*x)+.17*cos(.77*x)+.09*sin(1.48*x)
     const strength=soft((mass-.53+.72*wave)*1.6)
-    const alpha=fade*strength*(tail ? .55:slope ? .75:1)
+    const alpha=fade*strength*weight
     if(!alpha)return
     if(glaze&&(!smooth||name==='outer'))return
-    const depth=(glaze ? .76:wet ? .82:1.55)*(.42+.64*mass)*(.65+.62*wave)
-    const outside=wet ? .03:glaze ? .22:.18+(.38+(foot?wave*1.1:.19))*mass
-    const base=glaze ? .85:wet ? .38:0
+    const depth=(glaze ? .76:1.55)*(.42+.64*mass)*(.65+.62*wave)
+    const outside=glaze ? .22:.18+(.38+(foot?wave*1.1:.19))*mass
+    const base=glaze ? .85:0
     stroke(bytes,row,base-outside,base+depth,(v,t,n)=>{
         const shine=bell(t,.28,.21),shine2=bell(t,.76,.14)*soft(.5+sin(2.4*x))
         const sparkle=(n*12+sin(5*x+t)*7+shine*76+shine2*48)
         return [122+sparkle,168+sparkle,206+sparkle,
-            alpha*(wet ? .28+.56*shine:glaze ? .38+.23*shine:.86+.12*shine)]
+            alpha*(glaze ? .38+.23*shine:.86+.12*shine)]
     })
-    if(wet&&dir!=='left'&&dir!=='right'){
-        const index=round(x/8)
-        const distance=x-8*index-5.3*grain(index,dir==='top'?3:7)
-        const radius=(.22+.68*mass)*(.68+.32*cos(x*.9))
-        if(Math.abs(distance)<radius){
-            const h=Math.sqrt(radius**2-distance**2)
-            stroke(bytes,row,.43-h,.43+h,(v,t)=>[166+79*t,198+54*t,222+33*t,alpha])
-        }
-    }
 }
 
 function icicles(bytes,row,mass){

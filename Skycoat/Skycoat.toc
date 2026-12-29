@@ -2,7 +2,7 @@
 ## Title: Skycoat
 ## IconTexture: Interface\AddOns\Skycoat\Media\Skycoat.tga
 ## Notes: Prepared weather palettes for supported UI artwork. /skycoat
-## Version: 1.0.2
+## Version: 1.0.3
 ## X-AddonGazette: 1
 ## SavedVariables: SkycoatDB
 
@@ -28,6 +28,7 @@ ProfileTracker.lua
 ProfileMinimap.lua
 ProfileMinimapHeader.lua
 ProfileActionBars.lua
+ProfileGamepad.lua
 ProfileEndCaps.lua
 ProfileChat.lua
 ProfileClasses.lua

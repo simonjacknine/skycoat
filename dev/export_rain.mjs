@@ -4,13 +4,14 @@ import {featherMotion} from './motion_edges.mjs'
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {saveMotion} from './motion_art.mjs'
 import {strike} from './rain_lightning.mjs'
+import {buttonRunoff,shedDrop,waterFilm} from './water_material.mjs'
 import {raster,over,pasteCell,randomStream,writeTGA} from './atlas.mjs'
 
 const source='docs/art/Rain/master.json'
 const profiles=JSON.parse(readFileSync(source))
 const out='Skycoat_Palettes/Media/Rain'
 const alternate=process.argv[2]==='--motion' && process.argv[3]
-const selected=!alternate && process.argv[2]
+const selected=alternate ? process.argv[4] : process.argv[2]
 if(selected && !Object.hasOwn(profiles,selected)) throw Error('Unknown surface '+selected)
 mkdirSync(out,{recursive:true})
 const clamp=n=>Math.max(0,Math.min(1,n))
@@ -72,28 +73,6 @@ function contour(paths){
     }}
 }
 
-function film({line,bead},edge,rand,stage){
-    // Leave bronze between shallow lenses. The same highlights grow through
-    // all four wetness levels rather than moving on each level change.
-    const count=Math.ceil(edge.length/8)
-    for(let i=0;i<count;i++){
-        const [x,y]=edge.point((i+.5)/count)
-        const wet=clamp(1.48*stage-.88*rand()+.17*Math.cos(i*.72))
-        const strength=Math.max(i===0 ? stage*.74 : 0,wet)
-        const gloss=rand(),drop=rand()
-        const l=Math.min(3.96,edge.length*.5/count)*(.34+.36*gloss+.49*strength)
-        const stroke=(dy,r,c,a)=>line(x-l,y+dy,x+l,y+dy,r,c,a*strength)
-        stroke(.52,.63,dark,.52)
-        stroke(0,.66,sky,.31)
-        stroke(-.34,.29,light,.36+.45*gloss)
-        if(drop<.31*stage){
-            const r=.68+gloss*.65
-            for(const sign of [-1,1]) line(x+sign*l,y,x+sign*r,y+r*.59,.28,sky,.62*strength)
-            bead(x,y+r*.38,r,0,strength)
-        }
-    }
-}
-
 // Each lane runs downhill in UI coordinates. For a ring, sample the actual
 // circumference (degrees from twelve o'clock) instead of a chord across it.
 function lanes(flow){
@@ -114,7 +93,7 @@ function lanes(flow){
     })
 }
 
-function rivulets({line,bead},paths,rand,t,solo){
+function rivulets({line,bead},paths,rand,t,solo,film){
     for(const lane of paths){
         const p=solo?t:(t+rand())%1
         const speed=.58+.32*rand(),at=p*(speed+(1-speed)*p)
@@ -125,9 +104,16 @@ function rivulets({line,bead},paths,rand,t,solo){
         for(let i=1;i<=4;i++){
             const [u,v]=lane.point(at-length*i/4)
             const weight=(1-i*.19)*life
-            line(x,y,u,v,radius*.72,blue,.56*weight)
-            line(x-.29,y,u-.29,v,.41,light,.84*weight)
+            // Wet metal shows through the wake. A broken highlight and
+            // a small trailing bead converge on the descending lens.
+            const shine=film ? .41+.59*Math.sin(6*at+i)**2 : 1
+            line(x,y,u,v,radius*.72,film?dark:blue,.56*weight)
+            line(x-.29,y,u-.29,v,.41,light,.84*weight*shine)
             x=u;y=v
+        }
+        if(film){
+            const trail=length*clamp((.77-p)*2.1)
+            bead(...lane.point(at-trail).slice(0,2),radius*.59,.1,life*clamp(trail*10))
         }
         bead(...lane.point(at).slice(0,2),radius,.25+.54*p,life)
     }
@@ -183,7 +169,8 @@ function impacts({line,bead},edge,rand,t,wind,spec,density,stream){
     }
 }
 
-function drainage({line,bead},drops,rand,t,wall,track,take){
+function drainage(pen,spec,rand,t,track,take){
+    const {line,bead}=pen,{drops,wall,shed}=spec
     // A smaller bead gathers for less time. Keep the same outlet, wall,
     // free-fall acceleration and footprint inside the original gutter.
     const scale=take===1?1:[0,0,.84,.93,.76,.89,.97][take]
@@ -191,6 +178,20 @@ function drainage({line,bead},drops,rand,t,wall,track,take){
         const p=track===undefined?(t+rand())%1:t
         const life=clamp(p*6)*clamp((.92-p)*6)
         const flow=wall || slide
+        if(flow && shed){
+            // Portrait and control outlets already sit on the lower lip.
+            // Side tracks use the first part of the authored descent for
+            // collecting water. Keep the final fall vertical on both.
+            const lip=shed==='lip'
+            const slideBy=lip?0:length*(.43+.13*rand())
+            const at=s=>[x+shift*s,y+slideBy*s]
+            const arrive=(lip ? .14 : .34)+.09*rand()
+            const release=arrive+(lip ? .25 : .17)+.08*rand()
+            const r=size*scale*(lip?1.42:1.26)
+            shedDrop(pen,at,p,r,length-slideBy,arrive,release,
+                Math.min(.55,6/Math.max(1,slideBy)))
+            continue
+        }
         const q=flow?p:clamp((p-.39+.27*(1-scale))/.56)
         const f=flow?p*(.55+.45*p):q*q
         const sway=Math.sin(f*Math.PI*2)*Math.min(.63,length*.04)
@@ -299,7 +300,7 @@ function cropTrack(tiles,box){
 
 function render(name,spec,id,index){
     const takes={rain:3,storm:3,runoff:6,wind:3}
-    if(alternate && types[id]!==alternate) return
+    if(alternate && (types[id]!==alternate || selected && name!==selected)) return
     const [w,h]=spec.cell
     const frames=spec.frames||16
     const cols=spec.columns||Math.min(frames,Math.max(1,Math.min(2048/w,2**Math.round(Math.log2(Math.sqrt(frames*h/w))))))
@@ -314,13 +315,19 @@ function render(name,spec,id,index){
     const rhythm=randomStream(seed+7919*((track??0)+1))
     // Keep some channels flowing across the loop seam, so all lanes never
     // drain together on first show. Other outlets can rest for a whole pass.
-    const pulse=solo && id!=='R03' && track%3!==0
+    const pulse=spec.rim ? id==='R04' : solo && id!=='R03' && track%3!==0
     const active=.67+.20*rhythm()
     const lead=(1-active-1/frames)*rhythm()
     const offset=rhythm()
     const stationary=id==='R03' && !paths
-    if(stationary && (spec.wall || spec.rails.some(points=>points.some((v,i)=>i%2 && v!==points[1]))))
+    if(stationary && !spec.rim && (spec.wall || spec.rails.some(points=>points.some((v,i)=>i%2 && v!==points[1]))))
         throw Error(name+' needs a horizontal ledge for standing water')
+    let outlets=[]
+    if(stationary && !spec.rim){
+        const [feed,dx,dy]=spec.feed||[name,0,0]
+        const source=profiles[feed].find(r=>r.effects.includes('R04'))
+        if(source) outlets=source.drops.map(([x,y])=>[x-dx,y-dy])
+    }
     const make=(stage,t,[w,h]=spec.cell,take=1)=>{
         const tile=raster([w,h]),pen=brush(tile,spec.box),rand=randomStream((solo?seed+7919*track:seed)+104729*(take-1))
         if(solo){
@@ -333,10 +340,11 @@ function render(name,spec,id,index){
         }
         if(id==='L03') strike(name,pen,t,rand,spec)
         else if(id==='W01') gust(tile,spec,rand,t)
-        else if(paths) rivulets(pen,paths,rand,t,solo)
-        else if(stationary) film(pen,edge,rand,stage)
+        else if(paths) rivulets(pen,paths,rand,t,solo,id==='R03')
+        else if(stationary) waterFilm(tile,spec,stage,seed%997,outlets)
+        else if(spec.rim) buttonRunoff(pen,spec.rim,t*frames/(frames-1),take)
         else if(id==='R01'||id==='W02') impacts(pen,edge,rand,t,id==='W02',spec,stage,index)
-        else drainage(pen,spec.drops,rand,t,spec.wall,track,take)
+        else drainage(pen,spec,rand,t,track,take)
         if(spec.protect){
             const [left,top,width,height]=spec.box
             for(let j=0;j<h;j++) for(let i=0;i<w;i++){
@@ -351,7 +359,7 @@ function render(name,spec,id,index){
     }
     let book='',box=spec.box
     if(stationary){
-        if(!selected||name===selected) for(let n=1;n<=4;n++) writeTGA(out,root+n,make(n/4,0))
+        if(!selected||name===selected) for(let n=1;n<=4;n++) writeTGA(out,root+n,make(n/4,0,spec.filmCell))
     }else{
         const levels=id==='R01' && spec.density
         const variants=levels?[['Light',.18,levels[0]],['Medium',.54,levels[1]],['',1,spec.cell]]:[['',1,spec.cell]]
@@ -368,7 +376,7 @@ function render(name,spec,id,index){
                 // Use the final extent, including variants packed against
                 // V01's gutter. Keep the narrow meniscus at the release point.
                 if(paths||types[id]==='runoff'){
-                    for(const tile of tiles) featherMotion(tile,1,1,paths||cropped?'bead':'fall')
+                    for(const tile of tiles) featherMotion(tile,1,1,paths||cropped||spec.rim?'bead':'fall')
                 }
                 const sheet=raster([tiles[0].width*cols,tiles[0].height*rows])
                 const coverage=tiles.map(({bytes})=>{
@@ -378,7 +386,7 @@ function render(name,spec,id,index){
                 })
                 const active=coverage.filter(n=>n>0).sort((a,b)=>a-b)
                 if(!active.length) throw Error(root+' has no visible frames')
-                const start=id==='L03'||solo ? 0 : coverage.indexOf(active[Math.floor(.6*active.length)])
+                const start=id==='L03'||solo||pulse ? 0 : coverage.indexOf(active[Math.floor(.6*active.length)])
                 for(let i=0;i<frames;i++) pasteCell(sheet,tiles[(start+i)%frames],cols,i)
                 if(id==='W01') featherMotion(sheet,cols,rows,'air')
                 if(id==='R01'||id==='W02'||id==='L03') featherMotion(sheet,cols,rows)
@@ -391,6 +399,12 @@ function render(name,spec,id,index){
     }
     const [x,y,width,height]=box
     const tier=spec.tier||(id==='R04'?2:id==='R02'?3:1)
+    // Keep straight outlets reusable on shorter ledges. The crop origin
+    // varies per lane, so fitting the texture centre would move the bead.
+    if(spec.ledge){
+        const [left,right]=spec.ledge,[u,v]=spec.drops[track]
+        if(u>=left && u<=right) book+=',outlet={x='+u+',y='+v+',at='+(u-left)/(right-left)+'}'
+    }
     return '        {id="'+root+'",class="'+types[id]+'",x='+x+',y='+(-y)+',width='+width+',height='+height+',minEffect='+tier+book+'},'
 }
 

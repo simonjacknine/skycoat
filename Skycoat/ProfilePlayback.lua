@@ -1204,12 +1204,20 @@ function Playback:setContour(name)
     for _,rows in pairs(groups) do
         for _,banks in pairs(rows) do if not banks[name] then return false end end
     end
-    for id,rows in pairs(groups) do
-        self:clearClass(id)
+    for _,rows in pairs(groups) do
         for row,banks in pairs(rows) do
             local bank=banks[name]
-            row.phases,row.thaw=bank.phases,bank.thaw or bank.phases
+            if row.phases~=bank.phases or row.thaw~=(bank.thaw or bank.phases) then
+                self:hideSlotRow(row)
+                row.phases,row.thaw=bank.phases,bank.thaw or bank.phases
+            end
         end
+    end
+    -- The native FlipBook owns its UVs. Select the already anchored
+    -- animation for this silhouette, even during a combat target change.
+    for row,allowed in pairs(self.contourMotions or {}) do
+        if not allowed[name] and not row.slotHidden then self:hideSlotRow(row) end
+        row.slotHidden=not allowed[name]
     end
     return true
 end
@@ -1240,7 +1248,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
             row.slotLayer,row.slotHidden=nil,nil
         end
         self.classes, self.profile, self.blocked = {}, nil, nil
-        self.contourClasses=nil
+        self.contourClasses,self.contourMotions=nil,nil
         self.underSnow,self.blanket=nil,nil
     end
     if not parent or not anchor or type(profile) ~= "table"
@@ -1273,6 +1281,14 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 end
                 local texture = row.texture
                 if grid or profile.xpSlots then row.slotLayer=layer end
+                if profile.contour and layer.loop and readable(layer.onlyContours)
+                    and type(layer.onlyContours)=="table" then
+                    self.contourMotions=self.contourMotions or {}
+                    self.contourMotions[row]=layer.onlyContours
+                    row.slotHidden=not layer.onlyContours[profile.contour]
+                    self.contourClasses=self.contourClasses or {}
+                    self.contourClasses[layer.class]=self.contourClasses[layer.class] or {}
+                end
                 setDepth(row,layer.class)
                 applyTint(row,layer.tint)
                 local crop=self.detached and layer.crop

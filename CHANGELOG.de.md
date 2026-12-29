@@ -2,6 +2,23 @@
 
 ## [Unveröffentlicht]
 
+## [1.0.3] - 2026-12-29
+
+### Neu
+
+- Wettereffekte folgen jetzt den eckigen und runden Tasten der nativen Gamepad-Aktionsleisten von WoW Forever und der kürzeren EP-Leiste. Unter **Skycoat → Frames** kannst du die Effekte für beide getrennt ausschalten.
+- Auf der Classic-Minimap von BetterBlizzFrames erscheinen Wettereffekte am Ring und am Gebietsnamen darüber. Steht der Name unter der Karte, trägt nur der Ring Wettereffekte.
+
+### Verbessert
+
+- In der Gamepad-Oberfläche gibt es jetzt Regler für **Effect profile** und die vier Auswahlfelder unter **Demos**. Die Oberfläche für Maus und Tastatur behält die Dropdowns. Deine Auswahl bleibt beim Wechsel erhalten.
+- Auf unterstützten Spieler- und Zielrahmen von BetterBlizzFrames rutschen Schnee und Sand von freien Kanten. **Immersive** ergänzt Reif und Schnee an den Innenkanten von Porträts und Leisten.
+- Regen folgt den Konturen von Tasten und Leisten genauer. Am Zielrahmen von BetterBlizzFrames tropft kein Wasser von der Unterkante, wenn darunter Buffs oder Debuffs erscheinen.
+
+### Behoben
+
+- Wenn du in der Gamepad-Oberfläche **Manual test** mit der Maus auswählst und die Einstellungen schließt, kannst du anschließend wieder Gamepad-Tasten drücken, ohne dass Blizzard eine blockierte Aktion meldet.
+
 ## [1.0.2] - 2026-12-28
 
 ### Neu

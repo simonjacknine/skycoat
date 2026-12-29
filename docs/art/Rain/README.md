@@ -6,13 +6,33 @@ Die Vorlagen vom 16. Dezember zeigen [Spielerrahmen](../concepts/skycoat_playerf
 
 Die Studiovorschau wechselt alle zwei Sekunden von leichtem Regen über Dauerregen und Starkregen zu Sturmböen und Gewitter. Dafür wurden die Lua-Anker, Texturpfade und Deckkraftwerte der Stufe Immersive mit simuliertem Wetter und nachgebildeter Animationszeit kombiniert. Die Studio-Minimap enthält nur den Rahmen und die Bedienelemente. Der Tracker nutzt den vermessenen Hauptkopf. Der darunterliegende Questtext bleibt frei. Die Sichtprüfung in WoW steht aus.
 
+## Wasserfilm auf den Rahmen
+
+Refs #5 und #64. [Die Materialvorlage](../../../dev/water_material.mjs) erzeugt aus derselben Kontur vier R03-Stufen. Auf waagerechten Kanten kann Wasser stehen bleiben. Auf runden und senkrechten Flächen zeichnet der ruhende Film nur die dunklere Benetzung und kurze Reflexe. Spieler, Ziel, Aktionsleisten, EXP-Leiste und BBF nutzen die jeweiligen vermessenen Kanten. Die beiden Schienen des Questtrackers und das Chatfenster haben getrennte Muster. Die vorhandenen unabhängigen Bahnen der Minimap und der Porträts bleiben erhalten.
+
+Im [Master](master.json) benennt `feed` die R04-Quelle und den Ursprung der Schiene in deren UI-Koordinaten. Bei `shed: "side"` folgt eine Perle der Flanke, nimmt eine zweite auf und löst sich senkrecht. Bei `shed: "lip"` beginnt die Sammlung direkt am unteren Porträtrand oder Bedienelement. Beide nutzen den vorgegebenen Weg bis zum Ende der Bahn. Die Minimap selbst behält ihren bisherigen Ablauf.
+
+Für [Gamepad-Tasten](../ActionBar-Gamepad/README.md) beschreibt `rim` die Größe, den Einzug der Filmmitte, den Eckenradius, den Tropfenradius und die Fallhöhe in UI-Einheiten. Die sechs Werte in `release` sind Weglängen entlang der Kontur vom tiefsten Punkt aus. Positive Werte liegen rechts, negative links. `filmCell` und `cell` geben die Auflösungen für R03 und R04 auf derselben Fläche an. Alle acht Tasten haben einen Ablauf. Die oberen Tasten nutzen die kürzeren Bahnen `PadSquareUpper` und `PadRoundUpper`. Jede Variante durchläuft 32 Bilder vom transparenten Start über Flanke, Sammlung und Fall bis zum transparenten Ende. Die native Bewegungssteuerung variiert pro Taste Variante, Tempo und Pausen.
+
+Für den Export aus dem Projektverzeichnis werden Node und für die komprimierten Bahnen ImageMagick 7 benötigt.
+
+```sh
+node dev/export_rain.mjs
+node dev/export_rain.mjs --motion runoff
+node dev/export_bbf_materials.mjs
+node dev/export_bbf_elite.mjs
+node dev/export_bbf_portraits.mjs
+```
+
+Zur Sichtprüfung im Client bei 0,75 und 1,00 mit `/skycoat test night rain heavy` beginnen. Den fallenden Regen separat ausblenden, die Ansätze der Tropfen bei beiden Fokusgrößen prüfen und mit `/skycoat test day clear` das Abtrocknen beobachten. Danach den Regen wieder aktivieren und mit `/skycoat live` zurückkehren. Die Abnahme in WoW steht aus.
+
 ## Unregelmäßiger Regen
 
 Am Spielerrahmen fangen jetzt elf Stellen an der Unterkante Wasser auf. Zuvor wiederholten sich sieben Tropfen gemeinsam alle 2,5 Sekunden. Jede Stelle hat einen eigenen zeitlichen Versatz und ein eigenes Tempo. Auch am Porträtring laufen die Wasserbahnen unabhängig voneinander. Die Tropfen bleiben an den vorbereiteten Kanten, damit Namen, Zahlen und Symbole lesbar bleiben.
 
 Im [Master](master.json) teilt `independent` die Bahnen von 13 Teilflächen in einzeln zugeschnittene Animationen. Mit `streams: 2` teilen sich auch Regen und Gischt an Spielerrahmen, Zielrahmen, Minimap und Questtracker auf zwei zeitlich unabhängige Gruppen auf. Schmale Leisten mit einem gemeinsamen Atlas behalten ihre Auftreffstellen und variieren das Tempo.
 
-Für `loop.water` ermittelt die Wiedergabe das Tempo beim Start und jeweils am Ende eines Umlaufs aus Wetter-Seed, UI-Element und Bahn. Nur Bahnen mit transparentem Anfang und Ende können mit `loop.pulse` einen Durchgang aussetzen. Die Chance beträgt 32 Prozent, nach einer Pause folgt immer ein sichtbarer Durchgang. Die nativen Animationen bleiben für die Einzelbilder zuständig. Änderungen der Regenstärke und der Geschwindigkeitsregler starten die Folge nicht neu.
+Für `loop.water` ermittelt die Wiedergabe das Tempo beim Start und jeweils am Ende eines Umlaufs aus Wetter-Seed, UI-Element und Bahn. Tropfenbahnen mit `loop.pulse` beginnen und enden transparent. Die Wahrscheinlichkeit einer Pause hängt von der Regenstärke ab und reicht im Standardprofil von 19 bis 53 Prozent. Die nativen Animationen bleiben für die Einzelbilder zuständig. Änderungen der Regenstärke und der Geschwindigkeitsregler starten die Folge nicht neu.
 
 Der Vergleich zeigt eine Studiowiedergabe mit konstantem Regen. Für sechs Startwerte wurden zusätzlich jeweils 20 Sekunden bei 20 Bildern pro Sekunde ausgewertet. Die sichtbaren Alpha-Muster von `PlayerR04` stimmten im Abstand von 2,5 Sekunden zuvor in 2.100 von 2.100 Bildpaaren überein, danach in keinem. `tests/profile_rain_rhythm.lua` prüft die zeitliche Entkopplung, Pausen, Skalierung und das Freigeben der Animationen.
 

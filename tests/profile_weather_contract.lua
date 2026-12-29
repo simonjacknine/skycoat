@@ -96,7 +96,7 @@ expect("minimapTracking","ui-hud-minimap-tracking-button",rim)
 expect("minimapCalendar","ui-hud-minimap-calendar-button",rim)
 expect("minimapAddons","ui-hud-minimap-addon-indicator",rim)
 for _,suffix in ipairs({"","-C60"}) do expect("tracker","UI-QuestTracker-Primary-Objective-Header"..suffix,tracker) end
-for _,suffix in ipairs({"","-Left","-Right"}) do expect("xp","UI-HUD-ExperienceBar-Frame"..suffix,tracker) end
+for _,suffix in ipairs({"","-Left","-Right","-Gamepad"}) do expect("xp","UI-HUD-ExperienceBar-Frame"..suffix,tracker) end
 
 local bar="snow ice snowfall snowdrift icewind snowslide"..wet..lit..sand
 for _,axis in ipairs({"Horizontal","Vertical"}) do
@@ -112,6 +112,11 @@ for _,cap in ipairs({"Gryphon","Wyvern"}) do
 end
 expect("actionmenu","Camelot-Menu","snow snowfall meltwater fog"..wet)
 expect("actionbags","Camelot-Bags","snow snowfall meltwater fog"..wet)
+for _,name in ipairs({"top","left","right","bottom","stance"}) do
+    for _,size in ipairs({"32","40"}) do
+        expect("gamepad"..name,"Blizzard-Gamepad-DPad-"..size,bar.." wind meltwater")
+    end
+end
 
 local top=moving..lit..sand.." meltwater wind"
 for n=1,10 do

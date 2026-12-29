@@ -68,8 +68,14 @@ assert(not resolve(),"inactive PTR mask must not authorize the mirrored layout")
 layout("sheet")
 valid()
 reject(mask,"w",57)
-for _,suffix in ipairs({"-NoMana","-BigHealthbar","-BigHealthbar-NoMana"}) do
+layout("-NoMana")
+valid()
+local standard=profile
+for _,suffix in ipairs({"-BigHealthbar","-BigHealthbar-NoMana"}) do
     layout(suffix)
+    local _,_,fitted,_,_,xlID=resolve()
+    assert(fitted and fitted~=standard and xlID==id.."-xl","XL health has no inner name rail")
+    if profile==standard then profile=fitted end
     valid()
 end
 local getTexture=rim.GetTexture
