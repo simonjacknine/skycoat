@@ -36,6 +36,8 @@ for _,bar in ipairs(data.bars) do
     local register=palette.RegisterActionBarPalette
     if bar.key=="actionbar4" then
         register(data.layout,rows,nil,true,palette.buttonWeather)
+        -- Shared contacts for a single free-standing column without slot masks.
+        palette.verticalStrips=rows
         register("UI-HUD-ActionBar-Frame-Vertical",rows,"actionbar",true,palette.buttonWeather)
     else
         register(data.layout,rows,bar.key,true,palette.buttonWeather)

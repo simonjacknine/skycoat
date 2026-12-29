@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 
 from lupa.lua51 import LuaRuntime
-from PIL import Image
+from PIL import Image, ImageChops
 
 
 def load_center():
@@ -66,6 +66,38 @@ def check_center(width, authored_size, clip, layer):
     print(f"{width}px: {book.frames} cells verified in the {span}px window of {path.name}")
 
 
+def check_shoulders():
+    """Check the painted footprint and the overlap with the center at both ends."""
+    profile = LuaRuntime().execute("""
+        local C = dofile("tests/client.lua")
+        C.load()
+        return C.loadAddon("Skycoat_Palettes").genericPreset("rect_3slice_rounded")[1]
+    """)
+
+    def alpha(path):
+        source = Path(path.replace("\\", "/")).relative_to("Interface/AddOns")
+        with Image.open(source) as texture:
+            return texture.getchannel("A")
+
+    strip = alpha(profile.clip.shoulderMask).crop((0, 2, 512, 30))
+    assert len(profile.clip.shoulders) == 6
+    for _, cap in profile.clip.shoulders.items():
+        # Both masks use the same symmetric lane. Read from the outside
+        # toward the center in the original artwork's orientation.
+        assert bool(cap.mirrorX) == (cap.relativePoint == "TOPLEFT")
+        span = int(strip.width * cap.width / 47)
+        lane = strip.crop((strip.width - span, 0, strip.width, strip.height))
+        assert lane.crop((0, 0, span // 5, lane.height)).getextrema() == (255, 255)
+        assert not lane.crop((span - 1, 0, span, lane.height)).getbbox()
+        assert lane.getpixel((span * 3 // 4, 0)) < lane.getpixel((span * 3 // 4, 27))
+        for paths in (cap.phases, cap.thaw):
+            if paths:
+                for _, path in paths.items():
+                    art = alpha(path)
+                    masked = ImageChops.multiply(art, lane.resize(art.size))
+                    assert sum(masked.tobytes()) > .5 * sum(art.tobytes()), path
+
+
 def check_flash(width, clip, layer):
     # The bright strike sits off-center in the original full bar. Verify
     # actual alpha in the opaque part of the mask at every bucket boundary.
@@ -82,6 +114,7 @@ def check_flash(width, clip, layer):
 if __name__ == "__main__":
     os.chdir(Path(__file__).resolve().parents[1])
     center = load_center()
+    check_shoulders()
     # Cover the three reference windows and the two wider bands.
     for width, size in ((120, (152, 12)), (240, (269, 26)), (420, (419, 24)),
                         (560, (562, 44)), (900, (1020, 38))):

@@ -67,7 +67,7 @@ function api.RegisterActionBarPalette(layout,strips,key,fit,buttons)
     return assert(ok,layout)
 end
 local provider=C.loadAddon("Skycoat_Palettes")
-for _,name in ipairs({"rect_3slice_pixelborder","grid_slot_square","circle_ring_standard"}) do
+for _,name in ipairs({"rect_3slice_pixelborder","rect_3slice_rounded","grid_slot_square","circle_ring_standard","rail_vertical"}) do
     collect(assert(provider.genericPreset(name)))
 end
 assert(not C.addons.Skycoat_BetterBlizzFrames,"unexpected eager adapter")
