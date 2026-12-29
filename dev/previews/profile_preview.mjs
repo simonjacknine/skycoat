@@ -1,16 +1,16 @@
 // Offline preview of the poses emitted by the Lua 5.1 driver.
 import { readFileSync } from 'node:fs'
-import {readTGA} from './tga.mjs'
+import {readTGA} from '../pipeline/tga.mjs'
 import { execFileSync, spawn } from 'node:child_process'
 import {once} from 'node:events'
 import assert from 'node:assert/strict'
-import {readMotionBLP} from './motion_blp.mjs'
+import {readMotionBLP} from '../motion_blp.mjs'
 const master=JSON.parse(readFileSync('docs/art/PlayerFrame-Winter/master.json'))
 export function capture(fps,sceneSeed,earlyThaw=false,withRing=false,scene='winter',tier=2) {
     const bridge = `from lupa.lua51 import LuaRuntime
 import sys
 run = LuaRuntime().execute
-print(run('return assert(loadfile("dev/trace_playerframe_winter.lua"))(...)',
+print(run('return assert(loadfile("dev/previews/trace_playerframe_winter.lua"))(...)',
           int(sys.argv[1]), int(sys.argv[2]), sys.argv[3] == 'early', sys.argv[4] == 'ring',sys.argv[5],int(sys.argv[6])))`
     return execFileSync(process.env.PYTHON || 'python3',
         ['-c',bridge,String(fps),String(sceneSeed),earlyThaw ? 'early' : 'regular',withRing ? 'ring' : 'player',scene,String(tier)],

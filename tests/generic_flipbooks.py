@@ -12,14 +12,14 @@ def load_center():
         local A = C.load()
         local palette = C.loadAddon("Skycoat_Palettes")
         local preset = assert(palette.genericPreset("rect_3slice_pixelborder"))
-        return function(width)
+        return function(width, effect)
             local profile = assert(A.selectGenericProfile(preset, width, 40))
             for _, layer in ipairs(profile.layers) do
-                if layer.class == "snowfall" and layer.center then
+                if layer.class == (effect or "snowfall") and layer.center then
                     return profile.clip, layer
                 end
             end
-            error("missing center snowfall at width "..width)
+            error("missing center effect at width "..width)
         end
     """)
 
@@ -66,6 +66,19 @@ def check_center(width, authored_size, clip, layer):
     print(f"{width}px: {book.frames} cells verified in the {span}px window of {path.name}")
 
 
+def check_flash(width, clip, layer):
+    # The bright strike sits off-center in the original full bar. Verify
+    # actual alpha in the opaque part of the mask at every bucket boundary.
+    path = Path(layer.phases[1].replace("\\", "/")).relative_to("Interface/AddOns")
+    with Image.open(path) as image:
+        alpha = image.getchannel("A")
+    pitch = alpha.width / layer.width
+    mid = alpha.width / 2 - layer.x * pitch
+    radius = (width - clip.left - clip.right) * pitch * .375
+    frame = alpha.crop((mid - radius, 0, mid + radius, alpha.height // layer.loop.rows))
+    assert frame.getextrema()[1] > 128, (width, path, "invisible flash")
+
+
 if __name__ == "__main__":
     os.chdir(Path(__file__).resolve().parents[1])
     center = load_center()
@@ -73,3 +86,5 @@ if __name__ == "__main__":
     for width, size in ((120, (152, 12)), (240, (269, 26)), (420, (419, 24)),
                         (560, (562, 44)), (900, (1020, 38))):
         check_center(width, size, *center(width))
+    for width in (80, 120, 193, 240, 309, 461, 601):
+        check_flash(width, *center(width, "lightning"))

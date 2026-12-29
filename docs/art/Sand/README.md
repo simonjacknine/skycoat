@@ -72,8 +72,8 @@ node dev/export_sand.mjs
 node dev/export_motion.mjs sand
 node --test tests/assets/sand_assets.mjs tests/assets/sand_motion_edges.mjs
 python tests/run.py
-node dev/preview_sand.mjs /tmp/skycoat-sand
-node dev/preview_sand.mjs /tmp/skycoat-wechsel --transitions
+node dev/previews/preview_sand.mjs /tmp/skycoat-sand
+node dev/previews/preview_sand.mjs /tmp/skycoat-wechsel --transitions
 ```
 
 Der Export schreibt [SandData.lua](../../../Skycoat_Palettes/Blizzard/SandData.lua) und [406 TGA-Dateien](../../../Skycoat_Palettes/Media/Sand). Die [Bindung](../../../Skycoat_Palettes/Blizzard/Sand.lua) verwendet an 17 tragenden Flächen je acht trockene und acht nasse Stufen sowie vier Flugtexturen für beide Windrichtungen zusammen. Neun dieser Profile haben je sechs zusätzliche Abwurfmotive. Die drei Seitenprofile besitzen je vier Dichtestufen. Der [Bewegungsexport](../Motion/README.md) ergänzt 264 komprimierte BLP-Blätter. Damit stehen je Dichte vier Flugvarianten bzw. sechs Varianten je Seitenbahn zur Verfügung. Der Offline-Test prüft die Auflageflächen, alle Filmzellen, die Fallrichtung in den Seitenanimationen und den pixelgleichen XP-Zuschnitt. Die Auswahl der Abwürfe läuft beim Start und an den nativen Schleifengrenzen. Die Ingame-Messung für CPU und GPU steht aus.

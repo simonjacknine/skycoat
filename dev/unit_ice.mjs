@@ -1,6 +1,6 @@
 // The exposed end of the name and status rails is one rounded bevel.
 // Evaluate the same contour at the individual resolutions of I01–I03.
-import {over} from './atlas.mjs'
+import {over} from './pipeline/atlas.mjs'
 const {abs,cos,hypot,max,min,sin}=Math
 const sat=t=>max(0,min(1,t))
 const soft=t=>sat(t)**2*(3-2*sat(t))

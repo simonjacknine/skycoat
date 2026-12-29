@@ -2,8 +2,8 @@
 // planes. Omit --fit to export edits on their original, fixed-size canvases.
 import {mkdirSync,readFileSync} from 'node:fs'
 import {bbfMedia} from './bbf_palette.mjs'
-import {copy,pixels,raster,writeTGA} from './atlas.mjs'
-import {readTGA} from './tga.mjs'
+import {copy,pixels,raster,writeTGA} from './pipeline/atlas.mjs'
+import {readTGA} from './pipeline/tga.mjs'
 import {paint,stage} from './sand_material.mjs'
 import {cornice} from './rail_snow.mjs'
 import {balanceSnow} from './winter_layers.mjs'

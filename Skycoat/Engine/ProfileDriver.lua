@@ -221,9 +221,12 @@ local function swapPanel(slot)
     slot.layout,slot.peerLayout=slot.peerLayout,slot.layout
 end
 
-function renderer:checkVisibility(key)
+function renderer:checkVisibility(key,layoutDirty)
     local slot=slots[key]
     if not slot or not slot.profile then return false end
+    -- A generic bucket cannot validate its dimensions during lockdown.
+    -- Suspend the prepared view without detaching masks or touching anchors.
+    if layoutDirty and slot.surface and slot.surface.rig then return setVisible(slot,false) end
     local ok,visible,contour=pcall(stillVisible,key,slot,slot.profile,slot.layout)
     if not slot.profile then return true end
     local changed=false
@@ -641,7 +644,8 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
         if not unchanged and (sampleAll or group.sampleNow or reschedule or now+.000001>=group.deadline) then
             local refresh=sampleAll or group.sampleNow or reschedule and id=="lightning"
             group.deadline=updateGroup(id,group,state,now,clock,rate,refresh,changedWeather)
-            scheduled[id]=group.deadline<huge and group or nil
+            -- An external callback may have retired its class during this draw.
+            scheduled[id]=group.deadline<huge and active[id] or nil
         end
         due=min(due,group.deadline)
     end

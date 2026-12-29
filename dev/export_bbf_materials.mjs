@@ -3,7 +3,7 @@
 import {mkdirSync,readFileSync} from 'node:fs'
 import {bbfMedia,writeBBFPalette} from './bbf_palette.mjs'
 import {pathToFileURL} from 'node:url'
-import {raster,writeTGA,over} from './atlas.mjs'
+import {raster,writeTGA,over} from './pipeline/atlas.mjs'
 import {wetGlass} from './water_material.mjs'
 
 const source='docs/art/BetterBlizzFrames/Dragon/'

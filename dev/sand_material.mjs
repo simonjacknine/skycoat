@@ -1,7 +1,7 @@
 import {featherMotion} from './motion_edges.mjs'
 // Sand is evaluated in the local coordinates of the Studio contact, never
 // on a live frame. Coordinates and random sequences are stable across phases.
-import {pixels,raster,randomStream,over} from './atlas.mjs'
+import {pixels,raster,randomStream,over} from './pipeline/atlas.mjs'
 import {master as action} from './action_studio.mjs'
 import {shed} from './sand_gravity.mjs'
 import {zones} from './wind_paths.mjs'

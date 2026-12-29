@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {readMotionBLP} from '../../dev/motion_blp.mjs'
-import {readTGA} from '../../dev/tga.mjs'
+import {readTGA} from '../../dev/pipeline/tga.mjs'
 
 const {profiles}=JSON.parse(readFileSync('docs/art/Sand/master.json'))
 const cells=new Map()

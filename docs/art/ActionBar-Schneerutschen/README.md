@@ -39,7 +39,7 @@ node dev/export_action_winter.mjs
 node dev/export_action_vertical.mjs
 node --test tests/assets/*.mjs
 python tests/run.py
-node dev/preview_action_slides.mjs /tmp/skycoat-slides
+node dev/previews/preview_action_slides.mjs /tmp/skycoat-slides
 ```
 
 Die 20-Sekunden-Vorschau setzt definierte Wetterwerte. Sie zeigt die drei Windstufen, Windstille bei Kälte und beschleunigtes Tauen. Die horizontale Bildgrundlage ist die unveränderte Studio-Aufnahme mit beiden Zusatzleisten. Eine separate PNG-Datei erhält den grünen Hintergrund. Die Simulation der nativen FlipBook-Zellen dient nur der Vorschau.

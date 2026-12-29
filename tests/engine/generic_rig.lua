@@ -70,7 +70,7 @@ local function point(index,from,to,x,y)
 end
 local function check(w,path,width,height)
     resize(w)
-    assert(driver:boundLayout("player")==rect and view.used==4 and view.clip.frame==clip)
+    assert(driver:boundLayout("player")==rect and view.used==13 and view.clip.frame==clip)
     assert(clip:GetNumPoints()==2)
     point(1,"TOPLEFT","TOPLEFT",21,44)
     point(2,"BOTTOMRIGHT","TOPRIGHT",-21,-1)
@@ -87,6 +87,10 @@ local function check(w,path,width,height)
     assert(mask.sourcePath==A.wetEndMaskPath)
     for _,t in ipairs({bank.texture,bank.mix.texture,lane.texture}) do
         assert(t.owner==clip and #t.masks==1 and t.masks[1]==mask)
+    end
+    local dune=assert(view.classes.sand[1])
+    for _,plane in ipairs({dune,dune.wash,dune.dune,dune.dune.wash}) do
+        assert(plane.texture.masks[1]==mask and #plane.texture.masks==1)
     end
     assert(bank.mix.original.w>=w-42 and lane.texture.w==width and lane.texture.h==height)
     assert(lane.texture.path==path and lane.repeatGroup.playing and lane.book.frames==32)
@@ -160,7 +164,7 @@ C.run(.5,60)
 local ring=assert(register("Ring","circle_ring_standard"))
 resize(48,47); idle()
 resize(48.00001,47.99999)
-assert(driver:boundIntegration("player")=="Ring" and view.used==3)
+assert(driver:boundIntegration("player")=="Ring" and view.used==14)
 local circle=view.pool[3].texture
 assert(circle.owner==clip and circle.w==48 and circle.h==48)
 assert(circle.masks[1].sourcePath=="Interface\\CharacterFrame\\TempPortraitAlphaMask")

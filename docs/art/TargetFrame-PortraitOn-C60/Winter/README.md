@@ -50,8 +50,8 @@ Aus dem Projektverzeichnis mit Node, ImageMagick, Python mit `lupa.lua51` und FF
 node dev/export_target_winter.mjs
 node --test tests/assets/*.mjs
 python tests/run.py
-node dev/preview_target_winter.mjs /tmp/skycoat-target 6257 --movie
-node dev/preview_target_winter.mjs /tmp/skycoat-target 6258 --variants --clips
+node dev/previews/preview_target_winter.mjs /tmp/skycoat-target 6257 --movie
+node dev/previews/preview_target_winter.mjs /tmp/skycoat-target 6258 --variants --clips
 ```
 
 Der Export prüft die Rissbilder mit Rest und Fragment auf hellem und dunklem Grund. Die [Texturtests](../../../../tests/assets/target_winter.mjs) prüfen alle sichtbaren Zellen und die gemeinsamen Zapfengrafiken. Der [Lua-Test](../../../../tests/profiles/profile_target_winter.lua) deckt beide Skalierungen, Modul- und Klassenschalter, Taktwechsel, beide Geschwindigkeiten bei 0 %, Zielverlust, Auren, Kampf, Bruch und Wiederaufbau ab. Die Vorschau verwendet die vom Lua-Treiber ausgegebenen Posen und beschleunigte Wetterwerte. Der direkte Vergleich verzweigt vom selben Rest in Neuschnee und Tauwetter.

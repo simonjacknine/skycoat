@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {readTGA} from '../../dev/tga.mjs'
+import {readTGA} from '../../dev/pipeline/tga.mjs'
 import {readFileSync} from 'node:fs'
 
 const media=new URL('../../Skycoat_BetterBlizzFrames/Media/',import.meta.url)

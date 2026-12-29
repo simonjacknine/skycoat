@@ -1,6 +1,6 @@
 -- This add-on uses the public palette API on a native surface. Keep its
 -- real registration path instead of giving it a synthetic v1 adapter.
-local spec={key="player",package="Skycoat_FractureTest"}
+local spec={profileOnly=true,key="player",package="Skycoat_FractureTest"}
 local layout="UI-HUD-UnitFrame-Player-PortraitOn"
 local original
 

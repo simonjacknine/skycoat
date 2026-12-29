@@ -100,7 +100,7 @@ local function context(owner)
             if surface.checkedAt==now then return end
             surface.checkedAt=now
         end
-        if A.weatherProfileChanged then A.weatherProfileChanged(key) end
+        if A.invalidateAdapter then A.invalidateAdapter(key) end
     end
     return {apiVersion=1,id=owner.id,frames=frames,invalidate=invalidate}
 end
@@ -160,12 +160,16 @@ local function layoutLookup(key,rig)
         return profile
     end
 end
+-- Settings and ownership share one canonical surface ID. A role is an
+-- optional consistency check, never a second route around that switch.
+local roles={unit_player="player",unit_target="target"}
 local function declare(owner,rows)
     assert(type(rows)=="table" and #rows>0,"expected a surface list")
     local surfaces={}
     for _,row in ipairs(rows) do
         local key=row.id
         assert(name(key) and not surfaces[key],"invalid or duplicate surface")
+        assert(row.role==nil or roles[row.role]==key,"unsupported or mismatched surface role")
         local resolve=owner.hero and row.resolve or nil
         assert(type(resolve)=="function" or type(row.getFrame)=="function" and name(row.preset),
             "expected getFrame and preset")
@@ -195,8 +199,12 @@ local function initialize(owner)
     if spec.palettes then
         local palettes=spec.palettes(ctx)
         if owner.retired then return end
+        assert(readable(palettes) and type(palettes)=="table","expected a preset map")
+        for preset,profile in pairs(palettes) do
+            assert(name(preset) and readable(profile) and type(profile)=="table",
+                "expected a preset map keyed by layout ID")
+        end
         owner.palettes=palettes
-        assert(type(owner.palettes)=="table","expected a preset table")
     end
     owner.stage="resolveSurfaces"
     local rows=spec.resolveSurfaces(ctx)
@@ -266,6 +274,7 @@ function A.registerIntegration(id,spec)
         return nil,"Invalid palette requirement"
     end
     local hero,generic=spec.kind=="hero",spec.kind=="generic"
+    if spec.kind~=nil and not (hero or generic) then return nil,"Unknown integration kind" end
     if generic and spec.palettes then return nil,"Generic presets use shared palettes" end
     if hero and not spec.package then return nil,"A fitted integration needs a package name" end
     local owner={id=id,spec=spec,hero=hero,generic=generic,priority=priority,command=spec.command,package=spec.package}
@@ -310,6 +319,13 @@ local function resolve(surface,prepare,ordered)
         layout,parent,anchor,w,h,blocked,fitted,dormant,alternate=surface.resolve(key,surface.lookup,prepare,ordered)
         if not readable(layout) or layout==false then return false,"unsupported artwork" end
         if layout==nil then return end
+        assert(name(layout),"invalid layout ID")
+        assert(blocked==nil or type(blocked)=="table","invalid class mask")
+        assert(dormant==nil or type(dormant)=="boolean","invalid dormant flag")
+        if alternate~=nil then
+            assert(readable(alternate) and type(alternate)=="table"
+                and (alternate.layoutID==nil or name(alternate.layoutID)),"invalid alternate layout")
+        end
     else
         parent,anchor=surface.getFrame()
         if not readable(parent) or parent==false then return false,"unavailable frame" end

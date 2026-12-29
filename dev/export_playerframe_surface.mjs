@@ -1,10 +1,10 @@
 // Run from the repository root. --fit reconstructs the editable master planes.
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
-import {readTGA} from './tga.mjs'
+import {readTGA} from './pipeline/tga.mjs'
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-import {copy,over,pixels,raster,writeTGA} from './atlas.mjs'
+import {copy,over,pixels,raster,writeTGA} from './pipeline/atlas.mjs'
 import {bakePlate} from './ice_plate.mjs'
 import {endBevel,endGlaze,sideShell} from './unit_ice.mjs'
 

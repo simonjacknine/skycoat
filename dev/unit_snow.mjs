@@ -1,7 +1,7 @@
 // Compile the contact between the unit frame's separate banks in FrameTexture
 // coordinates. No additional composite texture or mask is loaded by the game.
-import {readTGA} from './tga.mjs'
-import {pixels} from './atlas.mjs'
+import {readTGA} from './pipeline/tga.mjs'
+import {pixels} from './pipeline/atlas.mjs'
 
 const {min,max,round,floor,sin,cos}=Math
 const clamp=x=>max(0,min(1,x))

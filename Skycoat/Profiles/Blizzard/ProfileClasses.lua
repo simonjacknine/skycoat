@@ -18,7 +18,69 @@ function A.registerProfileClass(def)
     if A.profileClassChanged then A.profileClassChanged(def.id,A.profileClassEnabled(def.id)) end
 end
 
+-- Only public extensions pay for protected calls. Disable a faulty class for
+-- the session, including its dependent particles, without saving a preference.
+local failures={}
+local readable,finite=A.readableProfileValue,A.finite
+local function optionalNumber(n)
+    return readable(n) and (n==nil or finite(n))
+end
+local function optionalFlag(v)
+    return readable(v) and (v==nil or type(v)=="boolean")
+end
+local validators={
+    sample=function(amount,thaw,serial,broken,mass,repair)
+        return finite(amount) and optionalFlag(thaw) and optionalNumber(serial)
+            and optionalFlag(broken) and optionalNumber(mass) and optionalNumber(repair)
+    end,
+    advance=optionalNumber,
+    pulse=function(lit,phase,duration)
+        return readable(lit) and type(lit)=="boolean" and finite(phase) and finite(duration) and duration>0
+    end,
+    steady=function(value) return readable(value) and type(value)=="boolean" end,
+}
+local function protect(id,stage,callback,valid,views)
+    assert(type(callback)=="function","invalid external callback")
+    return function(state,...)
+        if not failures[id] then
+            -- Extension scratch fields belong to this class and model only.
+            -- Drop the parent reference before returning to Lua 5.1's GC.
+            local meta=views[state]
+            if not meta then
+                meta={__metatable=false}
+                meta.view=setmetatable({},meta)
+                views[state]=meta
+            end
+            local previous=meta.__index
+            meta.__index=state
+            local ok,a,b,c,d,e,f=pcall(callback,meta.view,...)
+            meta.__index=previous
+            if ok and valid(a,b,c,d,e,f) then return a,b,c,d,e,f end
+            local reason=ok and "invalid result" or readable(a) and type(a)=="string" and a:sub(1,180) or "callback failed"
+            failures[id]=stage.." · "..reason
+            A.profileClassChanged(id,false)
+        end
+        if stage=="pulse" then return false,0,1 end
+        if stage=="steady" then return false end
+        return 0,false
+    end
+end
+function A.registerExternalClass(def)
+    assert(type(def)=="table","invalid external class")
+    local copy={}
+    for key,value in pairs(def) do copy[key]=value end
+    local views=setmetatable({},{__mode="k"})
+    for stage,valid in pairs(validators) do
+        if copy[stage]~=nil then copy[stage]=protect(copy.id,stage,copy[stage],valid,views) end
+    end
+    A.registerProfileClass(copy)
+end
+function A.classFailureStatus(say)
+    for id,reason in pairs(failures) do say("Effect class "..id.." disabled · "..reason) end
+end
+
 function A.profileClassEnabled(id)
+    if failures[id] then return false end
     local settings=SkycoatDB
     local saved=type(settings)=="table" and settings.profileClasses
     return type(saved)~="table" or saved[id]~=false
@@ -26,7 +88,7 @@ end
 
 function A.setProfileClassEnabled(id,enabled)
     assert(byID[id] and type(enabled)=="boolean","invalid profile class setting")
-    if A.profileClassEnabled(id)==enabled then return end
+    if failures[id] or A.profileClassEnabled(id)==enabled then return end
     if type(SkycoatDB)~="table" then SkycoatDB={} end
     if type(SkycoatDB.profileClasses)~="table" then SkycoatDB.profileClasses={} end
     SkycoatDB.profileClasses[id]=enabled

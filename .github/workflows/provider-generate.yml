@@ -63,7 +63,7 @@ jobs:
           history-limit: '1'
 
       - name: Require the checked-in provider and release IDs to match
-        run: python3 dev/gazette.py check "$RUNNER_TEMP/gazette-build"
+        run: python3 dev/release/gazette.py check "$RUNNER_TEMP/gazette-build"
       - name: Test upload checks with a simulated CurseForge API
         run: python3 tests/curseforge_workflow.py
 
@@ -119,7 +119,7 @@ jobs:
           fi
 
       - name: Pin packaged guide links to this checkout
-        run: python3 dev/package_links.py --pin
+        run: python3 dev/release/package_links.py --pin
       - name: Build all game folders without publishing
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
         with:
@@ -127,8 +127,8 @@ jobs:
           pandoc: 'false'
       - name: Compress weather textures without changing installed files
         run: |
-          python3 -m pip install --only-binary=:all: --require-hashes -r dev/compression-requirements.txt
-          python3 dev/compress_weather.py
+          python3 -m pip install --only-binary=:all: --require-hashes -r dev/pipeline/compression-requirements.txt
+          python3 dev/pipeline/compress_weather.py
       - name: Verify the provider, manifests and optional Gazette relation
         id: verified
         uses: simonjacknine/addongazette@b569b31f01bc26790e0e7d14327e9489aa2a23f9
@@ -147,7 +147,7 @@ jobs:
         id: check
         run: |
           set -euo pipefail
-          python3 dev/curseforge.py verify
+          python3 dev/release/curseforge.py verify
           if [[ "$GITHUB_REF_TYPE" == tag ]]; then
             cp .release-notes.md .release/release-notes.md
             echo "notes_sha=$(sha256sum .release/release-notes.md | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
@@ -178,7 +178,7 @@ jobs:
           persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
-            /dev/curseforge.py
+            /dev/release/curseforge.py
             /.gazette/Skycoat.json
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -199,4 +199,4 @@ jobs:
           ZIP_SHA256: ${{ fromJSON(needs.package.outputs.archive)['.release/Skycoat.zip'] }}
           NOTES_SHA256: ${{ needs.package.outputs.notes_sha }}
           GAZETTE_RELATION: ${{ needs.package.outputs.relation }}
-        run: python3 dev/curseforge.py publish
+        run: python3 dev/release/curseforge.py publish

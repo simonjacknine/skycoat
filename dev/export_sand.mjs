@@ -1,7 +1,7 @@
 // Run from the repository root. --fit reconstructs the editable master planes.
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
-import {raster,writeTGA,pasteCell} from './atlas.mjs'
+import {raster,writeTGA,pasteCell} from './pipeline/atlas.mjs'
 import {paint,stage,wind,grains} from './sand_material.mjs'
 import {saveMotion} from './motion_art.mjs'
 import {gravityPaths} from './sand_gravity.mjs'

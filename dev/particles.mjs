@@ -1,6 +1,6 @@
 // Offline particle emitter. Units are UI distances and seconds, with positive
 // Y down. A cubic contact path can precede the free flight of any sprite.
-import {over,randomStream} from './atlas.mjs'
+import {over,randomStream} from './pipeline/atlas.mjs'
 import {surfaceFlurries} from './surface_flurries.mjs'
 
 const clamp = x => Math.max(0, Math.min(1,x))

@@ -64,7 +64,7 @@ Vom Repository-Stamm mit Node 20+, ImageMagick 7, FFmpeg, DejaVu Sans und Python
 node dev/export_minimap_winter.mjs
 node --test tests/assets/particles.mjs tests/assets/minimap_winter.mjs
 python tests/run.py
-node dev/preview_minimap_winter.mjs /tmp/skycoat-minimap 6257 --movie
+node dev/previews/preview_minimap_winter.mjs /tmp/skycoat-minimap 6257 --movie
 python dev/replay_playerframe.py /pfad/zum/Skycoat-Minimap-Testbuild.zip --with-minimap
 ```
 

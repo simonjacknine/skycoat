@@ -45,7 +45,7 @@ Die Kennungen beschreiben Effektfamilien. Für die Löschung war der vollständi
 
 [Rain.lua](../Skycoat_Palettes/Blizzard/Rain.lua) setzt den ersten Film an der vom Layout gewählten Position ein. Die einzelnen Ablaufbahnen am Porträt bleiben unabhängig. Die Farbvorlage `Water.png` liefert weiterhin den nassen Farbton für die tauende Eisglasur. [IceWind.lua](../Skycoat_Palettes/Blizzard/IceWind.lua) fügt die aktuellen Schneeböen direkt an der jeweiligen Schichtposition ein. Damit entfallen die früheren Platzhalter in der Winterpalette.
 
-Die Prüfungen für Ränder, Schutzzonen, Übergänge und Zeichenreihenfolge verwenden die aktiven Paletten. [Die Sturmvorschau](../dev/preview_storm_gusts.mjs) zeigt dieselbe Schneedecke links in Ruhe und rechts mit den drei Böenvarianten. Editierbare Quellen unter `docs/art/` bleiben außerhalb des [Release-Pakets](../.pkgmeta).
+Die Prüfungen für Ränder, Schutzzonen, Übergänge und Zeichenreihenfolge verwenden die aktiven Paletten. [Die Sturmvorschau](../dev/previews/preview_storm_gusts.mjs) zeigt dieselbe Schneedecke links in Ruhe und rechts mit den drei Böenvarianten. Editierbare Quellen unter `docs/art/` bleiben außerhalb des [Release-Pakets](../.pkgmeta).
 
 ## Renderer und alte Codepfade
 
@@ -53,20 +53,20 @@ Die Prüfungen für Ränder, Schutzzonen, Übergänge und Zeichenreihenfolge ver
 
 - **Wetterauflagen bleiben dauerhaft passiv.** Der alte Eingabepfad der Wetterdemo und der entsprechende Eintrag in der Abarbeitungsliste wurden entfernt. Beim Laden wird die alte Kontoeinstellung gelöscht. [Tests für gespeicherte Einstellungen](../tests/engine/profile_choice.lua) und [Wetterdemo](../tests/engine/passive_weather.lua) sichern das ab. Die Verschiebefunktion des Minimap-Buttons bleibt erhalten.
 - **Entfernte Reste.** Dazu gehören ungenutzte Hilfen für Ablagerung und Konturgeometrie, alte Abflussmarkierungen, interne Adapterlisten, der Export von Kontur-Interna und eine ungenutzte Testhilfe. Skycoat liest weiterhin ältere Materialdaten.
-- **Profiling.** [profile_frames.py](../dev/profile_frames.py) und [compare_render_paths.py](../dev/compare_render_paths.py) laden beide aktuellen Addons und prüfen offline die Bindungen für Spieler, Ziel, Aktionsleiste und Questtracker. Die [CPU-Zeit im Spiel](effect-architecture.md#ingame-messen) lässt sich mit einem externen Addon wie Addon Profiler messen. Für [preview_art.py](../dev/preview_art.py) ist kein Aufrufer im Repository bekannt. Vor einer Löschung externe Skripte prüfen.
+- **Profiling.** [profile_frames.py](../dev/profile_frames.py) und [compare_render_paths.py](../dev/compare_render_paths.py) laden beide aktuellen Addons und prüfen offline die Bindungen für Spieler, Ziel, Aktionsleiste und Questtracker. Die [CPU-Zeit im Spiel](effect-architecture.md#ingame-messen) lässt sich mit einem externen Addon wie Addon Profiler messen. Für [preview_art.py](../dev/previews/preview_art.py) ist kein Aufrufer im Repository bekannt. Vor einer Löschung externe Skripte prüfen.
 
 ## Reproduzierbare Prüfung
 
 Im Repository mit Python, `lupa.lua51`, Pillow und Node.js ausführen. Die zusätzlichen [Pakettests](Release.md) benötigen die dort angegebenen Gazette- und BigWigs-Versionen.
 
 ```sh
-python dev/audit_weather_assets.py --csv /tmp/skycoat-media.csv
+python dev/pipeline/audit_weather_assets.py --csv /tmp/skycoat-media.csv
 python tests/run.py
 node --test tests/assets/*.mjs
 python dev/proof_playerframe_snow.py
 ```
 
-[Das Prüfwerkzeug](../dev/audit_weather_assets.py) lädt die Addons im Lua-Testclient, erfasst die fertigen Profile einschließlich der Aktionsleisten und besucht die Onboarding-Seiten. Die CSV enthält Pfad und Dateigröße der unregistrierten Medien. Fehlende und unregistrierte Dateien sowie Abweichungen zwischen Lua-Bestand und TOC führen zu einem Fehler. Das Werkzeug löscht keine Dateien.
+[Das Prüfwerkzeug](../dev/pipeline/audit_weather_assets.py) lädt die Addons im Lua-Testclient, erfasst die fertigen Profile einschließlich der Aktionsleisten und besucht die Onboarding-Seiten. Die CSV enthält Pfad und Dateigröße der unregistrierten Medien. Fehlende und unregistrierte Dateien sowie Abweichungen zwischen Lua-Bestand und TOC führen zu einem Fehler. Das Werkzeug löscht keine Dateien.
 
 ### Historisches Ergebnis der ersten Bereinigung
 

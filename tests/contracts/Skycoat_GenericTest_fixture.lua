@@ -1,4 +1,4 @@
-local spec={key="player",package="Skycoat_GenericTest"}
+local spec={integration="GenericTest",key="player",package="Skycoat_GenericTest"}
 local preset="rect_3slice_pixelborder"
 
 -- RectUI replaces the stock player frame with its own unprotected panel.

@@ -22,13 +22,17 @@ test('The header manifest recreates all 32 cells and binds a private profile via
     cli('export', source, out)
     assert.deepEqual(readFileSync(join(out,'Media/HeaderS01.tga')),
         readFileSync('Skycoat_Palettes/Media/Harmony/HeaderS01.tga'))
+    bind(out)
+})
+
+function bind(out) {
     const program = [
         'from lupa.lua51 import LuaRuntime',
         'import sys',
         'LuaRuntime().execute(open("tests/helpers/manifest_profile.lua").read(), sys.argv[1])',
     ].join('\n')
     execFileSync(process.env.PYTHON || 'python',['-c',program,join(out,'minimapHeader.lua')])
-})
+}
 
 test('Independent contributors can reuse the exporter with another profile and local PNG', t => {
     const dir = workspace(t), file = join(dir,'example.json'), out = join(dir,'proof')
@@ -70,4 +74,24 @@ test('Artwork outside the playable range cannot hide a blank FlipBook', t => {
     const result = spawnSync(process.execPath,['dev/cli.mjs','check',file],{encoding:'utf8'})
     assert.equal(result.status,1)
     assert.match(result.stderr,/empty/)
+})
+
+test('Moving and material layers share registration and reuse the full thaw pose', t => {
+    const dir=workspace(t), file=join(dir,'mixed.json'), out=join(dir,'export')
+    copyFileSync('docs/art/WinterHarmony/HeaderS01.png',join(dir,'HeaderS01.png'))
+    for (const id of ['Dust','Full','Soft']) {
+        writeFileSync(join(dir,id+'.png'),execFileSync('magick',['-size','32x8','xc:white','png:-']))
+    }
+    const bank={id:'Bank',class:'snow',box:[0,1,152,8],phases:['Dust','Full'],thaw:['Soft','Full']}
+    const write=layer => writeFileSync(file,JSON.stringify({...recipe,layers:[recipe.layers[0],layer]}))
+    for (const change of [{phases:[]},{thaw:['Soft']},{thaw:['../X','Full']},
+        {thaw:['HeaderS01','Full']},{book:[1,1,1,1]}]) {
+        write({...bank,...change})
+        assert.throws(()=>cli('export',file,out))
+        assert.ok(!existsSync(out))
+    }
+    write(bank)
+    cli('export',file,out)
+    assert.deepEqual(readdirSync(join(out,'Media')).sort(),['Dust.tga','Full.tga','HeaderS01.tga','Soft.tga'])
+    bind(out)
 })

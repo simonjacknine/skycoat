@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
-import {readTGA} from '../../dev/tga.mjs'
+import {readTGA} from '../../dev/pipeline/tga.mjs'
 
 const root=new URL('../../',import.meta.url)
 const media=new URL('Skycoat_Palettes/Media/Immersive/HUD/',root)

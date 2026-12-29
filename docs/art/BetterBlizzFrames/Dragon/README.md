@@ -31,7 +31,7 @@ Vom Projektstamm aus ausführen. Für die erneute Messung und die Vorschau wird 
 node dev/measure_bbf_classic.mjs "C:\Games\World of Warcraft\_forever_\Interface\AddOns\BetterBlizzFrames\media\classicTextures\Original"
 node dev/export_bbf_materials.mjs
 node --test tests/assets/bbf_materials.mjs
-node dev/preview_bbf_classic.mjs .cache/BBF-Dragon --motion
+node dev/previews/preview_bbf_classic.mjs .cache/BBF-Dragon --motion
 ```
 
 Die Bögen `elite.png` und `rare.png` zeigen die Originalaufnahme, drei Winterstufen, Eis, Sand und Regenfilm. `contrast.png` zeigt dieselben Flächen vor Weiß und Schwarz. `growth.gif` zeigt einen verkürzten Aufbau- und Tauzyklus. Diese Offline-Vorschauen enthalten die Auflagen ohne laufende Partikel und Porträtanimationen. Für Rare Elite liegt eine eigene Alpha-Messung am BBF-Bild vor. Eine separate Studio-Aufnahme fehlt.

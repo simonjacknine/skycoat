@@ -314,9 +314,15 @@ local function enabled(key)
     if A.gamepadBars[key] and not profiles:isBound(key) and not A.gamepadInterface() then return false end
     return db.enabled and A.weatherTargets[key] and db[A.moduleSettingKey(key)]~=false and A.hasWeatherProfile(key)
 end
-local function invalidateProfiles()
+local function invalidateProfiles(resize)
     for key in pairs(A.weatherTargets) do
-        if enabled(key) then profileDirty[key]=true end
+        if enabled(key) then
+            profileDirty[key]=resize and "resize" or profileDirty[key] or true
+            if resize and (R.combat or InCombatLockdown and InCombatLockdown()) then
+                local surface=profiles:boundSurface(key)
+                if surface and surface.rig then profiles:checkVisibility(key,true) end
+            end
+        end
     end
 end
 local function clearProfiles()
@@ -460,7 +466,7 @@ onUpdate=function()
 end
 
 function A.deferLayoutRefresh()
-    invalidateProfiles()
+    invalidateProfiles(true)
     R.layoutPending=true
     wakeDriver()
 end
@@ -562,24 +568,26 @@ end
 function A.profileClassChanged(id,on)
     if profiles:classChanged(id,on) and ready then R.nextDraw=0; wakeDriver() end
 end
-local function markProfileDirty(key,retire)
+local function markProfileDirty(key,retire,resize)
+    -- Preserve size invalidation across unrelated target and stance events.
+    local pending=resize and "resize" or profileDirty[key] or true
     if not enabled(key) then
         profileDirty[key]=nil
         if profiles:unbind(key) then wakeDriver() end
     elseif R.combat or (InCombatLockdown and InCombatLockdown()) then
-        profileDirty[key]=true
+        profileDirty[key]=pending
         local changed
         if retire then changed=profiles:unbind(key)
-        else changed=profiles:checkVisibility(key) end
+        else changed=profiles:checkVisibility(key,pending=="resize") end
         if changed then wakeDriver() end
-    elseif not profileDirty[key] then
-        profileDirty[key]=true
-        wakeDriver()
+    else
+        if not profileDirty[key] then wakeDriver() end
+        profileDirty[key]=pending
     end
 end
-function A.weatherProfileChanged(key,_,retire)
+function A.weatherProfileChanged(key,_,retire,resize)
     if not A.readableProfileValue(key) or type(key)~="string" or not ready then return end
-    markProfileDirty(key,retire)
+    markProfileDirty(key,retire,resize)
     if key=="xp" and A.builtinWeatherTargetActive("actionbar") then
         -- Keep the prepared main panel available for XP changes in combat.
         markProfileDirty("actionbar")
@@ -593,13 +601,16 @@ function A.weatherProfileChanged(key,_,retire)
 end
 -- Optional artwork and UI integrations can depend on Skycoat and register
 -- their fixed profiles without access to the addon's private namespace.
+function A.invalidateAdapter(key)
+    A.weatherProfileChanged(key,nil,nil,true)
+end
 SkycoatWeatherProfiles = {
     RegisterPreview=A.registerPreview,
     WhenAddonLoaded=A.whenAddonLoaded, RegisterIntegration=A.registerIntegration,
     GetLayoutTools=A.getLayoutTools, RegisterPaletteProvider=A.registerPaletteProvider,
     RegisterTarget=A.registerWeatherTarget, RegisterProfile=A.registerWeatherProfile,
     RegisterParticleClass=A.registerParticleClass,
-    RegisterActionBarPalette=A.registerActionBarPalette, RegisterClass=A.registerProfileClass, Invalidate=A.weatherProfileChanged,
+    RegisterActionBarPalette=A.registerActionBarPalette, RegisterClass=A.registerExternalClass, Invalidate=A.invalidateAdapter,
 }
 
 local function activate(mode)
@@ -752,7 +763,7 @@ driver:SetScript("OnEvent",function(_,event,arg,action)
         R.combat=true
         suspendSetup()
         for key in pairs(profileDirty) do
-            if profiles:checkVisibility(key) then wakeDriver() end
+            if profiles:checkVisibility(key,profileDirty[key]=="resize") then wakeDriver() end
         end
     elseif event=="PLAYER_REGEN_ENABLED" then
         R.combat=false
@@ -970,6 +981,7 @@ local function status()
     end
     say(table.concat(parts," · "))
     A.integrationStatus(say)
+    A.classFailureStatus(say)
     if db.chat and A.chatLayoutStatus then
         local layout=profiles:boundLayout("chat") or A.chatLayoutStatus.chat or "no registered edge"
         say(("ChatFrame1 · %s · Active layers %d"):format(layout,profiles:visibleRegionCount("chat")))
@@ -1100,7 +1112,7 @@ local function command(input)
         for key in pairs(A.weatherTargets) do
             local setting = A.moduleSettingKey(key)
             if setting == arg then
-                profileDirty[key] = true
+                profileDirty[key] = profileDirty[key] or true
                 if not db[setting] then profiles:unbind(key) end
             end
         end

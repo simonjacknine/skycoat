@@ -2,7 +2,7 @@
 // Only --fit redraws the editable material and its growth/thaw mask.
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
-import {pixels,raster,randomStream,over} from './atlas.mjs'
+import {pixels,raster,randomStream,over} from './pipeline/atlas.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 
 const out='Skycoat_Palettes/Media/PortraitFrost'

@@ -2,7 +2,7 @@
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
 import {lane,zones} from './wind_paths.mjs'
-import {raster,writeTGA,pasteCell} from './atlas.mjs'
+import {raster,writeTGA,pasteCell} from './pipeline/atlas.mjs'
 import {saveMotion} from './motion_art.mjs'
 
 const dir='docs/art/Fog/', out='Skycoat_Palettes/Media/Fog'

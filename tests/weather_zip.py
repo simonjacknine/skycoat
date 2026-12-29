@@ -9,7 +9,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from dev import compress_weather
+from dev.pipeline import compress_weather
 
 
 class WeatherZip(unittest.TestCase):

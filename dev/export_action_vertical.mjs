@@ -3,7 +3,7 @@ import {featherMotion} from './motion_edges.mjs'
 // editable planes. Normal exports preserve edits to the PNG masters.
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
-import {raster,randomStream,pixels,pasteCell} from './atlas.mjs'
+import {raster,randomStream,pixels,pasteCell} from './pipeline/atlas.mjs'
 import {railSnow,cornice} from './rail_snow.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {particles} from './particles.mjs'

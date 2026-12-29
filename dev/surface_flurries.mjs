@@ -1,7 +1,7 @@
 // Offline S01. Derive flake sizes, paint and tumbling shapes from the player
 // master. Short or narrow strips get softer, smaller flakes at the same speed.
 import {readFileSync} from 'node:fs'
-import {randomStream} from './atlas.mjs'
+import {randomStream} from './pipeline/atlas.mjs'
 import {rimAt,stamp} from './player_flurries.mjs'
 
 const read=url=>JSON.parse(readFileSync(url))

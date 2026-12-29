@@ -1,7 +1,7 @@
 import {featherMotion} from './motion_edges.mjs'
 // Rebuild the editable paintings with --fit. Plain export preserves manual edits.
 import {readFileSync,writeFileSync} from 'node:fs'
-import {raster,randomStream,over,pixels,pasteCell} from './atlas.mjs'
+import {raster,randomStream,over,pixels,pasteCell} from './pipeline/atlas.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {railSnow,cornice} from './rail_snow.mjs'
 import {fringe} from './ice_contact.mjs'
@@ -142,7 +142,7 @@ writeFileSync('Skycoat_Palettes/Blizzard/ImmersiveChat.lua',[
 if(process.argv.includes('--proof')) {
     const {createRequire}=await import('node:module')
     const sharp=createRequire(import.meta.url)('sharp')
-    const {compose}=await import('./profile_preview.mjs')
+    const {compose}=await import('./previews/profile_preview.mjs')
     const ref=JSON.parse(readFileSync(dir+master.reference))
     const studio=JSON.parse(readFileSync(dir+master.studio))
     const {left,top}=studio.nativeFrameBounds.previewPx

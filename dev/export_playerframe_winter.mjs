@@ -3,8 +3,8 @@
 // The normal export reads the artist's saved planes and packs WoW textures.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import {randomStream, raster, writeTGA as save, over, pasteCell} from './atlas.mjs'
-import {readTGA} from './tga.mjs'
+import {randomStream, raster, writeTGA as save, over, pasteCell} from './pipeline/atlas.mjs'
+import {readTGA} from './pipeline/tga.mjs'
 import {particles} from './particles.mjs'
 import {playerFlurries} from './player_flurries.mjs'
 import {featherMotion} from './motion_edges.mjs'

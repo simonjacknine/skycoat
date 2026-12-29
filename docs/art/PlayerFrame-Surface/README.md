@@ -38,7 +38,7 @@ node dev/export_playerframe_surface.mjs
 python tests/run.py
 node --test tests/assets/particles.mjs tests/assets/player_surface.mjs
 python dev/proof_playerframe_snow.py
-node dev/preview_playerframe_winter.mjs /tmp/skycoat-surface 6257 --surface --movie
+node dev/previews/preview_playerframe_winter.mjs /tmp/skycoat-surface 6257 --surface --movie
 python dev/replay_playerframe.py /pfad/zum/Skycoat-Partikel-Testbuild.zip
 ```
 

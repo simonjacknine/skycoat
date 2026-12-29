@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readdirSync} from 'node:fs'
 import {master,paint} from '../../dev/export_bbf_portraits.mjs'
-import {readTGA} from '../../dev/tga.mjs'
+import {readTGA} from '../../dev/pipeline/tga.mjs'
 
 const media='Skycoat_BetterBlizzFrames/Media/BBFPortrait'
 const shared='Skycoat_Palettes/Media/PortraitArc'

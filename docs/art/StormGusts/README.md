@@ -65,7 +65,7 @@ layers in the master. The ordinary export reads the edited PNGs.
 node dev/export_storm_gusts.mjs
 node --test tests/assets/storm_gusts.mjs tests/assets/ice_wind.mjs
 python tests/run.py
-node dev/preview_storm_gusts.mjs ../dist/wind-review
+node dev/previews/preview_storm_gusts.mjs ../dist/wind-review
 ```
 
 The Studio contact sheet and seven-second movie show settled snow on the left

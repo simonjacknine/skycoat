@@ -3,8 +3,8 @@
 import {mkdirSync,readFileSync} from 'node:fs'
 import {bbfMedia,writeBBFPalette} from './bbf_palette.mjs'
 import {pathToFileURL} from 'node:url'
-import {raster,writeTGA,over} from './atlas.mjs'
-import {readTGA} from './tga.mjs'
+import {raster,writeTGA,over} from './pipeline/atlas.mjs'
+import {readTGA} from './pipeline/tga.mjs'
 import {wetGlass} from './water_material.mjs'
 
 export const master=JSON.parse(readFileSync('docs/art/BetterBlizzFrames/Portrait/master.json'))

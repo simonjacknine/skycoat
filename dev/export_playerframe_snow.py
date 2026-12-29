@@ -272,7 +272,7 @@ def main():
         textures = list((output/MEDIA).glob("*.tga"))
         if not textures:
             raise ValueError("No growth textures exported")
-        subprocess.run(["node", DEV/"tga.mjs", "--write", *textures], check=True)
+        subprocess.run(["node", DEV/"pipeline"/"tga.mjs", "--write", *textures], check=True)
         for source in sorted(output.rglob("*")):
             if not source.is_file():
                 continue
