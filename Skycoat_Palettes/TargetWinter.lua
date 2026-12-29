@@ -1,7 +1,7 @@
 local addonName, palette = ...
 local data=palette.targetWinter
 local media="Interface\\AddOns\\" .. addonName .. "\\Media\\Target\\PortraitOnC60\\"
-local layers,foot=palette.winterLayers(media,data)
+local layers,foot=palette.winterLayers(media,data,nil,"Target.PortraitOnC60")
 local variants={}
 for i,glass in ipairs(palette.portraitFrost.target) do variants[i]={glass} end
 -- Use the same texture slot and growth stage even when the lower row is busy.

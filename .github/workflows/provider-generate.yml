@@ -120,7 +120,7 @@ jobs:
 
       - name: Pin packaged guide links to this checkout
         run: python3 dev/package_links.py --pin
-      - name: Build both game folders without publishing
+      - name: Build all three game folders without publishing
         uses: BigWigsMods/packager@01e8631a69c69d7654c788d152630d5fed9e3812 # v2.7.0
         with:
           args: -d -e -l -u -n Skycoat
@@ -138,7 +138,9 @@ jobs:
           addon-name: Skycoat
           toc: Skycoat/Skycoat.toc
           optional-dependency: 'true'
-          required-folders: Skycoat_Palettes
+          required-folders: |
+            Skycoat_Palettes
+            Skycoat_BetterBlizzFrames
           archive: .release/Skycoat.zip
       - name: Check every packaged file and seal the release notes
         id: check

@@ -21,12 +21,12 @@
   "layers":[
     {"id":"R03","class":"rainfilm","stages":4,"foot":true},
     {"id":"I02","class":"glaze","stages":4},
-    {"id":"I01","class":"ice","stages":6,"foot":true},
-    {"id":"D02","class":"sand","stages":8,"wet":"D03"},
-    {"id":"S02","class":"snow","stages":10}
+    {"id":"I01","class":"ice","stages":6,"foot":true,"sharedArc":1},
+    {"id":"D02","class":"sand","stages":8,"wet":"D03","sharedArc":2},
+    {"id":"S02","class":"snow","stages":10,"sharedArc":3}
   ],
   "grid":{
-    "asset":"Media/BBFPortrait/{Arc or Flat}{id}V01P{stage}.tga. Flat replaces Arc only on layers marked foot, on a non-mirrored Retail or Prepatch player.",
+    "asset":"Skycoat_BetterBlizzFrames/Media/BBFPortrait/{Arc or Flat}{id}V01P{stage}.tga. Layers marked sharedArc use Skycoat_Palettes/Media/PortraitArc/ for Arc and its wet stages. Flat replaces Arc only on layers marked foot, on a non-mirrored Retail or Prepatch player.",
     "origin":[0,0],
     "order":"Rows are layers in draw order. Columns are stages 1..n. At zero hide, otherwise select ceil(remaining mass * n) in either direction.",
     "finish":"D02 and D03 blend at the same mass. Motion and surface wetness are independent."

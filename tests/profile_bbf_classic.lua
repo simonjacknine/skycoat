@@ -3,7 +3,7 @@ local classicAPI={UpdateClassicHDElite=function() end}
 BBF=classicAPI
 local C,A,t,_,stats=dofile("tests/bbf_fixture.lua")(true)
 local targetDragon
-local bbf,art=A.bbf,A.profileArtwork
+local bbf,art=C.addons.Skycoat_BetterBlizzFrames.bbf,A.profileArtwork
 local root="Interface\\AddOns\\BetterBlizzFrames\\media\\classicTextures\\"
 local native="Interface\\TargetingFrame\\UI-TargetingFrame"
 GetFileIDFromPath=function(path)

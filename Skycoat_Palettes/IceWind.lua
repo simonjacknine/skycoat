@@ -10,7 +10,8 @@ local function gust(name)
     local paths={}
     for i,id in ipairs(spec.sheets) do paths[i]=media.."Gusts\\"..id..".tga" end
     return {class="snowdrift",minEffect=2,point="TOPLEFT",relativePoint="TOPLEFT",motion=spec.motion,
-        x=spec.x,y=spec.y,width=spec.width,height=spec.height,loop=spec.loop,phases=paths}
+        x=spec.x,y=spec.y,width=spec.width,height=spec.height,loop=spec.loop,phases=paths,
+        motionKey=spec.motionKey or "v1.Gusts."..name.."W02A"}
 end
 
 -- Layouts can place wind-blown snow beneath foreground layers. The index
@@ -34,7 +35,7 @@ end
 function palette.barAirLayer(make,name,bar)
     local function strip(row,depth)
         return {depth=depth or row.height,inset=not depth and row.height-row.y or nil,
-            phases=row.phases,loop=row.loop,motion=row.motion,motionVariants=row.motionVariants}
+            phases=row.phases,loop=row.loop,motion=row.motion,motionKey=row.motionKey,motionVariants=row.motionVariants}
     end
     local top=make(name)
     local row={class=top.class,minEffect=top.minEffect,top=strip(top)}

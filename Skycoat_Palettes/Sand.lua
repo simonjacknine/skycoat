@@ -18,7 +18,7 @@ function palette.sandLayers(name, still)
         layers[1] = row
     end
     if still then return layers end
-    local air = palette.winterLayer(media,name.."D01",spec)
+    local air = palette.winterLayer(media,name.."D01",spec,nil,"Sand")
     if spec.airHeight then
         -- Extend D01 upwards while keeping the XP contact fixed for both halves.
         air.y,air.height=spec.y-spec.height+spec.airHeight,spec.airHeight
@@ -39,6 +39,7 @@ function palette.sandLayers(name, still)
         local stem=root.."D01Spill"
         layers[#layers+1]={class="sandstorm",point=air.point,relativePoint=air.relativePoint,
             x=air.x,y=air.y,width=air.width,height=air.height,loop=spec.spill,
+            motionKey=spec.spillKey or "v1.Sand."..name.."D01SpillA",
             phases={stem.."A.tga",stem.."B.tga",stem.."C.tga",stem.."D.tga",stem.."E.tga",stem.."F.tga"}}
     end
     return layers

@@ -71,7 +71,7 @@ end
 
 -- The portrait caps follow a circular rim. Measure from their painted
 -- radius rather than shrinking the padded square to the button diameter.
-local portrait=palette.unitShapes.portrait
+local portrait=palette.portraitArc
 local circleRain=palette.addRain({},"Tracking")
 local innerRing
 for _,row in ipairs(palette.interior("minimap")) do
@@ -93,7 +93,7 @@ local function roundSlot(p,i,c)
     local k=diameter/ringDiameter
     for _,id in ipairs({"I01","R04"}) do
         if id=="I01" or i~=2 then
-            local row=palette.winterLayer(ring,id,palette.minimapWinter.layers[id])
+            local row=palette.winterLayer(ring,id,palette.minimapWinter.layers[id],nil,"Minimap.StandardRing")
             place(rows,row,c.x+(row.x-126.5)*k,c.y+(row.y+126.5)*k,
                 row.width*k,row.height*k,"TOPLEFT",id=="R04" and 2 or 1)
         end
@@ -120,7 +120,7 @@ local function atmosphere(p)
     local function air(row,base)
         place(rows,row,mid,base,width,row.height*scale,"BOTTOM")
     end
-    for _,row in ipairs(palette.unitShapes.rails.layers) do
+    for _,row in ipairs(palette.trackerRails.layers) do
         if row.class=="snowfall" or row.class=="icewind" or row.class=="snowdrift" then air(row,top-4)
         elseif row.class=="wind" or row.class=="lightning" then air(row,top-row.height*scale*.65) end
     end

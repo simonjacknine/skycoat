@@ -20,17 +20,9 @@ Integrations.lua
 ProfileArtwork.lua
 ProfilePlayer.lua
 ProfileTarget.lua
-BetterBlizzFrames.lua
-BBFClassic.lua
-BBFCompact.lua
-BBFRetail.lua
-BBFProfiles.lua
-BBFUnits.lua
 ProfileTracker.lua
 ProfileMinimap.lua
 ProfileMinimapHeader.lua
-BBFMinimap.lua
-BBFIntegration.lua
 ProfileActionBars.lua
 ProfileGamepad.lua
 ProfileEndCaps.lua
@@ -41,6 +33,7 @@ ActionSlotMasks.lua
 ProfileMotion.lua
 ProfilePlayback.lua
 ProfileDriver.lua
+IntegrationTools.lua
 Onboarding.lua
 Options.lua
 MinimapButton.lua

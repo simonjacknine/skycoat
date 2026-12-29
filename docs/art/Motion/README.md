@@ -2,11 +2,16 @@
 
 [Motion.lua](../../../Skycoat_Palettes/Motion.lua) enthält die Vorgaben für die ausgelieferten Effekte. Eine Ebene oder ein ActionBar-Streifen kann mit einem eigenen `motion`-Block die Vorgabe vollständig ersetzen. Die [Quellenliste](master.json) verweist auf die jeweiligen Studio-Referenzen und Bahnen. Die Geometrie, die Wetterstärke und die Materialmenge bleiben bei der dafür zuständigen Palette bzw. Simulation.
 
+## Stable motion keys
+
+Set a [stable motion key](../../architecture/integration-api-v1.md#stable-motion-identities) on every repeating layer and fitted strip. Use the same key across densities, directions and package moves. Give independent contacts different keys. Reserve `v1.` for existing Phase 1 identities. The `winterLayer` helper accepts `spec.asset` for a renamed texture stem while retaining the authored ID. The [palette coverage test](../../../tests/profile_palette_residency.lua) checks the shipped motion keys.
+
 ## Eine Spur konfigurieren
 
 Das folgende Beispiel entspricht den sechs Abwürfen einer Sandkante. Die Ebene besitzt bereits ihre Maße und sechs Pfade in `phases`. A und D nutzen denselben Kontakt, ebenso B und E sowie C und F. Die letzten drei geben weniger Körner frei.
 
 ```lua
+row.motionKey = "player.sand.spill"
 row.loop.gust = true
 row.loop.support = "sand"
 row.motion = {
@@ -53,6 +58,7 @@ Die Anzahl zählt jeweils V01 mit. Die zusätzlichen BLP-Blätter benutzen diese
 Für eine durchgehende Bewegung mit austauschbaren Blättern genügen ein normales FlipBook mit `loop` und folgende Felder. Die Pfade zeigen auf fertig exportierte Dateien.
 
 ```lua
+row.motionKey = "player.rain.foreground"
 row.motion = {mode="continuous", speedMin=.92, speedMax=1.08, blendSeconds=.14}
 row.motionVariants = {
     [row.phases[1]] = {row.phases[1], lightV2, lightV3},

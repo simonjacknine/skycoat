@@ -1,6 +1,7 @@
 // node dev/export_bbf_ledge.mjs --fit rebuilds the editable pigment and mask
 // planes. Omit --fit to export edits on their original, fixed-size canvases.
 import {mkdirSync,readFileSync} from 'node:fs'
+import {bbfMedia} from './bbf_palette.mjs'
 import {copy,pixels,raster,writeTGA} from './atlas.mjs'
 import {readTGA} from './tga.mjs'
 import {paint,stage} from './sand_material.mjs'
@@ -8,7 +9,7 @@ import {cornice} from './rail_snow.mjs'
 import {balanceSnow} from './winter_layers.mjs'
 
 const dir='docs/art/BetterBlizzFrames/Forever-Big/Ledge'
-const out='Skycoat_Palettes/Media/BBFLedge'
+const out=bbfMedia+'BBFLedge'
 const master=JSON.parse(readFileSync(dir+'/master.json'))
 const [width,height]=master.canvasPx
 const [,top,w,h]=master.contactUI

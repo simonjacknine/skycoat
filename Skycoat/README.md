@@ -1,6 +1,6 @@
 # Skycoat
 
-Skycoat adds prepared weather effects to the WoW Forever UI. Install both `Skycoat` and `Skycoat_Palettes` side by side under `Interface/AddOns`. Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
+Skycoat adds prepared weather effects to the WoW Forever UI. Install `Skycoat`, `Skycoat_Palettes` and `Skycoat_BetterBlizzFrames` from the same build side by side under `Interface/AddOns`. The bundled integration loads only with BetterBlizzFrames. Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
 
 Every login and `/reload` starts with bare frames. Weather builds up from zero when you enter the world. Skycoat keeps your settings, including effect and simulation speeds. Moving between zones or entering an instance preserves the current deposits so they can react to the new climate.
 
@@ -41,7 +41,7 @@ Each surface needs artwork registered for its actual layout. Skycoat supports th
 
 [Portrait frost](https://github.com/simonjacknine/skycoat/blob/main/docs/art/PortraitFrost/README.md) grows inward from the rim of the standard round player and C60 target portraits, even in dry cold. The center and level badge stay clear. **Ice and frost** controls the glass and outer frost together.
 
-Install the matching `Skycoat_Palettes` folder alongside `Skycoat` for the winter artwork. The [fixed round minimap](https://github.com/simonjacknine/skycoat/blob/main/docs/art/Minimap-Standardring/Winter/README.md) supports snow banks, frost, a detachable ice plate, icicles and melting water. The same Minimap switch covers the native zone strip above the map. Moving the strip below the map disables its weather and leaves the ring active. Tracking, calendar and addon indicator buttons have their own edge effects.
+`Skycoat_Palettes` supplies the native winter artwork. The [fixed round minimap](https://github.com/simonjacknine/skycoat/blob/main/docs/art/Minimap-Standardring/Winter/README.md) supports snow banks, frost, a detachable ice plate, icicles and melting water. The same Minimap switch covers the native zone strip above the map. Moving the strip below the map disables its weather and leaves the ring active. Tracking, calendar and addon indicator buttons have their own edge effects.
 
 On **Balanced** and **Immersive**, strong wind lifts snow from cold deposits. [Blowing snow](https://github.com/simonjacknine/skycoat/blob/main/docs/art/StormGusts/README.md) follows each visible ledge or curve. Several overlapping plumes travel together and change direction between passes. Each surface draws a seeded sequence of three variations with no immediate repeats. **Effect speed** controls the motion. Normal snowfall and occasional light ice wind keep their own timing. **Loose snow on edges**, **Blowing snow** and **Ice chips** have separate controls. Disabling settled snow or the frozen fringe also disables its dependent particles.
 

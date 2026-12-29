@@ -2,6 +2,7 @@
 -- the side of a skinned unit never sheds snow. Follow a native wrap past
 -- the silent lead-in to check the actual visible FlipBook on each flank.
 local C,A,target,layout=dofile("tests/bbf_fixture.lua")(true)
+local bbf=C.addons.Skycoat_BetterBlizzFrames.bbf
 local tga=dofile("tests/helpers/tga.lua")
 dofile("tests/native_flight_fixture.lua")(nil,{cold={}})
 local state=A.newWeatherState(6257)
@@ -78,7 +79,7 @@ for _,key in ipairs({"player","target"}) do
         return used[player and left or right]
     end
     local function fit(spec,scale)
-        local profile=assert(A.bbf.fit(key,source,spec))
+        local profile=assert(bbf.fit(key,source,spec))
         local variant=profile.variants and 1 or nil
         local function bind(tier)
             assert(view:bind(parent,anchor,profile,profile.width*scale,profile.height*scale,nil,tier,variant))

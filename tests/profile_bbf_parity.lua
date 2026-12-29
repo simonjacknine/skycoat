@@ -1,6 +1,7 @@
 -- Native effect families must survive the swap from a single portrait
 -- sheet to separate ledges and an optional ornament.
-local _,A=dofile("tests/bbf_fixture.lua")(true)
+local C,A=dofile("tests/bbf_fixture.lua")(true)
+local bbf=C.addons.Skycoat_BetterBlizzFrames.bbf
 dofile("tests/native_flight_fixture.lua")(nil,{cold={}})
 local tga=dofile("tests/helpers/tga.lua")
 for _,key in ipairs({"player","target"}) do
@@ -18,7 +19,7 @@ for _,key in ipairs({"player","target"}) do
             {style="retail"},{style="prepatch",big="xl"},
             {style="noPortrait",left=2,top=3,right=125,bottom=43,width=128,height=46},
             {style="pixel",left=0,top=0,right=130,bottom=22,width=130,height=22}}) do
-        local p=assert(A.bbf.fit(key,native,spec))
+        local p=assert(bbf.fit(key,native,spec))
         local label=key.." "..spec.style.." "..(spec.dragon or "")
         local v=A.newProfilePlayback(key)
         local first=p.variants and 1 or 0

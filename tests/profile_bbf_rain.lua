@@ -1,10 +1,30 @@
 -- Inspect the footprint of the shipped R01/R03/R04 cells at the anchor
 -- consumed by playback, including a reduced bar and a separate ornament.
 local C,A,target,layout=dofile("tests/bbf_fixture.lua")(true)
+local bbf=C.addons.Skycoat_BetterBlizzFrames.bbf
 local tga=dofile("tests/helpers/tga.lua")
 dofile("tests/native_flight_fixture.lua")(nil,{cold={}})
 local state=A.newWeatherState(6257)
 state.kind,state.rain,state.wet="rain",1,1
+-- First-lane salts recorded from Phase 1 at target salt 6257. These
+-- fixtures stay fixed even if the package, art names or directories change.
+local expected={
+    ["v1.Rain.BBFBarR01Light"]=364880994, ["v1.Rain.BBFBarW02"]=1319270616,
+    ["v1.Rain.BBFEdgeR04"]=1997164813, ["v1.Rain.BBFEdgeR03"]=1332690667,
+    ["v1.Immersive.BBF.Flakes"]=1958168542, ["v1.Immersive.BBF.Streams"]=426864383,
+}
+local function checkStreams(rows)
+    for _,layer in ipairs(rows or {}) do
+        if layer.loop and not layer.loop.once and layer.class~="lightning" then
+            local key=assert(layer.motionKey,layer.phases[1])
+            if expected[key] then
+                local m=A.profileMotion.bind({motionSalt=6257},layer,{})
+                assert(m.salt==expected[key],"Phase 1 motion changed for "..key)
+                expected[key]=nil
+            end
+        end
+    end
+end
 local cells={}
 local function pixels(row,scale,visit)
     local file=row.phases[#row.phases]
@@ -32,7 +52,9 @@ for _,key in ipairs({"player","target"}) do
     end
     local function check(spec,top,bottom,edge,scale)
         local label=key.." "..spec.style.." "..(spec.dragon or "")
-        local p=assert(A.bbf.fit(key,source,spec))
+        local p=assert(bbf.fit(key,source,spec))
+        checkStreams(p.layers)
+        checkStreams(p.immersive)
         assert(v:bind(parent,anchor,p,p.width*scale,p.height*scale,nil,3,1))
         draw()
         local yMax=-100
@@ -118,6 +140,7 @@ for _,key in ipairs({"player","target"}) do
     end
 end
 
+assert(not next(expected),"missing compatibility fixture "..tostring(next(expected)))
 -- Check the actual driver, including the aura gate and return to Starter.
 local auras=TargetFrame.TargetFrameContent.TargetFrameContentContextual.Auras
 local function shown(fragment)

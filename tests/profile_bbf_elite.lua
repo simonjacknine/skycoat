@@ -23,7 +23,8 @@ local function check(key,shape)
     for _,row in ipairs(profile.layers) do
         local path=row.phases and row.phases[1]
         if path then
-            assert(not path:find("BBFPortrait",1,true),"ordinary rim under the dragon")
+            assert(not path:find("BBFPortrait",1,true) and not path:find("PortraitArc",1,true),
+                "ordinary rim under the dragon")
             if path:find("BBFElite",1,true) then
                 count=count+1
                 assert(path:find(shape,1,true) and row.mirrorX==player)

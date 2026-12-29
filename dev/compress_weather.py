@@ -13,7 +13,7 @@ import zlib
 from deflate import deflate_compress
 
 
-MEDIA = ("Skycoat_Palettes/Media/", "Skycoat/Media/")
+MEDIA = ("Skycoat/Media/", "Skycoat_Palettes/Media/", "Skycoat_BetterBlizzFrames/Media/")
 
 
 def is_media(info):

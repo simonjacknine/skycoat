@@ -62,6 +62,9 @@ end
 
 function M.valid(layer)
     local p,loop=layer.motion,layer.loop
+    local key=layer.motionKey
+    if not A.readableProfileValue(key) or key~=nil and
+        (type(key)~="string" or not key:match("^[%w_][%w_.%-]*$")) then return false end
     if not A.readableProfileValue(p) then return false end
     if p==nil then return true end
     if type(p)~="table" or not A.readableProfileValue(p.mode) then return false end
@@ -100,6 +103,18 @@ local function salt(n,text)
     return n
 end
 
+-- v1 IDs reproduce the original byte sequence for existing streams. This
+-- prefix is frozen seed data, independent of the installed addon or artwork.
+-- New IDs are hashed verbatim. Anonymous external lanes use class and ordinal.
+local function laneSalt(target,id,key)
+    local base=salt(target,id)
+    if not key then return base end
+    if key:sub(1,3)=="v1." then
+        key="Interface\\AddOns\\Skycoat_Palettes\\Media\\"..key:sub(4):gsub("%.","\\")..".tga"
+    end
+    return salt(base,key)
+end
+
 -- Compatibility for old packs and third-party layers that omit motion.
 -- The same scheduler handles both these defaults and authored policies.
 local steady={mode="continuous",speedMin=.88,speedMax=1.12}
@@ -126,7 +141,7 @@ function M.bind(view,layer,duplicates)
     -- Triggered clips have no repeat boundary.
     if id=="lightning" or loop and loop.once then return end
     if not loop and not layer.frameSeconds then return end
-    local key=salt(salt(view.motionSalt,id),layer.phases[1])
+    local key=laneSalt(view.motionSalt,id,layer.motionKey)
     local ordinal=(duplicates[key] or 0)+1
     duplicates[key]=ordinal
     local m={salt=A.hash(key,ordinal),gain=1,rate=1,policy=policy(layer)}

@@ -5,11 +5,12 @@ local media="Interface\\AddOns\\"..addonName.."\\Media\\Rain\\"
 -- reverse as the surface dries. All motion belongs to native flipbooks.
 -- A flat film can sit below frost while its runoff stays above other layers.
 -- Insert only the first film here. Curved lanes retain their own draw order.
-function palette.addRain(layers,name,filmIndex)
-    for _,spec in ipairs(palette.rainData[name]) do
+local winterLayer=palette.winterLayer
+function palette.rainLayers(layers,specs,media,filmIndex)
+    for _,spec in ipairs(specs) do
         local row
         if spec.loop then
-            row=palette.winterLayer(media,spec.id,spec)
+            row=winterLayer(media,spec.id,spec,nil,"Rain")
             -- Strips and individual frames share the same native clock policy.
             -- Wind and lightning keep their own authored timing.
             if spec.class=="runoff" or spec.class=="rainfilm" or spec.class=="rain" or spec.class=="storm" then
@@ -31,11 +32,15 @@ function palette.addRain(layers,name,filmIndex)
     return layers
 end
 
+function palette.addRain(layers,name,filmIndex)
+    return palette.rainLayers(layers,palette.rainData[name],media,filmIndex)
+end
+
 -- Adapt to the same exposed ledges as the winter strips. The bar adapter
 -- owns grid fitting, partial rows and visibility when XP covers the edge.
 local function strip(row,depth)
     return {depth=depth or row.height,phases=row.phases,loop=row.loop,
-        motion=row.motion,motionVariants=row.motionVariants}
+        motion=row.motion,motionKey=row.motionKey,motionVariants=row.motionVariants}
 end
 function palette.addBarRain(layers,name,bar)
     local top=palette.addRain({},name)

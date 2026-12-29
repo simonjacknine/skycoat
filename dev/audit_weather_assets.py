@@ -11,7 +11,7 @@ from pathlib import Path
 
 from lupa.lua51 import LuaRuntime
 
-ADDONS = ("Skycoat", "Skycoat_Palettes")
+ADDONS = ("Skycoat", "Skycoat_Palettes", "Skycoat_BetterBlizzFrames")
 
 # Load the actual TOCs. Final registrations matter because layering a newer
 # palette can replace paths that were constructed earlier in the load order.
@@ -67,6 +67,12 @@ function api.RegisterActionBarPalette(layout,strips,key,fit,buttons)
     return assert(ok,layout)
 end
 C.loadAddon("Skycoat_Palettes")
+assert(not C.addons.Skycoat_BetterBlizzFrames,"unexpected eager adapter")
+C.event("ADDON_LOADED","BetterBlizzFrames")
+local adapter=assert(C.addons.Skycoat_BetterBlizzFrames)
+assert(adapter.unregister and adapter.unitShapes and adapter.unitShapes.addRain,adapter.failure or "inactive adapter")
+collect(adapter.unitShapes)
+collect(adapter.profiles)
 for key,layouts in pairs(final) do
     for layout,rows in pairs(layouts) do
         assert(A.weatherTargets[key] and A.hasWeatherProfile(key,layout),key.."/"..layout)
@@ -74,12 +80,12 @@ for key,layouts in pairs(final) do
         -- BBF attaches the rain books when fitting a visible skin. The
         -- function's private tables are absent from the static registry.
         local unit=rows[1]
-        if (key=="player" or key=="target") and unit.unitShapes and unit.unitShapes.addRain then
-            collect(assert(A.bbf.fit(key,unit,{style="classic"})))
+        if (key=="player" or key=="target") and unit.unitFace then
+            collect(assert(adapter.bbf.fit(key,unit,{style="classic"})))
             for _,shape in ipairs({"winged","silver"}) do
                 local wing=shape=="winged"
                 local x=key=="player" and (wing and -30 or -17) or (wing and 115 or 114)
-                collect(assert(A.bbf.fit(key,unit,{style=wing and "forever" or "big",dragon=shape,
+                collect(assert(adapter.bbf.fit(key,unit,{style=wing and "forever" or "big",dragon=shape,
                     dragonX=x/198,dragonY=(wing and -9 or -14)/71,
                     dragonW=(wing and 110 or 100)/198,dragonH=(wing and 90 or 100)/71})))
             end

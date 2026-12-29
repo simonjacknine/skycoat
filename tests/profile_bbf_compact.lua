@@ -1,6 +1,6 @@
 -- BBF Forever 2.2.5, noPortrait.lua and shared/pixelBorderLayout.lua.
 local C,A,t,_,stats = dofile("tests/bbf_fixture.lua")(true)
-local bbf,art=A.bbf,A.profileArtwork
+local bbf,art=C.addons.Skycoat_BetterBlizzFrames.bbf,A.profileArtwork
 local forever="Interface\\AddOns\\BetterBlizzFrames\\media\\foreverTextures\\PortraitOff-"
 local blizz="Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-UnitFrame-Player-PortraitOff-"
 local secret={}

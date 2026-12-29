@@ -651,6 +651,7 @@ end
 -- their fixed profiles without access to the addon's private namespace.
 SkycoatWeatherProfiles = {
     WhenAddonLoaded=A.whenAddonLoaded, RegisterIntegration=A.registerIntegration,
+    GetLayoutTools=A.getLayoutTools, RegisterPaletteProvider=A.registerPaletteProvider,
     RegisterTarget=A.registerWeatherTarget, RegisterProfile=A.registerWeatherProfile,
     RegisterParticleClass=A.registerParticleClass,
     RegisterActionBarPalette=A.registerActionBarPalette, RegisterClass=A.registerProfileClass, Invalidate=A.weatherProfileChanged,

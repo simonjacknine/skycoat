@@ -1,7 +1,7 @@
 local addonName,palette=...
 local media="Interface\\AddOns\\"..addonName.."\\Media\\Fog\\"
 local function fog(name)
-    return palette.winterLayer(media,name.."H02",palette.fog[name])
+    return palette.winterLayer(media,name.."H02",palette.fog[name],nil,"Fog")
 end
 
 function palette.addFog(layers,name)

@@ -5,8 +5,7 @@ import {mkdirSync,writeFileSync,readFileSync} from 'node:fs'
 import {encodeBLP} from './onboarding_blp.mjs'
 import {dirname} from 'node:path'
 
-const media='Skycoat_Palettes/Media/'
-export function saveMotion(dir,name,index,{bytes,width,height}){
+export function saveMotion(dir,name,index,{bytes,width,height},media='Skycoat_Palettes/Media/'){
     const base=readFileSync(media+dir+'/'+name+'.tga')
     if(width!==base.readUInt16LE(12)||height!==base.readUInt16LE(14)||width%4||height%4)
         throw Error('Variant canvas mismatch '+dir+'/'+name)

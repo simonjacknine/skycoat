@@ -11,12 +11,13 @@ for _,id in ipairs({"I01","I03","S03"}) do
 end
 -- Four subsets of the same V02 paths, followed by the full 36-track loop.
 local flakes=palette.winterLayer(media,"S01",winter.S01)
+flakes.motionKey="v1.PlayerFrame.Winter.S01D1"
 flakes.loop.byAmount=true
 flakes.phases={media.."S01D1.tga",media.."S01D2.tga",media.."S01D3.tga",media.."S01D4.tga",media.."S01.tga"}
 layers[#layers+1]=flakes
 
 local gustIndex=#layers+1
-layers[#layers+1]=palette.winterLayer(media,"R04",winter.R04)
+layers[#layers+1]=palette.winterLayer(media,"R04",winter.R04,nil,"PlayerFrame.Winter")
 for _,id in ipairs({"S04Arc","S04Rail","I04Chips"}) do
     layers[#layers+1] = palette.emitter(id)
 end

@@ -15,6 +15,15 @@ local function run(l)
     p:setClass("example",1,0,false,false,true,nil,nil,nil,{seed=123})
     return p,p.pool[1]
 end
+-- A motion ID is optional for external packs and independent of the policy.
+for _,key in ipairs({false,42,{},"","invalid key",root.."Test.tga"}) do
+    local bad=layer()
+    bad.motionKey=key
+    assert(not A.validWeatherLayer(bad),"invalid motion key accepted")
+end
+local custom=layer()
+custom.motionKey="example.rain-lane_1"
+assert(A.validWeatherLayer(custom))
 for _,options in ipairs({
     {mode="unknown"},{mode="continuous",speedMin=0},{mode="continuous",speedMax=0/0},
     {mode="continuous",speedMin=1.2,speedMax=1},{mode="continuous",opacityMax=1.1},

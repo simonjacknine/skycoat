@@ -45,10 +45,13 @@ test('Water keeps its upper attachment and softens only towards free edges',()=>
 // A clear filter gutter alone still allows a bright, straight line one
 // pixel further in. Check the actual shipped pixels after BC3 encoding.
 test('Wind, rain, squalls and lightning taper before the filter gutter in every take',()=>{
-    const root='Skycoat_Palettes/Media/'
-    const data=readFileSync('Skycoat_Palettes/RainData.lua','utf8')
+    const packs=[
+        ['Skycoat_Palettes','RainData.lua'],
+        ['Skycoat_BetterBlizzFrames','Palettes/BBFRainData.lua'],
+    ]
     const checked=new Set()
-    for(const line of data.split('\n')){
+    for(const [addon,data] of packs) for(const line of readFileSync(addon+'/'+data,'utf8').split('\n')){
+        const root=addon+'/Media/'
         const match=line.match(/id="(\w+)",class="(wind|rain|storm|lightning)".+columns=(\d+),rows=(\d+)/)
         if(!match) continue
         const [,name,kind,cols,rows]=match

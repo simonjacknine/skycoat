@@ -5,40 +5,20 @@ local root = "Interface\\AddOns\\"..addonName.."\\Media\\Immersive\\"
 function palette.interior(key)
     local chat=key=="chat"
     local media=root..(chat and "Chat\\" or "HUD\\")
+    local group=chat and "Immersive.Chat" or "Immersive.HUD"
     local layers={}
     for i,spec in ipairs(chat and palette.immersiveChat or palette.immersiveHUD[key]) do
-        layers[i]=palette.winterLayer(media,spec.id,spec)
+        layers[i]=palette.winterLayer(media,spec.id,spec,nil,group)
         if spec.byCover then
             local variants={}
             for index,suffix in pairs(spec.byCover) do
-                variants[index]=palette.winterLayer(media,spec.id,spec,suffix)
+                variants[index]=palette.winterLayer(media,spec.id,spec,suffix,group)
             end
             layers[i].byCover=variants
         end
     end
     return layers
 end
-
--- Two-tier unit frames share the same health and resource contacts.
--- The upper name rail and the portrait are outside this rectangle.
-local interior,insideRim={},{}
-for i,layer in ipairs(palette.immersiveHUD.player) do
-    local spec={class=layer.class,glass=layer.glass,stages=layer.stages,minEffect=3,
-        x=0,y=0,width=126,height=40.5}
-    if layer.loop then
-        spec.loop={}
-        for key,value in pairs(layer.loop) do spec.loop[key]=value end
-    end
-    interior[i]=palette.winterLayer(root.."BBF\\",layer.id:sub(7),spec)
-    if layer.stages then
-        spec.width,spec.height=66,66
-        insideRim[i]=palette.winterLayer(root.."BBF\\","PortraitFrost"..layer.id:sub(7),spec)
-    end
-end
-palette.configureRows(interior)
-palette.configureRows(insideRim)
-palette.unitShapes.interior=interior
-palette.unitShapes.insideRim=insideRim
 
 local function deposit(id,w,h)
     return palette.winterLayer(root.."Buttons\\",id,{
@@ -53,7 +33,7 @@ local function motion(id,w,h,columns,rows)
     local function film(suffix,class)
         return palette.winterLayer(root.."Buttons\\",id..suffix,{
             class=class,minEffect=3,x=0,y=0,width=w,height=h,
-            loop={columns=columns,rows=rows,frames=32,seconds=2.4}})
+            loop={columns=columns,rows=rows,frames=32,seconds=2.4}},nil,"Immersive.Buttons")
     end
     return film("S01","snowfall"),film("R04","meltwater")
 end

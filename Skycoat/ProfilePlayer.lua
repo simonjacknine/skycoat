@@ -30,6 +30,10 @@ local function changed(region)
     end
 end
 
+local function watchShape(region,methods)
+    A.watchWeatherMethods("player",region,methods,changed)
+end
+
 local function alphaVisible(region)
     local ok,painted=pcall(A.weatherRegionPainted,region)
     return ok and painted
@@ -123,7 +127,7 @@ function frame.rim(owner,container,skin)
     local info = C_Texture.GetAtlasInfo(layout)
     if not (near(w,232) and near(h,100) and near(cx,x) and near(cy,y) and near(cw,w) and near(ch,h)
         and readable(info) and info and near(info.width,198) and near(info.height,71)) then return end
-    if skin and not skin.portrait(container,art,style,watch,changed,x,y,scale) then return end
+    if skin and not skin.portrait(container,art,style,watch,watchShape,x,y,scale) then return end
     local aw,ah = artwork.unitRim(art,x+w/2,y+h/2,info.width,info.height,scale,
         skin and skin.tolerance(art,scale))
     if not aw or not art.GetTexCoord or not A.originalEdgeUV(art,aw,ah) then return end

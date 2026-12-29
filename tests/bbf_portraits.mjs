@@ -1,17 +1,21 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readdirSync} from 'node:fs'
-import {master,media,paint} from '../dev/export_bbf_portraits.mjs'
+import {master,paint} from '../dev/export_bbf_portraits.mjs'
 import {readTGA} from '../dev/tga.mjs'
 
+const media='Skycoat_BetterBlizzFrames/Media/BBFPortrait'
+const shared='Skycoat_Palettes/Media/PortraitArc'
+const folder=stem=>/^Arc(I01|D02|D03|S02)/.test(stem)?shared:media
+
 test('BBF portrait stages stay inside the canvas and preserve the level cutout as they build up',()=>{
-    const expected=[]
+    const expected={[media]:[],[shared]:[]}
     function verify(stem,stages,size,render){
         let prior=0
         for(let stage=1;stage<=stages;stage++){
             const file=stem+master.variant+'P'+stage+'.tga'
-            expected.push(file)
-            const b=readTGA(media+'/'+file)
+            expected[folder(stem)].push(file)
+            const b=readTGA(folder(stem)+'/'+file)
             const [w,h]=size
             assert.deepEqual([b.readUInt16LE(12),b.readUInt16LE(14)],size)
             const pixels=render?.(stage/stages).bytes
@@ -40,12 +44,15 @@ test('BBF portrait stages stay inside the canvas and preserve the level cutout a
         }
     }
     for(const id of master.glass.variants)verify('PortraitFrost'+id,12,[128,128])
-    assert.deepEqual(readdirSync(media).filter(f=>f.endsWith('.tga')).sort(),expected.sort())
+    assert.equal(expected[shared].length,32)
+    for(const [dir,files] of Object.entries(expected)){
+        assert.deepEqual(readdirSync(dir).filter(f=>f.endsWith('.tga')).sort(),files.sort())
+    }
 })
 
 test('The Retail player has a straight lip where the target keeps the round rim',()=>{
     for(const id of ['I01V01P6','R03V01P4']){
-        const arc=readTGA(media+'/Arc'+id+'.tga')
+        const arc=readTGA(folder('Arc'+id)+'/Arc'+id+'.tga')
         const flat=readTGA(media+'/Flat'+id+'.tga')
         function samples(image,at){
             let hit=0

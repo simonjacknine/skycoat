@@ -13,10 +13,12 @@ api.RegisterParticleClass({
 -- Layers are ordinary profile subscribers. Each atlas packs a complete
 -- particle system for one contact area, with the layout fixed at bind time.
 local root = "Interface\\AddOns\\" .. addonName .. "\\Media\\Particles\\"
+local particles=palette.particles
 local function emitter(id)
-    local spec = palette.particles[id]
+    local spec = particles[id]
     return {class=spec.class, point="TOPLEFT", relativePoint="TOPLEFT",
         x=spec.x, y=spec.y, width=spec.width, height=spec.height, minEffect=spec.minEffect,
-        phases={root .. id .. ".tga"}, loop=spec.loop, motion=spec.motion, motionVariants=spec.motionVariants}
+        phases={root .. id .. ".tga"}, loop=spec.loop, motionKey=spec.motionKey or "v1.Particles."..id,
+        motion=spec.motion, motionVariants=spec.motionVariants}
 end
 palette.emitter = emitter

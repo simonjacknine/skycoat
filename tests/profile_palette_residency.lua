@@ -28,14 +28,6 @@ local function register(key,id,p)
     targets[key]=true
     list(id,p.layers)
     list(id,p.immersive)
-    if p.unitShapes then list(id,p.unitShapes.classic) end
-    for _,layers in pairs(p.unitShapes and p.unitShapes.elite or {}) do list(id,layers) end
-    local portrait=p.unitShapes and p.unitShapes.portrait
-    if portrait then
-        list(id,portrait.arc)
-        list(id,portrait.flat)
-        list(id,portrait.glass)
-    end
     for _,variant in ipairs(p.variants or {}) do list(id,variant) end
 end
 api.RegisterProfile,A.registerWeatherProfile=register,register
@@ -51,7 +43,33 @@ function api.RegisterActionBarPalette(id,strips,key,fit,buttons)
         end
     end
 end
-C.loadAddon("Skycoat_Palettes")
+local palette=C.loadAddon("Skycoat_Palettes")
+-- Exercise an authored lane before and after splitting its package. The
+-- replacement stem changes the lookup while retaining the original stream.
+local spec={class="rain",loop={columns=2,rows=4,frames=8,seconds=.61,byAmount=true}}
+local before=palette.winterLayer("Interface\\AddOns\\Example\\Media\\","PlayerR01",spec,nil,"Rain")
+spec.asset="NewShower"
+local after=palette.winterLayer("Interface\\AddOns\\Extra\\Media\\","PlayerR01",spec,nil,"Rain")
+assert(after.phases[1]=="Interface\\AddOns\\Extra\\Media\\NewShowerLight.tga")
+assert(before.motionKey=="v1.Rain.PlayerR01Light" and before.motionKey==after.motionKey)
+spec.motionKey="example.shower"
+assert(palette.winterLayer("Media\\","PlayerR01",spec,nil,"Rain").motionKey==spec.motionKey)
+
+-- Exercise private banks through their own TOC. Native unit profiles must
+-- never acquire a dependency on the optional registration to expose them.
+C.event("ADDON_LOADED","BetterBlizzFrames")
+local adapter=assert(C.addons.Skycoat_BetterBlizzFrames)
+local shapes=assert(adapter.unitShapes)
+for _,kind in ipairs({"classic","interior","insideRim"}) do list(kind,assert(shapes[kind])) end
+for _,kind in ipairs({"ledge","guardedLedge"}) do
+    for _,layer in pairs(assert(shapes[kind])) do collect(kind,layer) end
+end
+collect("sandFlank",assert(shapes.sandFlank))
+for id,layers in pairs(assert(shapes.elite)) do list(id,layers) end
+for _,kind in ipairs({"arc","flat","glass"}) do list(kind,assert(shapes.portrait[kind])) end
+for id,p in pairs(assert(adapter.profiles)) do
+    register(id:match("%-Header$") and "minimapHeader" or "minimap",id,p)
+end
 
 local definitions={}
 for _,def in ipairs(A.profileClasses) do definitions[def.id]=def end
@@ -76,6 +94,10 @@ local classes={}
 local verified={}
 local function verifyBank(layer)
     assert(layer.motion and layer.motion.mode,"missing motion policy: "..layer.class)
+    if layer.frameSeconds or layer.loop and not layer.loop.once and layer.class~="lightning" then
+        assert(type(layer.motionKey)=="string" and layer.motionKey~="",
+            "missing stable motion key on "..layer.phases[1])
+    end
     if not layer.motionVariants then return end
     for path,bank in pairs(layer.motionVariants) do
         if not verified[path] then

@@ -20,11 +20,12 @@ local dunes={
 }
 local function sandStrip(row,depth)
     return {depth=depth or row.height,inset=not depth and row.height-row.y or nil,
-        phases=row.phases,thaw=row.thaw,loop=row.loop,motion=row.motion,motionVariants=row.motionVariants}
+        phases=row.phases,thaw=row.thaw,loop=row.loop,motion=row.motion,motionKey=row.motionKey,motionVariants=row.motionVariants}
 end
 function palette.addBarSand(layers,name,edges)
     local column=name=="Head"
     local flank=palette.sandLayers(column and "Flank" or "ShortFlank")[1]
+    if not column then palette.shortFlank=flank end
     local left,right=sandStrip(flank,edges.left),sandStrip(flank,edges.right)
     for _,layer in ipairs(palette.sandLayers(name)) do
         local row={class=layer.class,minEffect=layer.minEffect,top=sandStrip(layer)}
@@ -63,13 +64,14 @@ local function register(spec,alternate)
             class=class, x=box[1], y=-box[2], width=box[3], height=box[4],
             stages=stages, thaw=cover and rim.."R05",
             loop=movie and movie.loop, minEffect=movie and movie.minEffect,
-            motion=movie and movie.motion, motionVariants=movie and movie.motionVariants,
-        },suffix)
+            motion=movie and movie.motion, motionKey=movie and movie.motionKey,
+            motionVariants=movie and movie.motionVariants,
+        },suffix,"ActionBar")
         if not spec.target then
             -- RegisterActionBarPalette anchors the bottom edge of the strip.
             row = {class=class, snowCover=cover, minEffect=row.minEffect,
                 top={depth=box[4], inset=box[2]+box[4], phases=row.phases, thaw=row.thaw, loop=row.loop,
-                    motion=row.motion,motionVariants=row.motionVariants}}
+                    motion=row.motion,motionKey=row.motionKey,motionVariants=row.motionVariants}}
         else
             row.snowCover=cover
             if spec.target=="xp" then
@@ -93,7 +95,7 @@ local function register(spec,alternate)
     if spec.id=="Main" then
         local row=palette.flurry("Main")
         layers[#layers+1]={class=row.class,top={depth=row.height,inset=row.height-row.y,
-            phases=row.phases,loop=row.loop,motion=row.motion,motionVariants=row.motionVariants}}
+            phases=row.phases,loop=row.loop,motion=row.motion,motionKey=row.motionKey,motionVariants=row.motionVariants}}
     elseif spec.target then
         local row=palette.flurry(spec.id)
         if spec.target=="xp" then row.point,row.y="BOTTOMLEFT",row.y-row.height end
@@ -122,7 +124,7 @@ local function register(spec,alternate)
     else
         -- A grid carries the storm above the flakes, below the flank slides.
         local gustIndex=spec.id=="Grid" and #layers+1 or nil
-        palette.addActionFlanks(layers,media,spec)
+        palette.addActionFlanks(layers,media,spec,"ActionBar")
         palette.addBarWind(layers,spec.id,nil,gustIndex)
         local surface=alternate and "GridB" or spec.id
         palette.addBarRain(layers,surface)

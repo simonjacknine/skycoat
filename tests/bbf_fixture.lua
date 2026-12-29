@@ -1,9 +1,11 @@
 -- BetterBlizzFrames Forever 2.2.5, healthbarLayouts.lua (SetTargetPlayerArt)
 -- and the two native mask anchors in Mainline/TargetFrame.xml.
-return function(loaded)
-    C_AddOns={IsAddOnLoaded=function(name) return name=="BetterBlizzFrames" and loaded end}
+return function(loaded,options)
+    options=options or {}
     PixelUtil={GetPixelToUIUnitFactor=function() return 768/2160 end}
     local C=dofile("tests/client.lua")
+    C.disabled.Skycoat_BetterBlizzFrames=options.disabled
+    if loaded then C.event("ADDON_LOADED","BetterBlizzFrames") end
     dofile("tests/native_flight_fixture.lua")()
     local units=dofile("tests/unit_fixture.lua")(C)
     local _,stats=dofile("tests/target_frame_fixture.lua")(units)
@@ -70,8 +72,8 @@ return function(loaded)
             mask.w,mask.h,mask.x,mask.y=portrait.w-1,portrait.h-1,portrait.x-.5,portrait.y-.5
         end
     end
-    SkycoatDB={effectSetupComplete=true,player=true,target=true,effekt=3,seed=6257,seedRandom=false}
+    SkycoatDB=options.saved or {effectSetupComplete=true,player=true,target=true,effekt=3,seed=6257,seedRandom=false}
     local A=C.load()
-    C.loadAddon("Skycoat_Palettes")
+    if not options.deferPalettes then C.loadAddon("Skycoat_Palettes") end
     return C,A,t,layout,stats,units
 end

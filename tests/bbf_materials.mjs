@@ -10,6 +10,12 @@ const [w,h]=master.canvasPx
 const [ox,oy]=master.originUI
 const scale=master.scale
 
+test('Exclusive BBF textures are shipped only by the optional sibling',()=>{
+    assert.equal(media,'Skycoat_BetterBlizzFrames/Media/BBF')
+    const native=readdirSync('Skycoat_Palettes/Media',{recursive:true})
+    assert.deepEqual(native.filter(name=>/BBF/i.test(name)),[])
+})
+
 test('BBF water retains wet patches as it grows, with dark metal and short reflections on every rim',()=>{
     for(const dir of [media,media+'Elite',media+'Portrait']){
         const rims=readdirSync(dir).filter(name=>name.endsWith('R03V01P1.tga'))

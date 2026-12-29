@@ -7,25 +7,35 @@ local function loopPaths(root,loop)
     return {root..".tga"}
 end
 
-function palette.addActionFlanks(rows,media,bar)
+-- These groups and authored IDs predate the package split. Keep them stable
+-- when moving or renaming art. New lanes can supply their own motionKey.
+local function legacyKey(group,id,loop)
+    if group and not loop.once then
+        return "v1."..group.."."..id..(loop.byAmount and "Light" or "")
+    end
+end
+
+function palette.addActionFlanks(rows,media,bar,group)
     local edges=bar.flanks
     if not edges then return end
     local function strip(side,depth)
-        local root=media..bar.id..side.."S04Slide"
-        return {depth=depth,phases=loopPaths(root,edges.loop),loop=edges.loop,
+        local id=bar.id..side.."S04Slide"
+        return {depth=depth,phases=loopPaths(media..id,edges.loop),loop=edges.loop,
+            motionKey=legacyKey(group,id,edges.loop),
             motion=edges.motion,motionVariants=edges.motionVariants}
     end
     rows[#rows+1]={class="snowslide",minEffect=2,flanks=true,
         left=strip("Left",edges.left),right=strip("Right",edges.right)}
 end
 
-function palette.winterLayer(media,id,spec,suffix)
+function palette.winterLayer(media,id,spec,suffix,group)
     suffix=(suffix or "")..".tga"
     local row = {class=spec.class, glass=spec.glass, point="TOPLEFT", relativePoint="TOPLEFT",
         motion=spec.motion, motionVariants=spec.motionVariants,
         x=spec.x, y=spec.y, width=spec.width, height=spec.height, minEffect=spec.minEffect}
-    local root = media .. id
+    local root = media .. (spec.asset or id)
     if spec.loop then
+        row.motionKey=spec.motionKey or legacyKey(group,id,spec.loop)
         row.phases, row.loop = loopPaths(root,spec.loop), spec.loop
         -- Preserve the baked travel distance when a contact is reused at
         -- a different height (chat and fitted action grids).
@@ -45,7 +55,7 @@ end
 
 local flurries="Interface\\AddOns\\"..addonName.."\\Media\\Harmony\\"
 function palette.flurry(name)
-    return palette.winterLayer(flurries,name.."S01",palette.flurries[name])
+    return palette.winterLayer(flurries,name.."S01",palette.flurries[name],nil,"Harmony")
 end
 
 local needle = palette.winterLayer(media,"I03Tip",winter.I03Tip)
@@ -89,11 +99,12 @@ function palette.icePlate(path,spec)
     return lip
 end
 
+local winterLayer=palette.winterLayer
 local function covers(rows,id,media,data)
     local function path(name) return media .. name .. ".tga" end
     for _,motif in ipairs(data.motifs) do
         local suffix=motif.id~="V01" and motif.id or ""
-        local row=palette.winterLayer(media,id,data.layers[id],suffix)
+        local row=winterLayer(media,id,data.layers[id],suffix)
         row.snowCover=true
         if id=="S02" then
             local function lip(name) return path("S04"..motif.id..name) end
@@ -113,7 +124,9 @@ local function covers(rows,id,media,data)
     end
 end
 
-function palette.winterLayers(media,data,order)
+palette.snowCovers=covers
+
+function palette.winterLayers(media,data,order,group)
     local layers,foot={},{}
     local function path(name) return media .. name .. ".tga" end
     for _,id in ipairs(order or data.drawOrder) do
@@ -127,7 +140,7 @@ function palette.winterLayers(media,data,order)
         elseif not data.layers[id] and palette.particles[id] then
             layer=palette.emitter(id)
         else
-            layer=palette.winterLayer(media,id,data.layers[id])
+            layer=palette.winterLayer(media,id,data.layers[id],nil,group)
         end
         if layer then
             layers[#layers+1]=layer

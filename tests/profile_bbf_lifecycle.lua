@@ -36,7 +36,7 @@ assert(not weak[1],"the cached fit retained its old Classic host")
 -- A raw secure hook would bypass both callback isolation and teardown.
 local rim=classic()
 local calls=0
-A.bbf.path=function() calls=calls+1; error("unreadable Classic texture") end
+C.addons.Skycoat_BetterBlizzFrames.bbf.path=function() calls=calls+1; error("unreadable Classic texture") end
 rim:SetTexture("bad.png")
 C.run(.5,60)
 assert(calls==1 and not driver:boundIntegration("player"))

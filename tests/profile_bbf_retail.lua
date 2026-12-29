@@ -1,7 +1,7 @@
 -- BetterBlizzFrames Forever 2.2.5. Retail sheet crops, standalone art,
 -- prepatch replacements and the symmetric player use the stock container.
 local C,A,t,_,stats=dofile("tests/bbf_fixture.lua")(true)
-local bbf,art=A.bbf,A.profileArtwork
+local bbf,art=C.addons.Skycoat_BetterBlizzFrames.bbf,A.profileArtwork
 local media="Interface\\AddOns\\BetterBlizzFrames\\media\\"
 local retail,prepatch=media.."retailTextures\\",media.."prepatchTextures\\"
 local secret={}

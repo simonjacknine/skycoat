@@ -15,7 +15,7 @@ def main():
     root = Path.cwd()
     guides = {}
     count = 0
-    for folder in ("Skycoat", "Skycoat_Palettes"):
+    for folder in ("Skycoat", "Skycoat_Palettes", "Skycoat_BetterBlizzFrames"):
         for guide in Path(folder).rglob("*.md"):
             content = guide.read_text(encoding="utf-8")
             guides[guide] = content

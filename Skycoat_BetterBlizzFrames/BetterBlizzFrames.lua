@@ -26,7 +26,7 @@ end
 
 local layerChanges={"SetParent","SetScale","SetPoint","SetAllPoints","ClearAllPoints"}
 local portraitChanges={"SetParent","SetScale","SetPoint","ClearAllPoints","AddMaskTexture","RemoveMaskTexture"}
-local function playerSkin(container,rim,custom,watch,changed,x,y,scale)
+local function playerSkin(container,rim,custom,watch,watchShape,x,y,scale)
     local rounded=rim.bbfPixelRounded
     if not readable(rounded) then return false end
     if rounded~=true and not custom then return true end
@@ -34,16 +34,16 @@ local function playerSkin(container,rim,custom,watch,changed,x,y,scale)
     if watch then
         if not watch(portrait,true) or not watch(mask,true) then return false end
         -- Ignore the frequent portrait image updates. Only its shape matters.
-        A.watchWeatherMethods("player",portrait,portraitChanges,changed)
-        A.watchWeatherMethods("player",mask,portraitChanges,changed)
-        A.watchWeatherMethods("player",mask,art.textureChanges,changed)
+        watchShape(portrait,portraitChanges)
+        watchShape(mask,portraitChanges)
+        watchShape(mask,art.textureChanges)
     end
     local parent=portraitParent(PlayerFrame,container,portrait)
     if not parent then return false end
     if parent~=container then
         if watch then
             if not watch(parent,true) then return false end
-            A.watchWeatherMethods("player",parent,layerChanges,changed)
+            watchShape(parent,layerChanges)
             if not art.rect(parent,x,y,232,100,scale) then return false end
         end
         if not A.edgeVisible(parent) then return false end
@@ -442,7 +442,7 @@ function bbf.report(say)
     if InCombatLockdown and InCombatLockdown() then say("Run /skycoat bbf after combat.");return end
     for _,key in ipairs({"player","target"}) do
         local ok,details=pcall(inspect,key,key=="player" and PlayerFrame or TargetFrame)
-        local layout=A.profileRenderer:boundLayout(key) or "idle"
+        local layout=A.boundLayout(key) or "idle"
         say("BBF "..key.." · "..layout.." · "..(ok and details or "unavailable"))
     end
 end
