@@ -1,0 +1,86 @@
+name: Discord Patch Notes
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: discord-patch-notes-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  notify:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'release' && !github.event.release.prerelease &&
+       !github.event.release.draft && github.run_attempt == 1)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post to Discord
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_PATCHNOTES_WEBHOOK }}
+          EVENT_NAME: ${{ github.event_name }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          RELEASE_URL: ${{ github.event.release.html_url }}
+          RELEASE_BODY: ${{ github.event.release.body }}
+        run: |
+          python3 - <<'PY'
+          import http.client
+          import json
+          import os
+          import re
+          from urllib.parse import urlsplit
+          
+          if os.environ["EVENT_NAME"] == "workflow_dispatch":
+              content = "Skycoat patch notes test. Release notifications will appear here."
+          else:
+              tag = os.environ["RELEASE_TAG"]
+              if not re.fullmatch(r"v\d+\.\d+\.\d+(?:-hotfix)?(?:-r[1-9]\d*)?", tag):
+                  print("Skipping non-standard release tag.")
+                  raise SystemExit(0)
+          
+              link = os.environ["RELEASE_URL"]
+              if link != f"https://github.com/simonjacknine/skycoat/releases/tag/{tag}":
+                  raise SystemExit("Unexpected Skycoat release URL.")
+              heading = f"**Skycoat {tag}**\n{link}"
+              notes = os.environ.get("RELEASE_BODY", "").strip()
+              english = re.search(r"(?ms)^##[ \t]+English[ \t]*\r?\n(.*?)(?=^##[ \t]+|\Z)", notes)
+              if english:
+                  notes = english.group(1).strip()
+              elif re.search(r"(?m)^##[ \t]+(?:Deutsch|German)[ \t]*$", notes):
+                  notes = ""
+              if notes:
+                  combined = f"{heading}\n\n{notes}"
+                  content = combined if len(combined.encode("utf-16-le")) // 2 <= 2000 else heading
+              else:
+                  content = heading
+          
+          endpoint = urlsplit(os.environ.get("WEBHOOK_URL", "").strip())
+          if (
+              endpoint.scheme != "https"
+              or endpoint.netloc != "discord.com"
+              or endpoint.query
+              or endpoint.fragment
+              or not re.fullmatch(r"/api/webhooks/[0-9]+/[A-Za-z0-9_-]+", endpoint.path)
+          ):
+              raise SystemExit("Missing or invalid DISCORD_PATCHNOTES_WEBHOOK.")
+          payload = json.dumps({"content": content, "allowed_mentions": {"parse": []}})
+          connection = http.client.HTTPSConnection("discord.com", timeout=20)
+          try:
+              connection.request(
+                  "POST", endpoint.path + "?wait=true", payload, {"Content-Type": "application/json"}
+              )
+              response = connection.getresponse()
+              if response.status != 200:
+                  raise SystemExit(f"Discord rejected the message (HTTP {response.status}).")
+              if not json.loads(response.read()).get("id"):
+                  raise SystemExit("Discord did not confirm a message ID.")
+          except (OSError, http.client.HTTPException, ValueError):
+              raise SystemExit("Discord delivery could not be verified.") from None
+          finally:
+              connection.close()
+          print("Discord confirmed delivery.")
+          PY
