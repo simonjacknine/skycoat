@@ -1209,9 +1209,17 @@ local function contactBanks(layer, count)
     return banks
 end
 
+-- Atlas playback and fractured pieces own their UVs. These shared corners
+-- only apply to passive artwork, including the wet and back buffers.
+local mirrorX,mirrorY,mirrorXY={1,0,0,1},{0,1,1,0},{1,0,1,0}
+local function reflection(layer)
+    local x=readable(layer.mirrorX) and layer.mirrorX==true
+    if readable(layer.mirrorY) and layer.mirrorY==true then return x and mirrorXY or mirrorY end
+    if x then return mirrorX end
+end
+
 -- A classification change can replace the outline without moving the
 -- anchor. Only static materials can share these prevalidated phase lists.
-local mirrorX={1,0,0,1}
 local function prepareContours(self,row,layer)
     local banks,wet={},false
     for name,bank in pairs(layer.contours) do
@@ -1331,7 +1339,13 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     self.snowScale=nil
     local generic=surface and surface.rig
     local sx,sy=1,1
-    if not generic then sx,sy=width/profile.width,height/profile.height end
+    if not generic then
+        sx,sy=width/profile.width,height/profile.height
+    elseif profile.uniform and math.abs(width-profile.width)>=.01 then
+        -- Scale positions and extents together once, including fracture sockets.
+        sx=width/profile.width
+        sy=sx
+    end
     local snowCovers,staticSnow={},{}
     local continuity=readable(profile.snowContinuity) and profile.snowContinuity==true
     self.snowCovers,self.activeCover=nil,nil
@@ -1380,7 +1394,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 local crop=self.detached and layer.crop
                 local passive=not self.detached and not layer.loop and not layer.frameSeconds and not layer.fall
                     and readable(layer.fracture) and not layer.fracture
-                if passive and readable(layer.mirrorX) and layer.mirrorX==true then crop=mirrorX end
+                if passive then crop=reflection(layer) end
                 if crop then
                     texture:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
                 elseif row.cropped then
@@ -1389,7 +1403,8 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 row.cropped=not not crop
                 texture:ClearAllPoints()
                 texture:SetPoint(layer.point, panel, layer.relativePoint, layer.x * sx, layer.y * sy)
-                texture:SetSize(layer.width * sx, layer.height * sy)
+                local drawWidth=generic and layer.spanExtra and width+layer.spanExtra or layer.width*sx
+                texture:SetSize(drawWidth,layer.height*sy)
                 row.guarded=textures.supported(texture)
                 -- A profile without separate thaw art recedes through the same painted phases.
                 row.phases, row.thaw = layer.phases, layer.phases
@@ -1408,7 +1423,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     local extra=row.wash.texture
                     extra:ClearAllPoints()
                     extra:SetPoint(layer.point,panel,layer.relativePoint,layer.x*sx,layer.y*sy)
-                    extra:SetSize(layer.width*sx,layer.height*sy)
+                    extra:SetSize(drawWidth,layer.height*sy)
                     if crop then extra:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
                     else extra:SetTexCoord(0,1,0,1) end
                     applyTint(row.wash,layer.tint)
@@ -1445,7 +1460,10 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 end
                 row.canFall=flight~=nil
                 if flight then prepareFlight(panel,row,layer,sx,sy,flight) end
-                if clip and self.activeClip.masked then A.maskGenericRow(self.activeClip,row,layer.class) end
+                if generic and self.activeClip and self.activeClip.masked
+                    and (clip or layer.shoulder or layer.waitForShoulders) then
+                    A.maskGenericRow(self.activeClip,row,layer)
+                end
                 -- Older palette packages mark these alternatives with snowCycle.
                 if layer.snowCover or layer.snowCycle then
                     local primary=snowCovers[#snowCovers]

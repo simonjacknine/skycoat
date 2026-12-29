@@ -4,7 +4,7 @@
 
 An integration chooses where a prepared palette can safely appear. Skycoat owns the weather, clocks, layout queue, animation, texture loading and panel lifetime. Registration works on either side of `PLAYER_LOGIN`. An external adapter needs a TOC dependency on `Skycoat` and uses the public `SkycoatWeatherProfiles` table.
 
-For a rectangular rim, square slot or circular button, use [shared FlipBook presets](generic-flipbooks.md). The generic adapter waits for the provider automatically and selects a prepared profile by size. Supply a preset name and omit the private `palettes` factory.
+For a straight or rounded rectangular rim, vertical rail, square slot or circular button, use [shared FlipBook presets](generic-flipbooks.md). The generic adapter waits for the provider automatically and selects a prepared profile by size. Supply a preset name and omit the private `palettes` factory.
 
 For inspection, references and custom exports, see the [UI integration guide](ui-integration-guide.md).
 
@@ -111,6 +111,12 @@ A custom adapter with measured artwork declares `kind = "hero"` and its own `pac
 - Store fitted profiles and adapter-only presets in the sibling namespace. Return the preset map from `palettes(ctx)`. Skycoat resolves the fitted profile first, followed by a private preset and finally a registered layout for this surface.
 
 See [the BBF registration](../../Skycoat_BetterBlizzFrames/BBFIntegration.lua), [the shared provider](../../Skycoat_Palettes/PaletteTools.lua) and [the Phase 2 extraction report](bbf-extraction.md).
+
+## Reflecting passive artwork
+
+Set `mirrorX=true` or `mirrorY=true` on an authored passive layer to reverse its horizontal or vertical texture coordinates. Both flags together rotate the art 180 degrees. The same transform applies to growth, thaw, dry and wet buffers. The anchor stays fixed. Choose artwork whose contact and gravity still make sense after the transform.
+
+Native FlipBooks, timed sequences, falling pieces and fracture layers keep their own coordinates. Detached action bar strips retain their prepared crops. Rebinding clears unused reflections.
 
 ## Stable motion identities
 

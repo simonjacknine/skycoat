@@ -18,7 +18,7 @@ function CreateFrame(...)
     local mask=frame.CreateMaskTexture
     function frame:CreateMaskTexture()
         local region=mask(self)
-        function region:IsObjectLoaded() return not cold end
+        function region:IsObjectLoaded() return cold~=true and cold~=self.sourcePath end
         return region
     end
     return frame
@@ -70,7 +70,7 @@ local function point(index,from,to,x,y)
 end
 local function check(w,path,width,height)
     resize(w)
-    assert(driver:boundLayout("player")==rect and view.used==13 and view.clip.frame==clip)
+    assert(driver:boundLayout("player")==rect and view.used==#view.profile.layers and view.clip.frame==clip)
     assert(clip:GetNumPoints()==2)
     point(1,"TOPLEFT","TOPLEFT",21,44)
     point(2,"BOTTOMRIGHT","TOPRIGHT",-21,-1)
@@ -108,6 +108,22 @@ check(900,"Harmony/XPS01",1020,38)
 check(120,"Harmony/HeaderS01",152,12)
 assert(#C.frames==frames and #clip.textures==regions and #groups==animations,"resize grew the pool")
 
+-- Native UV animation, timed strips and fracture books own their UVs.
+local moving=palette.genericPreset(rect)[1].layers[4]
+local timed={}
+for k,v in pairs(moving) do timed[k]=v end
+timed.loop,timed.frameSeconds,timed.motion,timed.motionVariants=nil,.1,nil,nil
+local custom={width=120,height=40,layers={moving,timed,palette.winterTip({10,40})}}
+local isolated=A.newProfilePlayback("isolated")
+for i,layer in ipairs(custom.layers) do
+    local copy={}
+    for k,v in pairs(layer) do copy[k]=v end
+    copy.mirrorX,copy.mirrorY=true,true
+    custom.layers[i]=copy
+end
+assert(isolated:bind(host,host,custom,120,40) and isolated.used==3)
+for i=1,3 do assert(not isolated.pool[i].cropped) end
+
 -- Suppress unsupported art. A later safe size must restore the same view.
 resize(79); idle()
 resize(120,11); idle()
@@ -134,6 +150,86 @@ resize(420)
 remove()
 C.run(.5,60)
 poll()
+cold=false
+idle()
+
+-- The center mask is warm while the rounded shoulders are still loading.
+local rounded=assert(register("Rounded","rect_3slice_rounded"))
+cold=A.snowEndMaskPath
+resize(120)
+local function gated(value)
+    for _,id in ipairs({"snowslide","sandstorm","runoff"}) do
+        for _,row in ipairs(view.classes[id]) do
+            if row.texture.owner==panel then
+                assert(#row.texture.masks==0)
+                assert((row.slotHidden==true)==value,id.." gate")
+                if value then assert(not row.repeatGroup.playing) end
+            end
+        end
+    end
+end
+gated(true)
+local caps=#panel.masks
+assert(pending and caps==6 and view.pool[1].slotHidden and view.pool[4].slotHidden)
+cold=false
+poll()
+C.run(.5,60)
+assert(not view.pool[1].slotHidden and view.pool[4].repeatGroup.playing)
+gated(false)
+local function shoulders()
+    for _,id in ipairs({"snow","rainfilm","sand"}) do
+        local count=0
+        for _,row in ipairs(view.classes[id]) do
+            if row.texture.owner==panel then
+                count=count+1
+                local mask=assert(row.texture.masks[1])
+                assert(mask.sourcePath==A.snowEndMaskPath and mask.w==47 and not mask.uv)
+                local base=(row.mix or row.dune).original
+                assert(mask.point==base.relative and mask.x==base.x)
+                assert(math.abs(mask.h*28/512-base.h)<.001)
+                assert(math.abs(mask.y-base.y-base.h*30/28)<.001)
+                if row.mix then assert(row.mix.texture.masks[1]==mask) end
+                if id=="sand" then
+                    for _,plane in ipairs({row.wash,row.dune,row.dune.wash}) do
+                        assert(plane.texture.masks[1]==mask)
+                    end
+                end
+            end
+        end
+        assert(count==2,id)
+    end
+end
+shoulders()
+resize(900)
+shoulders()
+assert(#panel.masks==caps)
+cold=A.snowEndMaskPath
+resize(120)
+for i=1,80 do
+    local callback=assert(pending)
+    pending=nil
+    callback()
+end
+assert(not pending and A.profileTextures.lastFailure==cold)
+local snow=A.newWeatherState(3007)
+snow.kind,snow.snow,snow.frost,snow.fall,snow.surfaceC="snow",1,1,1,-12
+driver:update(snow,GetTime()+1,GetTime()+1,true,1)
+gated(true)
+snow.kind,snow.blow,snow.dust,snow.drift,snow.snow="sandstorm",1,1,1,0
+driver:update(snow,GetTime()+2,GetTime()+2,true,1)
+gated(true)
+resize(420)
+rounded()
+C.run(.5,60)
+poll()
+idle()
+for _,t in ipairs(panel.textures) do assert(#t.masks==0) end
+-- Reusing the clip with a different shape must forget cold shoulders.
+local plain=assert(register("Plain",rect))
+resize(120)
+assert(not pending and view.pool[4].repeatGroup.playing and #view.pool[1].texture.masks==0)
+plain()
+C.run(.5,60)
 cold=false
 idle()
 
@@ -164,11 +260,16 @@ C.run(.5,60)
 local ring=assert(register("Ring","circle_ring_standard"))
 resize(48,47); idle()
 resize(48.00001,47.99999)
-assert(driver:boundIntegration("player")=="Ring" and view.used==14)
+assert(driver:boundIntegration("player")=="Ring" and view.used==#view.profile.layers)
 local circle=view.pool[3].texture
 assert(circle.owner==clip and circle.w==48 and circle.h==48)
 assert(circle.masks[1].sourcePath=="Interface\\CharacterFrame\\TempPortraitAlphaMask")
 assert(circle.masks[1].all==clip)
+resize(50,50)
+assert(view.profile.width==48 and circle.w==50 and circle.h==50)
+resize(50,51); idle()
+resize(52,52)
+assert(view.profile.width==48 and circle.w==52 and circle.h==52)
 ring()
 C.run(.5,60)
 idle()
@@ -178,7 +279,21 @@ assert(driver:boundIntegration("player")=="Square")
 local tile=view.pool[3].texture
 assert(tile~=circle and tile.owner==panel and not view.activeClip and not clip:IsShown())
 assert(tile.w==40 and tile.h==40 and #tile.masks==0 and #circle.masks==0)
+resize(38,38)
+assert(view.profile.width==36 and tile.w==38 and tile.h==38)
+resize(39,39)
+assert(view.profile.width==40 and tile.w==39 and tile.h==39)
 square()
+C.run(.5,60)
+idle()
+local reduced=assert(register("Reduced",rect,{capabilities={
+    allowSlides=false,icicles=false,rainDrips=false,
+}}))
+resize(120)
+assert(view.classes.snow and view.classes.sand and view.classes.rainfilm)
+assert(not view.classes.snowslide and not view.classes.icicle and not view.classes.runoff)
+assert(#view.classes.sandstorm==1 and not view.classes.sandstorm[1].loop.support)
+reduced()
 C.run(.5,60)
 idle()
 assert(not register("Unknown","not_a_preset"))

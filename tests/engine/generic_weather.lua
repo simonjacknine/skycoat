@@ -18,6 +18,56 @@ local expected={
     snow={"snowfall","snow"},sandstorm={"sandstorm","sand"},
     rain={"rain","rainfilm","runoff"},storm={"storm"},wind={"wind"},fog={"fog"},
 }
+-- Exercise the renderer against fixed material states. A mature bank can
+-- shed snow, a dusting cannot. Native groups own motion between samples.
+local function winter(preset)
+    local s=A.newWeatherState(3007)
+    local now=GetTime()+10
+    local function draw(rate)
+        now=now+.25
+        driver:update(s,now,now,true,rate or 1)
+    end
+    local slides=assert(view.classes.snowslide,preset)
+    local function playing(active)
+        for _,row in ipairs(slides) do
+            assert((row.repeatGroup.playing==true)==active,preset.." slide state")
+        end
+    end
+    s.kind,s.surfaceC,s.snow,s.fall="snow",-12,.08,1
+    draw()
+    playing(false)
+    s.snow,s.frost,s.icicle=1,1,1
+    draw()
+    playing(true)
+    local id=view.classes.icicle and "icicle" or "icefringe"
+    local ice=view.classes[id][1]
+    assert(ice.shown and ice.path==ice.phases[#ice.phases])
+    draw(0)
+    playing(false)
+    draw(1)
+    playing(true)
+    A.setProfileClassEnabled("snow",false)
+    playing(false)
+    A.setProfileClassEnabled("snow",true)
+    draw()
+    playing(true)
+    A.setProfileClassEnabled(id,false)
+    assert(not ice.shown)
+    A.setProfileClassEnabled(id,true)
+    draw()
+    assert(ice.shown)
+    if ice.canFall then
+        s.icicle,s.icicleBreaks=.04,1
+        draw()
+        local flight=ice.flight
+        assert(flight.group.playing and flight.texture.h==64)
+        assert(flight.texture.point==ice.texture.point and flight.texture.relative==ice.texture.relative)
+        assert(flight.texture.x==ice.texture.x and flight.texture.y==ice.texture.y)
+    end
+    s.snow,s.frost,s.icicle,s.fall=0,0,0,0
+    draw()
+    playing(false)
+end
 local function exercise(preset,width,height)
     host.w,host.h=width,height
     local remove=assert(api.RegisterIntegration("Shared",{
@@ -41,17 +91,68 @@ local function exercise(preset,width,height)
         end
         assert(driver:boundLayout("player")==preset)
     end
+    local slide=assert(view.classes.snowslide,preset.." lacks snow slides")
+    assert(#slide==2 and slide[1].loop and slide[2].loop)
+    if preset=="circle_ring_standard" or preset=="grid_slot_square" then
+        local fringe=assert(view.classes.icefringe)[1]
+        assert(#fringe.phases==7 and #fringe.thaw==7 and view.classes.meltwater)
+        assert(not view.classes.icicle)
+    else
+        local tip=assert(view.classes.icicle)[1]
+        assert(tip.canFall and tip.flight and #tip.phases==10)
+        assert(tip.texture.w==16 and tip.texture.h==32)
+    end
+    if preset=="rail_vertical" then
+        local clip=view.clip.frame
+        assert(clip:GetClipsChildren() and clip:IsShown())
+        assert(#view.classes.sand==1 and view.classes.sand[1].texture.owner==view.frame)
+        assert(view.classes.sand[1].texture.w==width)
+        for _,id in ipairs({"snow","snowfall","sandstorm","fog"}) do
+            local rows=view.classes[id]
+            assert(#rows==3,id)
+            assert(rows[1].texture.w==width+6 and rows[1].texture.owner==view.frame,id)
+            for i=2,3 do
+                local t=rows[i].texture
+                assert(t.owner==clip and t.h==562 and t.w==(i==2 and 2 or 4),id)
+            end
+        end
+        assert(#view.classes.runoff==2)
+    end
     local sand=view.classes.sand[1]
     assert(sand.wash and sand.thaw and #sand.thaw==#sand.phases)
-    if preset=="rect_3slice_pixelborder" then
+    if preset:match("^rect_") then
+        for _,id in ipairs({"rainfilm","sand","runoff","sandstorm"}) do
+            local sides=view.classes[id]
+            assert(#sides==3,id.." needs two independent ends")
+            for i=2,3 do
+                local row=sides[i]
+                assert(row.texture.owner==view.frame)
+                if id=="sand" or id=="rainfilm" then
+                    assert(row.texture.w==30.6)
+                    local uv=row.texture.uv
+                    assert((uv and uv[1] or 0)==(i==2 and 1 or 0))
+                    if id=="sand" then
+                        assert(row.wash and row.thaw and #row.phases==#row.thaw)
+                        assert(row.wash.texture.uv[1]==(i==2 and 1 or 0))
+                    end
+                else
+                    assert(row.loop and (id~="sandstorm" or row.loop.support=="sand"))
+                end
+            end
+        end
         local mask=view.clip.mask
         assert(sand.texture.masks[1]==mask and sand.wash.texture.masks[1]==mask)
         if sand.dune then assert(sand.dune.texture.masks[1]==mask and sand.dune.wash.texture.masks[1]==mask) end
     end
+    winter(preset)
     remove()
     C.run(.5,60)
     assert(not driver:boundIntegration("player"))
 end
-for _,width in ipairs({120,240,420,560,900}) do exercise("rect_3slice_pixelborder",width,40) end
-for _,size in ipairs({32,36,40,45}) do exercise("grid_slot_square",size,size) end
-for _,size in ipairs({36,48,96,120,192}) do exercise("circle_ring_standard",size,size) end
+for _,width in ipairs({120,240,420,560,900}) do
+    exercise("rect_3slice_pixelborder",width,40)
+    exercise("rect_3slice_rounded",width,40)
+end
+for _,size in ipairs({24,28,32,36,40,45,48,56,64,72,80,96}) do exercise("grid_slot_square",size,size) end
+for _,size in ipairs({32,36,40,48,56,64,80,96,120,128,144,160,192,224,256}) do exercise("circle_ring_standard",size,size) end
+exercise("rail_vertical",40,276)

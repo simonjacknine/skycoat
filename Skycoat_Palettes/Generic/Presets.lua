@@ -26,11 +26,60 @@ local function strip(id,folder,width,height)
         {class="snow",stages=9,thaw=id.."R05",width=width,height=height})
 end
 
+local function slides(rows,scale)
+    local grid=palette.actionWinter[2]
+    for _,side in ipairs({"Left","Right"}) do
+        local source=winterLayer(media.."ActionBar\\",grid.id..side.."S04Slide",
+            {class="snowslide",minEffect=2,loop=grid.flanks.loop},nil,"ActionBar")
+        local west=side=="Left"
+        rows[#rows+1]=place(source,west and "TOPRIGHT" or "TOPLEFT",west and "TOPLEFT" or "TOPRIGHT",
+            0,8*scale,5*scale,53*scale)
+    end
+end
+
+-- Keep the release book on the same socket as the growing tip. Small
+-- controls use a short fringe instead of a flight into the next control.
+local function addTip(rows)
+    rows[#rows+1]=place(palette.winterTip({0,0}),"TOPRIGHT","BOTTOMRIGHT",-2,2,16,32)
+end
+
+local function fringe(id)
+    local row=winterLayer(media.."Minimap\\StandardRing\\",id,
+        palette.minimapWinter.layers[id],nil,"Minimap.StandardRing")
+    row.minEffect=2
+    return row
+end
+
 local function rectangular()
     local head=cap()
     local left=place(head,"BOTTOMLEFT","TOPLEFT",-2,-1,30.6,8.4)
     local right=place(head,"BOTTOMRIGHT","TOPRIGHT",2,-1,30.6,8.4)
     left.mirrorX=true
+    -- Only the passive film and deposits are mirrored. Each outlet owns
+    -- an independent native clock and gravity always points down.
+    local film=palette.addRain({},"Button")[1]
+    local dune=palette.sandLayers("Head",true)[1]
+    local first,last
+    for _,row in ipairs(palette.addRain({},"Header")) do
+        if row.class=="runoff" then first,last=first or row,row end
+    end
+    local function endcap(rows,side,outlet)
+        local west=side=="LEFT"
+        local edge="TOP"..side
+        local x=west and -2 or 2
+        local function deposit(source,h)
+            local row=place(source,"BOTTOM"..side,edge,x,-1,30.6,h)
+            row.mirrorX=west
+            row.minEffect=1
+            rows[#rows+1]=row
+        end
+        deposit(film,5)
+        deposit(dune,16.8)
+        rows[#rows+1]=place(outlet,edge,edge,0,1,outlet.width,outlet.height)
+        local spill=place(palette.shortFlank,west and "TOPRIGHT" or "TOPLEFT",edge,-x,1,5,50)
+        spill.motionKey,spill.minEffect="generic.rect.grains."..side,2
+        rows[#rows+1]=spill
+    end
     local rail=strip("Rail","Tracker",269,14.4)
     rail.y=-1.4 -- extra bottom padding below the tracker's painted contact
     local grid=strip("Grid","ActionBar",562,18)
@@ -65,6 +114,10 @@ local function rectangular()
             row.center=true
             rows[#rows+1]=row
         end
+        endcap(rows,"LEFT",first)
+        endcap(rows,"RIGHT",last)
+        slides(rows,1)
+        addTip(rows)
         return {width=width,height=40,minWidth=80,minHeight=12,maxWidth=width,
             clip={left=21,right=21,top=44,bottom=-1,
                 mask="Interface\\AddOns\\Skycoat\\Media\\ActionWetEnds.tga",
@@ -80,6 +133,27 @@ local function rectangular()
     }
 end
 
+-- Reuse the first rounded lane from the action bar mask. Keep moving
+-- grains, runoff and slides outside it so the fall path remains open.
+local function rounded()
+    local profiles=rectangular()
+    for _,profile in ipairs(profiles) do
+        local ends={}
+        profile.clip.shoulderMask="Interface\\AddOns\\Skycoat\\Media\\ActionSnowEnds.tga"
+        profile.clip.shoulders=ends
+        for _,layer in ipairs(profile.layers) do
+            if layer.point=="BOTTOMLEFT" or layer.point=="BOTTOMRIGHT" then
+                ends[#ends+1]=layer
+                layer.shoulder=#ends
+            elseif layer.loop and not layer.center then
+                -- Outlets need a visible rim, but the mask would crop the fall.
+                layer.waitForShoulders=true
+            end
+        end
+    end
+    return profiles
+end
+
 -- Compact water and the moving sheets use the same measured contacts as
 -- the gamepad. Build only the requested family, once per authored size.
 local function addWater(rows,water,scale)
@@ -92,6 +166,7 @@ end
 local function square()
     local head=cap()
     local water=palette.addRain({},"PadSquare")
+    local rim,drops=fringe("HeaderI03"),fringe("HeaderR04")
     local air=palette.addRain({},"Head")
     palette.addSand(air,"Head")
     palette.addFog(air,"Head")
@@ -106,9 +181,19 @@ local function square()
         for _,row in ipairs(air) do
             rows[#rows+1]=place(row,"BOTTOM","TOP",0,-1,size,size*row.height/row.width)
         end
-        return {width=size,height=size,exact=true,layers=rows}
+        slides(rows,size/45)
+        for _,row in ipairs({rim,drops}) do
+            local k=size/row.width
+            rows[#rows+1]=place(row,"TOP","BOTTOM",0,(23+row.y)*k,size,row.height*k)
+        end
+        return {width=size,height=size,uniform=true,layers=rows}
     end
-    return {slot(32,8.75),slot(36,10),slot(40,11),slot(45,12.25)}
+    local profiles={}
+    for _,size in ipairs({24,28,32,36,40,45,48,56,64,72,80,96}) do
+        -- Preserve the quarter-unit contact pitch of the original four slots.
+        profiles[#profiles+1]=slot(size,math.floor(size*14/51*4+.5)/4)
+    end
+    return profiles
 end
 
 local function circular()
@@ -122,6 +207,10 @@ local function circular()
     local lanes=palette.rainLayers({},air,media.."Rain\\")
     lanes[#lanes+1]=palette.sandLayers("Ring")[2]
     palette.addFog(lanes,"Ring")
+    lanes[#lanes+1]=fringe("I03")
+    lanes[#lanes+1]=fringe("R04")
+    lanes[#lanes+1]=palette.emitter("RingLeft")
+    lanes[#lanes+1]=palette.emitter("RingRight")
     local function ring(size,canvas)
         local flakes=place(buttons.flakes,"CENTER","CENTER",0,0,size,size)
         flakes.center,flakes.minEffect=true,1
@@ -135,14 +224,51 @@ local function circular()
             rows[#rows+1]=place(row,"TOPLEFT","CENTER",(row.x-126.5)*k,(row.y+126.5)*k,
                 row.width*k,row.height*k)
         end
-        return {width=size,height=size,exact=true,
+        return {width=size,height=size,uniform=true,
             clip={mask="Interface\\CharacterFrame\\TempPortraitAlphaMask"},layers=rows}
     end
     -- The painted diameter occupies 192 of the 256 source units.
-    return {ring(36,48),ring(48,64),ring(96,128),ring(120,160),ring(192,256)}
+    local profiles={}
+    for _,size in ipairs({32,36,40,48,56,64,80,96,120,128,144,160,192,224,256}) do
+        profiles[#profiles+1]=ring(size,size*256/192)
+    end
+    return profiles
 end
 
-local builders={rect_3slice_pixelborder=rectangular,grid_slot_square=square,circle_ring_standard=circular}
+-- Reuse the compiled Bar4 banks. Only the head follows host width. Both
+-- side canvases keep their authored drop distance and clip at the bottom.
+local function vertical()
+    local rows={}
+    local bar=palette.actionVertical.bars[1]
+    local function add(strip,source,point,anchor,x,y,w,h)
+        local row=place(strip,point,anchor,x,y,w,h)
+        row.class,row.minEffect=source.class,source.minEffect
+        rows[#rows+1]=row
+        return row
+    end
+    for _,source in ipairs(palette.verticalStrips) do
+        if source.top then
+            local extra=source.headOnly and 0 or bar.left+bar.right
+            local x=source.headOnly and 0 or -bar.left
+            local row=add(source.top,source,"BOTTOMLEFT","TOPLEFT",x,0,45+extra,source.top.depth)
+            row.spanExtra=extra
+        end
+        if source.left then
+            local lift=source.class=="snowslide" and 8 or 0
+            add(source.left,source,"TOPLEFT","TOPLEFT",0,lift-8,bar.left,562+lift).center=true
+            add(source.right,source,"TOPRIGHT","TOPRIGHT",0,lift-8,bar.right,562+lift).center=true
+        end
+    end
+    addTip(rows)
+    return {{width=45,height=562,minWidth=32,maxWidth=64,minHeight=80,maxHeight=562,
+        clip={vertical=true,left=-bar.left,right=-bar.right,top=8,bottom=0},layers=rows}}
+end
+
+local builders={
+    rect_3slice_pixelborder=rectangular,rect_3slice_rounded=rounded,
+    grid_slot_square=square,
+    circle_ring_standard=circular,rail_vertical=vertical,
+}
 local cache={}
 function palette.genericPreset(name)
     if not builders[name] then return end

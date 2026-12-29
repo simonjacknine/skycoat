@@ -42,11 +42,11 @@ C_Timer={After=function(seconds,callback)
 end}
 assert(driver:bind(key,true))
 local snow,sand=unpack(player.pool)
-local function verifyUV(left,right)
+local function verifyUV(left,right,top,bottom)
     for _,texture in ipairs({snow.texture,snow.mix.texture,sand.texture,sand.wash.texture,
         sand.dune.texture,sand.dune.wash.texture}) do
         local l,r,t,b=unpack(texture.uv)
-        assert(l==left and r==right and t==0 and b==1)
+        assert(l==left and r==right and t==(top or 0) and b==(bottom or 1))
     end
 end
 local state=A.newWeatherState(1)
@@ -105,4 +105,12 @@ driver:unbind(key)
 for _,layer in ipairs(profile.layers) do layer.mirrorX=nil end
 assert(driver:bind(key,true))
 verifyUV(0,1)
+for _,flags in ipairs({{false,true},{true,true},{false,false}}) do
+    driver:unbind(key)
+    for _,layer in ipairs(profile.layers) do
+        layer.mirrorX,layer.mirrorY=unpack(flags)
+    end
+    assert(driver:bind(key,true))
+    verifyUV(flags[1] and 1 or 0,flags[1] and 0 or 1,flags[2] and 1 or 0,flags[2] and 0 or 1)
+end
 print("Prepared contour swaps, delayed pixels and mirrored dry/wet buffers verified.")

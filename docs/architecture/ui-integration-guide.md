@@ -18,7 +18,7 @@ Dimensions are UI units. For fitted artwork, identify the actual painted region 
 
 | Host | Starting point | Artwork |
 | --- | --- | --- |
-| Standard rectangular bar, square slot or circular button | [14-line test adapter](../../tests/addons/Skycoat_GenericTest/Adapter.lua) | Reuse the shared weather presets. Check supported dimensions. |
+| Straight or rounded bar, vertical rail, square slot or circular button | [14-line test adapter](../../tests/addons/Skycoat_GenericTest/Adapter.lua) | Reuse the shared weather presets. Check supported dimensions. |
 | Complex contour with private art | [BBF bootstrap](../../Skycoat_BetterBlizzFrames/Bootstrap.lua) and [package contract](bbf-extraction.md) | Keep private data in a sibling with `Dependencies: Skycoat`, `LoadOnDemand: 1` and `LoadWith: HostFolder`. |
 | Independently distributed integration | [Public API example](integration-api-v1.md#minimal-adapter) | Own the package, its art and its tests. |
 
