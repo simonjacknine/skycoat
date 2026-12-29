@@ -1,0 +1,87 @@
+name: Skycoat Discord history (one-time)
+
+on:
+  push:
+    branches: ['codex/skycoat-discord-history-1.0.3']
+    paths: ['.github/workflows/discord-history-once.yml']
+
+permissions: {}
+
+concurrency:
+  group: skycoat-discord-history-once
+  cancel-in-progress: false
+
+jobs:
+  publish-history:
+    if: >-
+      github.repository == 'simonjacknine/skycoat' &&
+      github.run_attempt == 1 && !github.event.forced &&
+      github.event.head_commit.message == 'Publish Skycoat Discord history 1.0.0 to 1.0.3 once'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Post verified release notes in order
+        env:
+          WEBHOOK_URL: ${{ secrets.DISCORD_PATCHNOTES_WEBHOOK }}
+          SEND: "yes"
+        run: |
+          python3 - <<'PY'
+          import hashlib
+          import http.client
+          import json
+          import os
+          import re
+          from urllib.parse import urlsplit
+          
+          MESSAGES = [["1.0.0","**Skycoat v1.0.0**\n\n- Skycoat brings snow, frost, rain, wind, fog and sand to the WoW Forever UI. Weather follows in-game conditions, and warmth or shelter can melt deposits.\n- Pick Subtle, Balanced or Immersive, and enable effects for individual supported frames.\n- Use `/skycoat options` for settings or `/skycoat setup` to replay the preview.\n\n[CurseForge](https://www.curseforge.com/wow/addons/skycoat/files/10573772)"],["1.0.1","**Skycoat v1.0.1**\n\n- Skycoat no longer adds weather to the Next! Target Tracker, Target Picker or Objective Bar. Their settings have been removed from Skycoat.\n- On WoW action bars 1–8, snow, ice, rain, wet surfaces and sand now follow visible buttons, including empty slots you keep on screen.\n- Test rain or snow at any whole percentage from 0% to 100%. Try /skycoat test night snow 35%, then /skycoat intensity 70%. Check the current test value with /skycoat status.\n- Look for the snow-covered S on the minimap, in settings and in the AddOn list.\n- Rain and snowfall change more gradually with intensity. In light snow, fewer flakes fall and they drift down more slowly.\n- Weather now reaches exposed sections of the XP bar between buttons on action bars 2 and 3, even when action bar effects are disabled.\n- Snow and sand taper off at the edges of individual buttons. Sand piles keep their shape on narrow buttons.\n- Snowfall, wind and blowing sand continue across gaps instead of stopping at each button.\n\n[GitHub release](https://github.com/simonjacknine/skycoat/releases/tag/v1.0.1) · [CurseForge](https://www.curseforge.com/wow/addons/skycoat/files/10657821)"],["1.0.2","**Skycoat v1.0.2**\n\n- Skycoat now detects BetterBlizzFrames automatically and adds weather to supported player and target frames. You can turn each frame off separately under Skycoat → Frames.\n- Skycoat supports BBF’s Classic, Classic HD, Forever, Retail and Pre-patch layouts, including mirrored target frames and portraits with Big Debuffs enabled.\n- Weather adapts to Big and XL health bars, hidden mana bars, No Portrait and Pixel Border.\n- Snow, ice, rain and sand follow the contours of Elite, Rare and Rare Elite dragons, including the separate dragon textures in Starter and Bodify.\n- Weather stays visible when you switch between compatible targets in combat. If a new frame shape needs to be measured, effects on that frame pause until combat ends.\n- Use /skycoat bbf outside combat to check which layout Skycoat detected for each frame and see its measurements.\n\n[GitHub release](https://github.com/simonjacknine/skycoat/releases/tag/v1.0.2) · [CurseForge](https://www.curseforge.com/wow/addons/skycoat/files/10677650)"],["1.0.3","**Skycoat v1.0.3**\n\n- Weather now follows the square and round buttons on WoW Forever’s native gamepad action bars and the shorter experience bar. You can turn each off separately under Skycoat → Frames.\n- On the BetterBlizzFrames Classic minimap, weather covers the ring and the zone title above it. If the title sits below the map, only the ring gets weather.\n- In the gamepad UI, Effect profile and the four choices under Demos now use sliders. The mouse and keyboard UI keeps the dropdowns. Your selections carry over when you switch.\n- On supported BetterBlizzFrames player and target frames, snow and sand slide off exposed edges. Immersive adds frost and snow along the inner edges of portraits and bars.\n- Rain follows the contours of buttons and bars more closely. On BetterBlizzFrames target frames, drops stop falling from the lower edge when buffs or debuffs appear below it.\n- After selecting Manual test with the mouse in the gamepad UI and closing settings, you can press gamepad buttons without triggering Blizzard’s blocked action warning.\n\n[CurseForge](https://www.curseforge.com/wow/addons/skycoat/files/10705019)"]]
+          EXPECTED_GUILD = "dd2ed90e87a45b8cf3b9de0058d2650e3d4a9b40446215ebaa3a46fa06340c9e"
+          
+          def run():
+              if any(len(content.encode("utf-16-le")) // 2 > 2000 for _, content in MESSAGES):
+                  raise SystemExit("A patch note exceeds Discord's message limit.")
+              try:
+                  endpoint = urlsplit(os.environ.get("WEBHOOK_URL", "").strip())
+              except ValueError:
+                  raise SystemExit("Invalid Discord webhook configuration.") from None
+              if (
+                  endpoint.scheme != "https"
+                  or endpoint.netloc != "discord.com"
+                  or endpoint.query
+                  or endpoint.fragment
+                  or not re.fullmatch(r"/api/webhooks/[0-9]+/[A-Za-z0-9_-]+", endpoint.path)
+              ):
+                  raise SystemExit("Missing or invalid DISCORD_PATCHNOTES_WEBHOOK.")
+              if not os.environ.get("SEND", "") == "yes":
+                  print("Dry run: four patch notes, ordered from 1.0.0 to 1.0.3.")
+                  return
+              connection = http.client.HTTPSConnection("discord.com", timeout=20)
+              try:
+                  connection.request("GET", endpoint.path)
+                  response = connection.getresponse()
+                  if response.status != 200:
+                      raise SystemExit(f"Discord webhook preflight failed (HTTP {response.status}).")
+                  webhook = json.loads(response.read())
+                  guild = str(webhook.get("guild_id", ""))
+                  channel = str(webhook.get("channel_id", ""))
+                  if hashlib.sha256(guild.encode()).hexdigest() != EXPECTED_GUILD or not channel.isdigit():
+                      raise SystemExit("Webhook does not belong to the Skycoat server.")
+                  for version, content in MESSAGES:
+                      payload = json.dumps({"content": content, "allowed_mentions": {"parse": []}})
+                      connection.request(
+                          "POST", endpoint.path + "?wait=true", payload, {"Content-Type": "application/json"}
+                      )
+                      response = connection.getresponse()
+                      if response.status != 200:
+                          raise SystemExit(f"Stopped on Skycoat {version}: HTTP {response.status}.")
+                      message = json.loads(response.read())
+                      if not message.get("id") or str(message.get("channel_id", "")) != channel:
+                          raise SystemExit(f"Discord delivery could not be verified for {version}.")
+                      print(f"Discord confirmed Skycoat {version}.", flush=True)
+              except (OSError, http.client.HTTPException, ValueError):
+                  raise SystemExit("Discord delivery could not be verified; do not retry blindly.") from None
+              finally:
+                  connection.close()
+          
+          if __name__ == "__main__":
+              run()
+          PY
