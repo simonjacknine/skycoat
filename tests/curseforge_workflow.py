@@ -27,7 +27,10 @@ class CurseForgeWorkflow(unittest.TestCase):
         cf.LEDGER.write_text(json.dumps({"entries": [self.entry]}))
         cf.ZIP.parent.mkdir()
         cf.NOTES.write_bytes(b"fixture")
+        self.license = Path("LICENSE")
+        self.license.write_bytes(b"fixture license\n")
         with ZipFile(cf.ZIP, "w") as archive:
+            archive.write(self.license, "Skycoat/LICENSE")
             for name in cf.ADDONS:
                 path = Path(name, name + ".toc")
                 path.parent.mkdir()
@@ -105,6 +108,19 @@ class CurseForgeWorkflow(unittest.TestCase):
         with self.assertRaises(SystemExit):
             cf.publish()
         self.assertEqual(self.connection.request.call_count, 2)
+
+    def test_package_rejects_missing_or_changed_license(self):
+        for license_data in (None, b"unexpected license"):
+            with self.subTest(license_data=license_data):
+                with ZipFile(cf.ZIP, "w") as archive:
+                    for name in cf.ADDONS:
+                        archive.write(Path(name, name + ".toc"))
+                    if license_data is not None:
+                        archive.writestr("Skycoat/LICENSE", license_data)
+                message = ("Package file list differs" if license_data is None
+                           else "Packaged file differs: Skycoat/LICENSE")
+                with self.assertRaisesRegex(SystemExit, message):
+                    cf.verify()
 
     def test_missing_asset_and_extra_file(self):
         missing = Path("Skycoat_Palettes/example.tga")
