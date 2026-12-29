@@ -19,7 +19,7 @@ local function trackerRails()
     end
     -- Each ledge has its own local film, including the lower tracker rail.
     strip(palette.addRain({},"Ledge")[1],data.top)
-    strip(palette.addRain({},"Ledge")[1],data.bottom)
+    strip(palette.addRain({},"LowerLedge")[1],data.bottom)
     for _,spec in ipairs(data.layers) do
         if spec.class=="meltwater" then gustIndex=#layers+1 end
         strip(trackerLayer(spec),spec.bottom and data.bottom or data.top)
@@ -36,6 +36,11 @@ end
 local header="UI-QuestTracker-Primary-Objective-Header"
 local tracker=trackerRails()
 palette.unitShapes.rails=tracker
+-- A portrait covers the inner end of a unit bar. Use the short vertical
+-- grain lane for the exposed end, leaving both tracker outlets intact.
+local flank=palette.sandLayers("ShortFlank")
+palette.configureRows(flank)
+palette.unitShapes.sandFlank=flank[1]
 tracker.immersive=palette.interior("tracker")
 register("tracker",header,tracker)
 register("tracker",header.."-C60",tracker)
@@ -57,7 +62,7 @@ local function sill(row)
     top.layers[#top.layers+1]=row
     if not row.loop then typing.layers[#typing.layers+1]=row end
 end
-sill(palette.addRain({},"Ledge")[1])
+sill(palette.addRain({},"ChatLedge")[1])
 local gustIndex
 for _,spec in ipairs(data.layers) do
     if spec.class=="meltwater" then gustIndex=#top.layers+1 end
@@ -80,3 +85,20 @@ for id=1,10 do
         register(key,layout.."-Typing-Top",typing)
     end
 end
+
+-- BBF Big Healthbar has a floating name just above the metal. Its banks
+-- taper under the text while keeping the full relief on both shoulders.
+local function ledge(prefix)
+    local path=media.."BBFLedge\\"..prefix
+    local sand={class="sand",point="TOPLEFT",relativePoint="TOPLEFT",
+        x=0,y=12,width=130,height=16,phases={},thaw={}}
+    for i=1,8 do
+        sand.phases[i]=path.."D02P"..i..".tga"
+        sand.thaw[i]=path.."D03P"..i..".tga"
+    end
+    local snow=palette.winterLayer(path,"S02",{class="snow",x=0,y=12,width=130,height=16,stages=9})
+    palette.configureRows({snow,sand})
+    return {snow=snow,sand=sand}
+end
+palette.unitShapes.ledge=ledge("")
+palette.unitShapes.guardedLedge=ledge("Badge")

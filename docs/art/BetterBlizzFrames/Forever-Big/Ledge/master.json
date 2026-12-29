@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "variant": "V01",
+  "layout": ["bbfPlayer.big", "bbfTarget.big"],
+  "reference": ["../WoWScrnShot_122826_102611.jpg", "../studio-export-player.json", "../studio-export-target.json"],
+  "anchor": "TOPLEFT of the 198 x 71 unit border. Player's upper metal ledge runs from (66,19.5) to (195.5,19.5), positive down. Mirror the whole strip for the target.",
+  "contactUI": [0, -12, 130, 16],
+  "canvasPx": [256, 32],
+  "targetBadge": [0, -9.5, 11.6, 1.4],
+  "protected": "Keep the floating name clear at 14 to 86 percent of the rail, with at most 1.4 UI above the metal. Leave both ends transparent.",
+  "fracture": "Not applicable on this supported ledge. The separate outer contour handles detachment.",
+  "snow": {
+    "source": "Skycoat_Palettes/Media/PlayerFrame/PlayerFrameS02V01Full.tga",
+    "banks": [[5.2, 12.9, 5.6], [11.4, 6.6, 0.9], [116, 5.6, 0.5], [123.8, 11.9, 5.5]],
+    "stages": 9,
+    "layers": ["S02.tga", "S02Mask.tga"],
+    "states": "From low to high remaining mass, reveal the original S02 pigment by the red channel during growth and green during thaw. Blue controls melt tint. The full phase is shared."
+  },
+  "sand": {
+    "seed": 6127,
+    "ledges": [[0, 130, 0, [[10.5, 5.5, 7.3], [120, 4.4, 9]]]],
+    "stages": 8,
+    "layers": ["D02.tga", "D02Mask.tga"],
+    "states": "D02 growth and D03 wet erosion share the red mass threshold. Green and blue encode runoff and shadow. Use the same coordinates for every phase."
+  },
+  "grid": {"originPx": [0,0], "offsetPx": [0,0], "crop": false, "order": ["pigment", "mask"], "visibility": "Hidden at zero, otherwise use stage divided by stages for each path. Reverse the sequence as mass decreases."}
+}

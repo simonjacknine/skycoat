@@ -147,7 +147,7 @@ function bbf.playerStyle(region)
 end
 
 local function targetID(style)
-    if style=="big" or style=="noNameBg" then return target.id.."-"..style end
+    if style=="big" or style=="xl" or style=="noNameBg" then return target.id.."-"..style end
     return target.id
 end
 
@@ -291,7 +291,8 @@ end
 local function targetSpec(id)
     local spec={style="c60",width=194,height=68}
     if id then
-        spec.style=id==target.id and "forever" or id==targetID("big") and "big" or "noNameBg"
+        spec.style=id==target.id and "forever" or id==targetID("big") and "big"
+            or id==targetID("xl") and "xl" or "noNameBg"
         spec.width,spec.height=198,71
     end
     return spec

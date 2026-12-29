@@ -19,6 +19,27 @@ function palette.interior(key)
     return layers
 end
 
+-- Two-tier unit frames share the same health and resource contacts.
+-- The upper name rail and the portrait are outside this rectangle.
+local interior,insideRim={},{}
+for i,layer in ipairs(palette.immersiveHUD.player) do
+    local spec={class=layer.class,glass=layer.glass,stages=layer.stages,minEffect=3,
+        x=0,y=0,width=126,height=40.5}
+    if layer.loop then
+        spec.loop={}
+        for key,value in pairs(layer.loop) do spec.loop[key]=value end
+    end
+    interior[i]=palette.winterLayer(root.."BBF\\",layer.id:sub(7),spec)
+    if layer.stages then
+        spec.width,spec.height=66,66
+        insideRim[i]=palette.winterLayer(root.."BBF\\","PortraitFrost"..layer.id:sub(7),spec)
+    end
+end
+palette.configureRows(interior)
+palette.configureRows(insideRim)
+palette.unitShapes.interior=interior
+palette.unitShapes.insideRim=insideRim
+
 local function deposit(id,w,h)
     return palette.winterLayer(root.."Buttons\\",id,{
         class="snow",stages=6,minEffect=3,x=0,y=0,width=w,height=h})

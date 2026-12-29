@@ -4,6 +4,7 @@ import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {pathToFileURL} from 'node:url'
 import {raster,writeTGA,over} from './atlas.mjs'
 import {readTGA} from './tga.mjs'
+import {wetGlass} from './water_material.mjs'
 
 export const master=JSON.parse(readFileSync('docs/art/BetterBlizzFrames/Portrait/master.json'))
 export const media='Skycoat_Palettes/Media/BBFPortrait'
@@ -46,7 +47,7 @@ function clearance(x,y){
 // Cut out the badge and bar junction before shading. The lower contact
 // on Retail's player frame is horizontal even though the portrait is round.
 function edge(kind,flat,x,y,mass,n){
-    const lower=y>0,wet=kind==='R03',glaze=kind==='I02'
+    const lower=y>0,glaze=kind==='I02'
     if(lower&&glaze)return
     const straight=lower&&flat
     const v=radius-(straight?y:hypot(x,y))
@@ -60,20 +61,22 @@ function edge(kind,flat,x,y,mass,n){
     fade*=clearance(x,y)
     if(fade<=0)return
     const s=straight?x:radius*Math.atan2(x,-y)
+    if(kind==='R03'){
+        // Follow the measured arc in UI units, including the open area
+        // beside the badge. Only a level ledge can hold a standing bead.
+        const [r,g,b,a]=wetGlass(s,v,mass,lower ? 1:0,straight)
+        const lip=lower&&!straight ? smooth((v+.7)*master.scale):1
+        return [r,g,b,a*fade*lip]
+    }
     const wave=.52+.19*sin(s*.32)+.16*cos(s*.67)+.12*sin(s*1.35)
     const amount=smooth((mass-.53+.78*wave)*1.6)
-    const depth=(glaze ? .62:wet ? .76:1.55)*(.42+.64*mass)*(.65+.59*wave)
-    const outside=wet ? .03:glaze ? .17:.16+(.25+.58*wave)*mass
+    const depth=(glaze ? .62:1.55)*(.42+.64*mass)*(.65+.59*wave)
+    const outside=glaze ? .17:.16+(.25+.58*wave)*mass
     const seat=glaze ? .95:0
     const z=(v+outside-seat)/(depth+outside)
     const sparkle=bell(z,.24,.21)
     const light=77*sparkle+34*bell(z,.75,.14)+13*n+7*sin(s*3)
-    let alpha=band(v,seat-outside,seat+depth)*(wet ? .34+.5*sparkle:glaze ? .38:.88)
-    if(wet){
-        const bead=s%7
-        const d=hypot(bead-(s<0?-3:3),v-.2)
-        alpha=max(alpha,.9*smooth((.33+mass*.72-d)*master.scale))
-    }
+    const alpha=band(v,seat-outside,seat+depth)*(glaze ? .38:.88)
     return [130+light,173+light*.92,211+light*.61,alpha*amount*fade]
 }
 

@@ -80,6 +80,7 @@ function A.registerWeatherProfile(key, layout, profile)
 end
 
 local xpLayout = "UI-HUD-ExperienceBar-Frame"
+local xpGamepad = xpLayout.."-Gamepad"
 local xpSuffix = {FULL="", LEFT="-Left", RIGHT="-Right"}
 local bar2Setting, bar3Setting = "PROXY_SHOW_ACTIONBAR_2", "PROXY_SHOW_ACTIONBAR_3"
 local nativeXP
@@ -211,7 +212,10 @@ end
 
 -- Forever's first two optional rows are Bar 2 (left) and Bar 3 (right).
 -- The suffix selects the exposed half, opposite the visible row.
-local function xpSpan()
+local function xpSpan(gamepad)
+    -- The gamepad track is independent of the two desktop rows, including
+    -- the interval while Blizzard is hiding or restoring those rows.
+    if gamepad then return "FULL" end
     local bar2, bar3, hasToggles = nil, nil, true
     if Settings and Settings.GetValue then
         bar2, bar3 = settingToggle(bar2Setting), settingToggle(bar3Setting)
@@ -230,13 +234,14 @@ local function xpSpan()
 end
 
 function A.xpWeatherSpan()
-    local ok, span = pcall(xpSpan)
+    local ok, span = pcall(xpSpan, targets.xp==nativeXP and A.gamepadInterface())
     if ok then return span end
 end
 
 local function xpContainerFor(region)
     local container = watched[region]
     local nativeRim = A.builtinWeatherTargetActive("xp") and (A.hasWeatherProfile("xp", xpLayout)
+        or A.hasWeatherProfile("xp", xpGamepad)
         or A.hasWeatherProfile("xp", xpLayout.."-Left") or A.hasWeatherProfile("xp", xpLayout.."-Right"))
     if (nativeRim or A.builtinWeatherTargetActive("actionbar")) and container
         and (rawequal(container, MainStatusTrackingBarContainer) or rawequal(container, SecondaryStatusTrackingBarContainer)) then
@@ -352,7 +357,7 @@ function A.xpCoversBar(key,parent)
     return ok and track~=nil
 end
 
-local function xpIn(container)
+local function xpIn(container,layout)
     observeXP(container)
     local track,art=visibleXP(container)
     if not track then return nil,art end
@@ -365,36 +370,47 @@ local function xpIn(container)
     local tx,ty,tw,th = track:GetRect()
     local ax,ay,aw,ah = art:GetRect()
     local adjustment = STATUS_BAR_SIZE_ADJUSTMENT
+    -- Forever's GetExpectedWidth halves the actual container in gamepad
+    -- mode. Its track retains the same three-unit inset and full height.
+    local width=STATUS_BAR_CONTAINER_WIDTH
+    if layout==xpGamepad then width=STATUS_BAR_CONTAINER_WIDTH_GAMEPAD end
     if not (A.finite(x) and A.finite(y) and A.finite(adjustment)
-        and near(w, STATUS_BAR_CONTAINER_WIDTH) and near(h, STATUS_BAR_CONTAINER_HEIGHT)
+        and near(w, width) and near(h, STATUS_BAR_CONTAINER_HEIGHT)
         and near(tx, x+1) and near(ty, y+adjustment-1)
         and near(tw, w-adjustment) and near(th, h-adjustment)) then return nil,"track bounds" end
     if not (A.finite(aw) and A.finite(ah)
         and near(ax, x+(w-aw)/2) and near(ay, y+(h-ah)/2)) then return nil,"rim bounds" end
     local scale = container:GetEffectiveScale()
     if not near(track:GetEffectiveScale(), scale) or not near(art:GetEffectiveScale(), scale) then return nil,"rim scale" end
-    if not (near(w,1192) and near(h,17) and near(aw,w) and near(ah,h)) then
+    if layout==xpGamepad then
+        if not (near(w,596) and near(h,17) and near(aw,w) and near(ah,h)) then return nil,"gamepad rim bounds" end
+    elseif not (near(w,1192) and near(h,17) and near(aw,w) and near(ah,h)) then
         local info = C_Texture.GetAtlasInfo(xpLayout)
         if not readable(info) or not info or not near(aw, info.width) or not near(ah, info.height) then
             return nil,("rim %.1f x %.1f"):format(aw,ah)
         end
     end
     A.nativeBarHosts[track]=true
-    return xpLayout, track, art, aw, ah
+    return layout, track, art, aw, ah
 end
 
-nativeXP = function()
+nativeXP = function(base)
     local main, secondary = MainStatusTrackingBarContainer, SecondaryStatusTrackingBarContainer
-    local ok, layout, parent, anchor, w, h = pcall(xpIn, main)
+    local ok, layout, parent, anchor, w, h = pcall(xpIn, main,base)
     if ok and layout then
         pcall(observeXP, secondary)
         return layout, parent, anchor, w, h
     end
-    local other,track,art,width,height=xpIn(secondary)
+    local other,track,art,width,height=xpIn(secondary,base)
     if other then return other,track,art,width,height end
     A.xpLayoutStatus=track or (ok and parent) or "container unavailable"
 end
 A.registerBuiltinWeatherTarget("xp", nativeXP)
+
+-- A layout change in combat can only retire the previous width.
+function A.profileVisibilityChecks.xp(_,_,layout)
+    return A.gamepadInterface()==(layout==xpGamepad)
+end
 
 -- Providers return layout, parent frame, anchor region, width and height in
 -- the parent's units. XP providers describe the full rim for every bar state.
@@ -497,15 +513,20 @@ local function resolve(key, resolver, layouts, prepare, ordered)
         pcall(observeXP,MainStatusTrackingBarContainer)
         pcall(observeXP,SecondaryStatusTrackingBarContainer)
     end
+    local base=xpLayout
     if key == "xp" then
         A.xpLayoutStatus="bar settings unavailable"
-        observeXPBars()
-        span = xpSpan()
+        local gamepad=resolver==nativeXP and A.gamepadInterface()
+        if gamepad==nil then return end
+        if gamepad then base=xpGamepad else observeXPBars() end
+        span = xpSpan(gamepad)
         if not span or span=="COVERED" and resolver~=nativeXP then return end
         A.xpLayoutStatus=nil
     end
-    if resolver==nativeXP and span~="COVERED" and not A.hasWeatherProfile(key,xpLayout..xpSuffix[span]) then return end
-    if resolver == builtins[key] then
+    if resolver==nativeXP then
+        if span~="COVERED" and not A.hasWeatherProfile(key,base..xpSuffix[span]) then return end
+        layout,parent,anchor,w,h=nativeXP(base)
+    elseif resolver == builtins[key] then
         layout, parent, anchor, w, h, blocked, fitted, dormant, alternate = resolver(key, layouts, prepare, ordered)
     else
         layout, parent, anchor, w, h = resolver(key)
@@ -528,7 +549,7 @@ local function resolve(key, resolver, layouts, prepare, ordered)
         or not available(anchor) or not anchor.GetRect
         or not A.finite(w) or w <= 0 or not A.finite(h) or h <= 0 then return end
     if not (prepare and dormant) and not A.profileAnchorVisible(key,parent,anchor,profile) then return end
-    if resolver==nativeXP and near(w,1192) and near(h,17)
+    if resolver==nativeXP and (near(w,1192) or layout==xpGamepad) and near(h,17)
         and profile.height==13 and profile.layers then profile=wideRim(profile) end
     if span and span ~= "FULL" then return parent, anchor, profile, w / 2, h, layout, span end
     return parent, anchor, profile, w, h, layout, nil, blocked, dormant, alternate

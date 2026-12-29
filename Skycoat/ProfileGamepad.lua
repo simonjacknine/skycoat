@@ -98,10 +98,81 @@ local function matches(bar,profile,measure,dormant)
         and matchesGroup(bar,bar.Right,4,profile.circles,profile.diameter,circle,inspect,measure)
 end
 
-local function watchGroup(key,group,dirty)
-    if not available(group) then return end
-    A.watchWeatherRegion(key,group,dirty)
-    for i=1,4 do A.watchWeatherRegion(key,group["ActionButton"..i],dirty) end
+-- Forever updates focus before its protected interact-target call and
+-- resizes buttons before a secure click. Keep addon callbacks out of both
+-- paths. Observe only the settled layout from Skycoat's own driver.
+local observations={}
+A.nextGamepadPoll=math.huge
+local pollInterval,buttonInterval=.05,.25
+
+local function flyoutState()
+    if A.actionRegionVisible(GamepadActionBarEditFrame) then return end
+    return A.actionRegionVisible(GamepadSpellFlyout or SpellFlyout)
+        or A.actionRegionVisible(GamepadPetActionFlyout) or A.actionRegionVisible(GamepadPetSpellFlyout)
+end
+
+local function groupReady(group,size,flyout)
+    for i=1,4 do
+        local b=group["ActionButton"..i]
+        if not available(b) then return false end
+        local shown=b:IsShown()
+        if not readable(shown) or not shown then return false end
+        if flyout and b.IsPopupOpen then
+            local open=b:IsPopupOpen()
+            if not readable(open) or open then return false end
+        end
+        -- A held compact key is still the same layout. A partially
+        -- resized group needs another check when the last button settles.
+        local w,h=b:GetSize()
+        if not (near(w,size) and near(h,size) or size<=32 and near(w,size-4) and near(h,size-4)) then
+            return false
+        end
+    end
+    return true
+end
+
+local function sample(name,last,now,flyout)
+    local bar=nativeBar(name)
+    if flyout==nil or not bar or not A.edgeVisible(bar)
+        or not A.edgeVisible(bar.Left) or not A.edgeVisible(bar.Right) then return bar end
+    local w,h=bar:GetSize()
+    local expanded=near(w,266) and near(h,86)
+    if not expanded and not (near(w,208) and near(h,68)) then return bar end
+    local scale=bar:GetEffectiveScale()
+    if not A.finite(scale) then return bar end
+    -- Sample focus promptly. Inspect individual buttons less often while
+    -- settled, unless a flyout can temporarily take one out of the group.
+    if flyout or not rawequal(last.bar,bar) or last.width~=w or last.scale~=scale or now>=last.buttonsAt then
+        if not groupReady(bar.Left,expanded and 40 or 32,flyout)
+            or not groupReady(bar.Right,expanded and 38 or 30,flyout) then return bar end
+        last.buttonsAt=now+buttonInterval
+    end
+    return bar,w,scale
+end
+
+local function observe(key,name,now,flyout)
+    local last=observations[key]
+    if not last then last={}; observations[key]=last end
+    local ok,bar,width,scale=pcall(sample,name,last,now,flyout)
+    if not ok then bar=nil end
+    local changed=not rawequal(last.bar,bar) or last.width~=width or last.scale~=scale
+    last.bar,last.width,last.scale=bar,width,scale
+    return changed
+end
+
+function A.pollGamepad(now)
+    A.nextGamepadPoll=math.huge
+    local active=A.gamepadInterface()
+    local ok,flyout=pcall(flyoutState)
+    if not ok then flyout=nil end
+    for key in pairs(observations) do
+        if active and A.builtinWeatherTargetActive(key) then
+            A.nextGamepadPoll=now+pollInterval
+            if observe(key,A.gamepadBars[key],now,flyout) then A.weatherProfileChanged(key) end
+        else
+            observations[key]=nil
+        end
+    end
 end
 
 A.gamepadBars,A.gamepadBarKeys={},{}
@@ -109,23 +180,18 @@ for i,name in ipairs({"Top","Left","Right","Bottom","Stance"}) do
     local key="gamepad"..name:lower()
     A.gamepadBars[key],A.gamepadBarKeys[i]=name,key
     A.edgeSettings[key]="actionbar"
-    local function dirty()
-        if A.builtinWeatherTargetActive(key) then A.weatherProfileChanged(key) end
-    end
     A.profileVisibilityChecks[key]=function(bar,anchor,_,profile)
         return rawequal(bar,nativeBar(name)) and rawequal(anchor,bar) and matches(bar,profile,false)
     end
     A.registerBuiltinWeatherTarget(key,function(_,layouts,prepare)
+        if not A.gamepadInterface() then return end
+        if prepare then
+            local now=GetTime()
+            if A.nextGamepadPoll==math.huge then A.nextGamepadPoll=now+pollInterval end
+            observe(key,name,now,flyoutState())
+        end
         local bar=nativeBar(name)
         if not bar then return end
-        -- Observe hidden bars too. A modifier can reveal an inactive group.
-        A.watchWeatherRegion(key,bar,dirty)
-        A.watchWeatherRegion(key,GamepadActionBarEditFrame,dirty)
-        A.watchWeatherRegion(key,GamepadSpellFlyout or SpellFlyout,dirty)
-        A.watchWeatherRegion(key,GamepadPetActionFlyout,dirty)
-        A.watchWeatherRegion(key,GamepadPetSpellFlyout,dirty)
-        watchGroup(key,bar.Left,dirty)
-        watchGroup(key,bar.Right,dirty)
         local profile,other=layouts[layout.."-32"],layouts[layout.."-40"]
         if near(bar:GetWidth(),266) then profile,other=other,profile end
         local dormant=prepare and not A.edgeVisible(bar) and A.edgeVisible(bar:GetParent())

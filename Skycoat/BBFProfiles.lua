@@ -20,6 +20,13 @@ local function place(layer,x,y,sx,sy)
     return row
 end
 
+local function sandFlank(profile,shapes,x,top,bottom)
+    local row=shapes.sandFlank
+    if row then
+        profile.layers[#profile.layers+1]=place(row,x-row.width/2,-top,1,(bottom-top)/row.height)
+    end
+end
+
 local function glass(profile,source,cx,cy,size)
     if not source.variants then return end
     profile.variants={}
@@ -66,13 +73,134 @@ end
 -- its two ledges and circular cap from the palette's existing materials.
 -- Transparent margins on portrait-off sheets must stay completely clear.
 local air={snowfall=true,snowdrift=true,rain=true,storm=true,wind=true,lightning=true,icewind=true,fog=true}
+local showers={rain=true,storm=true,runoff=true}
+local function addMotion(shapes,profile,key,spec,g)
+    if shapes.release then
+        local corner=shapes.release[key]
+        local edge=key=="player" and g.right or g.left
+        local lip=place(corner,edge+corner.x,corner.y-g.top,1,1)
+        if g.classic then
+            -- The same corner survives a combat switch of the portrait.
+            for _,family in ipairs(profile.variants) do table.insert(family,1,lip) end
+        else
+            table.insert(profile.layers,lip)
+        end
+    end
+    if shapes.addSlides then shapes.addSlides(profile,key,spec,g) end
+    if g.rim and shapes.addRain then shapes.addRain(profile,key,spec,g) end
+end
+
+local function edgePlate(layer,ref,outer,top,bottom)
+    -- I05 paints the first 38.5 UI units below the contact. Leave the
+    -- flight canvas intact unless a compact rail is shorter than that.
+    local scale=math.min(1,(bottom-top)/39)
+    local row=place(layer,outer+layer.x-ref.far,(layer.y+ref.top)*scale-top,1,scale)
+    if scale<1 then
+        row.fracture=copy(layer.fracture)
+        local book=copy(layer.fracture.flipbook)
+        book.height,book.offsetY=book.height*scale,book.offsetY*scale
+        row.fracture.flipbook=book
+    end
+    return row
+end
+
+local function innerBead(layer,ref,player)
+    local d=(layer.x+layer.width/2-ref.cx)*(player and 1 or -1)
+    if d>28 and d<math.abs(ref.far-ref.cx)-8 then return d end
+end
+
+-- A raised portrait and the ledge below it do not have a common scale.
+-- Fit the bottom strip once, but translate each detachable piece intact:
+-- its flight and the resting texture must share the same origin and size.
+local function unitWeather(profile,source,key,g)
+    local ref=native[key]
+    local player=key=="player"
+    local rim,top,bottom=g.rim,g.top,g.bottom
+    local outer=player and g.right or g.left
+    local inner=rim and rim.foot or (player and g.left or g.right)
+    local start=player and 30 or 159
+    local sx=(outer-inner)/(ref.far-start)
+    local function onFoot(x) return outer+(x-ref.far)*sx end
+    local function socket(layer)
+        local x=onFoot(layer.x+layer.width/2)
+        return place(layer,x-layer.width/2,(player and 4 or 1.7)-bottom,1,1)
+    end
+    local full=g.full
+    local span=full and (outer-rim.x)/(ref.far-ref.cx)
+    local function inside(layer)
+        local sy=(bottom-top)/(ref.bottom-ref.top)
+        return place(layer,outer+(layer.x-ref.far)*span,(layer.y+ref.top)*sy-top,span,sy)
+    end
+    for _,layer in ipairs(source.layers) do
+        local c=layer.class
+        local row
+        if air[c] and not showers[c] or rim and c=="sandstorm" and layer.loop and not layer.loop.support then
+            -- The tracker gust operates on a short, wide header. Native
+            -- unit sheets already include the full travel and soft edges.
+            local scale=(rim and profile.width or g.right-g.left)/source.width
+            local y=rim and rim.y-rim.radius or top
+            row=place(layer,(rim and 0 or g.left)+layer.x*scale,layer.y-y,scale,1)
+        elseif c=="glaze" and layer.fracture then
+            row=edgePlate(layer,ref,outer,top,bottom)
+        elseif c=="icicle" then
+            row=socket(layer)
+        elseif rim and c=="icefringe" then
+            local scale=(outer-rim.x)/(ref.far-ref.cx)
+            row=place(layer,outer+(layer.x-ref.far)*scale,layer.y+ref.bottom-bottom,scale,1)
+        elseif c=="icechips" or c=="meltwater" then
+            row=place(layer,onFoot(layer.x),layer.y+ref.bottom-bottom,sx,1)
+        elseif full and c=="snow" and not layer.fracture and not layer.snowCover and not layer.snowCycle then
+            row=inside(layer)
+        elseif rim and c=="runoff" and layer.minEffect==3 then
+            -- The outer lanes belong to BBFRain. Only the small beads on
+            -- the inner shoulder and divider are missing from that book.
+            local distance=innerBead(layer,ref,player)
+            if distance then
+                if full then row=inside(layer)
+                elseif distance>45 then
+                    row=place(layer,onFoot(layer.x),layer.y+(player and 30.5 or 26.8)-(bottom-13.5),sx,1)
+                end
+            end
+        end
+        if row then table.insert(profile.layers,row) end
+    end
+    for i,family in ipairs(source.variants or {}) do
+        for _,layer in ipairs(family) do
+            if layer.class=="icicle" then
+                profile.variants=profile.variants or {}
+                profile.variants[i]=profile.variants[i] or {}
+                table.insert(profile.variants[i],socket(layer))
+            end
+        end
+    end
+    if full then
+        for i,layer in ipairs(source.immersive) do profile.immersive[i]=inside(layer) end
+    else
+        local left=player and rim and rim.x+rim.radius or g.left
+        local right=not player and rim and rim.x-rim.radius or g.right
+        local startY=rim and rim.health or top
+        for i,layer in ipairs(source.unitShapes.interior or {}) do
+            profile.immersive[i]=place(layer,left,-startY,(right-left)/layer.width,(bottom-startY)/layer.height)
+        end
+        if rim then
+            for _,layer in ipairs(source.unitShapes.insideRim or {}) do
+                local s=rim.radius/33
+                local row=place(layer,rim.x-33*s,33*s-rim.y,s,s)
+                row.mirrorX=not player
+                table.insert(profile.layers,row)
+            end
+        end
+    end
+end
+
 local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
     local shapes=source.unitShapes
     if not shapes or not shapes.rails or rim and not shapes.portrait then return end
     local profile={width=w,height=h,layers={},immersive={},unitFace=true,
         snowContinuity=true,snowCoverSalt=source.snowCoverSalt}
     if key=="target" then
-        profile.targetFoot={icefringe="hide",meltwater="hide",runoff="hide",sandstorm="hide"}
+        profile.targetFoot={icefringe=rim and "compact" or "hide",icicle="hide",icechips="hide",meltwater="hide",runoff="hide"}
+        if not (rim and shapes.sandFlank) then profile.targetFoot.sandstorm="hide" end
     end
     -- The snout occupies the first six units of the painted upper
     -- ledge. Reduced health bars start below it and keep their own join.
@@ -82,6 +210,9 @@ local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
         if top-dy<=(wing and 25 or 30) then
             if key=="player" then left=dx+spec.dragonW*w-6 else right=dx+6 end
         end
+        -- The small portrait at the root of the dragon sits on top of
+        -- the target's name rail. Only the upper contact stops early.
+        if key=="target" and spec.style=="forever" then right=math.min(right,rim.x-48) end
     end
     local function add(layer) table.insert(profile.layers,layer) end
     local function rail(layer,contact,y,sy,lower)
@@ -92,32 +223,35 @@ local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
         local sx=(b-a)/269
         return place(layer,a+(layer.x-12)*sx,(layer.y+contact)*sy-y,sx,sy)
     end
-    for _,layer in ipairs(shapes.rails.layers) do
+    local function fitRail(layer)
         local lower=layer.y < -20
         local class=layer.class
-        local dust=class=="sandstorm" and layer.loop and not layer.loop.support
-        if rim and (air[class] or dust) and not lower then
-            -- A single continuous weather pass spans both surfaces.
-            add(place(layer,(layer.x-12)*w/269,layer.y+7-math.min(top,rim.y-rim.radius),w/269,1))
+        if class=="meltwater" or (rim and class=="icefringe") or (air[class] and not showers[class]) then return end
+        -- Raised portraits have their own impact and runoff geometry.
+        if rim and shapes.addRain and showers[class] then return end
+        if rim and class=="sandstorm" and layer.loop and not layer.loop.support then return end
+        if rim and shapes.sandFlank and class=="sandstorm" and layer.loop and layer.loop.support=="sand" then
+            sandFlank(profile,shapes,key=="player" and right or left,top,bottom)
         else
-            local sy=.8
-            if class=="snow" or class=="sand" then sy=rim and .64 or .42 end
-            add(rail(layer,lower and 34.25 or 7,lower and bottom or top,sy,lower))
+            local sy,y=.8,lower and bottom or top
+            if class=="snow" or class=="sand" then
+                -- Bodify leaves the name floating just above the metal.
+                -- A low central saddle keeps the two shoulders full-height.
+                if spec and (spec.style=="big" or spec.style=="xl" or spec.style=="noNameBg"
+                    or spec.big=="big" or spec.big=="xl" or spec.noShadow) and shapes.ledge then
+                    local badge=key=="target" and spec.dragon and shapes.guardedLedge
+                    local bank=(badge or shapes.ledge)[class]
+                    local row=place(bank,left,bank.y-top,(right-left)/bank.width,1)
+                    row.mirrorX=key=="target"
+                    add(row)
+                    return
+                end
+                sy=rim and .84 or .64
+            end
+            add(rail(layer,lower and 34.25 or 7,y,sy,lower))
         end
     end
-    for i,layer in ipairs(shapes.rails.immersive or {}) do
-        if rim then
-            -- The interior passes the widest part of the portrait even
-            -- when the two ledges meet its narrower shoulders.
-            local a=key=="player" and rim.x+rim.radius or left
-            local b=key=="target" and rim.x-rim.radius or right
-            local start=rim.health or top
-            local sx,sy=(b-a)/269,(bottom-start)/27.25
-            profile.immersive[i]=place(layer,a+(layer.x-12)*sx,(layer.y+7)*sy-start,sx,sy)
-        else
-            profile.immersive[i]=rail(layer,7,top,(bottom-top)/27.25)
-        end
-    end
+    for _,layer in ipairs(shapes.rails.layers) do fitRail(layer) end
     if rim then
         -- Scale from the painted outside radius. Glass uses the interior
         -- mask and must remain independent of the rim and its clearances.
@@ -154,11 +288,16 @@ local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
             profile.variants[i]={row}
         end
     end
+    local g={left=left,right=right,top=top,bottom=bottom,rim=rim,
+        full=spec and spec.dragon and rim.health~=nil and not (key=="target" and spec.style=="forever")}
+    unitWeather(profile,source,key,g)
+    addMotion(shapes,profile,key,spec,g)
     return profile
 end
 
 -- The Classic PNG contains the entire border. Its two unit variants use
 -- exactly opposite UVs, unlike the independent portrait masks underneath.
+local classicSockets={145,172,214}
 local function classic(key,source,spec)
     local player=key=="player"
     local contour=spec.ornament or "classic"
@@ -166,7 +305,7 @@ local function classic(key,source,spec)
         contour=contour,contourLayouts={}}
     local prefix=player and "BetterBlizzFrames-Player-" or "BetterBlizzFrames-Target-"
     if not player then
-        profile.targetFoot={icefringe="hide",icechips="hide",runoff="hide",meltwater="hide"}
+        profile.targetFoot={icefringe="hide",icicle="hide",icechips="hide",runoff="hide",meltwater="hide"}
     end
     for _,layer in ipairs(source.unitShapes.classic) do
         local row=copy(layer)
@@ -182,27 +321,63 @@ local function classic(key,source,spec)
     -- leave only the straight bottom ledge, clear of the level medallion.
     local ref=native[key]
     local left=player and 119 or 5
+    local cx,cy=player and 76 or 158,player and 46 or 45
+    local edge=player and 228.6 or 3.4
+    -- Interior sheets include the portrait. Fit the full span from its
+    -- centre to the exposed edge, retaining the native separator spacing.
+    local span=(edge-cx)/(ref.far-ref.cx)
+    local function interior(layer,sy)
+        return place(layer,cx+(layer.x-ref.cx)*span,(layer.y+ref.top)*sy-21,span,sy)
+    end
+    local plate,tip,residue
     for _,layer in ipairs(source.layers) do
         local class=layer.class
         local row
-        if air[class] or class=="sandstorm" and layer.loop and not layer.loop.support then
-            row=place(layer,layer.x*232/source.width,layer.y+ref.top-14,232/source.width,1)
+        local custom=source.unitShapes.addRain and showers[class]
+        if not custom and (air[class] or class=="sandstorm" and layer.loop and not layer.loop.support) then
+            row=interior(layer,1)
         elseif class=="icechips" or class=="meltwater" then
             local sx=108/layer.width
             row=place(layer,left,layer.y+ref.bottom-66,sx,1)
-        elseif class=="runoff" and -layer.y>=ref.bottom-7 then
+        elseif class=="glaze" and layer.fracture then
+            -- Translate the whole split. Its FlipBook and the intact
+            -- plate share the same scale and origin.
+            plate=edgePlate(layer,ref,edge,21,66)
+        elseif class=="icicle" then
+            tip=layer
+        elseif class=="snow" and not layer.snowCover and not layer.snowCycle and not layer.fracture then
+            residue=interior(layer,45.5/(ref.bottom-ref.top))
+        elseif custom and class=="runoff" and layer.minEffect==3 then
+            -- BBF supplies the outer arcs. Only retain R02 along the
+            -- inside shoulder and the small ledges between the bars.
+            if innerBead(layer,ref,player) then row=interior(layer,1) end
+        elseif not custom and class=="runoff" and -layer.y>=ref.bottom-7 then
             local sx=108/(source.width-30)
             row=place(layer,left+(layer.x-(player and 30 or 0))*sx,layer.y+ref.bottom-66,sx,1)
         end
         if row then profile.layers[#profile.layers+1]=row end
     end
+    sandFlank(profile,source.unitShapes,edge,21,66)
     for _,layer in ipairs(source.immersive or {}) do
-        if layer.class=="snowfall" or layer.class=="meltwater" then
-            local sx,sy=108/layer.width,43/layer.height
-            table.insert(profile.immersive,place(layer,left,-22,sx,sy))
-        end
+        table.insert(profile.immersive,interior(layer,1))
     end
-    glass(profile,source,player and 76 or 158,player and 46 or 45,62)
+    glass(profile,source,cx,cy,62)
+    -- Keep the contour banks independent of the native accessory set.
+    -- Choose a clear socket between the short icicles on the shared foot.
+    for i,family in ipairs(profile.variants or {}) do
+        local icicle=tip
+        for _,layer in ipairs(source.variants[i]) do
+            if layer.class=="icicle" then icicle=layer end
+        end
+        if icicle then
+            local center=player and classicSockets[1+(i-1)%#classicSockets] or 18
+            table.insert(family,1,place(icicle,center-icicle.width/2,-63,1,1))
+        end
+        if plate then table.insert(family,1,plate) end
+        if residue then table.insert(family,1,residue) end
+    end
+    addMotion(source.unitShapes,profile,key,spec,{left=left,right=left+108,top=21,bottom=66,classic=true,
+        rim={x=cx,y=cy,radius=33}})
     return profile
 end
 
@@ -252,15 +427,15 @@ local function fit(key,source,spec)
         return rails(key,source,232,100,player and 112 or 5,21,player and 227 or 120,66,
             {x=player and 76 or 158,y=player and 46 or 45,radius=33,
                 foot=player and 102 or 130,diameter=62,health=not spec.big and 41 or nil},spec)
-    elseif style=="big" or style=="noNameBg" or spec.dragon then
+    elseif style=="big" or style=="xl" or style=="noNameBg" or spec.dragon then
         local reduced,open=style=="big",style=="noNameBg"
-        local join=reduced and 66 or open and 69.5 or 77
+        local join=reduced and 66 or style=="xl" and 59 or open and 69.5 or 77
         local top=reduced and 19.5 or open and 29.5 or 11.5
         return rails(key,source,198,71,player and join or 2.5,top,
             player and 195.5 or 198-join,60,{x=player and 36.5 or 161.5,y=35.5,radius=33.3,
                 foot=player and 59 or 139,diameter=60,
                 health=not reduced and not open and style~="xl" and 29 or nil},spec)
-    elseif style=="xl" or style=="noMana" or style=="forever" then
+    elseif style=="noMana" or style=="forever" then
         if not player then return unit(key,source,198,71,161.5,35.5,2.5,11.5,60,60) end
         return copy(source)
     end
@@ -277,7 +452,7 @@ end
 -- Bound the cache even when a slider resizes Pixel Border. Keep the
 -- target's separate ornament independent of the plain fit on the same rim.
 local cache={}
-local geometry={"style","width","height","left","top","right","bottom","mirrored","big","ornament","retailArt","noShadow",
+local geometry={"style","width","height","left","top","right","bottom","mirrored","big","ornament","retailArt","noShadow","hd",
     "dragon","dragonX","dragonY","dragonW","dragonH"}
 function bbf.fit(key,source,spec)
     if not source or not source.layers or not native[key] then return end

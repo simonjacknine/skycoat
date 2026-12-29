@@ -221,8 +221,8 @@ assert(not chat.mouse and not chat.wheel and chat:GetFrameLevel()==0 and chat:Ge
 assert(has(chat,"SillR01") and has(chat,"SillW02") and has(chat,"SillR04"))
 C.focus(ChatFrame1,true)
 C.run(.6,30)
-assert(has(chat,"Rain/LedgeR03"))
+assert(has(chat,"Rain/ChatLedgeR03"))
 for _,tex in ipairs(chat.textures) do
-    if tex.shown and tex.path:find("Rain/",1,true) then assert(tex.path:find("LedgeR03",1,true)) end
+    if tex.shown and tex.path:find("Rain/",1,true) then assert(tex.path:find("ChatLedgeR03",1,true)) end
 end
 print("Rain, squalls, drying, dormant controls, XP, chat and 1200 stable samples verified.")
