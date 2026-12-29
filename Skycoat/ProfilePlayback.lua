@@ -1089,8 +1089,36 @@ function Playback:syncBarFrame()
     self:syncBarAlpha()
 end
 
-local function bindFrame(self, parent, anchor, width, height, side, profile)
+-- The pool survives an adapter. Clear both the Lua references and the
+-- native parent/anchor links, deferring only the latter during lockdown.
+local pendingRelease = {}
+local weakPoses = {__mode="kv"}
+local function parkPanel(self)
+    local frame=self.frame
+    frame:Hide()
+    frame:ClearAllPoints()
+    frame:SetParent(UIParent)
+    self.parked=true
+end
+function A.releaseIntegrationPanels()
+    if InCombatLockdown and InCombatLockdown() then return end
+    for view in pairs(pendingRelease) do
+        pendingRelease[view]=nil
+        parkPanel(view)
+    end
+end
+local function releaseSurface(self)
+    self.surface,self.frameParent,self.frameAnchor,self.owner,self.side=nil,nil,nil,nil,nil
+    -- Preserve the contact history when the same live profile is rebound,
+    -- without pinning a retired fitted profile and its foreign regions.
+    if self.snowPoses then setmetatable(self.snowPoses,weakPoses) end
+    if InCombatLockdown and InCombatLockdown() then pendingRelease[self]=true
+    else parkPanel(self) end
+end
+
+local function bindFrame(self, parent, anchor, width, height, side, profile, surface)
     local frame = self.frame
+    pendingRelease[self]=nil
     local detached=(A.nativeBarHosts and A.nativeBarHosts[parent]) or profile.detached
     local owner=detached and UIParent or parent
     if not frame then
@@ -1128,6 +1156,8 @@ local function bindFrame(self, parent, anchor, width, height, side, profile)
         end
     end
     self.owner,self.detached=owner,detached
+    local previousSurface=self.surface
+    self.surface=surface
     self.frameParent=parent
     self.chatHeader=profile.chatHeader
     self.buttonFaces=profile.buttonFaces
@@ -1135,16 +1165,20 @@ local function bindFrame(self, parent, anchor, width, height, side, profile)
         self.atContainerLevel=profile.atContainerLevel
         self:syncBarFrame()
     end
-    local visible=frame:IsVisible()
-    self.hidden=not readable(visible) or not visible
-    if self.frameAnchor ~= anchor or self.side ~= side then
+    local inset=surface and surface.anchors
+    if self.frameAnchor ~= anchor or self.side ~= side or previousSurface ~= surface then
         frame:ClearAllPoints()
-        if side then frame:SetPoint(side, anchor, side, 0, 0)
+        if inset then frame:SetPoint("TOPLEFT",anchor,"TOPLEFT",inset.left,-inset.top)
+        elseif side then frame:SetPoint(side, anchor, side, 0, 0)
         else frame:SetAllPoints(anchor) end
     end
-    if side and (self.side ~= side or self.width ~= width or self.height ~= height) then
+    -- The resolver already deducted the four insets in host units.
+    if inset or side and (self.side ~= side or self.width ~= width or self.height ~= height) then
         frame:SetSize(width, height)
     end
+    if self.parked then self.parked=nil; frame:Show() end
+    local visible=frame:IsVisible()
+    self.hidden=not readable(visible) or not visible
     self.side = side
     self.frameAnchor = anchor
 end
@@ -1227,30 +1261,64 @@ function Playback:hideSlotRow(row)
     hide(row)
 end
 
+-- Filter before allocating regions or subscribing to classes. Keep the
+-- authored rain lanes together and thin independent emitters per class.
+local function emitterCounts(caps)
+    if not caps or not caps.densityScale or caps.densityScale==1 then return end
+    local counts={snowfall=0}
+    for _,def in ipairs(A.profileClasses) do
+        if def.particle then counts[def.id]=0 end
+    end
+    return counts
+end
+local function supportedLayer(layer,caps,counts)
+    local id=layer.class
+    if caps.snowCap==false and (id=="snow" or id=="snowlip" or id=="snowslide" or id=="snowdrift") then return false end
+    if caps.icicles==false and (id=="icicle" or id=="icefringe" or id=="icechips") then return false end
+    if caps.portraitFrost==false and layer.glass then return false end
+    if caps.rainDrips==false and id=="runoff" then return false end
+    if caps.allowSlides==false and (id=="snowslide" or layer.loop and layer.loop.support=="sand") then return false end
+    local n=counts and counts[id]
+    if n then
+        counts[id]=n+1
+        return math.ceil((n+1)*caps.densityScale)>math.ceil(n*caps.densityScale)
+    end
+    return true
+end
+
+local function releaseRows(self,count)
+    if self.slotLayout then A.releaseSlotMasks(self.slotLayout); self.slotLayout=nil end
+    for i = 1, count do
+        local row = self.pool[i]
+        stopFlight(row.flight)
+        hide(row)
+        if row.dune then resetSand(row) end
+        if row.loop and row.motion and row.repeatGroup then row.repeatGroup:SetScript("OnLoop",nil) end
+        motion.retire(self,row)
+        if row.mix then resetMaterial(row) end
+        row.phases, row.thaw, row.compact, row.regular = nil, nil, nil, nil
+        row.contact,row.byCover=nil,nil
+        row.slotLayer,row.slotHidden=nil,nil
+    end
+    self.classes, self.profile, self.blocked = {}, nil, nil
+    self.contourClasses,self.contourMotions=nil,nil
+    self.underSnow,self.blanket=nil,nil
+    if self.surface then releaseSurface(self) end
+end
+
+-- A failed preparation may have populated the pool before committing
+-- self.profile. Discard all rows in that panel before selecting again.
+function Playback:abortBinding()
+    if self.surface then releaseRows(self,#self.pool) end
+end
+
 -- Atlas measurements are already resolved into the parent's layout units by the adapter.
-function Playback:bind(parent, anchor, profile, width, height, side, tier, variant, blocked, scale, grid)
+function Playback:bind(parent, anchor, profile, width, height, side, tier, variant, blocked, scale, grid, surface)
     if not readable(profile) then profile = nil end
     tier = tier or 3
-    if self.profile and (not scale or self.snowScale==scale) and self.tier==tier and self.variant==(variant or 0) and self.profile == profile and self.frameParent == parent and self.frameAnchor == anchor
+    if self.profile and self.surface==surface and (not scale or self.snowScale==scale) and self.tier==tier and self.variant==(variant or 0) and self.profile == profile and self.frameParent == parent and self.frameAnchor == anchor
         and self.width == width and self.height == height and self.side == side and self.blocked==blocked then return true end
-    if self.profile then
-        if self.slotLayout then A.releaseSlotMasks(self.slotLayout); self.slotLayout=nil end
-        for i = 1, self.used do
-            local row = self.pool[i]
-            stopFlight(row.flight)
-            hide(row)
-            if row.dune then resetSand(row) end
-            if row.loop and row.motion then row.repeatGroup:SetScript("OnLoop",nil) end
-            motion.retire(self,row)
-            if row.mix then resetMaterial(row) end
-            row.phases, row.thaw, row.compact, row.regular = nil, nil, nil, nil
-            row.contact,row.byCover=nil,nil
-            row.slotLayer,row.slotHidden=nil,nil
-        end
-        self.classes, self.profile, self.blocked = {}, nil, nil
-        self.contourClasses,self.contourMotions=nil,nil
-        self.underSnow,self.blanket=nil,nil
-    end
+    if self.profile then releaseRows(self,self.used) end
     if not parent or not anchor or type(profile) ~= "table"
         or not positive(profile.width) or not positive(profile.height) or not positive(width) or not positive(height)
         or (side ~= nil and side ~= "LEFT" and side ~= "RIGHT")
@@ -1266,11 +1334,14 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     self.snowCovers,self.activeCover=nil,nil
     self.coverSeed=nil
     local used,duplicates = 0,{}
+    local caps=surface and surface.capabilities
+    local counts=emitterCounts(caps)
     local function prepare(layers)
         local firstRain
         for _, layer in ipairs(layers) do
-            if validLayer(layer) and tier >= (layer.minEffect or 1) and insideFreeHalf(layer, profile.width, side, layer.fall) then
-                if used == 0 then bindFrame(self, parent, anchor, width, height, side, profile) end
+            if validLayer(layer) and tier >= (layer.minEffect or 1) and insideFreeHalf(layer, profile.width, side, layer.fall)
+                and (not caps or supportedLayer(layer,caps,counts)) then
+                if used == 0 then bindFrame(self, parent, anchor, width, height, side, profile, surface) end
                 used = used + 1
                 local row = self.pool[used]
                 if not row then

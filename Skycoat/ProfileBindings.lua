@@ -1,6 +1,12 @@
 local _, A = ...
 local profiles, targets, builtins = {}, {}, {}
 A.weatherTargets = targets
+local automatic, overrides = {}, {}
+local function noNative() end
+local function autoResolver(key)
+    return builtins[key] or automatic[key] and noNative or nil
+end
+function A.explicitWeatherTarget(key) return overrides[key] ~= nil end
 -- Keep the entire native action-bar stack, including the independent caps
 -- and the tracked XP bar, free of addon children. Only our panel follows
 -- the validated anchor. Edit Mode owns the frames and their layout.
@@ -9,10 +15,10 @@ A.profileVisibilityChecks = {}
 -- Most anchors are the actual painted surface. The stock chat border is
 -- also a layout guide when Blizzard fades the whole background to zero.
 A.profileAnchorChecks = {}
-function A.profileAnchorVisible(key,parent,anchor,profile)
+function A.profileAnchorVisible(key,parent,anchor,profile,surface)
     if not A.edgeVisible(parent) then return false end
     local check=A.profileAnchorChecks[key]
-    if check and targets[key]==builtins[key] then return check(parent,anchor,profile) end
+    if check and not surface and not overrides[key] then return check(parent,anchor,profile) end
     return A.edgeVisible(anchor)
 end
 
@@ -37,6 +43,7 @@ end
 
 function A.hasWeatherProfile(key, layout)
     local layouts = profiles[key]
+    if not layout and not overrides[key] and automatic[key] then return true end
     if not layouts then return false end
     if not layout then return true end
     local profile = layouts[layout]
@@ -48,14 +55,13 @@ function A.builtinWeatherTargetActive(key, layout)
     if type(db) == "table" and (db.enabled == false or db[A.moduleSettingKey and A.moduleSettingKey(key) or key] == false) then
         return false
     end
-    return builtins[key] ~= nil and targets[key] == builtins[key] and A.hasWeatherProfile(key, layout)
+    return builtins[key] ~= nil and not overrides[key] and A.hasWeatherProfile(key, layout)
 end
 
 function A.registerBuiltinWeatherTarget(key, resolver)
     assert(name(key) and type(resolver) == "function", "invalid built-in profile resolver")
-    local useBuiltin = targets[key] == builtins[key]
     builtins[key] = resolver
-    if useBuiltin then
+    if not overrides[key] then
         local first = not targets[key]
         targets[key] = resolver
         changed(key, first)
@@ -89,14 +95,27 @@ local watched = setmetatable({}, {__mode="kv"})
 -- Register observers once. A replaced layout can update its callback, since
 -- native script and secure method hooks last until the next UI reload.
 local subscriptions = setmetatable({}, {__mode="k"})
-local function subscribe(key, region, event, callback, script)
+-- A secure hook retains its dispatch function. The registry must not keep
+-- the region alive through a listener that closes over that same region.
+local weakValues = {__mode="v"}
+local first = {}
+local function subscribe(key, region, event, callback, script, before)
     local events = subscriptions[region]
-    if not events then events = {}; subscriptions[region] = events end
+    if not events then events = setmetatable({},weakValues); subscriptions[region] = events end
     local owners = events[event]
     if not owners then
         owners = {}
-        local function dispatch(self)
-            for _, listener in pairs(owners) do listener(self) end
+        local function dispatch(...)
+            -- Capture opaque texture assignments before validating the rim.
+            local primary=owners[first]
+            if primary and owners[primary] then pcall(owners[primary], ...) end
+            for owner,listener in pairs(owners) do
+                if owner~=first and owner~=primary then
+                    local renderer=A.profileRenderer
+                    local surface=type(owner)=="string" and renderer and renderer:boundSurface(owner)
+                    if not surface or surface.owner.builtin then pcall(listener, ...) end
+                end
+            end
         end
         local ok
         if script then ok = pcall(region.HookScript, region, event, dispatch)
@@ -105,9 +124,19 @@ local function subscribe(key, region, event, callback, script)
         events[event] = owners
     end
     owners[key] = callback
+    if before then owners[first] = key end
 end
 
-function A.watchWeatherMethods(key, region, methods, callback)
+function A.clearWeatherWatchers(owner)
+    for _, events in pairs(subscriptions) do
+        for _, owners in pairs(events) do
+            if owners[first]==owner then owners[first]=nil end
+            owners[owner]=nil
+        end
+    end
+end
+
+function A.watchWeatherMethods(key, region, methods, callback, before)
     if not hooksecurefunc or not available(region) then return end
     -- EditModeActionBarMixin runs UpdateVisibility and repositions the
     -- whole stack during PLAYER_REGEN_DISABLED. On protected hosts use
@@ -120,7 +149,7 @@ function A.watchWeatherMethods(key, region, methods, callback)
         if not readable(protected) or protected then return end
     end
     for _, method in ipairs(methods) do
-        if type(region[method]) == "function" then subscribe(key, region, method, callback, false) end
+        if type(region[method]) == "function" then subscribe(key, region, method, callback, false, before) end
     end
 end
 
@@ -418,11 +447,23 @@ end
 -- releases the adapter and restores any native resolver.
 function A.registerWeatherTarget(key, resolver)
     if not name(key) or not readable(resolver) or (resolver ~= nil and type(resolver) ~= "function") then return end
-    resolver = resolver or builtins[key]
-    if targets[key] == resolver then return end
+    if overrides[key] == resolver then return end
+    overrides[key] = resolver
+    resolver = resolver or autoResolver(key)
     local membershipChanged = (targets[key] == nil) ~= (resolver == nil)
     targets[key] = resolver
     changed(key, membershipChanged)
+end
+
+-- Keep the existing dirty queue and its layout budget for addon-only keys too.
+function A.integrationRoutesChanged(key, present, notify, retire)
+    automatic[key] = present or nil
+    if overrides[key] then return end
+    local previous = targets[key]
+    targets[key] = autoResolver(key)
+    if notify and A.weatherProfileChanged then
+        A.weatherProfileChanged(key, (previous == nil) ~= (targets[key] == nil), retire)
+    end
 end
 
 -- The native optional bars leave holes in the XP rim. Reserve the actual
@@ -540,11 +581,6 @@ local function resolve(key, resolver, layouts, prepare, ordered)
     if span then layout = layout .. xpSuffix[span] end
     local profile = layouts[layout] or fitted
     if resolver==nativeXP and fitted then profile=fitted end
-    -- BBF can add a separate ornament without replacing the native rim.
-    -- Keep its registered layout ID and use the measured composite.
-    if (key=="player" or key=="target") and resolver==builtins[key] and fitted and fitted.dragon then
-        profile=fitted
-    end
     if not readable(profile) or not profile or not available(parent) or not parent.GetFrameLevel
         or not available(anchor) or not anchor.GetRect
         or not A.finite(w) or w <= 0 or not A.finite(h) or h <= 0 then return end
@@ -556,7 +592,14 @@ local function resolve(key, resolver, layouts, prepare, ordered)
 end
 
 function A.resolveWeatherProfile(key,prepare,ordered)
-    if not name(key) or not profiles[key] or not targets[key] then return end
+    if not name(key) or not targets[key] then return end
+    if automatic[key] and not overrides[key] then
+        local parent, anchor, profile, w, h, layout, span, blocked, dormant, alternate, surface =
+            A.resolveIntegration(key, profiles[key], prepare, ordered)
+        if parent == false then return end
+        if parent then return parent, anchor, profile, w, h, layout, span, blocked, dormant, alternate, surface end
+    end
+    if not profiles[key] or not targets[key] or targets[key] == noNative then return end
     local ok, parent, anchor, profile, w, h, layout, span, blocked, dormant, alternate =
         pcall(resolve, key, targets[key], profiles[key], prepare, ordered)
     if ok and parent then return parent, anchor, profile, w, h, layout, span, blocked, dormant, alternate end

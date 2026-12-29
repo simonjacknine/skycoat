@@ -32,6 +32,7 @@ end
 
 function A.addonModuleLoaded(name)
     if not readable(name) or type(name) ~= "string" then return end
+    if A.integrationLoaded then A.integrationLoaded(name) end
     local key = name:lower()
     local pending = modules[key]
     if not pending or pending == true then return end

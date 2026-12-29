@@ -57,9 +57,13 @@ local function classicTextures()
 end
 
 -- Capture the actual file after BBF.GetClassicTexture has resolved its
--- bundled / no-level / HD replacements. The ordinary change observer
--- receives only the region, so record the argument before it rechecks art.
+-- bundled / no-level / HD replacements. The adapter's assignment observer
+-- runs before any ordinary listener rechecks the prepared art in combat.
 local assigned=setmetatable({},{__mode="k"})
+function bbf.clearClassic()
+    bbf.watchClassic=nil
+    for rim in pairs(assigned) do assigned[rim]=nil end
+end
 local function remember(rim,file)
     if not readable(rim) then return end
     assigned[rim]=finite(file) and file or bbf.path(file) or false
@@ -68,14 +72,13 @@ local function clear(rim)
     if readable(rim) then assigned[rim]=false end
 end
 local function observe(rim,host)
-    if not hooksecurefunc or not A.availableWeatherRegion(rim)
+    if not bbf.watchClassic or not A.availableWeatherRegion(rim)
         or assigned[rim]~=nil or type(rim.SetTexture)~="function" or not rim.GetParent then return end
     local parent=rim:GetParent()
     if not readable(parent) or parent~=host then return end
-    if pcall(hooksecurefunc,rim,"SetTexture",remember) then
-        assigned[rim]=true -- no assignment observed yet
-        if rim.SetColorTexture then pcall(hooksecurefunc,rim,"SetColorTexture",clear) end
-    end
+    bbf.watchClassic(rim,{"SetTexture"},remember,true)
+    bbf.watchClassic(rim,{"SetColorTexture"},clear,true)
+    assigned[rim]=true -- no assignment observed yet
 end
 
 local playerModes={"rare","rareElite","elite"}
@@ -215,7 +218,7 @@ function bbf.classic(key,owner,container,watch,visible)
     if not watch(host,"Frame",owner,"local") or not visible(host) then return false end
     local rim=host.Texture
     observe(rim,host)
-    if not watch(rim,"Texture",host,"local",art.rimChanges or art.textureChanges)
+    if not watch(rim,"Texture",host,"local",bbf.rimChanges)
         or not visible(rim) then return false end
     local shape=artwork(key,owner,container,host,rim,watch)
     if not shape then return false end
@@ -225,7 +228,7 @@ function bbf.classic(key,owner,container,watch,visible)
         and art.near(w,232) and art.near(h,100) and art.rect(host,x,y,w,h,scale)
         and art.near(rim:GetEffectiveScale(),scale)) then return false end
     local dx=key=="player" and -19 or 20
-    local aw,ah=art.unitRim(rim,x+dx+116,y+42,232,100,scale)
+    local aw,ah=art.unitRim(rim,x+dx+116,y+42,232,100,scale,bbf.rimTolerance(rim,scale))
     if not aw then return false end
     local name,dragon=overlay(key,container,host,watch)
     if name==false or name and shape.ornament then return false end

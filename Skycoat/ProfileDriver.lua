@@ -96,7 +96,7 @@ function renderer:unbind(key)
     if not slot or not slot.profile then return false end
     watchAlpha(slot,false)
     if not slot.suspended then unsubscribe(slot) end
-    slot.blocked,slot.suspended,slot.atlas,slot.contour=nil,nil,nil,nil
+    slot.blocked,slot.suspended,slot.atlas,slot.contour,slot.surface=nil,nil,nil,nil,nil
     slot.player:bind(nil)
     if slot.peer then
         slot.peer:bind(nil)
@@ -109,8 +109,9 @@ end
 -- Lockdown permits reusing a prepared panel. Check visibility and artwork
 -- identity only on notifications, without resolving or moving the layout.
 local function stillVisible(key,slot,profile,layout)
-    if not A.profileAnchorVisible(key,slot.parent,slot.anchor,profile)
+    if not A.profileAnchorVisible(key,slot.parent,slot.anchor,profile,slot.surface)
         or A.edgeAtlas(slot.anchor)~=slot.atlas then return false end
+    if slot.surface then return A.integrationVisible(slot.surface,slot.parent,slot.anchor,layout,profile) end
     local check=A.profileVisibilityChecks[key]
     if check and A.builtinWeatherTargetActive(key) then
         return check(slot.parent,slot.anchor,layout,profile)
@@ -224,10 +225,12 @@ function renderer:checkVisibility(key)
     local slot=slots[key]
     if not slot or not slot.profile then return false end
     local ok,visible,contour=pcall(stillVisible,key,slot,slot.profile,slot.layout)
+    if not slot.profile then return true end
     local changed=false
     -- Targets can gain an ornament and gamepad groups can change focus.
     if ok and not visible and slot.peer and slot.peer.profile then
         ok,visible,contour=pcall(stillVisible,key,slot,slot.peer.profile,slot.peerLayout)
+        if not slot.profile then return true end
         if ok and visible then swapPanel(slot) end
     end
     if ok and visible and slot.contour then
@@ -271,16 +274,12 @@ local function sameBlockedLayers(a,b)
     return true
 end
 
-function renderer:bind(key, enabled, ordered)
-    local parent, anchor, profile, width, height, layout, side, blocked, dormant, alternate
-    if enabled then
-        parent, anchor, profile, width, height, layout, side, blocked, dormant, alternate = A.resolveWeatherProfile(key,true,ordered)
-    end
+local function bindResolved(self,key,parent,anchor,profile,width,height,layout,side,blocked,dormant,alternate,surface)
     local slot = slots[key]
     if not profile then return self:unbind(key) end
     local tier=A.profileEffectTier()
     local covered=A.xpCoversBar(key,parent)
-    if tier==3 and A.actionBarNames[key] and A.builtinWeatherTargetActive(key) then
+    if not surface and tier==3 and A.actionBarNames[key] and A.builtinWeatherTargetActive(key) then
         profile=A.buttonWeatherProfile(profile,covered) or profile
     end
     dormant=covered and not profile.coveredOnly or dormant
@@ -294,7 +293,7 @@ function renderer:bind(key, enabled, ordered)
         and slot.profile==alternate and A.gamepadBars[key] then swapPanel(slot) end
     local contour=readable(profile.contour) and type(profile.contour)=="string" and profile.contour or nil
     local scale=slot and slot.profile==profile and slot.player.snowScale and A.profileSnowScale(parent) or nil
-    if slot and slot.profile == profile and slot.contour==contour and slot.player.snowScale==scale and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
+    if slot and slot.surface==surface and slot.profile == profile and slot.contour==contour and slot.player.snowScale==scale and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
         and (slot.peer and slot.peer.profile)==alternate and (not alternate or slot.peer.variant==otherVariant)
         and slot.width == width and slot.height == height and slot.side == side and sameBlockedLayers(slot.blocked,blocked) then
         slot.layout = layout
@@ -309,15 +308,15 @@ function renderer:bind(key, enabled, ordered)
     end
     local replaced = self:unbind(key)
     if not slot then slot = {key=key,player=A.newProfilePlayback(key)}; slots[key] = slot end
-    local grid=A.actionBarNames[key] and A.builtinWeatherTargetActive(key) and profile.slotGrid
+    local grid=not surface and A.actionBarNames[key] and A.builtinWeatherTargetActive(key) and profile.slotGrid
     local bits=grid and A.readActionSlots(parent,grid.count)
-    if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant, blocked,scale,bits and grid) then return replaced end
+    if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant, blocked,scale,bits and grid,surface) then return replaced end
     if alternate then
         slot.peer=slot.peer or A.newProfilePlayback(key)
-        slot.peer:bind(parent,anchor,alternate,width,height,side,tier,otherVariant,blocked and alternate.targetFoot or nil,scale)
+        slot.peer:bind(parent,anchor,alternate,width,height,side,tier,otherVariant,blocked and alternate.targetFoot or nil,scale,nil,surface)
         slot.peerContour,slot.peerLayout=alternate.contour,alternate.layoutID or layout
     end
-    slot.blocked=blocked
+    slot.blocked,slot.surface=blocked,surface
     slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height
     slot.layout, slot.side, slot.tier, slot.variant = layout, side, tier, variant
     slot.contour=contour
@@ -326,6 +325,29 @@ function renderer:bind(key, enabled, ordered)
     if dormant then slot.suspended=true else readSlots(slot,bits); subscribe(slot) end
     slot.transparent=dormant=="transparent"
     watchAlpha(slot,not dormant or slot.transparent)
+    return true
+end
+
+function renderer:bind(key, enabled, ordered)
+    if not enabled then return self:unbind(key) end
+    local parent,anchor,profile,w,h,layout,side,blocked,dormant,alternate,surface =
+        A.resolveWeatherProfile(key,true,ordered)
+    if not surface then
+        return bindResolved(self,key,parent,anchor,profile,w,h,layout,side,blocked,dormant,alternate)
+    end
+    -- A getter can succeed and the host can still reject a scale or level
+    -- read during preparation. Discard partial work before selecting again.
+    local ok,changed=pcall(bindResolved,self,key,parent,anchor,profile,w,h,layout,side,blocked,dormant,alternate,surface)
+    if ok then return changed end
+    local slot=slots[key]
+    if slot then
+        if slot.profile then self:unbind(key)
+        else
+            slot.player:abortBinding()
+            if slot.peer then slot.peer:abortBinding() end
+        end
+    end
+    A.integrationFailed(surface,"bind",changed)
     return true
 end
 
@@ -392,6 +414,16 @@ end
 
 function renderer:boundLayout(key)
     if self:isBound(key) then return slots[key].layout end
+end
+
+function renderer:boundSurface(key)
+    local slot=slots[key]
+    return slot and slot.surface
+end
+
+function renderer:boundIntegration(key)
+    local surface=self:boundSurface(key)
+    return surface and surface.owner.id
 end
 
 function renderer:matchesAnchor(key,layout,parent,anchor)

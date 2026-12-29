@@ -88,7 +88,7 @@ function bbf.compact(key,owner,container,watch,visible)
     local scale=owner:GetEffectiveScale()
     if not (finite(scale) and scale>0 and art.near(host:GetEffectiveScale(),scale)) then return false end
     local rim,health=host.Texture,owner.bbfPixelHealthBox
-    if not watch(rim,"Texture",host,"local",art.rimChanges or art.textureChanges)
+    if not watch(rim,"Texture",host,"local",bbf.rimChanges)
         or not readable(health) or vehicle(key,owner) then return false end
     if health and not visible(rim) then return pixel(owner,host,health,scale,watch,visible) end
     if not visible(rim) or not art.near(rim:GetEffectiveScale(),scale) then return false end
@@ -100,7 +100,7 @@ function bbf.compact(key,owner,container,watch,visible)
     local x,y,w,h=host:GetRect()
     if not (finite(x) and finite(y) and finite(w) and finite(h) and w>0 and h>0) then return false end
     local left=key=="player" and 20 or -42
-    local aw,ah=art.unitRim(rim,x+left+127,y+h-38-23,254,46,scale)
+    local aw,ah=art.unitRim(rim,x+left+127,y+h-38-23,254,46,scale,bbf.rimTolerance(rim,scale))
     if not aw then return false end
     local inset=shape.inset*aw
     return {style=shape.style,parent=host,anchor=rim,width=aw,height=ah,file=file,
