@@ -18,4 +18,4 @@ SkycoatWeatherProfiles.RegisterPaletteProvider(1,function(copy)
     tools.configureRows=function(rows) configure(rows,copy) end
     tools.emitter=function(id) return copy(emitter(id)) end
     return tools
-end)
+end,palette.genericPreset)

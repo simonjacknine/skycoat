@@ -66,7 +66,8 @@ Region.__index=Region
 -- Test-only texture identifiers may use legacy basenames. This stub does not read media files.
 function Region:SetTexture(path)
     self.sourcePath=path
-    if self.owner.setup or self.owner==C.minimapButton and path:match("^Interface\\") then
+    if self.owner.setup or self.owner==C.minimapButton and path:match("^Interface\\")
+        or self.mask and path:match("^Interface\\CharacterFrame\\") then
         self.path=path
     else
         self.path=assert(path:match("Media\\([%w\\]+)%.tga$") or path:match("Media\\([%w\\]+)%.blp$")):gsub("\\","/")
@@ -141,13 +142,34 @@ function Frame:SetFrameStrata(v) self.strata=v end
 function Frame:SetAlpha(v) self.alpha=v end
 function Frame:SetFrameLevel(v) self.level=v end
 function Frame:SetSize(w,h) self.w,self.h=w,h end
-function Frame:SetPoint(a,target,b,x,y) self.anchor=target; self.point,self.relativePoint=a,b; self.x,self.y=x,y end
+function Frame:SetClipsChildren(value) self.clipsChildren=value end
+function Frame:GetClipsChildren() return self.clipsChildren or false end
+function Frame:SetPoint(a,target,b,x,y)
+    -- Keep the most recent point for single-anchor fixtures. Updating one
+    -- corner of a clip must leave its opposite corner in place.
+    self.anchor,self.point,self.relativePoint,self.x,self.y=target,a,b,x,y
+    self.points=self.points or {}
+    local point={a,target or self.parent,b or a,x or 0,y or 0}
+    for i,previous in ipairs(self.points) do
+        if previous[1]==a then self.points[i]=point; return end
+    end
+    self.points[#self.points+1]=point
+end
+function Frame:GetNumPoints() return self.points and #self.points or 0 end
+function Frame:GetPoint(index)
+    local point=self.points and self.points[index or 1]
+    if point then return unpack(point,1,5) end
+end
 function Frame:SetBackdrop(data) self.backdrop=data end
 function Frame:SetBackdropColor(...) self.backdropColor={...} end
 function Frame:SetBackdropBorderColor(...) self.borderColor={...} end
 function Frame:SetText(text) self.text=text end
-function Frame:SetAllPoints(t) self.anchor=t; self.w,self.h=t:GetSize() end
-function Frame:ClearAllPoints() self.anchor,self.point,self.relativePoint=nil,nil,nil end
+function Frame:SetAllPoints(t)
+    self.anchor=t
+    self.w,self.h=t:GetSize()
+    self.points={{"TOPLEFT",t,"TOPLEFT",0,0},{"BOTTOMRIGHT",t,"BOTTOMRIGHT",0,0}}
+end
+function Frame:ClearAllPoints() self.points,self.anchor,self.point,self.relativePoint=nil,nil,nil,nil end
 function Frame:GetCenter()
     if self==C.minimapButton and self.anchor then
         local x,y=self.anchor:GetCenter()
@@ -167,7 +189,7 @@ function Frame:CreateTexture(_,layer,_,sub)
     table.insert(self.textures,r); return r
 end
 function Frame:CreateMaskTexture()
-    local r=setmetatable({owner=self},Region); table.insert(self.masks,r); return r
+    local r=setmetatable({owner=self,mask=true},Region); table.insert(self.masks,r); return r
 end
 function Frame:CreateFontString(_,layer,font)
     local r=setmetatable({owner=self,layer=layer,font=font},Region)

@@ -4,7 +4,7 @@ local _, A = ...
 local readable, available = A.readableProfileValue, A.availableWeatherRegion
 local registry, routes, commands, deferred = {}, {}, {}, {}
 local failures, idle = {}, {}
-local paletteProvider
+local paletteProvider,genericProvider
 local function name(value)
     return readable(value) and type(value)=="string" and value~=""
 end
@@ -67,18 +67,20 @@ local function retire(owner,stage,reason,resolving)
 end
 
 local function watch(owner,object,methods,callback,before)
-    assert(type(callback)=="function" and type(methods)=="table","invalid observer")
+    assert(type(callback)=="function" and (methods=="layout" or type(methods)=="table"),"invalid observer")
     if owner.retired or locked() or not available(object) then return end
     if object.IsProtected then
         local protected=object:IsProtected()
         if not readable(protected) or protected then return end
     end
     owner.watching=true
-    A.watchWeatherMethods(owner,object,methods,function(...)
+    local function notify(...)
         if not owner.active then return end
         local ok,err=pcall(callback,...)
         if not ok then retire(owner,"observer",err) end
-    end, owner.hero and before)
+    end
+    if methods=="layout" then A.watchWeatherRegion(owner,object,notify)
+    else A.watchWeatherMethods(owner,object,methods,notify,owner.hero and before) end
 end
 
 local function context(owner)
@@ -143,10 +145,12 @@ local function snapshot(source,seen)
     for key,value in pairs(source) do copy[snapshot(key,seen)]=snapshot(value,seen) end
     return copy
 end
-local function layoutLookup(key)
+local function layoutLookup(key,rig)
     local cache=setmetatable({},{__mode="k"})
-    return function(layout)
-        local source=A.profileForLayout(key,layout)
+    return function(layout,width,height)
+        local source
+        if rig then source=A.selectGenericProfile(rig,width,height)
+        else source=A.profileForLayout(key,layout) end
         if not source then return end
         local profile=cache[source]
         if not profile then
@@ -166,8 +170,12 @@ local function declare(owner,rows)
         assert(type(resolve)=="function" or type(row.getFrame)=="function" and name(row.preset),
             "expected getFrame and preset")
         assert(row.visible==nil or type(row.visible)=="function","invalid visibility check")
-        surfaces[key]={owner=owner,id=key,preset=row.preset,getFrame=row.getFrame,resolve=resolve,
-            lookup=layoutLookup(key),
+        local rig
+        if owner.generic then
+            rig=assert(genericProvider and genericProvider(row.preset),"unknown generic preset")
+        end
+        surfaces[key]={owner=owner,id=key,preset=row.preset,rig=rig,getFrame=row.getFrame,resolve=resolve,
+            lookup=layoutLookup(key,rig),
             visible=row.visible,anchors=insets(row.anchors),
             capabilities=capabilities(owner.spec.capabilities,row.capabilities)}
     end
@@ -183,7 +191,7 @@ local function initialize(owner)
         if not readable(detected) or not detected then owner.waiting=true; return end
     end
     owner.stage="palettes"
-    if spec.requiresPalettes then ctx.tools=paletteProvider(snapshot) end
+    if spec.requiresPalettes and not owner.generic then ctx.tools=paletteProvider(snapshot) end
     if spec.palettes then
         local palettes=spec.palettes(ctx)
         if owner.retired then return end
@@ -205,7 +213,7 @@ local function initialize(owner)
 end
 local function activate(owner)
     if owner.active or owner.retired then return end
-    if owner.spec.requiresPalettes and not paletteProvider then
+    if (owner.generic or owner.spec.requiresPalettes) and not paletteProvider then
         owner.waitingForPalette=true
         return
     end
@@ -220,9 +228,10 @@ end
 
 -- LoadWith can run before or after the palette TOC. Publish only after
 -- the last native registration. Never probe an optional add-on from core.
-function A.registerPaletteProvider(version,factory)
+function A.registerPaletteProvider(version,factory,generic)
     if version~=1 or type(factory)~="function" or paletteProvider then return false end
-    paletteProvider=factory
+    if generic~=nil and type(generic)~="function" then return false end
+    paletteProvider,genericProvider=factory,generic
     for _,owner in pairs(registry) do
         if owner.waitingForPalette then
             owner.waitingForPalette=nil
@@ -256,9 +265,10 @@ function A.registerIntegration(id,spec)
     if spec.requiresPalettes~=nil and type(spec.requiresPalettes)~="boolean" then
         return nil,"Invalid palette requirement"
     end
-    local hero=spec.kind=="hero"
+    local hero,generic=spec.kind=="hero",spec.kind=="generic"
+    if generic and spec.palettes then return nil,"Generic presets use shared palettes" end
     if hero and not spec.package then return nil,"A fitted integration needs a package name" end
-    local owner={id=id,spec=spec,hero=hero,priority=priority,command=spec.command,package=spec.package}
+    local owner={id=id,spec=spec,hero=hero,generic=generic,priority=priority,command=spec.command,package=spec.package}
     registry[id],failures[id]=owner,nil
     if owner.command then commands[owner.command]=owner end
     if spec.addon then
@@ -319,11 +329,17 @@ local function resolve(surface,prepare,ordered)
             w,h=w-inset.left-inset.right,h-inset.top-inset.bottom
         end
     end
-    local palettes=surface.owner.palettes
-    local profile=fitted or palettes and palettes[layout] or surface.lookup(layout)
-    if not readable(profile) or type(profile)~="table" then return false,"missing preset" end
     if not available(parent) or not parent.GetFrameLevel or not available(anchor) or not anchor.GetRect
         or not A.finite(w) or w<=0 or not A.finite(h) or h<=0 then return false,"invalid geometry" end
+    local profile
+    if surface.rig then
+        profile=surface.lookup(layout,w,h)
+        if not profile then return false,"unsupported preset dimensions" end
+    else
+        local palettes=surface.owner.palettes
+        profile=fitted or palettes and palettes[layout] or surface.lookup(layout)
+        if not readable(profile) or type(profile)~="table" then return false,"missing preset" end
+    end
     if not (prepare and dormant) and not A.profileAnchorVisible(key,parent,anchor,profile,surface) then
         return false,"hidden frame"
     end

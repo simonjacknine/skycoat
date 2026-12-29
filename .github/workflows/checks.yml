@@ -47,5 +47,6 @@ jobs:
       - run: node dev/tga.mjs --check
       - run: node --test tests/*.mjs
       - run: python dev/audit_weather_assets.py
+      - run: python tests/generic_flipbooks.py
       - run: python dev/proof_playerframe_snow.py
       - run: python dev/package_links.py
