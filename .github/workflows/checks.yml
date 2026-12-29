@@ -41,7 +41,9 @@ jobs:
             ln -s "$(command -v convert)" "$RUNNER_TEMP/imagemagick/magick"
             echo "$RUNNER_TEMP/imagemagick" >> "$GITHUB_PATH"
           fi
-      - run: python tests/run.py
+      - name: Enforce integration contracts for shipped and fixture add-ons
+        run: python tests/run.py --suite contracts
+      - run: python tests/run.py --suite unit
       - run: node dev/tga.mjs --check
       - run: node --test tests/*.mjs
       - run: python dev/audit_weather_assets.py

@@ -224,9 +224,14 @@ DEFAULT_CHAT_FRAME={AddMessage=function(_,msg) table.insert(C.messages,msg) end}
 C.addons,C.loaded,C.disabled,C.manifests,C.addonQueries={},{},{},{},{}
 local function manifest(name)
     if C.manifests[name] then return C.manifests[name] end
-    local toc=io.open(name.."/"..name..".toc")
+    local folder=name
+    local toc=io.open(folder.."/"..name..".toc")
+    if not toc then
+        folder="tests/addons/"..name
+        toc=io.open(folder.."/"..name..".toc")
+    end
     if not toc then return end
-    local info={files={}}
+    local info={files={},folder=folder}
     for line in toc:lines() do
         local field,value=line:match("^##%s*([%w_%-]+):%s*(.-)%s*$")
         if field then info[field]=value end
@@ -280,12 +285,13 @@ function C.loadAddon(name)
     assert(not C.disabled[name] and dependenciesReady(info),"unavailable addon "..name)
     local namespace={}
     C.addons[name]=namespace
-    for _,path in ipairs(info.files) do assert(loadfile(name.."/"..path))(name,namespace) end
+    for _,path in ipairs(info.files) do assert(loadfile(info.folder.."/"..path))(name,namespace) end
     C.event("ADDON_LOADED",name)
     return namespace
 end
-function C.load()
+function C.load(beforeLogin)
     local A=C.loadAddon("Skycoat")
+    if beforeLogin then beforeLogin(C,A) end
     C.event("PLAYER_LOGIN")
     C.event("PLAYER_ENTERING_WORLD",true,false)
     C.event("LOADING_SCREEN_DISABLED")

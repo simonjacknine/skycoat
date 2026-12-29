@@ -6,7 +6,7 @@ return function(loaded,options)
     local C=dofile("tests/client.lua")
     C.disabled.Skycoat_BetterBlizzFrames=options.disabled
     if loaded then C.event("ADDON_LOADED","BetterBlizzFrames") end
-    dofile("tests/native_flight_fixture.lua")()
+    local groups=dofile("tests/native_flight_fixture.lua")(nil,options.materials)
     local units=dofile("tests/unit_fixture.lua")(C)
     local _,stats=dofile("tests/target_frame_fixture.lua")(units)
     local info=C_Texture.GetAtlasInfo
@@ -73,7 +73,8 @@ return function(loaded,options)
         end
     end
     SkycoatDB=options.saved or {effectSetupComplete=true,player=true,target=true,effekt=3,seed=6257,seedRandom=false}
-    local A=C.load()
+    if options.beforeLoad then options.beforeLoad(C,layout) end
+    local A=C.load(options.beforeLogin)
     if not options.deferPalettes then C.loadAddon("Skycoat_Palettes") end
-    return C,A,t,layout,stats,units
+    return C,A,t,layout,stats,units,groups
 end
