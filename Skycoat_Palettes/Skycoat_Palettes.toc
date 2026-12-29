@@ -4,6 +4,7 @@
 ## Notes: Prepared weather artwork for supported Skycoat layouts.
 ## Version: 1.0.2
 ## Dependencies: Skycoat
+## X-Part-Of: Skycoat
 
 Motion.lua
 BBFClassic.lua
