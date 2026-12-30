@@ -1,6 +1,6 @@
 {
   "addon": "Skycoat",
-  "checksum": "d300ad191d7a6edf86fdab9b272b1266b2110021954f1d2851f122528fd704c3",
+  "checksum": "f221f1e5b224acc58ed1bfd7e93943fc766a20c0a473f8151533a72a2db64ba2",
   "entries": [
     {
       "id": 1,
@@ -655,6 +655,50 @@
         "enUS": "5340a7517a4b4172bc65e0b15e2bd0dbd10e02e04cc0a55120e3239ceeb5e60d"
       },
       "version": "1.0.3"
+    },
+    {
+      "id": 11,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Wenn du Skycoat manuell installierst, kopiere alle vier Ordner aus der ZIP-Datei nach Interface/AddOns.",
+              "type": "important"
+            },
+            {
+              "text": "Zwei neue Sub-Addons laden nur bei Bedarf. Skycoat Preview übernimmt Demos und Wettertests. Skycoat [BetterBlizzFrames] zeigt Wetter auf unterstützten Rahmen und der Classic-Minimap, wenn du BetterBlizzFrames nutzt.",
+              "type": "improved"
+            },
+            {
+              "text": "Mit der neuen Schnittstelle (API) können wir weitere UI-Addons schneller und sicherer anbinden. Bei Fehlern kann Skycoat die betroffene Anbindung einzeln abschalten.",
+              "type": "improved"
+            }
+          ],
+          "date": "2026-12-30"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "If you install Skycoat manually, copy all four folders from the ZIP into Interface/AddOns.",
+              "type": "important"
+            },
+            {
+              "text": "Two new sub-addons load only when needed. Skycoat Preview handles demos and weather tests. Skycoat [BetterBlizzFrames] brings weather to supported frames and the Classic minimap when you use BetterBlizzFrames.",
+              "type": "improved"
+            },
+            {
+              "text": "The new API helps us add weather to other UI add-ons faster and more safely. If one integration fails, Skycoat can turn it off separately.",
+              "type": "improved"
+            }
+          ],
+          "date": "2026-12-30"
+        }
+      },
+      "sha256": {
+        "deDE": "a531af6d8567ffa70529df835bfa8d256cf1b3cc6876c2ab4f41f811c5ff1ccf",
+        "enUS": "c185ad215a10f3c985a60b4102624d33e10b280fc8a7f8b8cc0824fa9afc2f24"
+      },
+      "version": "1.0.4"
     }
   ],
   "fallback": "enUS",

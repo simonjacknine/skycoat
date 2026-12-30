@@ -15,33 +15,21 @@ if language == "deDE" then
         {
             ["changes"] = {
                 {
-                    ["text"] = "Wettereffekte folgen jetzt den eckigen und runden Tasten der nativen Gamepad-Aktionsleisten von WoW Forever und der kürzeren EP-Leiste. Unter Skycoat → Frames kannst du die Effekte für beide getrennt ausschalten.",
-                    ["type"] = "new",
+                    ["text"] = "Wenn du Skycoat manuell installierst, kopiere alle vier Ordner aus der ZIP-Datei nach Interface/AddOns.",
+                    ["type"] = "important",
                 },
                 {
-                    ["text"] = "Auf der Classic-Minimap von BetterBlizzFrames erscheinen Wettereffekte am Ring und am Gebietsnamen darüber. Steht der Name unter der Karte, trägt nur der Ring Wettereffekte.",
-                    ["type"] = "new",
-                },
-                {
-                    ["text"] = "In der Gamepad-Oberfläche gibt es jetzt Regler für Effect profile und die vier Auswahlfelder unter Demos. Die Oberfläche für Maus und Tastatur behält die Dropdowns. Deine Auswahl bleibt beim Wechsel erhalten.",
+                    ["text"] = "Zwei neue Sub-Addons laden nur bei Bedarf. Skycoat Preview übernimmt Demos und Wettertests. Skycoat [BetterBlizzFrames] zeigt Wetter auf unterstützten Rahmen und der Classic-Minimap, wenn du BetterBlizzFrames nutzt.",
                     ["type"] = "improved",
                 },
                 {
-                    ["text"] = "Auf unterstützten Spieler- und Zielrahmen von BetterBlizzFrames rutschen Schnee und Sand von freien Kanten. Immersive ergänzt Reif und Schnee an den Innenkanten von Porträts und Leisten.",
+                    ["text"] = "Mit der neuen Schnittstelle (API) können wir weitere UI-Addons schneller und sicherer anbinden. Bei Fehlern kann Skycoat die betroffene Anbindung einzeln abschalten.",
                     ["type"] = "improved",
-                },
-                {
-                    ["text"] = "Regen folgt den Konturen von Tasten und Leisten genauer. Am Zielrahmen von BetterBlizzFrames tropft kein Wasser von der Unterkante, wenn darunter Buffs oder Debuffs erscheinen.",
-                    ["type"] = "improved",
-                },
-                {
-                    ["text"] = "Wenn du in der Gamepad-Oberfläche Manual test mit der Maus auswählst und die Einstellungen schließt, kannst du anschließend wieder Gamepad-Tasten drücken, ohne dass Blizzard eine blockierte Aktion meldet.",
-                    ["type"] = "fixed",
                 },
             },
-            ["date"] = "2026-12-29",
-            ["id"] = 10,
-            ["version"] = "1.0.3",
+            ["date"] = "2026-12-30",
+            ["id"] = 11,
+            ["version"] = "1.0.4",
         },
     }
 else
@@ -58,33 +46,21 @@ else
         {
             ["changes"] = {
                 {
-                    ["text"] = "Weather now follows the square and round buttons on WoW Forever’s native gamepad action bars and the shorter experience bar. You can turn each off separately under Skycoat → Frames.",
-                    ["type"] = "new",
+                    ["text"] = "If you install Skycoat manually, copy all four folders from the ZIP into Interface/AddOns.",
+                    ["type"] = "important",
                 },
                 {
-                    ["text"] = "On the BetterBlizzFrames Classic minimap, weather covers the ring and the zone title above it. If the title sits below the map, only the ring gets weather.",
-                    ["type"] = "new",
-                },
-                {
-                    ["text"] = "In the gamepad UI, Effect profile and the four choices under Demos now use sliders. The mouse and keyboard UI keeps the dropdowns. Your selections carry over when you switch.",
+                    ["text"] = "Two new sub-addons load only when needed. Skycoat Preview handles demos and weather tests. Skycoat [BetterBlizzFrames] brings weather to supported frames and the Classic minimap when you use BetterBlizzFrames.",
                     ["type"] = "improved",
                 },
                 {
-                    ["text"] = "On supported BetterBlizzFrames player and target frames, snow and sand slide off exposed edges. Immersive adds frost and snow along the inner edges of portraits and bars.",
+                    ["text"] = "The new API helps us add weather to other UI add-ons faster and more safely. If one integration fails, Skycoat can turn it off separately.",
                     ["type"] = "improved",
-                },
-                {
-                    ["text"] = "Rain follows the contours of buttons and bars more closely. On BetterBlizzFrames target frames, drops stop falling from the lower edge when buffs or debuffs appear below it.",
-                    ["type"] = "improved",
-                },
-                {
-                    ["text"] = "After selecting Manual test with the mouse in the gamepad UI and closing settings, you can press gamepad buttons without triggering Blizzard’s blocked action warning.",
-                    ["type"] = "fixed",
                 },
             },
-            ["date"] = "2026-12-29",
-            ["id"] = 10,
-            ["version"] = "1.0.3",
+            ["date"] = "2026-12-30",
+            ["id"] = 11,
+            ["version"] = "1.0.4",
         },
     }
 end
