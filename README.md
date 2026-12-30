@@ -22,16 +22,18 @@
 
 ## Installation
 
-Skycoat is available as a test build for **WoW Forever**. Install `Skycoat`
-and its artwork folder, `Skycoat_Palettes`, from the same build.
+Skycoat is available as a test build for **WoW Forever**. Each build includes
+the core, native weather artwork and an optional BetterBlizzFrames integration.
 
 1. Sign in to GitHub and open the newest [successful build on `main`](https://github.com/simonjacknine/skycoat/actions/workflows/provider-generate.yml?query=branch%3Amain+is%3Asuccess).
 2. Under **Artifacts**, download `Skycoat-<version>`. Open the downloaded archive to find `Skycoat.zip` inside.
 3. Close WoW and extract `Skycoat.zip` into your client's `Interface/AddOns` folder.
 4. Start WoW and enable **Skycoat** and **Skycoat Weather Palettes** on the AddOns screen.
+   Enable **Skycoat Preview** for demos and manual weather tests. If you use BetterBlizzFrames, also enable **Skycoat [BetterBlizzFrames]**.
 
-**Installing from source?** Copy `Skycoat/` and `Skycoat_Palettes/` directly into
-`Interface/AddOns`. On updates, replace both folders together.
+**Installing from source?** Copy `Skycoat/`, `Skycoat_Palettes/`, `Skycoat_Preview/` and
+`Skycoat_BetterBlizzFrames/` side by side into `Interface/AddOns`. Update
+all four folders together. The integration loads only with BetterBlizzFrames.
 
 ## Your first snowfall
 
@@ -100,7 +102,7 @@ Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
 
 Every login and `/reload` starts with clean frames. Your settings carry over.
 Try `/skycoat test night snow heavy` and allow time for snow to settle. If the
-frames stay clear, check that both add-ons are enabled, **Simulation speed** is
+frames stay clear, check that Skycoat and its palettes are enabled, **Simulation speed** is
 above 0% and the frame is selected under **Frames**.
 
 Skycoat only draws on layouts it recognizes. A custom frame or a different
@@ -112,7 +114,11 @@ the active frames and `/skycoat live` to end the test.
 <details>
 <summary><strong>How do I try other weather?</strong></summary>
 
-Open **Demos** to choose a preset or use a manual test.
+Open **Demos** to choose a preset or use a manual test. Skycoat loads
+[Skycoat Preview](Skycoat_Preview/Skycoat_Preview.toc) the first time you start one.
+Live weather, setup and browsing settings work without it. If the first request
+comes during combat, Skycoat starts the last requested preview after combat.
+Type `/skycoat live` to cancel.
 
 | Command | What it does |
 | --- | --- |
@@ -148,9 +154,18 @@ Read the [English patch notes](CHANGELOG.md) or [German patch notes](CHANGELOG.d
 your WoW Forever build, Skycoat version, UI scale, affected frame and steps
 to reproduce the problem. If you used a preview, include the command and seed.
 
+Use `/skycoat doctor` to check loaded packages and active frames. Use `/skycoat doctor target` to see which layers are active, paused or blocked. Include the relevant output in your report.
+
+To capture a frame, type `/skycoat inspect` outside combat, hover over the frame and press Enter. Review the selected JSON before sharing it.
+
 Want weather on another frame? [Request a UI integration](https://github.com/simonjacknine/skycoat/issues/new?template=ui-integration.yml).
 
 ## Development
+
+See [runtime reliability](docs/architecture/runtime-reliability.md) for the weather visibility matrix, installed tests and release evidence.
+
+The [UI integration guide](docs/architecture/ui-integration-guide.md) covers frame inspection, shared presets, motion and material export and adapter tests.
+Use [previews](dev/previews/) for renders and traces, [pipeline](dev/pipeline/) for texture checks and compression and [release](dev/release/) for packaging and publishing. Existing top-level preview and release commands still work.
 
 <details>
 <summary><strong>Run the tests and check the artwork</strong></summary>
@@ -160,17 +175,22 @@ Use Python 3.12, Node.js 24 and ImageMagick 7 to match the
 add-on from its TOC and exercises weather, storage, settings, layout bindings and playback.
 
 ```sh
-python -m pip install 'lupa>=2.2,<3' 'Pillow>=11'
+python -m pip install 'lupa>=2.2,<3' 'Pillow>=11' 'jsonschema>=4.22,<5'
+python dev/validate_references.py
+python tests/reference_schemas.py
+python tests/test_integration_inventory.py
+python tests/release_readiness.py
 python tests/run.py
-node dev/tga.mjs --check
-node --test tests/*.mjs
-python dev/audit_weather_assets.py
+node dev/pipeline/tga.mjs --check
+node --test tests/assets/*.mjs
+python dev/pipeline/audit_weather_assets.py
+python tests/generic_flipbooks.py
 python dev/proof_playerframe_snow.py
-python dev/package_links.py
+python dev/release/package_links.py
 ```
 
 The weather exporters write [lossless RLE textures](docs/Palettenkomprimierung.md).
-Run `node dev/tga.mjs --write` after importing raw 32-bit weather TGAs. This
+Run `node dev/pipeline/tga.mjs --write` after importing raw 32-bit weather TGAs. This
 preserves the original dimensions, colors and alpha. The check above validates
 the files on disk and their decoded pixels.
 
@@ -179,7 +199,7 @@ files. Missing or unregistered media fail the check. Configure **Lua, Node and
 weather assets** as a required status check for `main`.
 
 For [in-game CPU comparisons](docs/effect-architecture.md#ingame-messen), measure
-both add-on folders with Addon Profiler. Keep the HUD, seed, weather and UI scale
+all loaded Skycoat modules with Addon Profiler. Keep the HUD, seed, weather and UI scale
 the same across runs.
 
 Use the [public registration API](docs/effect-architecture.md) to add artwork or
@@ -196,7 +216,7 @@ See the [asset inventory](docs/Effektbestand.md) for export dependencies.
 ### Release builds with Addon Gazette, BigWigs and CurseForge
 
 The [build workflow](.github/workflows/provider-generate.yml) uses
-[BigWigs](.pkgmeta) to package both folders in `Skycoat.zip`. It pins the
+[BigWigs](.pkgmeta) to package all four folders in `Skycoat.zip`. It pins the
 packaged guides to the source commit and verifies the archive against the checkout.
 Pushes to `main` and manual runs produce GitHub Actions artifacts. The workflow
 has read-only repository access and creates no GitHub release.
@@ -214,15 +234,15 @@ python -m pip install -r "$SKYCOAT_GAZETTE_DIR/tests/requirements.txt"
 **For each release**
 
 1. Review the player-facing changes with the [Patch Notes Editor](https://github.com/simonjacknine/addongazette/blob/main/docs/PATCH_NOTES_EDITOR.md). Move the relevant entries from the unreleased sections into matching `## [X.Y.Z] - YYYY-MM-DD` sections in [English](CHANGELOG.md) and [German](CHANGELOG.de.md), newest first. Use `Added`, `Changed`, `Fixed` or `Important` and their German equivalents.
-2. Set `## Version: X.Y.Z` in both `Skycoat/Skycoat.toc` and `Skycoat_Palettes/Skycoat_Palettes.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
+2. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`, `Skycoat_Palettes/Skycoat_Palettes.toc`, `Skycoat_Preview/Skycoat_Preview.toc` and `Skycoat_BetterBlizzFrames/Skycoat_BetterBlizzFrames.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
 
 ```sh
-python dev/gazette.py update
+python dev/release/gazette.py update
 python tests/gazette_workflow.py
 python tests/run.py
 ```
 
-3. Review both language previews and commit both changelogs, both TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together.
+3. Review both language previews and commit both changelogs, all four TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together.
 
 Keep the [sequence ledger](.gazette/Skycoat.json) in Git. Its imported profiles,
 translations, headlines and IDs 1–6 through 0.19.0 take precedence over their

@@ -8,7 +8,7 @@ import {join, relative} from 'node:path'
 import {pathToFileURL} from 'node:url'
 import {encodeBLP} from './onboarding_blp.mjs'
 import {decodeMotionBLP} from './motion_blp.mjs'
-import {decodeTGA,packTGA,readTGA} from './tga.mjs'
+import {decodeTGA,packTGA,readTGA} from './pipeline/tga.mjs'
 
 const root='Skycoat_Palettes/Media'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
@@ -142,7 +142,7 @@ export function sameReverseCycle(east,west,columns,rows,bc3){
 // Optionally check the removed art against a pre-migration Media folder.
 // Ordinary builds and measurements need only the current forward sheets.
 function verifyWest(reference){
-    const lua=readFileSync('Skycoat_Palettes/SandData.lua','utf8')
+    const lua=readFileSync('Skycoat_Palettes/Blizzard/SandData.lua','utf8')
     let sheets=0,cells=0
     const profiles=/(\w+)=\{.*?stages=(\d+),loop=\{columns=(\d+),rows=(\d+),frames=(\d+),/g
     for(const [,name,stages,cols,rows,frames] of lua.matchAll(profiles)){

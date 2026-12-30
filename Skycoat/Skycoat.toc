@@ -2,43 +2,45 @@
 ## Title: Skycoat
 ## IconTexture: Interface\AddOns\Skycoat\Media\Skycoat.tga
 ## Notes: Prepared weather palettes for supported UI artwork. /skycoat
-## Version: 1.0.3
+## Version: 1.0.4
 ## X-AddonGazette: 1
 ## SavedVariables: SkycoatDB
 
-Scene.lua
-WeatherJourney.lua
-Live.lua
-ClimateCatalog.lua
-ZoneClimate.lua
-Model.lua
-ProfileWeather.lua
-ProfileGeometry.lua
-AddonModules.lua
-ProfileBindings.lua
-ProfileArtwork.lua
-ProfilePlayer.lua
-ProfileTarget.lua
-BetterBlizzFrames.lua
-BBFClassic.lua
-BBFCompact.lua
-BBFRetail.lua
-BBFProfiles.lua
-ProfileTracker.lua
-ProfileMinimap.lua
-ProfileMinimapHeader.lua
-ProfileActionBars.lua
-ProfileGamepad.lua
-ProfileEndCaps.lua
-ProfileChat.lua
-ProfileClasses.lua
-ProfileTextures.lua
-ActionSlotMasks.lua
-ProfileMotion.lua
-ProfilePlayback.lua
-ProfileDriver.lua
-Onboarding.lua
-Options.lua
-MinimapButton.lua
-Skycoat.lua
+Core\Constants.lua
+Core\Math.lua
+Climate\Daylight.lua
+Core\Live.lua
+Climate\ClimateCatalog.lua
+Climate\ZoneClimate.lua
+Core\Model.lua
+Engine\ProfileWeather.lua
+Engine\ProfileGeometry.lua
+Core\AddonModules.lua
+Core\Preview.lua
+Engine\ProfileBindings.lua
+Core\Integrations.lua
+Engine\ProfileArtwork.lua
+Profiles\Blizzard\ProfilePlayer.lua
+Profiles\Blizzard\ProfileTarget.lua
+Profiles\Blizzard\ProfileTracker.lua
+Profiles\Blizzard\ProfileMinimap.lua
+Profiles\Blizzard\ProfileMinimapHeader.lua
+Profiles\Blizzard\ProfileActionBars.lua
+Profiles\Blizzard\ProfileGamepad.lua
+Profiles\Blizzard\ProfileEndCaps.lua
+Profiles\Blizzard\ProfileChat.lua
+Profiles\Blizzard\ProfileClasses.lua
+Engine\ProfileTextures.lua
+Engine\GenericRig.lua
+Profiles\Blizzard\ActionSlotMasks.lua
+Engine\ProfileMotion.lua
+Engine\ProfilePlayback.lua
+Engine\ProfileDriver.lua
+Core\IntegrationTools.lua
+UI\Onboarding.lua
+UI\Options.lua
+UI\MinimapButton.lua
+UI\Inspect.lua
+UI\Doctor.lua
+Core\Skycoat.lua
 GazetteProvider.lua

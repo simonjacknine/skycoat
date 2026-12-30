@@ -1,7 +1,7 @@
 // Run from the repository root. --fit reconstructs the editable master planes.
 import {mkdirSync,readFileSync,writeFileSync} from 'node:fs'
 import {execFileSync} from 'node:child_process'
-import {raster,writeTGA,pasteCell} from './atlas.mjs'
+import {raster,writeTGA,pasteCell} from './pipeline/atlas.mjs'
 import {paint,stage,wind,grains} from './sand_material.mjs'
 import {saveMotion} from './motion_art.mjs'
 import {gravityPaths} from './sand_gravity.mjs'
@@ -93,4 +93,4 @@ for(const [id,s] of Object.entries(master.profiles)) {
         book('D01Spill'+letter,t=>grains(id,source,motif<3?2:1,t,tracks,motif%3))
     }
 }
-if(!alternate&&!barWind) writeFileSync('Skycoat_Palettes/SandData.lua',lua.join('\n')+'\n}\n')
+if(!alternate&&!barWind) writeFileSync('Skycoat_Palettes/Blizzard/SandData.lua',lua.join('\n')+'\n}\n')

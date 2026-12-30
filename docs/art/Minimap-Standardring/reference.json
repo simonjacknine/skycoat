@@ -33,7 +33,7 @@
     }
   },
   "rendererAnchor": {
-    "adapter": "Skycoat/ProfileMinimap.lua",
+    "adapter": "Skycoat/Profiles/Blizzard/ProfileMinimap.lua",
     "frame": "MinimapBackdrop",
     "region": "MinimapCompassTexture",
     "studioRegion": "compass",

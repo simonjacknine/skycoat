@@ -3,7 +3,7 @@ import {rime} from './winter_rime.mjs'
 import assert from 'node:assert/strict'
 import {execFileSync} from 'node:child_process'
 import {writeFileSync,mkdirSync} from 'node:fs'
-import {copy,pixels,raster,writeTGA} from './atlas.mjs'
+import {copy,pixels,raster,writeTGA} from './pipeline/atlas.mjs'
 import {fitLip,bakeLip} from './snow_lip.mjs'
 import {ledgeSnow,roundCrown,smoothSnowMask} from './snow_profiles.mjs'
 

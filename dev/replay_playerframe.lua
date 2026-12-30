@@ -1,7 +1,7 @@
 -- CPU per weather sample (not per rendered frame). Run the same script and
 -- client fixtures against each addon's TOC from its own working directory.
 local scene,withRing,withTarget=...
-local _,A,groups=dofile("tests/player_winter_fixture.lua")(6257,withRing,withTarget)
+local _,A,groups=dofile("tests/fixtures/player_winter_fixture.lua")(6257,withRing,withTarget)
 local driver=A.profileRenderer
 local targets=withRing and {"player","minimap"} or {"player"}
 if withRing and A.hasWeatherProfile("minimapHeader") then targets[#targets+1]="minimapHeader" end
@@ -82,11 +82,12 @@ table.sort(durations)
 local visible=driver:visibleRegionCount()
 local bytes,used=0,{}
 for _,region in ipairs(regions) do
-    if region.shown and region.path and not used[region.path] then
-        local f=assert(io.open("Skycoat_Palettes/Media/"..region.path..".tga","rb"))
-        bytes=bytes+f:seek("end")-18
+    if region.shown and region.sourcePath and not used[region.sourcePath] then
+        local path=assert(region.sourcePath:match("^Interface\\AddOns\\(Skycoat[%w_]*\\Media\\.+)$"))
+        local f=assert(io.open((path:gsub("\\","/")),"rb"))
+        bytes=bytes+f:seek("end")-(path:match("%.tga$") and 18 or 0)
         f:close()
-        used[region.path]=true
+        used[region.sourcePath]=true
     end
 end
 return sum*1e6/total,durations[math.ceil(total*.95)]*1e6,geo,texture,uv,visible,bytes

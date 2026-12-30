@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import {readTGA} from '../../dev/tga.mjs'
+import {readTGA} from '../../dev/pipeline/tga.mjs'
 
 export function readTexture(name,folder) {
     const data=readTGA(folder+name+'.tga')

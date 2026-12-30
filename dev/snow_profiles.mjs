@@ -1,6 +1,6 @@
 // Offline only. Keep the fine variation of the painted snow in the colour
 // channels, without letting individual grains decide the height of a drift.
-import {copy,pixels,raster} from './atlas.mjs'
+import {copy,pixels,raster} from './pipeline/atlas.mjs'
 import {lipDelayLimit} from './snow_lip.mjs'
 
 const {ceil,exp,floor,max,min,round}=Math

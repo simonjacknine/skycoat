@@ -1,8 +1,9 @@
 // Reuse the native editable HUD planes and all their growth masks.
 // Run after export_immersive_hud.mjs when the shared master changes.
 import {mkdirSync,readFileSync} from 'node:fs'
-import {readTGA} from './tga.mjs'
-import {raster,writeTGA} from './atlas.mjs'
+import {bbfMedia} from './bbf_palette.mjs'
+import {readTGA} from './pipeline/tga.mjs'
+import {raster,writeTGA} from './pipeline/atlas.mjs'
 import {featherMotion} from './motion_edges.mjs'
 
 const dir='docs/art/BetterBlizzFrames/Interior/'
@@ -10,7 +11,8 @@ const json=path=>JSON.parse(readFileSync(path))
 const {source,xRange,contacts,logicalSize,layers,rim}=json(dir+'master.json')
 const {box:[x0,y0,w,h]}=json(dir+source).profiles.player
 const media='Skycoat_Palettes/Media/Immersive/'
-mkdirSync(media+'BBF',{recursive:true})
+const interior=bbfMedia+'Immersive/BBF'
+mkdirSync(interior,{recursive:true})
 function landmark(y) {
     const k=contacts.findIndex(([edge])=>edge>=y)
     const [top,a]=contacts[k-1], [bottom,b]=contacts[k]
@@ -64,9 +66,9 @@ function exportBook({size:[width,height],cells:[cols,rows]=[1,1]},name) {
             const p=18+4*(j*stride+i),q=4*(y*n+x),a=round(mask*d[p+3])
             if(a) arc.bytes.set([d[p+2],d[p+1],d[p],a],q)
         }
-        writeTGA(media+'BBF','PortraitFrost'+name,arc)
+        writeTGA(interior,'PortraitFrost'+name,arc)
     }
-    writeTGA(media+'BBF',name,out)
+    writeTGA(interior,name,out)
 }
 for(const layer of layers) {
     if(layer.cells) exportBook(layer,layer.id)

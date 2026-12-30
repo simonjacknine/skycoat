@@ -3,8 +3,8 @@
 // The normal export reads the artist's saved planes and packs WoW textures.
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
-import {randomStream, raster, writeTGA as save, over, pasteCell} from './atlas.mjs'
-import {readTGA} from './tga.mjs'
+import {randomStream, raster, writeTGA as save, over, pasteCell} from './pipeline/atlas.mjs'
+import {readTGA} from './pipeline/tga.mjs'
 import {particles} from './particles.mjs'
 import {playerFlurries} from './player_flurries.mjs'
 import {featherMotion} from './motion_edges.mjs'
@@ -283,7 +283,7 @@ ${layerData.join('\n')}
             width=${b.cell[0]*tip.box[2]/tip.size[0]}, height=${b.cell[1]*tip.box[3]/tip.size[1]}}},
 }
 `
-writeFileSync('Skycoat_Palettes/PlayerFrameWinterData.lua', data)
+writeFileSync('Skycoat_Palettes/Blizzard/PlayerFrameWinterData.lua', data)
 
 // Validate the actual BGRA files, including every individual atlas cell.
 function exported(name) {

@@ -1,6 +1,6 @@
 {
   "coordinates": "Keep the exact TOPLEFT, scale, protected pixels and frame grid of the named V01 source. UI y points down in artwork.",
-  "palette": "../../../Skycoat_Palettes/Motion.lua",
+  "palette": "../../../Skycoat_Palettes/Blizzard/Motion.lua",
   "exporter": "../../../dev/export_motion.mjs",
   "encoding": "BLP2 BC3, one level. Additional sheets under Media/Motion. V01 and transparent gusts use the original TGA pipeline.",
   "sources": {

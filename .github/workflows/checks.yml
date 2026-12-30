@@ -23,11 +23,17 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version: '24'
-      - run: python -m pip install 'lupa>=2.2,<3' 'Pillow>=11'
-      - name: Test lossless compression of the release ZIP
+      - run: python -m pip install 'lupa>=2.2,<3' 'Pillow>=11' 'jsonschema>=4.22,<5'
+      - name: Check UI references against Forever UI Studio exports
         run: |
-          python -m pip install --only-binary=:all: --require-hashes -r dev/compression-requirements.txt
+          python dev/validate_references.py
+          python tests/reference_schemas.py
+      - name: Test release ZIP compression and CurseForge verification
+        run: |
+          python -m pip install --only-binary=:all: --require-hashes -r dev/pipeline/compression-requirements.txt
           python tests/weather_zip.py
+          python tests/curseforge_workflow.py
+          python tests/release_readiness.py
       - name: Prepare ImageMagick for ActionBar reference tests
         run: |
           if ! command -v magick && ! command -v convert; then
@@ -40,9 +46,14 @@ jobs:
             ln -s "$(command -v convert)" "$RUNNER_TEMP/imagemagick/magick"
             echo "$RUNNER_TEMP/imagemagick" >> "$GITHUB_PATH"
           fi
-      - run: python tests/run.py
-      - run: node dev/tga.mjs --check
-      - run: node --test tests/*.mjs
-      - run: python dev/audit_weather_assets.py
+      - name: Enforce integration contracts for shipped and fixture add-ons
+        run: |
+          python tests/test_integration_inventory.py
+          python tests/run.py --suite contracts
+      - run: python tests/run.py --suite unit
+      - run: node dev/pipeline/tga.mjs --check
+      - run: node --test tests/assets/*.mjs
+      - run: python dev/pipeline/audit_weather_assets.py
+      - run: python tests/generic_flipbooks.py
       - run: python dev/proof_playerframe_snow.py
-      - run: python dev/package_links.py
+      - run: python dev/release/package_links.py

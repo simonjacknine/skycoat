@@ -2,7 +2,7 @@
 -- and texture calls come from the packaged TOC. Native regions have no setters.
 local C={clock=0,frames={},messages={},reads=0,weather={type=0,intensity=0}}
 GetLocale=GetLocale or function() return "enUS" end
-dofile("tests/settings_fixture.lua")(C)
+dofile("tests/fixtures/settings_fixture.lua")(C)
 local Native={}
 Native.__index=Native
 function Native:GetParent() return self.parent end
@@ -65,14 +65,16 @@ local Region={}
 Region.__index=Region
 -- Test-only texture identifiers may use legacy basenames. This stub does not read media files.
 function Region:SetTexture(path)
-    if self.owner.setup or self.owner==C.minimapButton and path:match("^Interface\\") then
+    self.sourcePath=path
+    if self.owner.setup or self.owner==C.minimapButton and path:match("^Interface\\")
+        or self.mask and path:match("^Interface\\CharacterFrame\\") then
         self.path=path
     else
         self.path=assert(path:match("Media\\([%w\\]+)%.tga$") or path:match("Media\\([%w\\]+)%.blp$")):gsub("\\","/")
     end
     self.atlas=nil
 end
-function Region:SetAtlas(atlas) self.atlas=atlas; self.path=nil end
+function Region:SetAtlas(atlas) self.atlas=atlas; self.path=nil; self.sourcePath=nil end
 function Region:SetTexCoord(...) self.uv={...} end
 function Region:RemoveMaskTexture(mask) for i,m in ipairs(self.masks) do if m==mask then table.remove(self.masks,i); return end end end
 function Region:SetAllPoints(target) self.all=target or self.owner end
@@ -140,13 +142,34 @@ function Frame:SetFrameStrata(v) self.strata=v end
 function Frame:SetAlpha(v) self.alpha=v end
 function Frame:SetFrameLevel(v) self.level=v end
 function Frame:SetSize(w,h) self.w,self.h=w,h end
-function Frame:SetPoint(a,target,b,x,y) self.anchor=target; self.point,self.relativePoint=a,b; self.x,self.y=x,y end
+function Frame:SetClipsChildren(value) self.clipsChildren=value end
+function Frame:GetClipsChildren() return self.clipsChildren or false end
+function Frame:SetPoint(a,target,b,x,y)
+    -- Keep the most recent point for single-anchor fixtures. Updating one
+    -- corner of a clip must leave its opposite corner in place.
+    self.anchor,self.point,self.relativePoint,self.x,self.y=target,a,b,x,y
+    self.points=self.points or {}
+    local point={a,target or self.parent,b or a,x or 0,y or 0}
+    for i,previous in ipairs(self.points) do
+        if previous[1]==a then self.points[i]=point; return end
+    end
+    self.points[#self.points+1]=point
+end
+function Frame:GetNumPoints() return self.points and #self.points or 0 end
+function Frame:GetPoint(index)
+    local point=self.points and self.points[index or 1]
+    if point then return unpack(point,1,5) end
+end
 function Frame:SetBackdrop(data) self.backdrop=data end
 function Frame:SetBackdropColor(...) self.backdropColor={...} end
 function Frame:SetBackdropBorderColor(...) self.borderColor={...} end
 function Frame:SetText(text) self.text=text end
-function Frame:SetAllPoints(t) self.anchor=t; self.w,self.h=t:GetSize() end
-function Frame:ClearAllPoints() self.anchor,self.point,self.relativePoint=nil,nil,nil end
+function Frame:SetAllPoints(t)
+    self.anchor=t
+    self.w,self.h=t:GetSize()
+    self.points={{"TOPLEFT",t,"TOPLEFT",0,0},{"BOTTOMRIGHT",t,"BOTTOMRIGHT",0,0}}
+end
+function Frame:ClearAllPoints() self.points,self.anchor,self.point,self.relativePoint=nil,nil,nil,nil end
 function Frame:GetCenter()
     if self==C.minimapButton and self.anchor then
         local x,y=self.anchor:GetCenter()
@@ -166,7 +189,7 @@ function Frame:CreateTexture(_,layer,_,sub)
     table.insert(self.textures,r); return r
 end
 function Frame:CreateMaskTexture()
-    local r=setmetatable({owner=self},Region); table.insert(self.masks,r); return r
+    local r=setmetatable({owner=self,mask=true},Region); table.insert(self.masks,r); return r
 end
 function Frame:CreateFontString(_,layer,font)
     local r=setmetatable({owner=self,layer=layer,font=font},Region)
@@ -198,7 +221,7 @@ end
 SkycoatMinimapButton=nil
 SkycoatOnboarding=nil
 -- Keep setup previews out of native HUD animation measurements.
-C.setupGroups=dofile("tests/native_flight_fixture.lua")(true)
+C.setupGroups=dofile("tests/fixtures/native_flight_fixture.lua")(true)
 GameTooltip={}
 function GameTooltip:SetOwner(owner,anchor) self.owner,self.anchor=owner,anchor end
 function GameTooltip:IsOwned(owner) return self.owner==owner end
@@ -217,8 +240,87 @@ C_Weather={GetCurrentWeather=function() C.reads=C.reads+1; return C.weather end}
 C_EventUtils={IsEventValid=function() return true end}
 SlashCmdList={}
 DEFAULT_CHAT_FRAME={AddMessage=function(_,msg) table.insert(C.messages,msg) end}
+
+-- The client reads TOC metadata even when an optional addon's Lua never
+-- runs. Keep file execution and the private namespace separate per addon.
+C.addons,C.loaded,C.disabled,C.manifests,C.addonQueries={},{},{},{},{}
+C.loadRequests={}
+C.installed={Skycoat=true,Skycoat_Palettes=true,Skycoat_Preview=true,Skycoat_BetterBlizzFrames=true}
+local function manifest(name)
+    if C.manifests[name] then return C.manifests[name] end
+    local folder=name
+    local toc=io.open(folder.."/"..name..".toc")
+    if not toc then
+        folder="tests/addons/"..name
+        toc=io.open(folder.."/"..name..".toc")
+    end
+    if not toc then return end
+    local info={files={},folder=folder}
+    for line in toc:lines() do
+        local field,value=line:match("^##%s*([%w_%-]+):%s*(.-)%s*$")
+        if field then info[field]=value end
+        local path=line:gsub("\\","/"):match("^%s*([%w_/%-]+%.lua)%s*$")
+        if path then info.files[#info.files+1]=path end
+    end
+    toc:close()
+    C.manifests[name]=info
+    return info
+end
+local function dependenciesReady(info)
+    for dependency in (info.Dependencies or ""):gmatch("[^,%s]+") do
+        if not C.loaded[dependency] then return false end
+    end
+    return true
+end
+-- Tests that simulate a specific client API can supply their own queries.
+if not C_AddOns or C_AddOns.testClient then
+    C_AddOns={testClient=true}
+    local folders={}
+    function C_AddOns.GetNumAddOns()
+        folders={}
+        for name in pairs(C.installed) do folders[#folders+1]=name end
+        return #folders
+    end
+    function C_AddOns.GetAddOnName(i) return folders[i] end
+    function C_AddOns.GetAddOnMetadata(id,key)
+        local info=manifest(folders[id] or id)
+        return info and info[key]
+    end
+    function C_AddOns.DoesAddOnExist(name) return C.installed[name]==true end
+    function C_AddOns.GetAddOnEnableState(name) return C.disabled[name] and 0 or 2 end
+    function C_AddOns.IsAddOnLoaded(name)
+        C.addonQueries[name]=(C.addonQueries[name] or 0)+1
+        return C.loaded[name]==true
+    end
+    function C_AddOns.LoadAddOn(name)
+        C.loadRequests[name]=(C.loadRequests[name] or 0)+1
+        if C.loaded[name] then return true end
+        local info=manifest(name)
+        if not C.installed[name] or not info then return false,"MISSING" end
+        if C.disabled[name] then return false,"DISABLED" end
+        if info.LoadOnDemand~="1" then return false,"NOT_DEMAND_LOADED" end
+        if not dependenciesReady(info) then return false,"DEP_MISSING" end
+        C.loadAddon(name)
+        return true
+    end
+end
+-- Cache each installed manifest separately from executing its Lua.
+for folder in pairs(C.installed) do manifest(folder) end
 function C.event(k,...)
+    local name=k=="ADDON_LOADED" and ...
+    local first=name and not C.loaded[name]
+    if name then C.loaded[name],C.installed[name]=true,true end
     for _,f in ipairs(C.frames) do if f.events[k] then f.scripts.OnEvent(f,k,...) end end
+    -- Model a single opportunity. Dependencies that arrive after the host
+    -- cannot silently rescue the integration on an unrelated event.
+    if first and not C.skipLoadWith then
+        for folder,info in pairs(C.manifests) do
+            if info.LoadOnDemand=="1" and info.LoadWith==name and C.installed[folder]
+                and not C.disabled[folder] and not C.addons[folder] and dependenciesReady(info) then
+                C.loadAddon(folder)
+            end
+        end
+    end
 end
 function C.advance(dt)
     C.clock=C.clock+dt
@@ -233,20 +335,20 @@ function C.run(seconds,rate)
     for i=1,math.floor(seconds*rate+.5) do C.advance(1/rate) end
 end
 function C.loadAddon(name)
+    if C.addons[name] then return C.addons[name] end
+    local info=assert(manifest(name),"missing TOC for "..name)
+    assert(not C.disabled[name] and dependenciesReady(info),"unavailable addon "..name)
     local namespace={}
-    local toc=assert(io.open(name.."/"..name..".toc"))
-    for line in toc:lines() do
-        local path=line:match("^([%w]+%.lua)%s*$")
-        if path then assert(loadfile(name.."/"..path))(name,namespace) end
-    end
-    toc:close()
+    C.addons[name]=namespace
+    for _,path in ipairs(info.files) do assert(loadfile(info.folder.."/"..path))(name,namespace) end
     C.event("ADDON_LOADED",name)
     return namespace
 end
-function C.load()
+function C.load(beforeLogin,reload)
     local A=C.loadAddon("Skycoat")
+    if beforeLogin then beforeLogin(C,A) end
     C.event("PLAYER_LOGIN")
-    C.event("PLAYER_ENTERING_WORLD",true,false)
+    C.event("PLAYER_ENTERING_WORLD",not reload,reload==true)
     C.event("LOADING_SCREEN_DISABLED")
     C.runtime=A.runtime
     return A

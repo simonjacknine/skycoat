@@ -1,10 +1,11 @@
 // The C60 V02 cornice detaches at the free end. Export only that
 // corner, never the C60 portrait or its straight top snow bank.
 import {mkdirSync,readFileSync} from 'node:fs'
-import {readTGA} from './tga.mjs'
-import {raster,writeTGA} from './atlas.mjs'
+import {bbfMedia} from './bbf_palette.mjs'
+import {readTGA} from './pipeline/tga.mjs'
+import {raster,writeTGA} from './pipeline/atlas.mjs'
 const master=JSON.parse(readFileSync('docs/art/BetterBlizzFrames/Release/master.json'))
-const media='Skycoat_Palettes/Media/', dir=media+'BBFRelease/'
+const media='Skycoat_Palettes/Media/', dir=bbfMedia+'BBFRelease/'
 const [ox,oy,w,h]=master.window,[a,b]=master.seam
 const [u,v]=master.upperFeather
 const read=name=>readTGA(media+'Target/PortraitOnC60/'+name+'.tga')

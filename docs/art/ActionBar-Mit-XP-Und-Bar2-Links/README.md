@@ -14,7 +14,7 @@ Die Studio-Komposition zeigt ActionBar 2 als linke horizontale Zusatzreihe oberh
 | Raster der ActionBar 2 | 562 × 45 UI-Einheiten, 12 Plätze mit je 45 UI-Einheiten und 2 Einheiten Abstand |
 | Studio-Box der einzelnen Slot-Rahmen zusammen | 568 × 51 UI-Einheiten |
 
-Der [ActionBar-Adapter](../../../Skycoat/ProfileActionBars.lua) verwendet für die horizontal angeordnete Zusatzleiste das Layout `Blizzard-ActionBar-Horizontal` mit `MultiBarBottomLeft` als Anker. Die größere Studio-Box entsteht durch die einzelnen Slot-Rahmen. Die [EXP-Bindung](../../../Skycoat/ProfileBindings.lua) bestimmt den aktiven Ausschnitt im Client separat. Die volle EXP-Leiste in der Studio-Ansicht belegt nur den gezeigten Vorschauzustand.
+Der [ActionBar-Adapter](../../../Skycoat/Profiles/Blizzard/ProfileActionBars.lua) verwendet für die horizontal angeordnete Zusatzleiste das Layout `Blizzard-ActionBar-Horizontal` mit `MultiBarBottomLeft` als Anker. Die größere Studio-Box entsteht durch die einzelnen Slot-Rahmen. Die [EXP-Bindung](../../../Skycoat/Engine/ProfileBindings.lua) bestimmt den aktiven Ausschnitt im Client separat. Die volle EXP-Leiste in der Studio-Ansicht belegt nur den gezeigten Vorschauzustand.
 
 Die Alpha-Konturen und die native Abnahme bleiben offen.
 

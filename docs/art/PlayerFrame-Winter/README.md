@@ -26,7 +26,7 @@ Jede Dichtestufe kombiniert die drei Ebenen in einem Raster mit 4 × 16 Zellen z
 | 61–80 % | 29 | `S01D4.tga` |
 | 81–100 % | 36 | `S01.tga` |
 
-Der Befehl `node dev/export_playerframe_winter.mjs --snowfall-only` erzeugt die vier Teilmengen. Die Vollstufe bleibt beim Einzelexport unverändert. Die native Animation verwendet für den Wechsel dieselbe Zeitbasis und blendet die Texturen über. Die [Partikeltests](../../../tests/particles.mjs) prüfen alle Zellen, die Verteilung über den Umlauf und den Erhalt der Bahnen. Die Abnahme im Forever-Client steht noch aus.
+Der Befehl `node dev/export_playerframe_winter.mjs --snowfall-only` erzeugt die vier Teilmengen. Die Vollstufe bleibt beim Einzelexport unverändert. Die native Animation verwendet für den Wechsel dieselbe Zeitbasis und blendet die Texturen über. Die [Partikeltests](../../../tests/assets/particles.mjs) prüfen alle Zellen, die Verteilung über den Umlauf und den Erhalt der Bahnen. Die Abnahme im Forever-Client steht noch aus.
 
 Der S03-Export übernimmt ausschließlich das gemalte Material. Die zusätzlichen weißen Zufallspixel entfielen in allen 13 Aufbau-, Voll- und Taubildern.
 
@@ -61,9 +61,9 @@ Die Restkante entspricht pixelgenau `I03TipGrow1`. Bei anhaltendem Frost wächst
 ```sh
 node dev/export_playerframe_winter.mjs
 node dev/export_particles.mjs
-node --test tests/particles.mjs
+node --test tests/assets/particles.mjs
 python3 tests/run.py
-node dev/preview_playerframe_winter.mjs /tmp/skycoat-winter 6257 --movie
+node dev/previews/preview_playerframe_winter.mjs /tmp/skycoat-winter 6257 --movie
 ```
 
 Der 20-Sekunden-Clip verwendet absichtlich beschleunigte Modellzustände, den Lua-Treiber und die ausgelieferten TGA-Dateien. Die Vorschau emuliert die native Bildauswahl und das Ende des Fluges. Im Studio-Foto bleibt die UI erhalten, der äußere grüne Hintergrund wird für die Übersicht ersetzt. `Overlay.png` zeigt den Ausschnitt mit Originalhintergrund. Die drei Kontaktbögen zeigen die fünf Schneeformen, die Zustände und beide Pfade ab dem Bruch. Das sind Offline-Belege. Die tatsächliche Filterung, Stapelung und CPU-Last in WoW müssen im Client geprüft werden.

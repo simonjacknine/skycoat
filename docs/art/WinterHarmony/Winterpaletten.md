@@ -12,7 +12,7 @@ Der [Konturexport](../../../dev/snow_profiles.mjs) verarbeitet die vorhandenen P
 
 Für den Export die Skripte unter `dev/export_*.mjs` ohne `--fit` starten. `action_winter`, `action_vertical`, `tracker_weather`, `chat_winter`, `minimap_winter`, `minimap_controls`, `target_winter`, `immersive_buttons` und `immersive_chat` vor `immersive_hud` ausführen. Die innere Lippe braucht die fertigen Tauphasen von Ziel und Spieler. Die vorhandenen Spielermotive bleiben die Materialreferenz.
 
-Der [Konturtest](../../../tests/snow_profiles.mjs) misst die Höhe jeder Spalte als Summe der Deckkraft in Texeln. Für die Rauheit berechnet er das quadratische Mittel der zweiten Differenzen ohne die äußeren vier Prozent auf jeder Seite. Auf den beiden Kharanos-Leisten sank dieser Wert in Stufe 8 von 9 bei V04 von 0,873 auf 0,060 und bei V03 von 0,820 auf 0,059. [Der Kharanos-Test](../../../tests/profile_cold_snow.lua) prüft beide Leisten bei 80 % Schneefall und −12 °C. Die Sichtprüfung im Spiel steht aus.
+Der [Konturtest](../../../tests/assets/snow_profiles.mjs) misst die Höhe jeder Spalte als Summe der Deckkraft in Texeln. Für die Rauheit berechnet er das quadratische Mittel der zweiten Differenzen ohne die äußeren vier Prozent auf jeder Seite. Auf den beiden Kharanos-Leisten sank dieser Wert in Stufe 8 von 9 bei V04 von 0,873 auf 0,060 und bei V03 von 0,820 auf 0,059. [Der Kharanos-Test](../../../tests/engine/profile_cold_snow.lua) prüft beide Leisten bei 80 % Schneefall und −12 °C. Die Sichtprüfung im Spiel steht aus.
 
 ## Vergleich mit den Aufnahmen
 

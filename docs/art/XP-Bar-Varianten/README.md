@@ -48,4 +48,4 @@ Bei sichtbarer XP-Leiste bleibt in allen vier Varianten nur die Hauptleiste (Lei
 
 Für die beiden Einzelreihen liegen schwarze und weiße JPEGs vor, für die volle und die gemeinsam belegte Ansicht jeweils Grün und Weiß. Die JPEGs eignen sich für den Positionsvergleich. Verlustfreie Alphakonturen und die Bestätigung der Atlasposition im normalen HUD bei UI-Skala 0,75 und 1,00 bleiben offen.
 
-Die Projektion folgt dem vorhandenen Wintermaster und der XP-Bindung. Im Repository prüft `node --test tests/xp_reference.mjs` Quellen, Positionen, Ausschnitte und die inaktive Kontrollansicht. Die Vorlagen bleiben außerhalb der Addon-Ordner.
+Die Projektion folgt dem vorhandenen Wintermaster und der XP-Bindung. Im Repository prüft `node --test tests/assets/xp_reference.mjs` Quellen, Positionen, Ausschnitte und die inaktive Kontrollansicht. Die Vorlagen bleiben außerhalb der Addon-Ordner.

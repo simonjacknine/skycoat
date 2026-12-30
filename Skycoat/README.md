@@ -1,6 +1,6 @@
 # Skycoat
 
-Skycoat adds prepared weather effects to the WoW Forever UI. Install both `Skycoat` and `Skycoat_Palettes` side by side under `Interface/AddOns`. Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
+Skycoat adds prepared weather effects to the WoW Forever UI. Install `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview` and `Skycoat_BetterBlizzFrames` from the same build side by side under `Interface/AddOns`. The bundled integration loads only with BetterBlizzFrames. Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
 
 Every login and `/reload` starts with bare frames. Weather builds up from zero when you enter the world. Skycoat keeps your settings, including effect and simulation speeds. Moving between zones or entering an instance preserves the current deposits so they can react to the new climate.
 
@@ -14,6 +14,8 @@ On a new account the two-step guide compares Subtle, Balanced and Immersive, the
 | **Frames** | Choose where weather appears. Player and target come first, followed by action and experience bars, minimap, quest tracker and chat windows. The minimap weather switch leaves the settings button alone. |
 | **Weather effects** | Choose snow, frost and icicles, breaks and fragments, rain and meltwater, wind, fog, storms or sand. **Material fractures** controls breakage. Switching off a parent leaves each dependent preference saved. |
 | **Demos** | Select **Live**, **Manual test** or a preset and choose whether to randomize the demo seed. Manual tests let you set time, weather and intensity. |
+
+Skycoat Preview loads on the first demo or manual weather test. Live weather and the setup guide work independently. If the first load is requested during combat, only the last preview request runs after combat. Use `/skycoat live` to cancel or return to live weather. WoW keeps the module loaded until the next UI reload or logout.
 
 In the gamepad UI, use the sliders for **Effect profile**, **Mode**, **Time of day**, **Weather** and **Weather intensity**. You can also move them with a mouse. Switching to the mouse and keyboard UI restores the dropdowns and keeps your selections.
 
@@ -41,7 +43,7 @@ Each surface needs artwork registered for its actual layout. Skycoat supports th
 
 [Portrait frost](https://github.com/simonjacknine/skycoat/blob/main/docs/art/PortraitFrost/README.md) grows inward from the rim of the standard round player and C60 target portraits, even in dry cold. The center and level badge stay clear. **Ice and frost** controls the glass and outer frost together.
 
-Install the matching `Skycoat_Palettes` folder alongside `Skycoat` for the winter artwork. The [fixed round minimap](https://github.com/simonjacknine/skycoat/blob/main/docs/art/Minimap-Standardring/Winter/README.md) supports snow banks, frost, a detachable ice plate, icicles and melting water. The same Minimap switch covers the native zone strip above the map. Moving the strip below the map disables its weather and leaves the ring active. Tracking, calendar and addon indicator buttons have their own edge effects.
+`Skycoat_Palettes` supplies the native winter artwork. The [fixed round minimap](https://github.com/simonjacknine/skycoat/blob/main/docs/art/Minimap-Standardring/Winter/README.md) supports snow banks, frost, a detachable ice plate, icicles and melting water. The same Minimap switch covers the native zone strip above the map. Moving the strip below the map disables its weather and leaves the ring active. Tracking, calendar and addon indicator buttons have their own edge effects.
 
 On **Balanced** and **Immersive**, strong wind lifts snow from cold deposits. [Blowing snow](https://github.com/simonjacknine/skycoat/blob/main/docs/art/StormGusts/README.md) follows each visible ledge or curve. Several overlapping plumes travel together and change direction between passes. Each surface draws a seeded sequence of three variations with no immediate repeats. **Effect speed** controls the motion. Normal snowfall and occasional light ice wind keep their own timing. **Loose snow on edges**, **Blowing snow** and **Ice chips** have separate controls. Disabling settled snow or the frozen fringe also disables its dependent particles.
 
@@ -91,6 +93,7 @@ German clients receive German notes. Other clients receive English notes. Gazett
 | `/skycoat temperature <cold\|mild\|auto>` | Set simulated air temperature. |
 | `/skycoat humidity <0–100\|auto>` | Set the humidity readout for a manual climate probe. |
 | `/skycoat climate [zone name]` | Show the live climate or try a zone such as `Ironforge`. English and German place names are accepted. |
+| `/skycoat doctor [surface]` | Check loaded integrations, weather and active frames. Use `/skycoat doctor target` for per-layer state and blocking reasons. |
 | `/skycoat status` | Show the mode, climate, frames, and live readings. The numbers after **Action Bars** identify the bars currently carrying weather. |
 | `/skycoat bbf` | Outside combat, inspect the detected BetterBlizzFrames layout, artwork and measurements for the player and target separately. |
 | `/skycoat measure` | Show the current raw reading, source and effective live precipitation. |

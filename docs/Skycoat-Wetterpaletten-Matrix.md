@@ -8,7 +8,7 @@ Die Matrix legt fest, welche passiven Wetterauflagen das native WoW-Forever-HUD 
 
 **Stand der Prüfung**
 
-Der [Lua-Test der Matrix](../tests/profile_weather_contract.lua) vergleicht 166 Kombinationen aus Ziel und Basislayout mit den tatsächlichen Registrierungen. Er prüft außerdem die Klassensignale anhand simulierter Clientmeldungen und der Vorschau. Der [Palettentest](../tests/profile_palette_residency.lua) prüft Varianten und das Nachladen einzelner Ebenen. **Die Sicht-, Eingabe- und Leistungsprüfung in WoW Forever ist für alle Zeilen offen**, insbesondere bei UI-Skalierung 0,75 und 1,00. Die Arbeitsschritte und Referenzen stehen in Abschnitt 5.
+Der [Lua-Test der Matrix](../tests/engine/profile_weather_contract.lua) vergleicht 166 Kombinationen aus Ziel und Basislayout mit den tatsächlichen Registrierungen. Er prüft außerdem die Klassensignale anhand simulierter Clientmeldungen und der Vorschau. Der [Palettentest](../tests/engine/profile_palette_residency.lua) prüft Varianten und das Nachladen einzelner Ebenen. **Die Sicht-, Eingabe- und Leistungsprüfung in WoW Forever ist für alle Zeilen offen**, insbesondere bei UI-Skalierung 0,75 und 1,00. Die Arbeitsschritte und Referenzen stehen in Abschnitt 5.
 
 ## 1. Sollmatrix nach Layout und Zeichenklasse
 
@@ -48,11 +48,11 @@ Jede Zeile fasst nur gleich ausgestattete Layouts zusammen. Angegeben ist die Ve
 
 **Live-Eingang**
 
-[Live.lua](../Skycoat/Live.lua) liest `Clear`, `Rain`, `Snow`, `Sandstorm` und `Miscellaneous` aus `C_Weather.GetCurrentWeather()`. Die [generierte Forever-API](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/WeatherScriptDocumentation.lua) beschreibt `intensity` als Zahl ohne dokumentierte Endpunkte oder Stufengrenzen. Skycoat interpretiert Werte von 0 bis 1 als kontinuierliche Stärke. Bei fehlenden, geschützten oder unplausiblen Messwerten für aktiven Niederschlag gelten in der Automatik 32 %.
+[Live.lua](../Skycoat/Core/Live.lua) liest `Clear`, `Rain`, `Snow`, `Sandstorm` und `Miscellaneous` aus `C_Weather.GetCurrentWeather()`. Die [generierte Forever-API](https://raw.githubusercontent.com/Gethe/wow-ui-source/forever/Interface/AddOns/Blizzard_APIDocumentationGenerated/WeatherScriptDocumentation.lua) beschreibt `intensity` als Zahl ohne dokumentierte Endpunkte oder Stufengrenzen. Skycoat interpretiert Werte von 0 bis 1 als kontinuierliche Stärke. Bei fehlenden, geschützten oder unplausiblen Messwerten für aktiven Niederschlag gelten in der Automatik 32 %.
 
 Für Schnee und Regen steht 0 % für aus, ein positiver Wert unter 40 % für leicht, 40 bis unter 70 % für mittel und ab 70 % für stark. Die Anzeigeschwellen orientieren sich an der [Einteilung des Serveremulators TrinityCore](https://github.com/TrinityCore/TrinityCore/blob/master/src/server/game/Weather/Weather.cpp#L267-L286). Auch unter 27 % zeigt Skycoat schwachen Niederschlag, wenn Forever ausdrücklich Regen oder Schnee meldet. Bei Sand bleiben die Drittel erhalten. Drei geordnete manuelle Messpunkte entsprechen 32, 62 und 100 %. Für Schnee und Regen interpoliert Skycoat zwischen ihnen auch bei absteigender Skala. Relative Vorschauen zu Zeit und Klima übernehmen die aktuelle Stärke.
 
-Die Simulation verwendet die volle Genauigkeit. [ProfileMotion.lua](../Skycoat/ProfileMotion.lua) steuert die sichtbare Wirkung in Prozentschritten. Bei S01 ändern sich Deckkraft und Falltempo gemeinsam. Der [Spielerrahmen](art/PlayerFrame-Winter/README.md#s01-v02--flocken-über-der-schneekante) hat zusätzlich fünf Flockendichten. Die drei R01-Regenmuster wechseln bei einzelnen Spuren ab 40 und 70 %. Auf Spielerrahmen, Zielrahmen, Minimap-Ring und Questtracker wechselt die erste Spur bei 35 und 65 %, die zweite bei 45 und 75 %. So entstehen fünf Kombinationen. Beläge, Wind und die drei Effektprofile bleiben unabhängig von dieser Darstellung.
+Die Simulation verwendet die volle Genauigkeit. [ProfileMotion.lua](../Skycoat/Engine/ProfileMotion.lua) steuert die sichtbare Wirkung in Prozentschritten. Bei S01 ändern sich Deckkraft und Falltempo gemeinsam. Der [Spielerrahmen](art/PlayerFrame-Winter/README.md#s01-v02--flocken-über-der-schneekante) hat zusätzlich fünf Flockendichten. Die drei R01-Regenmuster wechseln bei einzelnen Spuren ab 40 und 70 %. Auf Spielerrahmen, Zielrahmen, Minimap-Ring und Questtracker wechselt die erste Spur bei 35 und 65 %, die zweite bei 45 und 75 %. So entstehen fünf Kombinationen. Beläge, Wind und die drei Effektprofile bleiben unabhängig von dieser Darstellung.
 
 Zum Vergleichen lassen sich mit `/skycoat test night snow 28%` oder `/skycoat test night rain 55%` ganze Prozentwerte vorgeben. `/skycoat intensity 85%` ändert die Stärke im laufenden Test, `/skycoat live` kehrt zum aktuellen Wetter zurück. `/skycoat measure` zeigt den Messwert und die wirksame Stärke.
 
@@ -70,7 +70,7 @@ Zum Vergleichen lassen sich mit `/skycoat test night snow 28%` oder `/skycoat te
 | Miscellaneous oder unbekannt | Kein neuer Niederschlag und kein Gewitter. Vorhandenes Material reagiert weiter auf das verfügbare Klima. |
 | Vorschau | Nur `storm` liefert Ladung für Sturmregen und L03, etwa mit `/skycoat test night storm heavy`. Blitze brauchen zusätzlich aktivierte Blitze und normale Bewegung. Die Periode beträgt 11,3 s mit Startversatz je Seed. Die Testarten `wind`, `fog` und `frost` können auch unabhängig vom Ort Szenen auslösen. |
 
-Für [Klima](../Skycoat/Zonenklima.md), [Intensität](../tests/live_intensity.lua), [relative Vorschau](../tests/live_relative.lua), [Windschwellen](../tests/live_wind.lua), [Schneedecke und Abriss](../tests/live_snow_cover.lua) und [Ortsnebel](../tests/local_fog.lua) gibt es eigene Beispiele und Offline-Prüfungen.
+Für [Klima](../Skycoat/Zonenklima.md), [Intensität](../tests/climate/live_intensity.lua), [relative Vorschau](../tests/climate/live_relative.lua), [Windschwellen](../tests/climate/live_wind.lua), [Schneedecke und Abriss](../tests/climate/live_snow_cover.lua) und [Ortsnebel](../tests/climate/local_fog.lua) gibt es eigene Beispiele und Offline-Prüfungen.
 
 ---
 
@@ -163,7 +163,7 @@ Bei weiteren Kombinationen gelten die Auslöser aus Abschnitt 2. Prüfe jede Ric
 - [ ] Minimap · Referenz V01 in WoW Forever bei 0,75 und 1,00 abnehmen, danach V02–V04 prüfen. Kartengelände, Nordmarke, Gebietsname, Abgang an beiden Seiten, Klicks und Mouseover im Kampf, Reload, Rückkehr zur Kälte und Umschaltung auf drehende Karte prüfen. Tracking, Kalender und Addon-Anzeige separat prüfen.
 - [x] Minimap · I05 V01 am rechten Außenbogen mit freier Bahn, Kontaktbogen, Abtauen und Wiederaufbau aus derselben Restkante offline geprüft.
 - [ ] I05 im Client auf zwei UI-Skalierungen prüfen: kein Sprung beim Ablösen, Restkante bleibt liegen und taut; kein zweiter Abriss derselben Platte beim Wetterwechsel, Schutzflächen bleiben frei. Mit I05 aus muss I02 ohne Abriss normal abtauen.
-- [x] Minimap · [Offline-Tests](../tests/profile_minimap_variants.lua) für Schneefall, Wind, kalten Ruhezustand, Tauen, Wiederaufbau und Regen. [Zapfenbruch, Eisabriss und Trocknen](../tests/profile_minimap_winter.lua) mit aktivem PlayerFrame geprüft.
+- [x] Minimap · [Offline-Tests](../tests/profiles/profile_minimap_variants.lua) für Schneefall, Wind, kalten Ruhezustand, Tauen, Wiederaufbau und Regen. [Zapfenbruch, Eisabriss und Trocknen](../tests/profiles/profile_minimap_winter.lua) mit aktivem PlayerFrame geprüft.
 - [ ] Beide Profile in WoW Forever vom klaren Wetter über Schnee und kalten Ruhezustand bis zum Abtauen in der Sonne und Trocknen prüfen. Zusätzlich Schnee → Regen sowie Wachstum und Bruch desselben Zapfens testen.
 - [ ] CPU-Zeit im externen Addon Profiler und FPS separat messen. Szene, Seed, UI-Skalierung und Effektstufe für den Vergleich festhalten. Sichtbaren Schnee, ruhende Auflagen und ausgeblendete Effekte getrennt prüfen. Skycoat enthält keinen internen Benchmark.
 
@@ -207,4 +207,4 @@ Bei weiteren Kombinationen gelten die Auslöser aus Abschnitt 2. Prüfe jede Ric
 - [ ] **Prüfung:** transparente Kanten, korrekte Anker, stabile Variante, Übergänge mit Vorgänger/Nachfolger, Ingame-Abnahme bei drei Skalen
 - [ ] **Status / Belege:** `offen` · Prüflink · Freigabe
 
-Die [Zielschlüssel](../Skycoat/Model.lua), die [Ladereihenfolge der Paletten](../Skycoat_Palettes/Skycoat_Palettes.toc) und die [Zeichenklassen](../Skycoat/ProfileClasses.lua) bilden den aktuellen Codebezug. Die [Effektarchitektur](effect-architecture.md) dokumentiert die Profilbindungen.
+Die [Zielschlüssel](../Skycoat/Core/Model.lua), die [Ladereihenfolge der Paletten](../Skycoat_Palettes/Skycoat_Palettes.toc) und die [Zeichenklassen](../Skycoat/Profiles/Blizzard/ProfileClasses.lua) bilden den aktuellen Codebezug. Die [Effektarchitektur](effect-architecture.md) dokumentiert die Profilbindungen.

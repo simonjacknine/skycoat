@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [1.0.4] - 2026-12-30
+
+### Important
+
+- If you install Skycoat manually, copy all four folders from the ZIP into `Interface/AddOns`.
+
+### Changed
+
+- Two new sub-addons load only when needed. **Skycoat Preview** handles demos and weather tests. **Skycoat [BetterBlizzFrames]** brings weather to supported frames and the Classic minimap when you use BetterBlizzFrames.
+- The new API helps us add weather to other UI add-ons faster and more safely. If one integration fails, Skycoat can turn it off separately.
+
 ## [1.0.3] - 2026-12-29
 
 ### Added

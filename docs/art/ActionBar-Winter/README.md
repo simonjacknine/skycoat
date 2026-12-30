@@ -46,9 +46,9 @@ Aus dem Repository mit Node, ImageMagick, Python mit Lupa und FFmpeg ausführen.
 
 ```sh
 node dev/export_action_winter.mjs
-node --test tests/action_winter.mjs
+node --test tests/assets/action_winter.mjs
 python tests/run.py
-node dev/preview_action_winter.mjs /tmp/skycoat-action
+node dev/previews/preview_action_winter.mjs /tmp/skycoat-action
 ```
 
 Die Laufzeitdateien liegen in `Skycoat_Palettes/Media/ActionBar`. Die Vorschau liest die registrierten Texturen aus dem Lua-Testclient und simuliert den nativen Bildfortschritt bei beschleunigten Wetterproben. `Studio` behält den grünen Hintergrund. `Varianten` zeigt die vier Kompositionen, `Schneedecken` alle Motive auf derselben Zusatzleiste, `Verlauf` die fünf Wettersituationen. Der Film läuft 20 Sekunden. Die Vorschau zeigt die leeren Zusatzplätze und ihre Tastenbelegung wie im Studio. Sie ersetzt keinen Ingame-Beleg.

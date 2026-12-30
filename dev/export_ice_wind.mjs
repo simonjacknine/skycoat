@@ -4,7 +4,7 @@ import {featherMotion} from './motion_edges.mjs'
 import {lane,allowed,zones} from './wind_paths.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
-import {pixels,raster,pasteCell,over,randomStream} from './atlas.mjs'
+import {pixels,raster,pasteCell,over,randomStream} from './pipeline/atlas.mjs'
 import {winterCompiler} from './winter_layers.mjs'
 const dir='docs/art/IceWind/',out='Skycoat_Palettes/Media/IceWind'
 const read=name=>JSON.parse(readFileSync(dir+name))
@@ -85,5 +85,5 @@ for(const [id,spec] of Object.entries(tracks)) {
     lua.push('    '+id+'={class="icewind",x='+x+',y='+(-y)+',width='+w+',height='+h+
         ',loop={columns='+columns+',rows='+rows+',frames='+frames+',seconds='+spec.seconds+',once=true}},')
 }
-writeFileSync('Skycoat_Palettes/IceWindData.lua',[...lua,'}',''].join('\n'))
+writeFileSync('Skycoat_Palettes/Blizzard/IceWindData.lua',[...lua,'}',''].join('\n'))
 console.log(Object.keys(tracks).length+' cold-air paths with '+frames+' native frames each')

@@ -1,8 +1,8 @@
 // Rebuild the editable S02 material and delay planes before running the
-// PowerShell packer. Both S04 and R05 then inherit the exact same edge.
+// portable snow exporter. Both S04 and R05 then inherit the exact same edge.
 import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
-import {over,pixels,raster} from './atlas.mjs'
+import {over,pixels,raster} from './pipeline/atlas.mjs'
 import {unitCrown} from './unit_crown.mjs'
 
 const root='docs/art/PlayerFrame-S02/'

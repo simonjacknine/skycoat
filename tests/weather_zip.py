@@ -9,7 +9,7 @@ from zipfile import BadZipFile, ZIP_DEFLATED, ZIP_STORED, ZipFile, ZipInfo
 import zlib
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from dev import compress_weather
+from dev.pipeline import compress_weather
 
 
 class WeatherZip(unittest.TestCase):
@@ -22,6 +22,8 @@ class WeatherZip(unittest.TestCase):
         snow = "Skycoat_Palettes/Media/Snow/Hügel.tga"
         fog = "Skycoat_Palettes/Media/Motion/Fog.blp"
         preview = "Skycoat/Media/Onboarding/Preview.blp"
+        adapter_snow = "Skycoat_BetterBlizzFrames/Media/Snow/Bank.tga"
+        adapter_rain = "Skycoat_BetterBlizzFrames/Media/Motion/Rain.blp"
         tiny = "Skycoat_Palettes/Media/Rain.tga"
         data = {
             "Skycoat/": b"",
@@ -31,6 +33,9 @@ class WeatherZip(unittest.TestCase):
             snow: b"\x00\x01\xff\r\n" * 4096,
             fog: b"BLP2" * 16384,
             preview: b"BLP2" * 128,
+            adapter_snow: b"\x00\x01\xff\r\n" * 4096,
+            adapter_rain: b"BLP2" * 128,
+            "Skycoat_BetterBlizzFrames_Test/Media/Bank.tga": b"test" * 512,
             tiny: b"\x01",
         }
         with ZipFile(self.path, "w") as archive:
@@ -55,7 +60,7 @@ class WeatherZip(unittest.TestCase):
                 self.assertEqual(info.comment, b"per-entry")
                 self.assertEqual(info.date_time, (2026, 1, 2, 3, 4, 6))
                 self.assertEqual(info.external_attr, 0o100644 << 16)
-                if name in (snow, fog, preview):
+                if name in (snow, fog, preview, adapter_snow, adapter_rain):
                     self.assertLess(info.compress_size, original[name])
                     self.assertEqual(info.compress_type, ZIP_DEFLATED)
                 else:

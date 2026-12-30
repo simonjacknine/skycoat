@@ -1,6 +1,6 @@
 // Driver proof on the untouched studio reference. Each frame uses the paths,
 // opacities, geometry and native tile indices reported by the Lua fixture.
-import {capture,compose,player} from './profile_preview.mjs'
+import {capture,compose,player} from './previews/profile_preview.mjs'
 import {createRequire} from 'node:module'
 const sharp=createRequire(import.meta.url)('sharp')
 const frames=capture(20,6257,false,false,'rain',3)

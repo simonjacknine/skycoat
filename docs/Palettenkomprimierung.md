@@ -13,18 +13,18 @@ Die 3.209 TGA-Dateien in `Skycoat_Palettes/Media/` verwenden jetzt verlustfreie 
 
 **Die Installation ist um 891.470.944 Byte (72,61 %) kleiner.** Der Vergleich umfasst 4.888 Dateien aus zwei lokal geprüften Paketen mit denselben Anleitungen. Pillow hat die neuen TGA-Dateien aus der fertigen ZIP dekodiert. Alle 256.643.072 Pixel stimmten in sämtlichen vier Kanälen mit den ursprünglichen Daten überein, einschließlich der Farben unter vollständig transparenten Pixeln. Die übrigen 1.679 Dateien waren bytegleich. Die Texturabmessungen und damit die unkomprimierte Pixelmenge für die Darstellung bleiben gleich.
 
-Der [TGA-Exporter](../dev/tga.mjs) begrenzt Pakete auf eine Bildzeile und höchstens 128 Pixel. Für künftige Texturen bleibt Typ 2 zulässig, wenn er kleiner oder gleich groß ist. Der [Atlas-Exporter](../dev/atlas.mjs) und der [PowerShell-Export für Schnee](../dev/export_playerframe_snow.ps1) verwenden denselben Encoder. Vorschauen und Tests lesen beide Typen. Die Kodierung erfordert keinen neuen Lua-Code im Spiel.
+Der [TGA-Exporter](../dev/pipeline/tga.mjs) begrenzt Pakete auf eine Bildzeile und höchstens 128 Pixel. Für künftige Texturen bleibt Typ 2 zulässig, wenn er kleiner oder gleich groß ist. Der [Atlas-Exporter](../dev/pipeline/atlas.mjs) und der [Python-Export für Schnee](../dev/export_playerframe_snow.py) verwenden denselben Encoder. Vorschauen und Tests lesen beide Typen. Die Kodierung erfordert keinen neuen Lua-Code im Spiel.
 
 ```sh
-node dev/tga.mjs --check
-node --test tests/tga.mjs
+node dev/pipeline/tga.mjs --check
+node --test tests/assets/tga.mjs
 ```
 
-`node dev/tga.mjs --write` komprimiert importierte TGA-Dateien im Palettenordner. Die Prüfung vor dem Schreiben vergleicht auch die dekodierten Pixeldaten. Die [WoW-Texturdokumentation](https://warcraft.wiki.gg/wiki/API_TextureBase_SetTexture) nennt RLE-Unterstützung. Die Sichtprüfung in WoW Forever ist offen. Dafür bei UI-Skala 0,75 und 1,00 Schnee, Tauen, Sand, Regen, Nebel und Wind prüfen. Auf fehlende Texturen, grüne Flächen und Übergänge zwischen TGA und BLP achten.
+`node dev/pipeline/tga.mjs --write` komprimiert importierte TGA-Dateien im Palettenordner. Die Prüfung vor dem Schreiben vergleicht auch die dekodierten Pixeldaten. Die [WoW-Texturdokumentation](https://warcraft.wiki.gg/wiki/API_TextureBase_SetTexture) nennt RLE-Unterstützung. Die Sichtprüfung in WoW Forever ist offen. Dafür bei UI-Skala 0,75 und 1,00 Schnee, Tauen, Sand, Regen, Nebel und Wind prüfen. Auf fehlende Texturen, grüne Flächen und Übergänge zwischen TGA und BLP achten.
 
 ## Verlustfreie Komprimierung beim Paketbau
 
-Nach dem BigWigs-Build prüft [compress_weather.py](../dev/compress_weather.py) alle TGA- und BLP-Dateien unter `Skycoat_Palettes/Media/` und `Skycoat/Media/`. Pro Datei gewinnt der kleinste Datenstrom aus dem Original, libdeflate auf Stufe 12 und zlib auf Stufe 9. Bei Gleichstand bleibt das Original erhalten. Das ZIP verwendet weiterhin die üblichen Methoden Store und Deflate.
+Nach dem BigWigs-Build prüft [compress_weather.py](../dev/pipeline/compress_weather.py) alle TGA- und BLP-Dateien unter `Skycoat_Palettes/Media/` und `Skycoat/Media/`. Pro Datei gewinnt der kleinste Datenstrom aus dem Original, libdeflate auf Stufe 12 und zlib auf Stufe 9. Bei Gleichstand bleibt das Original erhalten. Das ZIP verwendet weiterhin die üblichen Methoden Store und Deflate.
 
 Der Vergleich verwendet [das Paket von `1768ac9`](https://github.com/simonjacknine/skycoat/actions/runs/51560059215) und dieselbe ZIP nach lokaler Komprimierung. Gemessen wurde jeweils die innere `Skycoat.zip` für die Installation.
 
@@ -37,7 +37,7 @@ Der Vergleich verwendet [das Paket von `1768ac9`](https://github.com/simonjackni
 
 **Der Download ist 6.317.562 Byte (5,68 %) kleiner.** Bei 4.794 von 4.804 Palettentexturen und allen 14 Medien des Hauptaddons sank die Größe. Zehn Texturen blieben in der ursprünglichen Komprimierung.
 
-Das Skript entpackt jeden Eintrag zum Vergleich im Speicher und ersetzt das Original nur bei identischem Inhalt, gleicher Pfadreihenfolge und kleinerem Archiv. Danach prüfen Gazette und die [Paketprüfung](../dev/curseforge.py) die endgültige ZIP. Die Texturformate, Pixel, Animationsphasen und der Speicherbedarf nach der Installation bleiben gleich. Die [lokalen Prüfschritte](Release.md#lokale-prüfungen-ohne-zugangsdaten) verwenden Python 3.12.
+Das Skript entpackt jeden Eintrag zum Vergleich im Speicher und ersetzt das Original nur bei identischem Inhalt, gleicher Pfadreihenfolge und kleinerem Archiv. Danach prüfen Gazette und die [Paketprüfung](../dev/release/curseforge.py) die endgültige ZIP. Die Texturformate, Pixel, Animationsphasen und der Speicherbedarf nach der Installation bleiben gleich. Die [lokalen Prüfschritte](Release.md#local-checks-without-credentials) verwenden Python 3.12.
 
 ## Ergebnis der Umstellung für Issue #34
 
@@ -74,7 +74,7 @@ Gemessen wurde ein lokal mit BigWigs gebautes und verifiziertes Paket von Skycoa
 
 1 MiB entspricht 1.048.576 Byte. Entpackt zählt die logische Dateigröße. Pro Mediengruppe zählt die komprimierte Nutzlast ohne ZIP-Verzeichnis und Dateiköpfe. Alle Einträge der Basismessung stimmen mit den Größen im Testarchiv überein. Dateigröße, Grafikspeicher und Lua-Laufzeit sind verschiedene Messgrößen.
 
-Die größten Downloadanteile haben `Motion` mit 39,81 MiB, `Sand` mit 34,81 MiB und `Immersive` mit 10,43 MiB. Motion enthält bereits komprimierte Varianten mehrerer Wetterarten. Die [Medienprüfung](../dev/audit_weather_assets.py) findet keine verwaisten Dateien. In elf Gruppen sind 14 weitere Dateien bytegleich. Gemeinsame Pfade würden nur 0,48 MiB installiert und rund 0,04 MiB ZIP-Nutzlast einsparen.
+Die größten Downloadanteile haben `Motion` mit 39,81 MiB, `Sand` mit 34,81 MiB und `Immersive` mit 10,43 MiB. Motion enthält bereits komprimierte Varianten mehrerer Wetterarten. Die [Medienprüfung](../dev/pipeline/audit_weather_assets.py) findet keine verwaisten Dateien. In elf Gruppen sind 14 weitere Dateien bytegleich. Gemeinsame Pfade würden nur 0,48 MiB installiert und rund 0,04 MiB ZIP-Nutzlast einsparen.
 
 ## Vergleich der Verfahren auf dem Ausgangsstand
 
@@ -88,7 +88,7 @@ Die Zeilen sind Alternativen zur selben Ausgangslage. Ihre Einsparungen übersch
 | TGA mit Lauflängenkodierung, Typ 10 | 3.261 | 866,24 MiB | 5,46 MiB | Pixelgenau im Offline-Test, Kompatibilität in Forever unbestätigt |
 | BLP2 mit BC3 für sämtliche TGA | 3.261 | 754,20 MiB | 59,10 MiB | Verlustbehaftet, für eine pauschale Umstellung ungeeignet |
 
-**ZIP-Stufe 9** ergibt 136.430.703 statt 138.242.970 Byte. Alle 5.112 Dateien wurden nach dem Entpacken bytegenau verglichen. Eine Änderung am Paket müsste vor der ZIP-Prüfung und Digest-Erstellung von Addon Gazette erfolgen. [Die Paketprüfung](../dev/curseforge.py) vergleicht die ausgelieferten Dateien mit dem Checkout.
+**ZIP-Stufe 9** ergibt 136.430.703 statt 138.242.970 Byte. Alle 5.112 Dateien wurden nach dem Entpacken bytegenau verglichen. Eine Änderung am Paket müsste vor der ZIP-Prüfung und Digest-Erstellung von Addon Gazette erfolgen. [Die Paketprüfung](../dev/release/curseforge.py) vergleicht die ausgelieferten Dateien mit dem Checkout.
 
 **Indizierte Texturen** sind hier nur für Bilder mit höchstens 256 verschiedenen RGB-Farben berücksichtigt, einschließlich der Farben unter vollständig transparenten Pixeln. Ein Byte je Farbindex und ein Byte je Alpha erhalten alle vier Kanäle. Der Versuch verwendet ein separates, im Arbeitsspeicher modelliertes BLP2-Format. Bei nur 189 der 352 Kandidaten sinken beide Größen strikt. Diese Auswahl spart 92,87 MiB installiert und 1,73 MiB ZIP-Nutzlast.
 
@@ -98,22 +98,22 @@ Die Zeilen sind Alternativen zur selben Ausgangslage. Ihre Einsparungen übersch
 
 Der [frühere Export](https://github.com/simonjacknine/skycoat/blob/7583dedb657ebcebd92dfa88cd5a4f262db8ea6a/dev/sand_material.mjs#L200-L201) verwendete für Westwind `(1 - t) % 1`. Zelle `i` entspricht damit der Zelle `(16 - i) % 16` auf dem gemeinsamen Blatt. Vor und nach der Umstellung wurden alle 4.352 Zellen verglichen. Die Header, BGRA-Zeilen der TGAs und 4×4-BC3-Blöcke der BLPs stimmen überein.
 
-Das [Sandprofil](../Skycoat_Palettes/Sand.lua) aktiviert `loop.reverseWest=true` für die horizontalen Schichten. Dazu gehören Spieler- und Zielrahmen, Minimap und Kopfzeile, Tracker, Chat, Aktionsleisten einschließlich der Köpfe vertikaler Leisten, Greifen, Wyvern und die volle sowie beide halben XP-Leisten. Die Variante bleibt beim Drehen erhalten. Die drei seitlichen Fallbahnen und die neun Abwurfspuren laufen unter Schwerkraft weiter nach unten. Die trockene und nasse Auflage D02/D03 bleibt unverändert.
+Das [Sandprofil](../Skycoat_Palettes/Blizzard/Sand.lua) aktiviert `loop.reverseWest=true` für die horizontalen Schichten. Dazu gehören Spieler- und Zielrahmen, Minimap und Kopfzeile, Tracker, Chat, Aktionsleisten einschließlich der Köpfe vertikaler Leisten, Greifen, Wyvern und die volle sowie beide halben XP-Leisten. Die Variante bleibt beim Drehen erhalten. Die drei seitlichen Fallbahnen und die neun Abwurfspuren laufen unter Schwerkraft weiter nach unten. Die trockene und nasse Auflage D02/D03 bleibt unverändert.
 
 ### Start, Windwende und Pause
 
-[ProfilePlayback](../Skycoat/ProfilePlayback.lua) nutzt [AnimationGroup:Play(reverse, offset)](https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_APIDocumentationGenerated/SimpleAnimGroupAPIDocumentation.lua#L276-L304). Beim Weststart setzt es den Versatz bei Tempo 1 auf 15/16 der Dauer plus eine kleine Rundungsreserve. Das Offline-Modell interpretiert den Versatz als bereits zurückgelegte Zeit. So beginnt die Folge mit **0, 15, 14, …, 1**. Nach der ersten Zelle überschreitet der native Zeitgeber bereits die Blattgrenze. Erst der nächste `OnLoop` löst die Motivwahl aus. Damit bleibt das erste Westmotiv **17 statt 16 Bildintervalle** aktiv. Beim PlayerFrame sind das bei 100 % ohne zufällige Tempoabweichung rund 102 ms mehr. Die Bilder laufen währenddessen weiter. Danach folgen reguläre 16er-Zyklen.
+[ProfilePlayback](../Skycoat/Engine/ProfilePlayback.lua) nutzt [AnimationGroup:Play(reverse, offset)](https://github.com/Gethe/wow-ui-source/blob/e52e9b10ac9a55e7e3a7956f407da0872bf8a922/Interface/AddOns/Blizzard_APIDocumentationGenerated/SimpleAnimGroupAPIDocumentation.lua#L276-L304). Beim Weststart setzt es den Versatz bei Tempo 1 auf 15/16 der Dauer plus eine kleine Rundungsreserve. Das Offline-Modell interpretiert den Versatz als bereits zurückgelegte Zeit. So beginnt die Folge mit **0, 15, 14, …, 1**. Nach der ersten Zelle überschreitet der native Zeitgeber bereits die Blattgrenze. Erst der nächste `OnLoop` löst die Motivwahl aus. Damit bleibt das erste Westmotiv **17 statt 16 Bildintervalle** aktiv. Beim PlayerFrame sind das bei 100 % ohne zufällige Tempoabweichung rund 102 ms mehr. Die Bilder laufen währenddessen weiter. Danach folgen reguläre 16er-Zyklen.
 
-Bei einer Windwende ändert `Play(reverse)` die Laufrichtung der gemeinsamen Uhr beider FlipBooks. Beide Texturen bleiben geladen und die 280-ms-Überblendung läuft weiter. Die Fortsetzung einer pausierten Gruppe verwendet keinen Startversatz. Bei 0 % Effektgeschwindigkeit blendet der [Treiber](../Skycoat/ProfileDriver.lua) fliegende Körner aus und startet sie beim Wiedereinblenden neu. Die Änderung benötigt keine neue Lua-Schleife pro Bild.
+Bei einer Windwende ändert `Play(reverse)` die Laufrichtung der gemeinsamen Uhr beider FlipBooks. Beide Texturen bleiben geladen und die 280-ms-Überblendung läuft weiter. Die Fortsetzung einer pausierten Gruppe verwendet keinen Startversatz. Bei 0 % Effektgeschwindigkeit blendet der [Treiber](../Skycoat/Engine/ProfileDriver.lua) fliegende Körner aus und startet sie beim Wiedereinblenden neu. Die Änderung benötigt keine neue Lua-Schleife pro Bild.
 
 ### Offline-Prüfungen
 
 | Prüfung | Ergebnis |
 | --- | --- |
-| [Wiedergabe](../tests/profile_westwind.lua) | Alle 17 Profile mit 2×8- und 4×4-Rastern, beide Richtungen, jeweils zwei Motivwechsel bei 25, 100 und 150 % und Skalierung 0,75 und 1,00. Die pausierte Erstansicht und der Wechsel zwischen den Rastern sind separat geprüft. |
-| [Ladeverhalten](../tests/profile_palette_residency.lua) | Bei warmen und verzögert geladenen Bildern erfordert eine reine Windwende keine zusätzliche Texturzuweisung oder Ladeprüfung. Die Schwerkraftspuren behalten ihre Richtung. |
-| [Zustandswechsel](../tests/profile_sand_balance.lua) | Bei konstanter Dichte reagiert der Treiber auf die Richtung. Der Ausklang behält sie über 36 Seeds bei. Bei 0 % und deaktivierter Klasse verschwinden die fliegenden Körner. |
-| [Vorschau](../dev/preview_sand.mjs) | Zehn getrennte Flugspuren durchlaufen in je 96 Westwind-Aufnahmen alle 16 Zellen. Zwischen zwei Aufnahmen liegt höchstens ein Schritt rückwärts, auch am Übergang von 0 auf 15. Die Übergangsvorschau synchronisiert die schnelle Wetterabfrage mit 24 Bildern/s. Der Standard im Addon bleibt 15 Hz. |
+| [Wiedergabe](../tests/engine/profile_westwind.lua) | Alle 17 Profile mit 2×8- und 4×4-Rastern, beide Richtungen, jeweils zwei Motivwechsel bei 25, 100 und 150 % und Skalierung 0,75 und 1,00. Die pausierte Erstansicht und der Wechsel zwischen den Rastern sind separat geprüft. |
+| [Ladeverhalten](../tests/engine/profile_palette_residency.lua) | Bei warmen und verzögert geladenen Bildern erfordert eine reine Windwende keine zusätzliche Texturzuweisung oder Ladeprüfung. Die Schwerkraftspuren behalten ihre Richtung. |
+| [Zustandswechsel](../tests/engine/profile_sand_balance.lua) | Bei konstanter Dichte reagiert der Treiber auf die Richtung. Der Ausklang behält sie über 36 Seeds bei. Bei 0 % und deaktivierter Klasse verschwinden die fliegenden Körner. |
+| [Vorschau](../dev/previews/preview_sand.mjs) | Zehn getrennte Flugspuren durchlaufen in je 96 Westwind-Aufnahmen alle 16 Zellen. Zwischen zwei Aufnahmen liegt höchstens ein Schritt rückwärts, auch am Übergang von 0 auf 15. Die Übergangsvorschau synchronisiert die schnelle Wetterabfrage mit 24 Bildern/s. Der Standard im Addon bleibt 15 Hz. |
 | Zusätzlicher Durchlauf bei 15 Hz | Zehn Flugspuren mit konstanter Dichte wechselten nach drei und sechs Sekunden die Richtung. Bei 15, 24, 30, 60 und 120 Bildern/s im Offline-Modell wurde keine Zelle übersprungen. |
 
 ### Noch in WoW Forever prüfen
@@ -136,17 +136,17 @@ Der Versuch verwendet den [vorhandenen BC3-Exporter](../dev/onboarding_blp.mjs) 
 
 Über alle TGA wurden 742.838 zuvor zumindest leicht sichtbare Pixel vollständig transparent. Der größte gemessene Kanalfehler beträgt 112 bei `Immersive/HUD/MinimapStreams.tga`. Eine Sichtprüfung muss auch bilineare Filterung, Bewegung und die Übergänge zwischen Zellen berücksichtigen. Der Offline-Vergleich erfasst einzelne Texel.
 
-**Als weiterer Versuch** kommt eine selektive BC3-Umstellung für D01 am Spieler- und Zielrahmen infrage. Die acht verbliebenen Grundblätter könnten zusätzlich 11,99 MiB installiert und 1,61 MiB im Download einsparen. Die [Variantenbildung](../Skycoat_Palettes/Motion.lua) entfernt aktuell nur `.tga` vor dem Anhängen von `V2.blp`. Diese Zuordnung muss vor einer Umstellung angepasst werden. Sandabwurf, D02/D03 und pixelgenaue Schnee- und Bruchkanten bleiben zunächst verlustfrei. V01 dient auch als Quelle für Folgeexporte.
+**Als weiterer Versuch** kommt eine selektive BC3-Umstellung für D01 am Spieler- und Zielrahmen infrage. Die acht verbliebenen Grundblätter könnten zusätzlich 11,99 MiB installiert und 1,61 MiB im Download einsparen. Die [Variantenbildung](../Skycoat_Palettes/Blizzard/Motion.lua) entfernt aktuell nur `.tga` vor dem Anhängen von `V2.blp`. Diese Zuordnung muss vor einer Umstellung angepasst werden. Sandabwurf, D02/D03 und pixelgenaue Schnee- und Bruchkanten bleiben zunächst verlustfrei. V01 dient auch als Quelle für Folgeexporte.
 
 ## Messung wiederholen
 
 Die Messung verwendet Node 24, ImageMagick 7.1.1-43 und Info-ZIP 3.0. Die Formate werden im Speicher verglichen. Der Bericht prüft die Liste und SHA-256-Werte aller Ausgangsdateien sowie das zum aktiven Sandprofil passende Zellenraster.
 
 ```sh
-python dev/audit_weather_assets.py
+python dev/pipeline/audit_weather_assets.py
 node dev/measure_palette_compression.mjs > /tmp/skycoat-paletten.jsonl
 node dev/measure_palette_compression.mjs --report /tmp/skycoat-paletten.jsonl
-node --test tests/palette_compression.mjs tests/motion_assets.mjs tests/sand_assets.mjs
+node --test tests/assets/palette_compression.mjs tests/assets/motion_assets.mjs tests/assets/sand_assets.mjs
 ```
 
 Der Bericht gibt Bytewerte für den aktuellen Medienbestand aus. `saved` und `zipSaved` beziehen sich jeweils nur auf die angegebene Teilmenge. Die getrennte Prüfung der früheren Westwind-Texturen braucht einmalig Zugriff auf den historischen Git-Stand. Sie entpackt die Dateien außerhalb des Addons.
@@ -155,7 +155,7 @@ Der Bericht gibt Bytewerte für den aktuellen Medienbestand aus. `saved` und `zi
 reference=$(mktemp -d)
 git archive 7583ded -- 'Skycoat_Palettes/Media/Sand/*D01West*.tga' 'Skycoat_Palettes/Media/Motion/Sand/*D01West*.blp' | tar -xf - -C "$reference"
 node dev/measure_palette_compression.mjs --verify-west "$reference/Skycoat_Palettes/Media"
-node dev/preview_sand.mjs /tmp/skycoat-wechsel --transitions
+node dev/previews/preview_sand.mjs /tmp/skycoat-wechsel --transitions
 ```
 
 Für die vollständigen ZIP-Proben im leeren Testordner den verifizierten Build entpacken und dieselbe Dateireihenfolge, Zeitstempel und Rechte beibehalten.

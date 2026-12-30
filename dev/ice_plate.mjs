@@ -2,7 +2,7 @@
 // The crack, retained matter and detached piece have one origin and canvas.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {copy,over,pasteCell,pixels,raster} from './atlas.mjs'
+import {copy,over,pasteCell,pixels,raster} from './pipeline/atlas.mjs'
 import {particles} from './particles.mjs'
 
 const {abs,min,max,sin,cos,round}=Math

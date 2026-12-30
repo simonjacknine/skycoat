@@ -28,9 +28,9 @@ Jedes Motiv enthält 128 Phasen in acht Spalten und 16 Zeilen. Der native FlipBo
 
 ```sh
 node dev/export_fog.mjs --fit --motion
-node --test tests/fog_assets.mjs tests/motion_assets.mjs
+node --test tests/assets/fog_assets.mjs tests/assets/motion_assets.mjs
 python tests/run.py
-node dev/preview_fog.mjs dist/fog
+node dev/previews/preview_fog.mjs dist/fog
 ```
 
 Der normale Export liest die editierbaren PNG-Blätter und erzeugt die TGA-Dateien in `Skycoat_Palettes/Media/Fog` sowie `FogData.lua`. `--fit` berechnet die PNGs neu und überschreibt Maländerungen. `--motion` erzeugt die Varianten V02 und V03 als BC3 unter `Media/Motion/Fog`. Die Tests prüfen auch die dekodierten Varianten, Schutzflächen, Transparenz am Zellrand, Phasenübergänge und alle Wechsel über die Schleifengrenze.

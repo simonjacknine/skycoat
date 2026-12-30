@@ -42,7 +42,7 @@
     }
   },
   "rendererAnchor": {
-    "adapter": "Skycoat/ProfileChat.lua",
+    "adapter": "Skycoat/Profiles/Blizzard/ProfileChat.lua",
     "frame": "ChatFrame1",
     "region": "ChatFrame1RightTexture",
     "studioRegion": "ChatFrame1.ChatFrame1RightTexture",

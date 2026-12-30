@@ -19,7 +19,7 @@ Beim Betreten stoppt die Schneeschmelze sofort. Reif, Eisplatten und Eiszapfen t
 
 Die Zuordnung erfordert eine passende Zone und einen bekannten Ortsnamen. Skycoat liest die lokalisierten Namen mit `C_Map.GetAreaInfo` und kennt zusätzlich deutsche und englische Bezeichnungen. Für Nord- und Südtorpass gilt die Ausnahme nur auf der Seite von Dun Morogh. In anderen oder unerkannten Innenräumen gilt weiter mindestens +20 °C, etwa in der Brauerei Donnerbräu. Eisenschmiede bleibt bei +42 °C.
 
-[Ortsliste mit AreaTable-IDs](ClimateCatalog.lua) · [Gebietszuordnung in Forever](https://github.com/arithmandar/LibBabble-SubZone-3.0/blob/6306fdfc2b800339709f84ce1b9dc1c8de08b6b8/Data/LocalizedNameIndexes_ClassicForever.lua) · [Test der Ortswechsel](https://github.com/simonjacknine/skycoat/blob/main/tests/icy_interiors.lua)
+[Ortsliste mit AreaTable-IDs](Climate/ClimateCatalog.lua) · [Gebietszuordnung in Forever](https://github.com/arithmandar/LibBabble-SubZone-3.0/blob/6306fdfc2b800339709f84ce1b9dc1c8de08b6b8/Data/LocalizedNameIndexes_ClassicForever.lua) · [Test der Ortswechsel](https://github.com/simonjacknine/skycoat/blob/main/tests/climate/icy_interiors.lua)
 
 ## Native Wetterstärke
 
@@ -46,7 +46,7 @@ Der stärkere Wert aus Ortsnebel und Wetterdunst bestimmt die Zielstärke. Der b
 
 **Scharlachrotes Kloster** hat für alle vier Flügel dieselbe Karte 189. Nur ein erkannter Friedhof erhält Nebel. Bibliothek, Waffenkammer, Kathedrale und ein unbekannter Flügel bleiben frei von Ortsnebel. Der Wechsel zwischen Flügeln aktualisiert das Profil auch bei unveränderter Karten-ID. Mit `/skycoat climate Scharlachrotes Kloster - Friedhof` lässt sich der Effekt mit dem allgemeinen Profil `/skycoat climate Scharlachrotes Kloster` vergleichen.
 
-Skycoat prüft in dieser Instanz zuerst eine zugängliche Spielerposition auf Karte 189. Der Friedhof liegt beim [Eingang](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/areatrigger_teleport.sql) bei rund 1689 / 1053 und reicht bis hinter Thalnos bei rund 1820 / 1416. Fehlt die Position, folgen die optionale [Dungeonkennung](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/lfg_dungeon_template.sql) aus `GetInstanceInfo()` und eindeutige deutsche oder englische Ortsnamen. Die Vergleichsdaten stammen aus der klassischen Klostergeometrie in AzerothCore. Welche Signale der Forever-Client tatsächlich liefert, muss im Spiel geprüft werden. [Tests der Flügelerkennung](https://github.com/simonjacknine/skycoat/blob/main/tests/monastery_fog.lua)
+Skycoat prüft in dieser Instanz zuerst eine zugängliche Spielerposition auf Karte 189. Der Friedhof liegt beim [Eingang](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/areatrigger_teleport.sql) bei rund 1689 / 1053 und reicht bis hinter Thalnos bei rund 1820 / 1416. Fehlt die Position, folgen die optionale [Dungeonkennung](https://github.com/azerothcore/azerothcore-wotlk/blob/master/data/sql/base/db_world/lfg_dungeon_template.sql) aus `GetInstanceInfo()` und eindeutige deutsche oder englische Ortsnamen. Die Vergleichsdaten stammen aus der klassischen Klostergeometrie in AzerothCore. Welche Signale der Forever-Client tatsächlich liefert, muss im Spiel geprüft werden. [Tests der Flügelerkennung](https://github.com/simonjacknine/skycoat/blob/main/tests/climate/monastery_fog.lua)
 
 ## Luftfeuchte und Bodensand
 

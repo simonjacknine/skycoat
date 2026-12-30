@@ -6,7 +6,7 @@ Refs #5 · Refs #12 · Die vier Schneedecken für den normalen C60-Zielrahmen si
 
 Das Profil `target` / `UI-HUD-UnitFrame-Target-PortraitOn-C60` legt eine flache Schneebank über den Namen. Am linken Leistenende und zum Porträt hin wird die Decke dicker. Rechts folgt der Überhang dem Porträtbogen. Die Schneetaschen an der Unterkante, die Zapfen und der vereiste linke Abschluss haben eigene Wachstumsphasen. Die [gemeinsame Schneekontur](../../WinterHarmony/UnitContacts.md) bestimmt die obere Decke. Die [Materialvorlage](../../PlayerFrame-Winter/material.png) liefert die Struktur der unteren Schneetaschen. Anker, Bögen, Aussparungen und Abrisskanten sind für das Ziel neu angelegt.
 
-Die [Originalaufnahme](../WoWScrnShot_121026_201627.jpg) und der [Studio-Export](../studio-export.json) stammen aus WoW Forever 1.60.1, Build 71346, 3840 × 2160, effektive UI-Skala 0,640, Vorschau 100 %. Der [Adapter](../../../../Skycoat/ProfileTarget.lua) bindet das 194 × 68 große `TargetFrame.TargetFrameContainer.FrameTexture` im 232 × 100 großen Container. Die linke obere Ecke liegt in der Aufnahme bei (1743,60 / 1010,70) px. Das entspricht 1,8 px je UI-Einheit. Im [Master](master.json) zählt Y nach unten. Beim Export nach Lua wird das Vorzeichen umgekehrt.
+Die [Originalaufnahme](../WoWScrnShot_121026_201627.jpg) und der [Studio-Export](../studio-export.json) stammen aus WoW Forever 1.60.1, Build 71346, 3840 × 2160, effektive UI-Skala 0,640, Vorschau 100 %. Der [Adapter](../../../../Skycoat/Profiles/Blizzard/ProfileTarget.lua) bindet das 194 × 68 große `TargetFrame.TargetFrameContainer.FrameTexture` im 232 × 100 großen Container. Die linke obere Ecke liegt in der Aufnahme bei (1743,60 / 1010,70) px. Das entspricht 1,8 px je UI-Einheit. Im [Master](master.json) zählt Y nach unten. Beim Export nach Lua wird das Vorzeichen umgekehrt.
 
 Die Porträtmaske hat den Mittelpunkt (157,5 / 32,5) und den Radius 28,5. Der sichtbare Stufenring unten rechts, der Name und die sichtbaren Balken sind ausgespart. Studio lieferte drei geschützte Teilregionen nicht. Die sichtbaren Kanten stammen aus der Aufnahme. Für die endgültige Konturprüfung fehlen ein belegtes Porträt und echte Statusanzeigen. Die Vorschau lässt das Porträt leer. Elite-, seltene und abweichende Rahmen bleiben ohne die C60-Palette.
 
@@ -36,27 +36,27 @@ Der bestehende Renderer wählt mit `snowCoverSalt=2261` einmal je Ablagerung aus
 
 Der Seed und die gemeinsame Ablagerung bleiben bei einem Zielwechsel erhalten. Ein bereits ausgelöster Bruch hinterlässt die zugehörige Restkante. Für S04 und I05 gibt es jeweils drei Reparaturbilder bei erneutem Aufbau sowie einen getrennten Weg bis zum vollständigen Abtauen. Ein neuer Bruch derselben Auflage wird beim Wechsel des Ziels oder Wetters nicht nachgeholt.
 
-Die freie Unterkante trägt die lange Eiskante. Bei Auren unter der Leiste, sichtbarer Zauberleiste, eingeblendetem Ziel des Ziels oder unlesbarer Belegung wechselt der [Treiber](../../../../Skycoat/ProfileDriver.lua) auf `I03Compact`. Bis X = 130 bleibt die kurze Variante oberhalb von Y = 58. Am Porträt reichen einzelne Spitzen bis knapp vor Y = 72. Die lange Einzelspitze, ihr Fall, Splitter und Tropfen pausieren. Auren oberhalb des Rahmens lassen die Unterkante frei.
+Die freie Unterkante trägt die lange Eiskante. Bei Auren unter der Leiste, sichtbarer Zauberleiste, eingeblendetem Ziel des Ziels oder unlesbarer Belegung wechselt der [Treiber](../../../../Skycoat/Engine/ProfileDriver.lua) auf `I03Compact`. Bis X = 130 bleibt die kurze Variante oberhalb von Y = 58. Am Porträt reichen einzelne Spitzen bis knapp vor Y = 72. Die lange Einzelspitze, ihr Fall, Splitter und Tropfen pausieren. Auren oberhalb des Rahmens lassen die Unterkante frei.
 
 Größen- und Sichtbarkeitsereignisse steuern den Wechsel. Beide Konturen verwenden dieselbe Texturregion und dieselbe Wachstums- oder Taustufe. Schnee und andere Animationen laufen dabei weiter. Skycoat liest keine einzelnen Auren aus. Im Kampf kann ein vorbereiteter Zielrahmen bei unverändertem Layout weiterlaufen.
 
 ## Reproduktion
 
-Die PNGs hier sind editierbare RGBA-Ebenen. Der Rotkanal der Materialmasken steuert den Aufbau, Grün die Taurückstände und Blau die Nässe. Das [Zustandsraster](master.json) enthält Zeichenreihenfolge, feste Anker, Bewegungsbahnen und Auslöser. `--fit` am Exporter erzeugt die Ebenen neu und überschreibt manuelle Änderungen. Der normale Export liest die vorhandenen Ebenen. Die 215 eigenen Spieltexturen (103 aus V01, 13 für die kurze Kante und je 33 pro zusätzlichem Motiv) liegen in [PortraitOnC60](../../../../Skycoat_Palettes/Media/Target/PortraitOnC60/). [Daten](../../../../Skycoat_Palettes/TargetWinterData.lua) und [Registrierung](../../../../Skycoat_Palettes/TargetWinter.lua) gehören zum Zusatzaddon `Skycoat_Palettes`.
+Die PNGs hier sind editierbare RGBA-Ebenen. Der Rotkanal der Materialmasken steuert den Aufbau, Grün die Taurückstände und Blau die Nässe. Das [Zustandsraster](master.json) enthält Zeichenreihenfolge, feste Anker, Bewegungsbahnen und Auslöser. `--fit` am Exporter erzeugt die Ebenen neu und überschreibt manuelle Änderungen. Der normale Export liest die vorhandenen Ebenen. Die 215 eigenen Spieltexturen (103 aus V01, 13 für die kurze Kante und je 33 pro zusätzlichem Motiv) liegen in [PortraitOnC60](../../../../Skycoat_Palettes/Media/Target/PortraitOnC60/). [Daten](../../../../Skycoat_Palettes/Blizzard/TargetWinterData.lua) und [Registrierung](../../../../Skycoat_Palettes/Blizzard/TargetWinter.lua) gehören zum Zusatzaddon `Skycoat_Palettes`.
 
 Aus dem Projektverzeichnis mit Node, ImageMagick, Python mit `lupa.lua51` und FFmpeg ausführen.
 
 ```sh
 node dev/export_target_winter.mjs
-node --test tests/*.mjs
+node --test tests/assets/*.mjs
 python tests/run.py
-node dev/preview_target_winter.mjs /tmp/skycoat-target 6257 --movie
-node dev/preview_target_winter.mjs /tmp/skycoat-target 6258 --variants --clips
+node dev/previews/preview_target_winter.mjs /tmp/skycoat-target 6257 --movie
+node dev/previews/preview_target_winter.mjs /tmp/skycoat-target 6258 --variants --clips
 ```
 
-Der Export prüft die Rissbilder mit Rest und Fragment auf hellem und dunklem Grund. Die [Texturtests](../../../../tests/target_winter.mjs) prüfen alle sichtbaren Zellen und die gemeinsamen Zapfengrafiken. Der [Lua-Test](../../../../tests/profile_target_winter.lua) deckt beide Skalierungen, Modul- und Klassenschalter, Taktwechsel, beide Geschwindigkeiten bei 0 %, Zielverlust, Auren, Kampf, Bruch und Wiederaufbau ab. Die Vorschau verwendet die vom Lua-Treiber ausgegebenen Posen und beschleunigte Wetterwerte. Der direkte Vergleich verzweigt vom selben Rest in Neuschnee und Tauwetter.
+Der Export prüft die Rissbilder mit Rest und Fragment auf hellem und dunklem Grund. Die [Texturtests](../../../../tests/assets/target_winter.mjs) prüfen alle sichtbaren Zellen und die gemeinsamen Zapfengrafiken. Der [Lua-Test](../../../../tests/profiles/profile_target_winter.lua) deckt beide Skalierungen, Modul- und Klassenschalter, Taktwechsel, beide Geschwindigkeiten bei 0 %, Zielverlust, Auren, Kampf, Bruch und Wiederaufbau ab. Die Vorschau verwendet die vom Lua-Treiber ausgegebenen Posen und beschleunigte Wetterwerte. Der direkte Vergleich verzweigt vom selben Rest in Neuschnee und Tauwetter.
 
-Der [Variantentest](../../../../tests/profile_target_variants.lua) prüft 300 Seeds im Live-Modell, alle zwölf Bruchzustände auf beiden Skalen und den echten Befehlsweg des Addons im Lua-Testclient. `--variants` legt Kontaktbögen auf der Studioaufnahme und mit neutralem Hintergrund an. `--clips` ergänzt zwei Videos. Das erste zeigt alle vier Wetterabläufe gleichzeitig. Das zweite stellt für jeweils zwei Motive Neuschnee und Tauwetter gegenüber. Die Szenen wechseln nach 14 Sekunden.
+Der [Variantentest](../../../../tests/profiles/profile_target_variants.lua) prüft 300 Seeds im Live-Modell, alle zwölf Bruchzustände auf beiden Skalen und den echten Befehlsweg des Addons im Lua-Testclient. `--variants` legt Kontaktbögen auf der Studioaufnahme und mit neutralem Hintergrund an. `--clips` ergänzt zwei Videos. Das erste zeigt alle vier Wetterabläufe gleichzeitig. Das zweite stellt für jeweils zwei Motive Neuschnee und Tauwetter gegenüber. Die Szenen wechseln nach 14 Sekunden.
 
 ## Historische Messung außerhalb von WoW
 

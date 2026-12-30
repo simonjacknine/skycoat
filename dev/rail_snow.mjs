@@ -1,7 +1,7 @@
 // Offline only. Unwrap the painted upper snowbank in PlayerFrame-Winter
 // once per export. Keep the folds from the painting running through each
 // ledge, including narrow places where an unwarped crop would sample air.
-import {over} from './atlas.mjs'
+import {over} from './pipeline/atlas.mjs'
 
 const {round,min,max,sin,cos}=Math
 const clamp=x=>max(0,min(1,x))

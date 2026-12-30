@@ -73,7 +73,7 @@
   "mainActionBar": {
     "target": "actionbar",
     "layoutID": "UI-HUD-ActionBar-Frame-Horizontal",
-    "adapter": "Skycoat/ProfileActionBars.lua",
+    "adapter": "Skycoat/Profiles/Blizzard/ProfileActionBars.lua",
     "rendererAnchor": "MainActionBar.BorderArt",
     "slots": {
       "columns": 12,
@@ -99,7 +99,7 @@
   "xpBar": {
     "target": "xp",
     "baseLayoutID": "UI-HUD-ExperienceBar-Frame",
-    "adapter": "Skycoat/ProfileBindings.lua",
+    "adapter": "Skycoat/Engine/ProfileBindings.lua",
     "rendererAnchor": "BarFrameTexture des aktiven StatusTrackingBarContainers",
     "shownSpanInStudio": "FULL",
     "nativeSpanVerified": false,
@@ -141,7 +141,7 @@
     "studioDividers": 19
   },
   "endCaps": {
-    "adapter": "Skycoat/ProfileEndCaps.lua",
+    "adapter": "Skycoat/Profiles/Blizzard/ProfileEndCaps.lua",
     "left": {
       "studioRegion": "leftGryphon",
       "resource": "ui-hud-actionbar-gryphon-left",
@@ -233,7 +233,7 @@
       "studioModule": "bar2",
       "position": "Links oberhalb der EXP-Leiste",
       "target": "actionbar2",
-      "adapter": "Skycoat/ProfileActionBars.lua",
+      "adapter": "Skycoat/Profiles/Blizzard/ProfileActionBars.lua",
       "layoutID": "Blizzard-ActionBar-Horizontal",
       "rendererAnchor": "MultiBarBottomLeft",
       "slots": {
@@ -275,7 +275,7 @@
       "studioModule": "bar3",
       "position": "Rechts oberhalb der EXP-Leiste",
       "target": "actionbar3",
-      "adapter": "Skycoat/ProfileActionBars.lua",
+      "adapter": "Skycoat/Profiles/Blizzard/ProfileActionBars.lua",
       "layoutID": "Blizzard-ActionBar-Horizontal",
       "rendererAnchor": "MultiBarBottomRight",
       "slots": {

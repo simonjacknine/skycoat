@@ -13,8 +13,9 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from dev import curseforge as cf
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from dev.release import curseforge as cf
 
 
 class CurseForgeWorkflow(unittest.TestCase):
@@ -132,6 +133,36 @@ class CurseForgeWorkflow(unittest.TestCase):
             archive.writestr("docs/private.md", b"")
         with self.assertRaises(SystemExit):
             cf.verify()
+
+    def test_checked_in_manifests_match_the_current_release(self):
+        release = json.loads((ROOT / cf.LEDGER).read_bytes())["entries"][-1]
+        with ZipFile(cf.ZIP, "w") as archive:
+            for name in cf.ADDONS:
+                path = Path(name, name + ".toc")
+                archive.write(ROOT / path, path)
+        with ZipFile(cf.ZIP) as archive:
+            cf.client_version(archive, expected_version=release["version"])
+
+    def test_load_on_demand_manifests_required_in_build_and_upload(self):
+        for sibling in ("Skycoat_BetterBlizzFrames", "Skycoat_Preview"):
+            for manifest, error in (
+                (None, f"Missing .*{sibling}"),
+                (b"## Interface: 16002\n## Version: 99.99.99\n", "interfaces differ"),
+                (b"## Interface: 16001\n## Version: 99.99.98\n", "versions differ"),
+            ):
+                with ZipFile(cf.ZIP, "w") as archive:
+                    archive.write(self.license, "Skycoat/LICENSE")
+                    for name in cf.ADDONS:
+                        if name != sibling:
+                            archive.write(Path(name, name + ".toc"))
+                    if manifest is not None:
+                        archive.writestr(f"{sibling}/{sibling}.toc", manifest)
+                os.environ["ZIP_SHA256"] = hashlib.sha256(cf.ZIP.read_bytes()).hexdigest()
+                for check in (cf.verify, cf.publish):
+                    with self.subTest(addon=sibling, check=check.__name__, manifest=manifest):
+                        with self.assertRaisesRegex(SystemExit, error):
+                            check()
+        self.connection.request.assert_not_called()
 
 
 if __name__ == "__main__":

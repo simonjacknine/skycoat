@@ -3,7 +3,7 @@ import {featherMotion} from './motion_edges.mjs'
 // ledge. Each front is [birth, death, start distance, end distance] in 0..1.
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
-import {pixels,raster,pasteCell,over,randomStream} from './atlas.mjs'
+import {pixels,raster,pasteCell,over,randomStream} from './pipeline/atlas.mjs'
 import {lane,allowed,zones} from './wind_paths.mjs'
 import {winterCompiler} from './winter_layers.mjs'
 const dir='docs/art/StormGusts/',out='Skycoat_Palettes/Media/Gusts'
@@ -128,4 +128,4 @@ for(const [id,overrides] of Object.entries(master.tracks)) {
         '},loop={columns='+columns+',rows='+rows+',frames='+frames+',seconds='+seconds+',gust=true}},')
     console.log(id+' '+names.join(' '))
 }
-writeFileSync('Skycoat_Palettes/StormGusts.lua',[...lua,'}',''].join('\n'))
+writeFileSync('Skycoat_Palettes/Blizzard/StormGusts.lua',[...lua,'}',''].join('\n'))

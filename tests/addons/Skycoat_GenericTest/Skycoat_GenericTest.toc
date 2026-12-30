@@ -1,0 +1,6 @@
+## Interface: 16001
+## Title: Skycoat Generic Test
+## Notes: Reference adapter for a resizable rectangular player frame.
+## Dependencies: Skycoat
+
+Adapter.lua

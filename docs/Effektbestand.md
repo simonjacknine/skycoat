@@ -37,40 +37,40 @@ Die Kennungen beschreiben Effektfamilien. Für die Löschung war der vollständi
 
 ### Schnee und Schmelze
 
-[Der S02/S04-Export](../dev/export_playerframe_snow.ps1) erzeugt die fünf Wachstumsreihen, Rissbilder, Restkanten und Abrissanimationen. Danach erzeugt [der Oberflächenexport](../dev/export_playerframe_surface.mjs) die nassen Zustände und den Wiederaufbau. [PlayerFrameSurface.lua](../Skycoat_Palettes/PlayerFrameSurface.lua) ordnet 245 Tauphasen direkt den 125 gemeinsam genutzten R05-Dateien zu. Vollbilder und trockene Restkanten bleiben die Übergangspunkte.
+[Der S02/S04-Export](../dev/export_playerframe_snow.py) erzeugt die fünf Wachstumsreihen, Rissbilder, Restkanten und Abrissanimationen. Danach erzeugt [der Oberflächenexport](../dev/export_playerframe_surface.mjs) die nassen Zustände und den Wiederaufbau. [PlayerFrameSurface.lua](../Skycoat_Palettes/Blizzard/PlayerFrameSurface.lua) ordnet 245 Tauphasen direkt den 125 gemeinsam genutzten R05-Dateien zu. Vollbilder und trockene Restkanten bleiben die Übergangspunkte.
 
 [Die Schneeprüfung](../dev/proof_playerframe_snow.py) folgt den Lua-Verweisen einschließlich der geteilten Reste. Die Taumaske der ursprünglichen PNG-Studie dient noch dem Wiederaufbau-Beispiel im Master.
 
 ### Regen und Böen
 
-[Rain.lua](../Skycoat_Palettes/Rain.lua) setzt den ersten Film an der vom Layout gewählten Position ein. Die einzelnen Ablaufbahnen am Porträt bleiben unabhängig. Die Farbvorlage `Water.png` liefert weiterhin den nassen Farbton für die tauende Eisglasur. [IceWind.lua](../Skycoat_Palettes/IceWind.lua) fügt die aktuellen Schneeböen direkt an der jeweiligen Schichtposition ein. Damit entfallen die früheren Platzhalter in der Winterpalette.
+[Rain.lua](../Skycoat_Palettes/Blizzard/Rain.lua) setzt den ersten Film an der vom Layout gewählten Position ein. Die einzelnen Ablaufbahnen am Porträt bleiben unabhängig. Die Farbvorlage `Water.png` liefert weiterhin den nassen Farbton für die tauende Eisglasur. [IceWind.lua](../Skycoat_Palettes/Blizzard/IceWind.lua) fügt die aktuellen Schneeböen direkt an der jeweiligen Schichtposition ein. Damit entfallen die früheren Platzhalter in der Winterpalette.
 
-Die Prüfungen für Ränder, Schutzzonen, Übergänge und Zeichenreihenfolge verwenden die aktiven Paletten. [Die Sturmvorschau](../dev/preview_storm_gusts.mjs) zeigt dieselbe Schneedecke links in Ruhe und rechts mit den drei Böenvarianten. Editierbare Quellen unter `docs/art/` bleiben außerhalb des [Release-Pakets](../.pkgmeta).
+Die Prüfungen für Ränder, Schutzzonen, Übergänge und Zeichenreihenfolge verwenden die aktiven Paletten. [Die Sturmvorschau](../dev/previews/preview_storm_gusts.mjs) zeigt dieselbe Schneedecke links in Ruhe und rechts mit den drei Böenvarianten. Editierbare Quellen unter `docs/art/` bleiben außerhalb des [Release-Pakets](../.pkgmeta).
 
 ## Renderer und alte Codepfade
 
-[ProfileDriver.lua](../Skycoat/ProfileDriver.lua) steuert die Wiedergabe über [ProfilePlayback.lua](../Skycoat/ProfilePlayback.lua). [ProfileMotion.lua](../Skycoat/ProfileMotion.lua) und native FlipBooks übernehmen Bewegung innerhalb dieses Renderers. Es gibt keinen parallel geladenen Kontur- oder Native-Renderer. Die [historischen Tests](../tests/historical/README.md) verweisen auf frühere Git-Stände.
+[ProfileDriver.lua](../Skycoat/Engine/ProfileDriver.lua) steuert die Wiedergabe über [ProfilePlayback.lua](../Skycoat/Engine/ProfilePlayback.lua). [ProfileMotion.lua](../Skycoat/Engine/ProfileMotion.lua) und native FlipBooks übernehmen Bewegung innerhalb dieses Renderers. Es gibt keinen parallel geladenen Kontur- oder Native-Renderer. Die [historischen Tests](../tests/historical/README.md) verweisen auf frühere Git-Stände.
 
-- **Wetterauflagen bleiben dauerhaft passiv.** Der alte Eingabepfad der Wetterdemo und der entsprechende Eintrag in der Abarbeitungsliste wurden entfernt. Beim Laden wird die alte Kontoeinstellung gelöscht. [Tests für gespeicherte Einstellungen](../tests/profile_choice.lua) und [Wetterdemo](../tests/passive_weather.lua) sichern das ab. Die Verschiebefunktion des Minimap-Buttons bleibt erhalten.
+- **Wetterauflagen bleiben dauerhaft passiv.** Der alte Eingabepfad der Wetterdemo und der entsprechende Eintrag in der Abarbeitungsliste wurden entfernt. Beim Laden wird die alte Kontoeinstellung gelöscht. [Tests für gespeicherte Einstellungen](../tests/engine/profile_choice.lua) und [Wetterdemo](../tests/engine/passive_weather.lua) sichern das ab. Die Verschiebefunktion des Minimap-Buttons bleibt erhalten.
 - **Entfernte Reste.** Dazu gehören ungenutzte Hilfen für Ablagerung und Konturgeometrie, alte Abflussmarkierungen, interne Adapterlisten, der Export von Kontur-Interna und eine ungenutzte Testhilfe. Skycoat liest weiterhin ältere Materialdaten.
-- **Profiling.** [profile_frames.py](../dev/profile_frames.py) und [compare_render_paths.py](../dev/compare_render_paths.py) laden beide aktuellen Addons und prüfen offline die Bindungen für Spieler, Ziel, Aktionsleiste und Questtracker. Die [CPU-Zeit im Spiel](effect-architecture.md#ingame-messen) lässt sich mit einem externen Addon wie Addon Profiler messen. Für [preview_art.py](../dev/preview_art.py) ist kein Aufrufer im Repository bekannt. Vor einer Löschung externe Skripte prüfen.
+- **Profiling.** [profile_frames.py](../dev/profile_frames.py) und [compare_render_paths.py](../dev/compare_render_paths.py) laden beide aktuellen Addons und prüfen offline die Bindungen für Spieler, Ziel, Aktionsleiste und Questtracker. Die [CPU-Zeit im Spiel](effect-architecture.md#ingame-messen) lässt sich mit einem externen Addon wie Addon Profiler messen. Für [preview_art.py](../dev/previews/preview_art.py) ist kein Aufrufer im Repository bekannt. Vor einer Löschung externe Skripte prüfen.
 
 ## Reproduzierbare Prüfung
 
 Im Repository mit Python, `lupa.lua51`, Pillow und Node.js ausführen. Die zusätzlichen [Pakettests](Release.md) benötigen die dort angegebenen Gazette- und BigWigs-Versionen.
 
 ```sh
-python dev/audit_weather_assets.py --csv /tmp/skycoat-media.csv
+python dev/pipeline/audit_weather_assets.py --csv /tmp/skycoat-media.csv
 python tests/run.py
-node --test tests/*.mjs
+node --test tests/assets/*.mjs
 python dev/proof_playerframe_snow.py
 ```
 
-[Das Prüfwerkzeug](../dev/audit_weather_assets.py) lädt die Addons im Lua-Testclient, erfasst die fertigen Profile einschließlich der Aktionsleisten und besucht die Onboarding-Seiten. Die CSV enthält Pfad und Dateigröße der unregistrierten Medien. Fehlende und unregistrierte Dateien sowie Abweichungen zwischen Lua-Bestand und TOC führen zu einem Fehler. Das Werkzeug löscht keine Dateien.
+[Das Prüfwerkzeug](../dev/pipeline/audit_weather_assets.py) lädt die Addons im Lua-Testclient, erfasst die fertigen Profile einschließlich der Aktionsleisten und besucht die Onboarding-Seiten. Die CSV enthält Pfad und Dateigröße der unregistrierten Medien. Fehlende und unregistrierte Dateien sowie Abweichungen zwischen Lua-Bestand und TOC führen zu einem Fehler. Das Werkzeug löscht keine Dateien.
 
 ### Historisches Ergebnis der ersten Bereinigung
 
 - Die Daten aller 161 registrierten Profile einschließlich der Ebenenreihenfolge entsprachen dem Stand unmittelbar vor der Grafikbereinigung.
 - Nach zehn Sekunden Aufwärmzeit ergaben vier Szenen mit je 1.200 simulierten Frames dieselben Lua-Instruktionszahlen und dieselben Prüfsummen der sichtbaren Texturzustände. Die 281.943 Zustände verteilen sich auf klares Wetter (2.400), Schnee (110.343), Regen (146.400) und Sand (22.800).
 - 112 Lua-Programme, 165 Node-Tests, acht Workflow-Tests und die fünf Schneevarianten bestanden. Das von BigWigs gebaute ZIP enthielt genau die 5.113 Dateien der beiden ausgelieferten Addons. Alle Dateien wurden mit dem Arbeitsstand verglichen.
-- Die Windows-Ausführung des PowerShell-Exporters mit GDI+ und die native Wiedergabe im WoW-Client stehen noch aus. Die Offline-Prüfung umfasst die vorhandenen Texturen und die an die UI übergebenen Werte.
+- The portable exporter checks the existing PlayerFrame assets offline. Visual sign-off in WoW Forever is pending.

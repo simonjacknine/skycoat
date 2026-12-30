@@ -84,7 +84,8 @@ local rows={}
 for fn,n in pairs(counts) do
     local info=getinfo(fn,"S")
     local source=info.source
-    if source:match("^@Skycoat/") or source:match("^@Skycoat_Palettes/") then
+    if source:match("^@Skycoat/") or source:match("^@Skycoat_Palettes/")
+        or source:match("^@Skycoat_Preview/") or source:match("^@Skycoat_BetterBlizzFrames/") then
         total=total+n
         rows[#rows+1]={source:sub(2),info.linedefined,n}
     end

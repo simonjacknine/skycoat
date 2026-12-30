@@ -2,7 +2,7 @@
 // editable planes. Normal exports preserve hand edits and check clearances.
 import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
-import {over,pixels,randomStream,raster} from './atlas.mjs'
+import {over,pixels,randomStream,raster} from './pipeline/atlas.mjs'
 import {fringe,rimFrost} from './ice_contact.mjs'
 import {balanceSnow,winterCompiler} from './winter_layers.mjs'
 import {snowSurface} from './minimap_snow.mjs'
