@@ -2,6 +2,17 @@
 
 ## [Unveröffentlicht]
 
+## [1.0.4] - 2026-12-30
+
+### Wichtig
+
+- Wenn du Skycoat manuell installierst, kopiere alle vier Ordner aus der ZIP-Datei nach `Interface/AddOns`.
+
+### Verbessert
+
+- Zwei neue Sub-Addons laden nur bei Bedarf. **Skycoat Preview** übernimmt Demos und Wettertests. **Skycoat [BetterBlizzFrames]** zeigt Wetter auf unterstützten Rahmen und der Classic-Minimap, wenn du BetterBlizzFrames nutzt.
+- Mit der neuen Schnittstelle (API) können wir weitere UI-Addons schneller und sicherer anbinden. Bei Fehlern kann Skycoat die betroffene Anbindung einzeln abschalten.
+
 ## [1.0.3] - 2026-12-29
 
 ### Neu
