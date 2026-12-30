@@ -1266,9 +1266,9 @@ function Playback:setContour(name)
             end
         end
     end
-    -- The native FlipBook owns its UVs. Select the already anchored
-    -- animation for this silhouette, even during a combat target change.
-    for row,allowed in pairs(self.contourMotions or {}) do
+    -- A different footprint needs its own pre-anchored row, for both
+    -- FlipBooks and passive contacts such as BBF's self-target dragon.
+    for row,allowed in pairs(self.contourRows or {}) do
         if not allowed[name] and not row.slotHidden then self:hideSlotRow(row) end
         row.slotHidden=not allowed[name]
     end
@@ -1321,7 +1321,7 @@ local function releaseRows(self,count)
         row.slotLayer,row.slotHidden=nil,nil
     end
     self.classes, self.profile, self.blocked = {}, nil, nil
-    self.contourClasses,self.contourMotions=nil,nil
+    self.contourClasses,self.contourRows=nil,nil
     self.underSnow,self.blanket=nil,nil
     if self.surface then releaseSurface(self) end
 end
@@ -1393,10 +1393,10 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 end
                 local texture = row.texture
                 if grid or profile.xpSlots then row.slotLayer=layer end
-                if profile.contour and layer.loop and readable(layer.onlyContours)
+                if profile.contour and readable(layer.onlyContours)
                     and type(layer.onlyContours)=="table" then
-                    self.contourMotions=self.contourMotions or {}
-                    self.contourMotions[row]=layer.onlyContours
+                    self.contourRows=self.contourRows or {}
+                    self.contourRows[row]=layer.onlyContours
                     row.slotHidden=not layer.onlyContours[profile.contour]
                     self.contourClasses=self.contourClasses or {}
                     self.contourClasses[layer.class]=self.contourClasses[layer.class] or {}

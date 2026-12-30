@@ -10,7 +10,7 @@ Für neue Arbeiten ein [offenes Ticket](https://github.com/simonjacknine/skycoat
 
 **Stand der Prüfung**
 
-Der [Lua-Test der Matrix](../tests/engine/profile_weather_contract.lua) prüft für Skycoat 1.0.4 insgesamt 167 Registrierungen aus Ziel und Basislayout. Er prüft außerdem die Klassensignale anhand simulierter Clientmeldungen und der Vorschau. Der [Palettentest](../tests/engine/profile_palette_residency.lua) prüft Varianten und das Nachladen einzelner Ebenen. Eine vollständige Sicht-, Eingabe- und Leistungsprüfung aller Zeilen in WoW Forever steht aus, insbesondere bei UI-Skalierung 0,75 und 1,00. Die Arbeitsschritte und Referenzen stehen in Abschnitt 5.
+The [Lua matrix test](../tests/engine/profile_weather_contract.lua) covers 169 target and layout registrations, including the two new gold C60 ornaments. It checks class signals against simulated client reports and preview scenes. Der [Palettentest](../tests/engine/profile_palette_residency.lua) prüft Varianten und das Nachladen einzelner Ebenen. Eine vollständige Sicht-, Eingabe- und Leistungsprüfung aller Zeilen in WoW Forever steht aus, insbesondere bei UI-Skalierung 0,75 und 1,00. Die Arbeitsschritte und Referenzen stehen in Abschnitt 5.
 
 ## 1. Sollmatrix nach Layout und Zeichenklasse
 
@@ -25,6 +25,7 @@ Jede Zeile fasst nur gleich ausgestattete Layouts zusammen. Angegeben ist die Ve
 | Layout | Schnee | Eis | Wasser | Wind | Sand | H02 | Nur Vorschau |
 |---|---|---|---|---|---|---|---|
 | Spieler PortraitOn und normales Ziel PortraitOn C60 | Bank, Fall, Rutschen, Abriss | Reif, Saum, Glasur, Zapfen, Splitter | Regen, Schmelze | W01, W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
+| [Target C60, gold and winged gold](art/TargetFrame-PortraitOn-C60/Elite/README.md) | Bank, snowfall | Frost, fringe, icicles, chips | Rain, film, rail runoff, meltwater | W01, W02, ice wind | D01–D03 | Yes | Storm rain, L03 |
 | Minimap, Standardring | Bank, Fall, Rutschen, Abriss | Reif, Saum, Glasur, Zapfen | Regen, Schmelze | W01, W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
 | Minimap, Gebietsleiste | Bank, Fall | Reif, Saum | Regen, Schmelze | W02, Eiswind | D01–D03 | ja | Sturmregen, L03 |
 | Minimap, Tracking, Kalender und Addon-Anzeige | Bank, Fall | Reif, Saum | Regen | W02, Eiswind | – | – | Sturmregen |
@@ -42,7 +43,7 @@ Jede Zeile fasst nur gleich ausgestattete Layouts zusammen. Angegeben ist die Ve
 
 ### Geometrie und Schutzflächen
 
-- Spieler und Ziel schützen Porträt, Name, Level, Balken, Auren und Zauberanzeigen. Für Elite- und seltene Ziele fehlen eigene Referenzen. Bei der Minimap bleiben Kartenscheibe und Kompass frei. Die drei kleinen Buttonprofile sind unabhängig vom Ring. Für Rotation und C60 fehlen eigene Messvorlagen.
+- Spieler und Ziel schützen Porträt, Name, Level, Balken, Auren und Zauberanzeigen. Bei der Minimap bleiben Kartenscheibe und Kompass frei. Die drei kleinen Buttonprofile sind unabhängig vom Ring. Für Rotation und C60 fehlen eigene Messvorlagen.
 - Der Questtracker belegt den primären Kopf und lässt Questzeilen, Icons, Schalter und Scrollfläche frei. Beim [Chat](art/ChatFrame1-RightRail/Winter/README.md) gelten die Zeilen für angedockte und abgedockte Fenster. Links, Tabs, Eingabe, Cursor, Scrollleiste, Größenänderung und die Filterzeile des Kampflogs schützen.
 - Sichtbare XP verdrängt die Außenkante der Hauptleiste. Leiste 2 lässt rechts Platz für XP, Leiste 3 links. Beide zusammen unterdrücken das XP-Profil. Der XP-Eissaum und das Schmelzwasser innen benötigen Immersive. Tastenränder bleiben unabhängig von der Außenkante. Symbolmitten, Hotkeys und Zähler freihalten. Endstücke benötigen sichtbare native Ornamente. Die senkrechten Raster 4 und 4 + 5 sind Entwürfe.
 
@@ -172,6 +173,7 @@ Die Wellen dokumentieren den ursprünglichen Produktionsplan. Den aktuellen Stan
 - [ ] CPU-Zeit im externen Addon Profiler und FPS separat messen. Szene, Seed, UI-Skalierung und Effektstufe für den Vergleich festhalten. Sichtbaren Schnee, ruhende Auflagen und ausgeblendete Effekte getrennt prüfen. Skycoat enthält keinen internen Benchmark.
 
 ### Welle 2 · Abdeckung aller nativen Ziele und Wetterfamilien
+- [ ] TargetFrame · [Verify the two gold C60 layouts in WoW Forever](architecture/runtime-reliability.md#elite-portrait-acceptance-for-56). Direct native elite captures are pending. Rare frames need separate measurements.
 - [x] TargetFrame · [Winter V01 für den normalen C60-Rahmen](art/TargetFrame-PortraitOn-C60/Winter/README.md) produziert und offline geprüft. S01–S04, I01–I05, W02 und R03–R05 mit Abriss am rechten Porträtbogen und am linken Leistenende. Zielwechsel und belegte Unterkante im Lua-Test geprüft.
 - [x] TargetFrame · [V02–V04 und Vergleich mit V01](art/TargetFrame-PortraitOn-C60/Winter/README.md#vier-schneedecken) für den Testbuild produziert. Vier S02-Konturen mit jeweils neun Stufen, eigener R05-Taufolge, S04-Abriss und drei Reparaturbildern. Alle zwölf Bruchzustände auf beiden Skalen offline geprüft.
 - [ ] TargetFrame · V01, anschließend V02–V04 in WoW Forever bei 0,75 und 1,00 mit gefülltem Porträt, Auren, Zauberleiste und Ziel des Ziels prüfen. Zielwechsel im Kampf, Klicks, Reload, Wiederaufbau, Abtauen und CPU/FPS messen. Elite und seltene Ziele brauchen eigene Studioaufnahmen.

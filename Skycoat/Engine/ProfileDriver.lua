@@ -290,10 +290,12 @@ local function bindResolved(self,key,parent,anchor,profile,width,height,layout,s
     if variant==nil then return self:unbind(key) end
     local otherVariant=alternate and A.profileVariant(alternate,key)
     if not otherVariant then alternate=nil end
-    -- Switching modifiers outside combat also reuses the two contact sets.
+    -- Switching gamepad focus or target artwork can reuse a prepared pair.
     -- The normal bind checks below still handle scale, tier or anchor changes.
     if alternate and slot and slot.peer and slot.peer.profile==profile
-        and slot.profile==alternate and A.gamepadBars[key] then swapPanel(slot) end
+        and slot.profile==alternate and (A.gamepadBars[key] or key=="target" and profile.alternateLayout) then
+        swapPanel(slot)
+    end
     local contour=readable(profile.contour) and type(profile.contour)=="string" and profile.contour or nil
     local scale=slot and slot.profile==profile and slot.player.snowScale and A.profileSnowScale(parent) or nil
     if slot and slot.surface==surface and slot.profile == profile and slot.contour==contour and slot.player.snowScale==scale and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent

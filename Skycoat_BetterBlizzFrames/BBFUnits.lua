@@ -75,7 +75,20 @@ local function resolveTarget(key,lookup,prepare)
     end
     profile=fitted or lookup(id)
     if not readable(profile) or not profile then return false end
-    local other=alternate(prepare and (skinID or id==target.layout),source,skinID,container,profile)
+    local other
+    if prepare and not skinID and source.alternateLayout and (id==target.layout or profile.contourLayouts) then
+        local selfFit=fitted or alternate(true,source,nil,container,source)
+        if id==target.layout and not fitted then
+            local npc=lookup(source.alternateLayout)
+            other=bbf.stockOrnaments(npc,selfFit,false) or selfFit
+        else
+            local npc=fitted and lookup(source.alternateLayout) or profile
+            fitted=bbf.stockOrnaments(npc,selfFit,fitted~=nil) or fitted
+            profile,other=fitted or profile,source
+        end
+    else
+        other=alternate(prepare and (skinID or id==target.layout),source,skinID,container,profile)
+    end
     return target.binding(owner,id,container,rim,w,h,profile,dormant,fitted,other)
 end
 
@@ -97,12 +110,17 @@ local function targetVisible(parent,anchor,id,profile)
     if not readable(shown) then return false end
     local custom=id:sub(1,#skin.id)==skin.id
     local shape=skin.selfElite(dragon,parent)
+    if profile.npc then
+        if shape then return shape==profile.dragon,"self" end
+        if shape~=false or not shown then return false end
+        return target.visibleOrnament(dragon,id,shown,profile)
+    end
     if (custom or shape or profile.dragon) and shape~=profile.dragon then return false end
     -- File-backed rims can both have a nil atlas. Verify their identity
     -- without measuring, allocating or moving a panel during lockdown.
     if custom then return skin.matches(anchor)==id end
     if shape or id==target.layout and shape==nil and skin.hiddenElite(dragon) then shown=false end
-    return target.visibleOrnament(dragon,id,shown)
+    return target.visibleOrnament(dragon,id,shown,profile)
 end
 
 bbf.playerSurface={id="player",resolve=resolvePlayer,visible=playerVisible}

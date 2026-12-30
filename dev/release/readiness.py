@@ -17,6 +17,7 @@ REVIEW = Path(".release/verification.json")
 SMOKE = (
     "integrations/integration_startup", "integrations/integration_recovery",
     "engine/visibility_native", "engine/visibility_bars", "engine/visibility_generic",
+    "profiles/profile_target_elite", "integrations/bbf/profile_bbf_native_elite",
     "integrations/bbf/visibility_bbf", "profiles/profile_gamepad",
     "profiles/profile_xp_gamepad", "ui/doctor",
 )
