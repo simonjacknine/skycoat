@@ -71,6 +71,12 @@ local function surface(say,key,detail)
     local driver=A.profileRenderer
     local view,mask=driver:boundPlayback(key)
     local owner=A.explicitWeatherTarget(key) and "explicit" or driver:boundIntegration(key)
+    if detail then
+        local tier,source=A.profileEffectTier(key)
+        local pending=view and view.tier~=tier
+        local current=pending and A.effectProfiles[view.tier].." · pending " or ""
+        say("Profile "..current..A.effectProfiles[tier].." · "..source)
+    end
     if not SkycoatDB.enabled or SkycoatDB[A.moduleSettingKey(key)]==false then
         say(key.." · DISABLED")
     elseif not view then

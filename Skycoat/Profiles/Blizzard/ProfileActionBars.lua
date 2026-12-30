@@ -473,7 +473,7 @@ local function resolve(binding, layouts, prepare)
             local masterWidth=row and not layouts[id] and forms[horizontal].width
             profile.slotGrid=A.compileSlotGrid(profile.layers,row,count,columns,rows,padding,forms[base].main,strips,masterWidth)
         end
-        if A.profileEffectTier()==3 then fitFaces(profile,base,row,count,stride,lanes,padding) end
+        if A.profileEffectTier(key)==3 then fitFaces(profile,base,row,count,stride,lanes,padding) end
         A.nativeBarHosts[bar]=true
         return id,bar,anchor,w,h,nil,profile,dormant
     end
@@ -524,7 +524,7 @@ local function utility(key,id,first,last,firstWidth,lastWidth,span,height)
     end
     A.profileVisibilityChecks[key]=visible
     A.registerBuiltinWeatherTarget(key,function()
-        if A.profileEffectTier()~=3 or not A.builtinWeatherTargetActive(key) then return end
+        if A.profileEffectTier(key)~=3 or not A.builtinWeatherTargetActive(key) then return end
         local host,a,b=_G[A.actionUtilities[key]],_G[first],_G[last]
         if not available(host) or not available(a) or not available(b) then return end
         local art=checked(host.BorderArt)

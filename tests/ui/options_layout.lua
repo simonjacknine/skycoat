@@ -32,8 +32,8 @@ local function check(loadSettingsLast)
     assert(A.registerOptions() and #ui.categories==4)
     local root,frames,weather,demos=unpack(ui.categories)
     assert(rows(root)=="[General] enabled effekt minimapIcon Repeat setup [Simulation and motion] simulationSpeed effectSpeed [Accessibility] reduced blitz")
-    local frameRows="[Unit frames] player target [Action and experience bars] actionbar xp "..
-        "[Map, quests and chat] minimap tracker chat [Effects by frame] surface Use global defaults"
+    local frameRows="[Unit frames] player target [Action and experience bars] actionbar actionBarProfile xp "..
+        "[Map, quests and chat] minimap tracker chat [Effects by frame] surface surfaceProfile Reset this frame"
     assert(rows(demos)=="[Playback] mode seedRandom [Manual test] testTime testWeather testLevel")
     local modes=get("mode").options()
     assert(modes[1].value=="live" and modes[2].value=="test")

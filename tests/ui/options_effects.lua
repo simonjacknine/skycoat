@@ -50,7 +50,7 @@ A.surfaceEffectOptions=function()
 end
 local function reset()
     for _,row in ipairs(frames.frame.initializers) do
-        if row.button=="Use global defaults" then return row.onClick() end
+        if row.button=="Reset this frame" then return row.onClick() end
     end
     error("missing surface reset")
 end
@@ -138,6 +138,7 @@ options={}
 A.refreshSurfaceOptions()
 C.run(.2,30)
 assert(not visible("surfacePad") and not visible("surface") and not visible("surface_rain"))
+assert(not visible("surfaceProfile") and visible("actionBarProfile"))
 options={player,target}
 A.refreshSurfaceOptions()
 C.run(.2,30)

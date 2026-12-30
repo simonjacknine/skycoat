@@ -60,7 +60,7 @@ starts to melt. Enter Coldridge Pass in Dun Morogh and it stays frozen.
 **Playing with a gamepad?** Weather follows the square and round buttons on
 WoW Forever’s native gamepad bars and the shorter experience bar. Under
 **Skycoat → Frames**, you can switch **Action Bars** and **Experience Bar**
-on or off separately. The gamepad UI uses sliders for **Effect profile**,
+on or off separately. The gamepad UI uses sliders for profile choices,
 the frame selector and the four choices under **Demos**, even when you use a mouse.
 
 **Using BetterBlizzFrames?** Skycoat follows the player and target frames in
@@ -86,11 +86,25 @@ Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
 | --- | --- |
 | Let snow build up more slowly while flakes fall at their usual speed | Lower **Simulation speed**. It also controls melting and drying. |
 | Slow down falling ice, sliding snow and ripples | Lower **Effect speed**. Both speed controls default to 100%. |
+| Keep my portraits immersive but tone down all action bars | Set **Effect profile** to **Immersive**, then choose **Subtle** under **Frames → Action bar profile**. |
+| Change detail on just one frame | Under **Frames → Effects by frame**, select the frame and choose its **Frame profile**. |
 | Keep weather off one part of the UI | Open **Frames** and turn off that frame. |
 | Hide fog on one action bar | Open **Frames → Effects by frame**, select the bar and uncheck **Fog**. |
-| Undo changes for one frame | Select the frame and choose **Use global defaults**. This keeps its master switch as it is. |
+| Undo changes for one frame | Select it and choose **Reset this frame** to clear its profile and effect choices. Its master switch stays as it is. |
 | Keep snow but hide flying ice chips | Open **Weather effects** and turn off **Ice chips**. |
 | Limit movement and flashes | Enable **Reduce motion**. Lightning flashes are off by default. |
+
+**Frame profile** takes priority. Choose **Follow Action Bars** to use the
+group setting on a bar, end cap, gamepad bar, Micro Menu or Bag Bar. Choose
+**Follow global preset** on the group or any other frame to use Skycoat’s
+main profile. The experience bar stays independent. Switching back to an
+inherited profile keeps your individual effect checkboxes.
+
+Profiles control the artwork on a frame. Weather intensity and both speed
+controls stay shared. Some frames use the same artwork for **Balanced** and
+**Immersive**. The Micro Menu, Bag Bar and main bar under a visible experience
+bar have their own effects only in **Immersive**. Layout changes wait until
+combat ends.
 
 Every frame follows **Weather effects** until you customize it. Turning off an
 effect there disables it everywhere. Turning it back on preserves your choices

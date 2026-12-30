@@ -347,7 +347,7 @@ end
 local function bindResolved(self,key,parent,anchor,profile,width,height,layout,side,blocked,dormant,alternate,surface)
     local slot = slots[key]
     if not profile then return self:unbind(key) end
-    local tier=A.profileEffectTier()
+    local tier=A.profileEffectTier(key)
     local covered=A.xpCoversBar(key,parent)
     if not surface and tier==3 and A.actionBarNames[key] and A.builtinWeatherTargetActive(key) then
         profile=A.buttonWeatherProfile(profile,covered) or profile

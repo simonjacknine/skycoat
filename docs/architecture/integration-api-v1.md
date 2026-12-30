@@ -93,6 +93,12 @@ variants, effect classes and capabilities. Hidden surfaces can use the declared
 preset before their next binding. Fitted layouts use the resolved profile once
 prepared. Opening settings never calls `getFrame` or fits a layout.
 
+The frame profile follows the same ID across providers. Use `minEffect` on
+layers and the profile's `immersive` list for optional artwork. Skycoat resolves
+the frame override, the Action Bars group where applicable and finally the
+global preset during binding. A profile change can reuse your registered
+layout. No adapter-specific settings or weather clocks are needed.
+
 The engine owns storage, global switches, per-surface exclusions and teardown.
 Keep disabled layers in the shared palette so they can be restored without
 touching the host. Register a replacement profile when its contents change.

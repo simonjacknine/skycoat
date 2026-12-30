@@ -24,7 +24,10 @@ local function confirmDefaults(category, title)
             timeout = 0, whileDead = true, hideOnEscape = true,
             OnAccept = function(_, selected)
                 if InCombatLockdown() then return end
-                if selected == framesPage.category then A.resetSurfaceEffects() end
+                if selected == framesPage.category then
+                    A.resetSurfaceEffects()
+                    A.resetSurfaceProfiles()
+                end
                 for _, entry in ipairs(entries) do
                     if entry.category == selected and entry.hasDefault then entry.setting:SetValueToDefault() end
                 end
@@ -74,7 +77,13 @@ function A.refreshOptions()
     for _, entry in ipairs(entries) do
         local value = entry.get()
         local notify = entry.last ~= value
-        if entry.extraLabel then
+        -- One control serves several frames. Refresh the inheritance option
+        -- when its source changes, even if the preset number stays the same.
+        if entry.inherit then
+            local label = entry.inherit()
+            notify = notify or label ~= entry.lastLabel
+            entry.lastLabel = label
+        elseif entry.extraLabel then
             local label = value == 0 and entry.extraLabel() or nil
             if label ~= entry.lastLabel then
                 if not label or not entry.lastLabel then
@@ -220,10 +229,11 @@ local function addWeatherEffects(page)
     end
 end
 
-local function profileOptions()
+local function profileOptions(inherit)
     local options = Settings.CreateControlTextContainer()
+    if inherit then options:Add(0, inherit()) end
     local tips = {"Show the base layers of the registered palette.",
-        "Full weather along frames and exposed edges. This is the default.",
+        "Full weather along frames and exposed edges.",
         "Adds snow, frost and runoff over buttons, portraits and other HUD surfaces."}
     for level, name in ipairs(A.effectProfileNames) do options:Add(level, name, tips[level]) end
     return options:GetData()
@@ -244,17 +254,22 @@ local function sliderRow(page, setting, tip, low, high, label, shown)
     return slider
 end
 
-local function addProfileChoice(page)
-    generalPage = page
-    local setting = proxy(page, "effekt", Settings.VarType.Number, "Effect profile", 2,
-        settingValue("effekt"), function(value) A.runOptionCommand("effect " .. value) end)
-    local tip = "Choose how much detail appears along the edges and inside frames."
-    local dropdown = page.layout:AddInitializer(Settings.CreateDropdownInitializer(setting, profileOptions, tip))
-    dropdown:AddShownPredicate(showMenu)
-    sliderRow(page, setting, tip, 1, #A.effectProfileNames, function(value)
+-- Desktop and gamepad share one numeric setting. Zero means that this
+-- control inherits the preset named by its first option.
+local function addProfileChoice(page, setting, tip, inherit, available)
+    local function options() return profileOptions(inherit) end
+    local function label(value)
+        if value == 0 and inherit then return inherit() end
         return A.effectProfileNames[value]
-    end, useStepper)
+    end
+    local dropdown = page.layout:AddInitializer(Settings.CreateDropdownInitializer(setting, options, tip))
+    dropdown:AddShownPredicate(function() return showMenu() and (not available or available()) end)
+    local slider = sliderRow(page, setting, tip, inherit and 0 or 1, #A.effectProfileNames, label,
+        function() return useStepper() and (not available or available()) end)
+    if inherit then slider.reinitializeOnValueChanged = true end
 end
+
+local function followGlobal() return "Follow global preset" end
 
 function A.refreshSurfaceOptions()
     if framesPage and framesPage.frame:IsVisible() then
@@ -416,7 +431,10 @@ local function addGeneral(page)
     section(layout, "General")
     checkbox(page, "enabled", "Enable frame weather", "Show weather on the surfaces selected under Frames.",
         true, "on", "off")
-    addProfileChoice(page)
+    generalPage = page
+    local profile = proxy(page, "effekt", Settings.VarType.Number, "Effect profile", 2,
+        settingValue("effekt"), function(value) A.runOptionCommand("effect " .. value) end)
+    addProfileChoice(page, profile, "Choose how much detail appears along the edges and inside frames.")
     checkbox(page, "minimapIcon", "Show minimap button", "Open Skycoat settings from the minimap. Weather on the minimap is controlled under Frames.",
         true, "icon on", "icon off")
     if layout and layout.AddInitializer and CreateSettingsButtonInitializer then
@@ -448,6 +466,10 @@ local function addSurfaceEditor(page)
     local tip = "Choose a frame to customize. Frame selection updates after combat. Effects disabled under Weather effects stay off everywhere."
     local function populated() return #items > 0 end
     local function key() return items[index] and items[index].key or "" end
+    local function inheritedProfile()
+        if A.moduleSettingKey(key()) == "actionbar" then return "Follow Action Bars" end
+        return followGlobal()
+    end
     local function choose(i)
         if not items[i] then return end
         -- Keep the previous key while its checkboxes are still on screen.
@@ -492,12 +514,22 @@ local function addSurfaceEditor(page)
             function() return index end, choose)
         padRow = #layout:GetInitializers() + 1
         stepper()
+        local profile, entry = proxy(page, "surfaceProfile", Settings.VarType.Number, "Frame profile", nil,
+            function() return populated() and A.surfaceProfile(key()) or 0 end,
+            function(value) if populated() then A.setSurfaceProfile(key(), value) end end)
+        entry.inherit, entry.lastLabel = inheritedProfile, inheritedProfile()
+        addProfileChoice(page, profile,
+            "Set this frame's detail level. Some frames use the same artwork for Balanced and Immersive. " ..
+            "Layout changes wait until combat ends.", inheritedProfile, populated)
         if CreateSettingsButtonInitializer then
             local function reset()
-                if items[index] then A.resetSurfaceEffects(key()) end
+                if not populated() then return end
+                local id = key()
+                A.resetSurfaceEffects(id)
+                A.setSurfaceProfile(id, 0)
             end
-            local button = layout:AddInitializer(CreateSettingsButtonInitializer("", "Use global defaults", reset,
-                "Clear effect choices for this frame only. Its master switch stays unchanged.", true))
+            local button = layout:AddInitializer(CreateSettingsButtonInitializer("", "Reset this frame", reset,
+                "Restore this frame's inherited profile and effect choices. Its master switch stays unchanged.", true))
             if button.AddShownPredicate then button:AddShownPredicate(populated) end
         end
         firstClassRow = #layout:GetInitializers() + 1
@@ -570,6 +602,12 @@ local function addFrames(page)
     frame("target")
     section(layout, "Action and experience bars")
     frame("actionbar", "Shows weather along each visible action bar and its end caps. Vertical bars have a top and two side edges.")
+    local profile = proxy(page, "actionBarProfile", Settings.VarType.Number, "Action bar profile", nil,
+        A.actionBarProfile, A.setActionBarProfile)
+    addProfileChoice(page, profile,
+        "Set the default for Action Bars. Individual frame profiles take precedence. " ..
+        "The Micro Menu, Bag Bar and main bar beneath the XP bar show weather only in Immersive. " ..
+        "Layout changes wait until combat ends.", followGlobal)
     frame("xp", "Shows weather on exposed sections of the experience bar, including gaps between visible buttons on Action Bars 2 and 3.")
     section(layout, "Map, quests and chat")
     frame("minimap", "Shows weather on the minimap. The minimap button has its own switch on the Skycoat page.")
