@@ -69,6 +69,8 @@ function A.registerExternalClass(def)
     assert(type(def)=="table","invalid external class")
     local copy={}
     for key,value in pairs(def) do copy[key]=value end
+    -- Only internal visual mixes can request a second shared sample.
+    copy.companion=nil
     local views=setmetatable({},{__mode="k"})
     for stage,valid in pairs(validators) do
         if copy[stage]~=nil then copy[stage]=protect(copy.id,stage,copy[stage],valid,views) end
@@ -96,18 +98,84 @@ function A.setProfileClassEnabled(id,enabled)
     if A.refreshOptions then A.refreshOptions() end
 end
 
+function A.profileClassDefinition(id)
+    return byID[id]
+end
+
+-- Store only opt-outs, keyed by the stable surface ID (never the host frame,
+-- its current provider or the shared module switch).
+function A.surfaceEffectSettings(key)
+    local all=type(SkycoatDB)=="table" and SkycoatDB.surfaceEffects
+    local entry=type(all)=="table" and all[key]
+    if type(entry)=="table" then return entry end
+end
+
+function A.localEffectEnabled(settings,id)
+    if not settings then return true end
+    local def=byID[id]
+    return settings[id]~=false and not (def and def.particle and def.material and settings[def.material]==false)
+end
+
+function A.surfaceEffectAvailable(key,id)
+    local def=byID[id]
+    if not def or not A.profileClassEnabled(id) then return false end
+    if (def.fragments or id=="snowlip" or id=="iceplate") and type(SkycoatDB)=="table"
+        and SkycoatDB.fractures==false then return false end
+    if def.particle and def.material then
+        local settings=A.surfaceEffectSettings(key)
+        return A.profileClassEnabled(def.material) and (not settings or settings[def.material]~=false)
+    end
+    return true
+end
+
+function A.surfaceEffectEnabled(key,id)
+    local settings=A.surfaceEffectSettings(key)
+    return (not settings or settings[id]~=false) and A.surfaceEffectAvailable(key,id)
+end
+
+local function changed(key)
+    if A.surfaceEffectsChanged then A.surfaceEffectsChanged(key) end
+    if A.refreshOptions then A.refreshOptions() end
+end
+
+function A.resetSurfaceEffects(key)
+    local all=type(SkycoatDB)=="table" and SkycoatDB.surfaceEffects
+    if type(all)~="table" or key and not all[key] then return end
+    if key then all[key]=nil end
+    if not key or not next(all) then SkycoatDB.surfaceEffects=nil end
+    changed(key)
+end
+
+function A.setSurfaceEffectEnabled(key,id,enabled)
+    assert(type(key)=="string" and key~="" and byID[id] and type(enabled)=="boolean","invalid surface effect setting")
+    local settings=A.surfaceEffectSettings(key)
+    if enabled then
+        if not settings or settings[id]~=false then return end
+        settings[id]=nil
+        if not next(settings) then return A.resetSurfaceEffects(key) end
+    else
+        if settings and settings[id]==false then return end
+        if type(SkycoatDB)~="table" then SkycoatDB={} end
+        if type(SkycoatDB.surfaceEffects)~="table" then SkycoatDB.surfaceEffects={} end
+        settings=settings or {}
+        SkycoatDB.surfaceEffects[key]=settings
+        settings[id]=false
+    end
+    changed(key)
+end
+
 -- Only the exposed deposit can shed loose particles. The first D02/D03
 -- stage is a fading dust film, not yet deep enough to feed a side stream.
 local function sandMass(s)
     return max(s.dust or 0,s.drift or 0)
 end
-function A.sandSlideReady(s)
-    return sandMass(s)>1/8 and A.profileClassEnabled("sand")
-        and (s.sandOnTop==true or (s.snow or 0)<=0 or not A.profileClassEnabled("snow"))
+function A.sandSlideReady(s,settings)
+    return sandMass(s)>1/8 and (not settings or settings.sand~=false) and A.profileClassEnabled("sand")
+        and (s.sandOnTop==true or (s.snow or 0)<=0 or settings and settings.snow==false or not A.profileClassEnabled("snow"))
 end
-function A.snowSlideReady(s)
-    return (s.snow or 0)>0 and A.profileClassEnabled("snow")
-        and (not s.sandOnTop or sandMass(s)<=0 or not A.profileClassEnabled("sand"))
+function A.snowSlideReady(s,settings)
+    return (s.snow or 0)>0 and (not settings or settings.snow~=false) and A.profileClassEnabled("snow")
+        and (not s.sandOnTop or sandMass(s)<=0 or settings and settings.sand==false or not A.profileClassEnabled("sand"))
 end
 
 -- A particle class drives any number of precomputed emitter strips. The
@@ -130,14 +198,14 @@ function A.registerParticleClass(spec)
     assert(not runoff or source,"thaw requires a deposit")
     A.registerProfileClass({
         id=spec.id,label=spec.label,category="fast",fade=true,particle=true,
-        material=spec.material,fragments=spec.fragments==true,idleWhenDry=not signals.clear,
-        sample=function(s)
+        material=spec.material,companion=needsSnow and "sand" or nil,fragments=spec.fragments==true,idleWhenDry=not signals.clear,
+        sample=function(s,settings)
             local key=signals[s.kind]
             local signal=key and s[key]
             if not A.finite(signal) then signal=0 end
             if not source then return min(1,max(0,signal)),false end
             if signal<=0 and not (runoff and (s.melt or 0)>0) then return 0,false end
-            if needsSnow and not A.snowSlideReady(s) then return 0,false end
+            if needsSnow and not A.snowSlideReady(s,settings) then return 0,false end
             local mass,thaw=source.sample(s)
             if not A.finite(mass) or mass<=low then return 0,false end
             if thaw then signal=runoff and A.finite(s.melt) and s.melt or 0 end
@@ -193,22 +261,22 @@ local function frozen(s,mass)
     local thaw=mass>0 and (s.melt or 0)>0 and thawing(s)
     return min(1,max(0,mass)),thaw
 end
-local function add(id,label,category,sample,fade)
-    A.registerProfileClass({id=id,label=label,category=category,sample=sample,fade=fade})
+local function add(id,label,category,sample,fade,companion)
+    A.registerProfileClass({id=id,label=label,category=category,sample=sample,fade=fade,companion=companion})
 end
 
 -- The world model keeps precipitation, its remaining wet film and actual
 -- meltwater separate. Only a frozen deposit can supply the latter.
 -- As the gust builds, transfer most of the straight shower to W02. Rain
 -- supply (including wetness and runoff) is unchanged by the visual mix.
-local function shower(s)
+local function shower(s,settings)
     local rain=s.rain or 0
     local gust=s.charge or 0
-    if gust>0 and A.profileClassEnabled("storm") then rain=rain*(1-.82*gust) end
+    if gust>0 and (not settings or settings.storm~=false) and A.profileClassEnabled("storm") then rain=rain*(1-.82*gust) end
     return rain,false
 end
-A.registerProfileClass({id="rain",label="Rain",category="fast",fade=true,sample=shower,
-    steady=function(s,amount) return amount==shower(s) end})
+A.registerProfileClass({id="rain",label="Rain",category="fast",companion="storm",fade=true,sample=shower,
+    steady=function(s,amount,_,_,_,_,settings) return amount==shower(s,settings) end})
 -- Only rain can feed these drops. A thin wet rim persists after runoff
 -- stops. Thaw has its own water budget and must not spawn a second stream.
 A.registerProfileClass({
@@ -290,12 +358,12 @@ A.registerProfileClass({
 })
 
 add("snowfall","Falling snow","fast",channel("fall"),true)
-add("ice","Ice and frost","material",function(s)
+add("ice","Ice and frost","material",function(s,settings)
     -- Packed snow has a thin crystalline contact even on a warm bezel.
     -- It cannot feed meltwater, release a plate or outlive the deposit.
-    local contact=A.profileClassEnabled("snow") and .36*(s.snow or 0) or 0
+    local contact=(not settings or settings.snow~=false) and A.profileClassEnabled("snow") and .36*(s.snow or 0) or 0
     return frozen(s,max(s.frost or 0,s.ice or 0,contact))
-end)
+end,nil,"snow")
 -- Solid glaze and breakable plates still require frozen water or snow.
 local function frozenLoad(s)
     return max(s.ice or 0,min(s.frost or 0,s.snow or 0))
@@ -307,17 +375,17 @@ end
 add("icefringe","Frozen fringe","material",function(s)
     return frozen(s,max(frozenLoad(s),dryFringe(s)))
 end)
-local function snowdrift(s)
+local function snowdrift(s,settings)
     local wind=s.wind or 0
     -- Live snowfall drives wind up to .60. Keep the powder plume subdued
     -- there and reserve full strength for explicit gust and storm scenes.
     if s.kind=="snow" then wind=max(0,wind-.40)*1.8
     elseif s.kind~="wind" and s.kind~="storm" then return 0,false end
-    if wind==0 or not A.snowSlideReady(s) or thawing(s) then return 0,false end
+    if wind==0 or not A.snowSlideReady(s,settings) or thawing(s) then return 0,false end
     return min(1,s.snow or 0,wind),false
 end
 A.registerProfileClass({id="snowdrift",label="Blowing snow",category="fast",fade=true,
-    particle=true,material="snow",sample=snowdrift})
+    particle=true,material="snow",companion="sand",sample=snowdrift})
 add("meltwater","Meltwater","material",channel("melt"),true)
 A.registerProfileClass({id="storm",label="Storm",category="fast",fade=true,sample=channel("charge"),
     steady=function(s,amount) return amount==(s.charge or 0) end})
@@ -350,17 +418,17 @@ local function bareGust(s,amount)
 end
 -- Direction, gust artwork and flank support can all change independently
 -- while the wind strength stays constant. Cache the three bits together.
-function A.sandStormPose(s,bare)
-    return (s.sandWest and 1 or 0)+(bare and 2 or 0)+(A.sandSlideReady(s) and 4 or 0)
+function A.sandStormPose(s,bare,settings)
+    return (s.sandWest and 1 or 0)+(bare and 2 or 0)+(A.sandSlideReady(s,settings) and 4 or 0)
 end
-A.registerProfileClass({id="sandstorm",label="Sandstorm",category="fast",fade=true,
+A.registerProfileClass({id="sandstorm",label="Sandstorm",category="fast",companion="snow",fade=true,
     sample=function(s)
         local amount=s.blow or 0
         return amount,bareGust(s,amount)
     end,
-    steady=function(s,amount,bare,_,_,pose)
+    steady=function(s,amount,bare,_,_,pose,settings)
         return amount==(s.blow or 0) and bare==bareGust(s,amount)
-            and (amount==0 or not pose or pose==A.sandStormPose(s,bare))
+            and (amount==0 or not pose or pose==A.sandStormPose(s,bare,settings))
     end,
 })
 add("fog","Fog","gentle",channel("mist"),true)

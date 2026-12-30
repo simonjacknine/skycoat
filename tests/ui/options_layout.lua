@@ -32,7 +32,8 @@ local function check(loadSettingsLast)
     assert(A.registerOptions() and #ui.categories==4)
     local root,frames,weather,demos=unpack(ui.categories)
     assert(rows(root)=="[General] enabled effekt minimapIcon Repeat setup [Simulation and motion] simulationSpeed effectSpeed [Accessibility] reduced blitz")
-    assert(rows(frames)=="[Unit frames] player target [Action and experience bars] actionbar xp [Map, quests and chat] minimap tracker chat")
+    local frameRows="[Unit frames] player target [Action and experience bars] actionbar xp "..
+        "[Map, quests and chat] minimap tracker chat [Effects by frame] surface Use global defaults"
     assert(rows(demos)=="[Playback] mode seedRandom [Manual test] testTime testWeather testLevel")
     local modes=get("mode").options()
     assert(modes[1].value=="live" and modes[2].value=="test")
@@ -42,6 +43,9 @@ local function check(loadSettingsLast)
         "[Rain and meltwater] class_rain class_runoff class_rainfilm class_meltwater "..
         "[Wind, fog and storms] class_wind class_icewind class_fog class_storm class_lightning "..
         "[Sand] class_sandstorm class_sand"
+    -- The Player Frame supports every registered class. Keep the two lists in sync.
+    for id in expected:gmatch("class_([%w_]+)") do frameRows=frameRows.." surface_"..id end
+    assert(rows(frames)==frameRows,rows(frames))
     assert(rows(weather)==expected,rows(weather))
     assert(ui.current==weather and ui.visible[get("class_icechips")] and ui.visible[get("class_snowslide")])
     assert(get("effectSpeed").displayed==145 and get("simulationSpeed").displayed==45)

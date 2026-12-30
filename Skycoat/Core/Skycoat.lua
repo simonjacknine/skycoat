@@ -355,6 +355,7 @@ local function syncBindings(now)
         if profiles:bind(key,enabled(key),true) then changed=true end
         key=next(profileDirty)
     end
+    if changed and A.refreshSurfaceOptions then A.refreshSurfaceOptions() end
     return changed
 end
 local function paint(now,force)
@@ -565,6 +566,9 @@ end
 function A.wakeProfileDriver()
     if ready and db.enabled then wakeDriver() end
 end
+function A.surfaceEffectsChanged(key)
+    if profiles:surfaceEffectsChanged(key) and ready then wakeDriver() end
+end
 function A.profileClassChanged(id,on)
     if profiles:classChanged(id,on) and ready then R.nextDraw=0; wakeDriver() end
 end
@@ -585,9 +589,10 @@ local function markProfileDirty(key,retire,resize)
         profileDirty[key]=pending
     end
 end
-function A.weatherProfileChanged(key,_,retire,resize)
+function A.weatherProfileChanged(key,membership,retire,resize)
     if not A.readableProfileValue(key) or type(key)~="string" or not ready then return end
     markProfileDirty(key,retire,resize)
+    if (membership or retire) and A.refreshSurfaceOptions then A.refreshSurfaceOptions() end
     if key=="xp" and A.builtinWeatherTargetActive("actionbar") then
         -- Keep the prepared main panel available for XP changes in combat.
         markProfileDirty("actionbar")

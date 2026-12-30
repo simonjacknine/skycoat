@@ -60,8 +60,8 @@ starts to melt. Enter Coldridge Pass in Dun Morogh and it stays frozen.
 **Playing with a gamepad?** Weather follows the square and round buttons on
 WoW Forever’s native gamepad bars and the shorter experience bar. Under
 **Skycoat → Frames**, you can switch **Action Bars** and **Experience Bar**
-on or off separately. The gamepad UI uses sliders for **Effect profile**
-and the four choices under **Demos**, even when you use a mouse.
+on or off separately. The gamepad UI uses sliders for **Effect profile**,
+the frame selector and the four choices under **Demos**, even when you use a mouse.
 
 **Using BetterBlizzFrames?** Skycoat follows the player and target frames in
 Classic, Classic HD, Forever, Retail and Pre-patch layouts. This includes
@@ -87,8 +87,15 @@ Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
 | Let snow build up more slowly while flakes fall at their usual speed | Lower **Simulation speed**. It also controls melting and drying. |
 | Slow down falling ice, sliding snow and ripples | Lower **Effect speed**. Both speed controls default to 100%. |
 | Keep weather off one part of the UI | Open **Frames** and turn off that frame. |
+| Hide fog on one action bar | Open **Frames → Effects by frame**, select the bar and uncheck **Fog**. |
+| Undo changes for one frame | Select the frame and choose **Use global defaults**. This keeps its master switch as it is. |
 | Keep snow but hide flying ice chips | Open **Weather effects** and turn off **Ice chips**. |
 | Limit movement and flashes | Enable **Reduce motion**. Lightning flashes are off by default. |
+
+Every frame follows **Weather effects** until you customize it. Turning off an
+effect there disables it everywhere. Turning it back on preserves your choices
+for individual frames, even after a reload or a switch to BetterBlizzFrames.
+The list shows effects supported by the selected frame across detail levels.
 
 <details>
 <summary><strong>Why are my frames bare?</strong></summary>
@@ -96,7 +103,8 @@ Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
 Every login and `/reload` starts with clean frames. Your settings carry over.
 Try `/skycoat test night snow heavy` and allow time for snow to settle. If the
 frames stay clear, check that Skycoat and its palettes are enabled, **Simulation speed** is
-above 0% and the frame is selected under **Frames**.
+above 0% and the frame is selected under **Frames**. Check **Weather effects**
+and the selected frame under **Effects by frame** as well.
 
 Skycoat only draws on layouts it recognizes. A custom frame or a different
 target border can leave that surface clear. Use `/skycoat status` to inspect

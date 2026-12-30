@@ -37,26 +37,25 @@ local function advanceEvents(state, elapsed, freeze, warmth)
     end
     return melted
 end
-local function deactivate(id)
-    active[id], scheduled[id], eventGroups[id] = nil, nil, nil
+local function deactivate(group)
+    local key=group.key
+    active[key], scheduled[key], eventGroups[key] = nil, nil, nil
     if not next(eventGroups) then A.advanceProfileEvents=nil end
 end
 
-local function activate(id, group)
-    for _, def in ipairs(A.profileClasses) do
-        if def.id == id and intervals[def.category] and A.profileClassEnabled(id) then
-            group.definition = def
-            if def.particle and def.material and not A.profileClassEnabled(def.material) then return end
-            group.sampleNow = true
-            active[id], scheduled[id], group.deadline = group, group, 0
-            if def.advance then
-                eventGroups[id] = group
-                A.advanceProfileEvents = advanceEvents
-            end
-            renderer.nextDue = 0
-            return
-        end
+local function activate(group)
+    local id,key=group.id,group.key
+    local def=A.profileClassDefinition(id)
+    group.definition=def
+    if not def or not intervals[def.category] or not A.profileClassEnabled(id) then return end
+    if def.particle and def.material and not A.profileClassEnabled(def.material) then return end
+    group.sampleNow = true
+    active[key], scheduled[key], group.deadline = group, group, 0
+    if def.advance then
+        eventGroups[key] = group
+        A.advanceProfileEvents = advanceEvents
     end
+    renderer.nextDue = 0
 end
 
 -- XP and the two optional bars may bind in either order. Transfer the
@@ -70,24 +69,92 @@ local function xpWind(slot,on)
     end
 end
 
+-- Only these visual mixes depend on another class being visible. Share one
+-- alternative sample among all surfaces hiding the same companion. Event
+-- clocks and external callbacks always stay on their original subscription.
+local function disconnect(slot,id,group)
+    group.views[slot],slot.subscriptions[id]=nil,nil
+    if not next(group.views) then deactivate(group); groups[group.key]=nil end
+end
+
+local function selectEffect(slot,id,settings)
+    local previous=slot.subscriptions[id]
+    if not A.localEffectEnabled(settings,id) then
+        if previous then
+            disconnect(slot,id,previous)
+            slot.player:clearClass(id)
+        end
+        return
+    end
+    local def=A.profileClassDefinition(id)
+    local source=def and def.companion
+    local separate=source and settings and settings[source]==false
+    local key=separate and id..":exposed" or id
+    local noSplit=def and def.splitControl and settings and settings[def.splitControl]==false or false
+    local noBank=id=="sandstorm" and settings and settings.sand==false or false
+    if previous and previous.key==key then
+        local view=previous.views[slot]
+        if view.noSplit~=noSplit then
+            slot.player:clearClass(id)
+            view.noSplit=noSplit
+        elseif view.noBank==noBank then return end
+        view.noBank,view.fresh=noBank,true
+        activate(previous)
+        return
+    end
+    if previous then disconnect(slot,id,previous) end
+    local group=groups[key]
+    if not group then
+        group={id=id,key=key,views={},at=0}
+        if separate then
+            local settings={[source]=false}
+            group.settings=settings
+            group.sample=function(state) return def.sample(state,settings) end
+            if def.steady then
+                group.steady=function(state,amount,thaw,serial,broken,pose)
+                    return def.steady(state,amount,thaw,serial,broken,pose,settings)
+                end
+            end
+        end
+        groups[key]=group
+    end
+    slot.subscriptions[id]=group
+    group.views[slot]={fresh=true,hidden=slot.blocked and slot.blocked[id]=="hide",
+        noSplit=noSplit,noBank=noBank,lower=-huge,upper=1}
+    activate(group)
+end
+
+local function applySettings(slot)
+    local settings=A.surfaceEffectSettings(slot.key)
+    slot.player.effectSettings=settings
+    for id in pairs(slot.player.classes) do selectEffect(slot,id,settings) end
+end
+
+function renderer:surfaceEffectsChanged(key)
+    if key then
+        local slot=slots[key]
+        if not slot or not slot.profile or slot.suspended then return end
+        applySettings(slot)
+    else
+        for _,slot in pairs(slots) do
+            if slot.profile and not slot.suspended then applySettings(slot) end
+        end
+    end
+    if not next(active) then self.nextDue=huge end
+    return true
+end
+
 local function subscribe(slot)
     slot.suspended=nil
     xpWind(slot,true)
-    for id in pairs(slot.player.classes) do
-        local group = groups[id]
-        if not group then group = {views={}, at=0}; groups[id] = group end
-        group.views[slot] = {fresh=true, hidden=slot.blocked and slot.blocked[id]=="hide", lower=-huge, upper=1}
-        activate(id, group)
-    end
+    slot.subscriptions=slot.subscriptions or {}
+    applySettings(slot)
 end
 
 local function unsubscribe(slot)
     xpWind(slot,false)
-    for id in pairs(slot.player.classes) do
-        local group = groups[id]
-        group.views[slot] = nil
-        if not next(group.views) then deactivate(id); groups[id] = nil end
-    end
+    for id,group in pairs(slot.subscriptions) do disconnect(slot,id,group) end
+    slot.player.effectSettings=nil
     if not next(active) then renderer.nextDue = huge end
 end
 
@@ -121,11 +188,11 @@ end
 
 local function repaint(slot,classes)
     for id in pairs(classes) do
-        local group=active[id]
-        local view=group and group.views[slot]
+        local group=slot.subscriptions[id]
+        local view=group and active[group.key] and group.views[slot]
         if view and not view.hidden then
             view.fresh,group.sampleNow,group.deadline=true,true,0
-            scheduled[id],renderer.nextDue=group,0
+            scheduled[group.key],renderer.nextDue=group,0
         end
     end
     if A.wakeProfileDriver then A.wakeProfileDriver() end
@@ -382,21 +449,23 @@ function renderer:setClassMask(key, profile, mask)
         if before~=after then
             if before=="compact" or after=="compact" then slot.player:setClassMode(id,after) end
             if not slot.suspended then
-                local group=groups[id]
-                local view=group.views[slot]
-                view.hidden=after=="hide"
-                if view.hidden or after=="compact" then slot.player:clearClass(id) end
-                if view.hidden then
-                    view.moving,view.lower,view.upper=false,-huge,1
-                elseif active[id] then
-                    view.fresh,group.sampleNow,group.deadline=true,true,0
-                    scheduled[id],self.nextDue,wake=group,0,true
+                local group=slot.subscriptions[id]
+                local view=group and group.views[slot]
+                if view then
+                    view.hidden=after=="hide"
+                    if view.hidden or after=="compact" then slot.player:clearClass(id) end
+                    if view.hidden then
+                        view.moving,view.lower,view.upper=false,-huge,1
+                    elseif active[group.key] then
+                        view.fresh,group.sampleNow,group.deadline=true,true,0
+                        scheduled[group.key],self.nextDue,wake=group,0,true
+                    end
                 end
                 local motion=supportedMotion[id]
-                local dependent=active[motion]
-                if dependent and dependent.views[slot] then
+                local dependent=slot.subscriptions[motion]
+                if dependent and active[dependent.key] then
                     dependent.views[slot].fresh,dependent.sampleNow,dependent.deadline=true,true,0
-                    scheduled[motion],self.nextDue,wake=dependent,0,true
+                    scheduled[dependent.key],self.nextDue,wake=dependent,0,true
                 end
             end
         end
@@ -426,6 +495,17 @@ end
 -- Only the currently exposed panel can contribute to a diagnostic snapshot.
 function renderer:boundPlayback(key)
     if self:isBound(key) then return slots[key].player,slots[key].blocked end
+end
+
+-- Settings can inspect a hidden prepared panel without calling its host.
+function renderer:preparedEffects(key,result)
+    local slot=slots[key]
+    if not slot or not slot.profile then return end
+    local caps=slot.surface and slot.surface.capabilities
+    A.collectProfileEffects(result,slot.profile,caps)
+    if not slot.surface and A.actionBarNames[key] then A.collectButtonFaceEffects(result,slot.profile) end
+    if slot.peer and slot.peer.profile then A.collectProfileEffects(result,slot.peer.profile,caps) end
+    return true
 end
 
 function renderer:boundSurface(key)
@@ -471,15 +551,15 @@ function renderer:hasSubscribers()
     return next(active) ~= nil
 end
 
-local function toggleGroup(id, group, enabled)
+local function toggleGroup(group, enabled)
     if enabled then
         group.at = 0
         for _, view in pairs(group.views) do view.fresh = true end
-        activate(id, group)
+        activate(group)
     else
-        deactivate(id)
+        deactivate(group)
         for slot, view in pairs(group.views) do
-            slot.player:clearClass(id)
+            slot.player:clearClass(group.id)
             view.moving = false
         end
     end
@@ -487,21 +567,27 @@ end
 
 function renderer:classChanged(id, enabled)
     local changed=false
+    -- Class registration can follow the binding of an external palette.
+    -- Apply its newly known parent and companion before the first sample.
+    local waiting=groups[id]
+    if waiting and not waiting.definition then
+        for slot in pairs(waiting.views) do selectEffect(slot,id,slot.player.effectSettings) end
+    end
     -- Resolve dependencies at the switch, including during a paused simulation.
     -- The regular draw path never scans the set of other classes.
     for key,group in pairs(groups) do
-        if key==id or group.definition and group.definition.particle and group.definition.material==id then
-            toggleGroup(key,group,enabled and A.profileClassEnabled(key))
+        local class=group.id
+        if class==id or group.definition and group.definition.particle and group.definition.material==id then
+            toggleGroup(group,enabled and A.profileClassEnabled(class))
             changed=true
-        elseif active[key] and (key=="sandstorm" and (id=="snow" or id=="sand")
-            or id=="sand" and group.definition.particle and group.definition.material=="snow") then
+        elseif active[key] and (group.definition.companion==id or class=="sandstorm" and id=="sand") then
             -- A hidden deposit can expose the one underneath. Re-evaluate
             -- only dependent lanes without restarting airborne gusts.
             group.at,group.sampleNow,group.deadline=0,true,0
             scheduled[key],self.nextDue,changed=group,0,true
         elseif group.definition and group.definition.splitControl==id and active[key] then
-            toggleGroup(key,group,false)
-            toggleGroup(key,group,true)
+            toggleGroup(group,false)
+            toggleGroup(group,true)
             changed=true
         end
     end
@@ -517,7 +603,8 @@ end
 
 local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     if sample then
-        local amount, thaw, serial, broken, breakAmount, repair = group.definition.sample(state)
+        local read=group.sample or group.definition.sample
+        local amount, thaw, serial, broken, breakAmount, repair = read(state)
         group.repair=repair
         group.amount = A.finite(amount) and math.max(0, min(1, amount)) or 0
         -- Consume any pending event from the previous episode. A new serial
@@ -566,7 +653,7 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
     local pose = broken and (thaw and "brokenThaw" or "broken") or thaw
     if broken and group.repair then pose=thaw and -group.repair or group.repair end
     if id=="sand" and amount>0 then pose=A.sandFinish(state) end
-    if id=="sandstorm" and amount>0 then pose=A.sandStormPose(state,thaw) end
+    if id=="sandstorm" and amount>0 then pose=A.sandStormPose(state,thaw,group.settings) end
     local coverChanged=id=="snow" and group.coverSeed~=state.coverSeed
     local changed = triggered or coverChanged or stageChanged(group, amount, pose)
     -- Pulse edges have their own deadlines. The cadence limits intermediate frames.
@@ -578,8 +665,9 @@ local function updateGroup(id,group,state,now,clock,rate,sample,changedWeather)
         for slot, view in pairs(group.views) do
             if not view.hidden and (view.fresh or ready and (triggered or stageChanged(view, amount, pose)
                 or coverChanged and slot.player.snowCovers or motion and view.moving)) then
+                local release=triggered and not view.noSplit and not view.fresh and view.serial~=group.serial
                 view.moving, view.lower, view.upper = slot.player:setClass(id, amount, phaseClock, thaw,
-                    triggered and not view.fresh and view.serial~=group.serial, group.definition.fade, rate * interval, broken, group.breakAmount,state,group.repair)
+                    release,group.definition.fade,rate*interval,broken and not view.noSplit,group.breakAmount,state,group.repair)
                 view.thaw, view.serial, view.fresh = pose, group.serial, false
             end
             moving = moving or view.moving
@@ -621,10 +709,10 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
             resetScene(slot.player)
             if slot.peer and slot.peer.profile then resetScene(slot.peer) end
         end
-        for id,group in pairs(active) do
+        for _,group in pairs(active) do
             group.at, group.sampleNow=0, true
             for slot,view in pairs(group.views) do
-                slot.player:clearClass(id)
+                slot.player:clearClass(group.id)
                 view.fresh=true
             end
         end
@@ -632,9 +720,7 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
     local fractureSwitch=self.fracturesOff~=fracturesOff
     local reschedule=self.rate~=rate or self.reduced~=reduced or fractureSwitch
     -- Do not throttle an explicit show/hide switch behind the fast cadence.
-    if reschedule and active.sandstorm and (self.rate==0 or self.reduced)~=(rate==0 or reduced) then
-        active.sandstorm.at=0
-    end
+    local gustSwitch=reschedule and (self.rate==0 or self.reduced)~=(rate==0 or reduced)
     self.fracturesOff=fracturesOff
     self.state,self.episode,self.rate,self.reduced=state,state.episode,rate,reduced
     A.setProfileFlightRate(rate)
@@ -642,17 +728,18 @@ function renderer:update(state, now, clock, sample, motionRate, loopRestart)
     local sampleAll=sample or changedWeather or loopRestart
     local visit=(sampleAll or reschedule) and active or scheduled
     local reuse=sampleAll and not changedWeather and not reschedule and not loopRestart
-    for id,group in pairs(visit) do
-        if loopRestart or fractureSwitch and (group.definition.fragments or group.serial~=nil) then group.at=0 end
+    for key,group in pairs(visit) do
+        local id=group.id
+        if loopRestart or gustSwitch and id=="sandstorm" or fractureSwitch and (group.definition.fragments or group.serial~=nil) then group.at=0 end
         -- Only a settled, unscheduled pose can be reused. Binding and option
         -- changes invalidate it even with a paused clock.
-        local steady=reuse and group.deadline==huge and group.definition.steady
+        local steady=reuse and group.deadline==huge and (group.steady or group.definition.steady)
         local unchanged=steady and steady(state,group.amount,group.isThaw,group.serial,group.broken,group.thaw)
         if not unchanged and (sampleAll or group.sampleNow or reschedule or now+.000001>=group.deadline) then
             local refresh=sampleAll or group.sampleNow or reschedule and id=="lightning"
             group.deadline=updateGroup(id,group,state,now,clock,rate,refresh,changedWeather)
             -- An external callback may have retired its class during this draw.
-            scheduled[id]=group.deadline<huge and active[id] or nil
+            scheduled[key]=group.deadline<huge and active[key] or nil
         end
         due=min(due,group.deadline)
     end

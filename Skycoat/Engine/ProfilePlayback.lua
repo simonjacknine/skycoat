@@ -1305,6 +1305,50 @@ local function supportedLayer(layer,caps,counts)
     return true
 end
 
+-- Settings enumerate all authored choices, including alternate covers and
+-- higher detail tiers. Apply the same structural and capability gates as bind.
+-- Native palettes share immutable layer lists across frames. Cache only
+-- their class sets, allowing replaced palettes to be garbage collected.
+local effectSets=setmetatable({},{__mode="k"})
+local function collectLayers(result,layers,caps)
+    if not readable(layers) or type(layers)~="table" then return end
+    local cached=not caps and effectSets[layers]
+    if cached and cached.generation==#A.profileClasses then
+        for id in pairs(cached.classes) do result[id]=true end
+        return
+    end
+    if not array(layers,true) then return end
+    local classes=caps and result or {}
+    local counts=emitterCounts(caps)
+    for _,layer in ipairs(layers) do
+        if readable(layer) and type(layer)=="table" and readable(layer.class) then
+            local def=A.profileClassDefinition(layer.class)
+            local split=def and def.splitControl
+            if def and (not classes[def.id] or split and not classes[split])
+                and validLayer(layer) and (not caps or supportedLayer(layer,caps,counts)) then
+                classes[def.id]=true
+                if split and A.profileFracture(layer) then classes[split]=true end
+            end
+        end
+    end
+    if not caps then
+        effectSets[layers]={generation=#A.profileClasses,classes=classes}
+        for id in pairs(classes) do result[id]=true end
+    end
+end
+
+function A.collectProfileEffects(result,profile,caps)
+    if not readable(profile) or type(profile)~="table" then return end
+    collectLayers(result,profile.layers,caps)
+    collectLayers(result,profile.immersive,caps)
+    if array(profile.variants) then
+        for _,family in ipairs(profile.variants) do collectLayers(result,family,caps) end
+    end
+    if readable(profile.slotGrid) and type(profile.slotGrid)=="table" then
+        collectLayers(result,profile.slotGrid.layers,caps)
+    end
+end
+
 local function releaseRows(self,count)
     if self.activeClip or self.activeAir then A.releaseGenericClip(self) end
     if self.slotLayout then A.releaseSlotMasks(self.slotLayout); self.slotLayout=nil end

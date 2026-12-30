@@ -214,6 +214,23 @@ function A.registerActionBarPalette(layout, strips, onlyKey, fitGrid, buttons)
     return true
 end
 
+-- The native resolver fits these Immersive rows only after verifying a grid.
+-- validBank already checked every row and excludes fractures.
+local function includeFace(classes,layer)
+    if A.profileClassDefinition(layer.class) then classes[layer.class]=true end
+end
+function A.collectButtonFaceEffects(classes,profile)
+    local bank=faces[profile]
+    if not bank then return end
+    includeFace(classes,bank.flakes)
+    includeFace(classes,bank.drops)
+    for _,shape in ipairs({"horizontal","vertical","tiles"}) do
+        for _,layer in ipairs(bank[shape]) do includeFace(classes,layer) end
+        local wet=bank.water and bank.water[shape]
+        if wet then for _,layer in ipairs(wet) do includeFace(classes,layer) end end
+    end
+end
+
 local function fitDeposits(profile,family)
     -- Sample a continuous window of the master for a shorter ledge. The
     -- missing cell in a stepped outline is also skipped in texture space.

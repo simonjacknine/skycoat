@@ -450,6 +450,26 @@ function A.integrationIdleReason(key)
     return idle[key]
 end
 
+-- A hidden or disabled surface may have no prepared panel. Read its first
+-- declared route without invoking the host, fitting a rig or copying artwork.
+function A.integrationEffects(key,classes)
+    local list=routes[key]
+    local surface=list and list[1]
+    if not surface then return end
+    local caps=surface.capabilities
+    if surface.rig then
+        for _,profile in ipairs(surface.rig) do A.collectProfileEffects(classes,profile,caps) end
+    elseif surface.preset then
+        local palettes=surface.owner.palettes
+        local profile=palettes and rawget(palettes,surface.preset) or A.profileForLayout(key,surface.preset)
+        if profile then A.collectProfileEffects(classes,profile,caps) end
+    else
+        -- Fitted adapters select a layout only when the layout queue runs.
+        return false,caps
+    end
+    return true
+end
+
 function A.integrationStatus(say)
     for _,owner in pairs(registry) do
         local reason=waitingReason(owner)
