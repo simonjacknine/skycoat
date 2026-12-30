@@ -278,6 +278,12 @@ end
 -- remains at its logical TOPLEFT/TOPRIGHT. Map both rectangles just once.
 local function placeDragon(spec,rim,shape,left,bottom,width,height)
     local x,y,w,h=rim:GetRect()
+    -- A prepared self ornament belongs to the centered stock canvas,
+    -- even when the currently selected NPC has the narrower rare rim.
+    if spec.style=="c60" then
+        x,y=x+(w-spec.width)/2,y+(h-spec.height)/2
+        w,h=spec.width,spec.height
+    end
     spec.dragon=shape
     spec.dragonX,spec.dragonY=(left-x)/w,(y+h-bottom-height)/h
     spec.dragonW,spec.dragonH=width/w,height/h

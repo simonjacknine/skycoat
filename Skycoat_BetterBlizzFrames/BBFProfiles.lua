@@ -60,6 +60,8 @@ local function unit(key,source,w,h,cx,cy,far,top,bottom,diameter)
         return result
     end
     local profile=copy(source)
+    -- A fitted skin owns its own bounds and does not follow native atlas swaps.
+    profile.targetCanvas,profile.layoutID,profile.alternateLayout=nil,nil,nil
     profile.width,profile.height=w/sx,h/sy
     profile.layers,profile.immersive=shifted(source.layers),shifted(source.immersive)
     if source.variants then

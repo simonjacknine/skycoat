@@ -27,10 +27,7 @@ elseif scene=="chat" then panels={chat=C.primaryPanel()}
 else
     panels={}
     for _,key in ipairs(keys) do
-        local parent,anchor=A.resolveWeatherProfile(key)
-        for _,frame in ipairs(C.frames) do
-            if parent and frame.parent==parent and frame.anchor==anchor then panels[key]=frame end
-        end
+        panels[key]=assert(A.profileRenderer:boundPlayback(key),key).frame
     end
 end
 local anim,order={},{}

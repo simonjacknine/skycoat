@@ -20,15 +20,19 @@ palette.addRain(layers,"Target",1)
 -- Deposits stay on the rim. Only the falling grains reach the aura row.
 foot.runoff="hide"
 foot.sand="still"
-local layouts={gold=data.profile.."-Boss-Gold",winged=data.profile.."-Boss-Gold-Winged"}
+local rare="UI-HUD-UnitFrame-Target-Rare-PortraitOn"
+local layouts={
+    gold=data.profile.."-Boss-Gold",winged=data.profile.."-Boss-Gold-Winged",
+    silver=rare.."-Boss-Rare-Silver-Winged",rareWinged=rare.."-Boss-Gold-Winged",
+}
 palette.RegisterProfile("target",data.profile,{
     layoutID=data.profile,alternateLayout=layouts.gold,
-    width=194,height=68,layers=layers,variants=variants,targetFoot=foot,atContainerLevel=true,
+    targetCanvas=true,width=194,height=68,layers=layers,variants=variants,targetFoot=foot,atContainerLevel=true,
     immersive=palette.interior("target"), unitFace=true, snowContinuity=true,
     snowCoverSalt=data.snowCoverSalt,
 })
 
--- Both ornaments share one padded C60 grid. Only their passive material
+-- All ornaments share one padded C60 grid. Only their passive material
 -- banks change in combat. The ordinary round portrait has a separate panel.
 local function phases(shape,id,count)
     if not id then return end
@@ -66,7 +70,7 @@ for shape,layout in pairs(layouts) do
     end
     palette.RegisterProfile("target",layout,{
         layoutID=layout,alternateLayout=data.profile,contour=shape,contourLayouts=layouts,
-        width=194,height=68,layers=rows,variants=variants,targetFoot=foot,atContainerLevel=true,
+        targetCanvas=true,width=194,height=68,layers=rows,variants=variants,targetFoot=foot,atContainerLevel=true,
         unitFace=true,snowCoverSalt=data.snowCoverSalt,
     })
 end

@@ -1177,20 +1177,24 @@ local function bindFrame(self, parent, anchor, width, height, side, profile, sur
         self:syncBarFrame()
     end
     local inset=surface and surface.anchors
-    if self.frameAnchor ~= anchor or self.side ~= side or previousSurface ~= surface then
+    -- The centered target canvas survives the 194×68 ↔ 192×67 rim
+    -- change without stretching the ornament or reanchoring in combat.
+    local centered=profile.targetCanvas==true
+    if self.frameAnchor ~= anchor or self.side ~= side or previousSurface ~= surface or self.centered~=centered then
         frame:ClearAllPoints()
         if inset then frame:SetPoint("TOPLEFT",anchor,"TOPLEFT",inset.left,-inset.top)
+        elseif centered then frame:SetPoint("CENTER",anchor,"CENTER",0,0)
         elseif side then frame:SetPoint(side, anchor, side, 0, 0)
         else frame:SetAllPoints(anchor) end
     end
     -- The resolver already deducted the four insets in host units.
-    if inset or side and (self.side ~= side or self.width ~= width or self.height ~= height) then
+    if inset or centered or side and (self.side ~= side or self.width ~= width or self.height ~= height) then
         frame:SetSize(width, height)
     end
     if self.parked then self.parked=nil; frame:Show() end
     local visible=frame:IsVisible()
     self.hidden=not readable(visible) or not visible
-    self.side = side
+    self.side,self.centered=side,centered
     self.frameAnchor = anchor
 end
 

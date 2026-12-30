@@ -1,18 +1,13 @@
 -- Both profiles share the same accelerated material input. Isolate only the
 -- new I01 layer so the existing frame weather is identical in each column.
 local fps=...
-local C,A,groups=dofile("tests/fixtures/player_winter_fixture.lua")(6257,false,true)
+local C,A=dofile("tests/fixtures/player_winter_fixture.lua")(6257,false,true)
 local panels,frames={},{}
 local driver=A.profileRenderer
 for _,key in ipairs({"player","target"}) do
     C.command("module "..key.." on")
     assert(driver:isBound(key) or driver:bind(key,true))
-    local parent,anchor=A.resolveWeatherProfile(key)
-    for _,g in ipairs(groups) do
-        local panel=g.texture.owner
-        if panel.parent==parent and panel.anchor==anchor then panels[key]=panel; break end
-    end
-    assert(panels[key])
+    panels[key]=assert(driver:boundPlayback(key),key).frame
 end
 local s=A.newWeatherState(6257)
 local function pose(panel)

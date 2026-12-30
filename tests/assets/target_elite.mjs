@@ -9,11 +9,17 @@ import {readTGA} from '../../dev/pipeline/tga.mjs'
 const source='docs/art/TargetFrame-PortraitOn-C60/'
 const media='Skycoat_Palettes/Media/Target/PortraitOnC60/Elite/'
 const {protected:zones,compactLimits:limits}=JSON.parse(readFileSync(source+'Winter/master.json'))
-const shapes=['gold','winged']
+const witnesses={
+    gold:{rail:8.4,crest:[151,-6],outer:[201,20.5],right:207},
+    winged:{rail:8.4,crest:[151,-6],outer:[211,19.25],right:219},
+    rareWinged:{rail:9.5,crest:[151,-6],outer:[211,19.25],right:219},
+    silver:{rail:9.5,crest:[148,-3.25],outer:[208,22],right:216}
+}
+const shapes=Object.keys(witnesses)
 const stages={R03:4,I01:6,D02:8,D03:8,S02:10}
 const file=(shape,kind,n)=>shape+kind+'V01P'+n+'.tga'
 
-test('Native C60 elite contacts reproduce both independent sets of packed stages',t=>{
+test('Native C60 elite contacts reproduce all four independent sets of packed stages',t=>{
     const out=mkdtempSync(join(tmpdir(),'skycoat-target-elite-'))
     t.after(()=>rmSync(out,{recursive:true,force:true}))
     execFileSync(process.execPath,['dev/export_target_elite.mjs',out])
@@ -30,7 +36,28 @@ test('Native C60 elite contacts reproduce both independent sets of packed stages
     }
 })
 
-test('Mounted gold and winged materials build on both the rail and dragon without touching the HUD interior',()=>{
+test('A rare boss uses the rare upper and lower ledges with the unchanged gold wing',()=>{
+    const master=JSON.parse(readFileSync(source+'Elite/master.json'))
+    const [width,height]=master.canvasPx,[ox,oy]=master.originUI
+    const railEnd=(117-ox)*master.scale,wingStart=(120-ox)*master.scale
+    for(const [kind,count] of Object.entries(stages))for(let n=1;n<=count;n++){
+        const load=shape=>readTGA(media+file(shape,kind,n))
+        const rare=load('rareWinged'),silver=load('silver'),gold=load('winged')
+        for(let v=0;v<height;v++){
+            const start=18+v*width*4,end=start+width*4
+            // Below the wing the foot runs past the snout and follows the
+            // lower rare rail across its entire width.
+            const lower=oy+v/master.scale>=50
+            const left=lower?end:start+railEnd*4,right=lower?end:start+wingStart*4
+            assert.ok(rare.subarray(start,left).equals(silver.subarray(start,left)),kind+' rare rail '+n)
+            assert.ok(!rare.subarray(left,right).some(Boolean),kind+' snout clearance '+n)
+            assert.ok(rare.subarray(right,end).equals(gold.subarray(right,end)),kind+' gold wing '+n)
+        }
+        assert.ok(!rare.equals(gold),kind+' reused the normal rail at stage '+n)
+    }
+})
+
+test('Gold, winged gold and winged silver build on both contacts without touching the HUD interior',()=>{
     const master=JSON.parse(readFileSync(source+'Elite/master.json'))
     assert.deepEqual(master.originUI,[-12,-32])
     assert.deepEqual(master.canvasPx,[512,256])
@@ -39,6 +66,7 @@ test('Mounted gold and winged materials build on both the rail and dragon withou
     const panels=[zones.name,zones.health,zones.resource]
     const circles=[zones.level,zones.portrait]
     for(const shape of shapes)for(const [kind,count] of Object.entries(stages)){
+        const witness=witnesses[shape]
         const deposit=kind==='D02'||kind==='D03'||kind==='S02'
         let lastRail=0,lastDragon=0
         for(let n=1;n<=count;n++){
@@ -57,7 +85,7 @@ test('Mounted gold and winged materials build on both the rail and dragon withou
                 for(const [l,t,r,b] of panels)if(x>=l&&x<=r&&y>=t&&y<=b)assert.fail(name+' covers the name or bars')
                 if(y>=limits.secondaryTop||x<limits.auraRight&&y>=limits.auraTop)assert.fail(name+' covers the lower row')
                 if(x<120){
-                    if(deposit&&y>9.6)assert.fail(name+' deposits on the side or underside')
+                    if(deposit&&y>witness.rail+1.2)assert.fail(name+' deposits on the side or underside')
                     if(y<11)rail+=a
                 }else if(y<5)dragon+=a
                 right=Math.max(x,right)
@@ -66,12 +94,11 @@ test('Mounted gold and winged materials build on both the rail and dragon withou
             lastRail=rail
             lastDragon=dragon
             if(n===count){
-                assert.ok(shape==='gold'?right>205&&right<209:right>217&&right<221,name+' has the wrong outer contour')
+                assert.ok(Math.abs(right-witness.right)<2,name+' has the wrong outer contour')
                 if(deposit){
                     // Fixed witness points on the native rail, crest and
                     // outer spine/wing catch a misplaced or floating layer.
-                    const outer=shape==='gold'?[201,20.5]:[211,19.25]
-                    for(const [x,y] of [[27,8.4],[98,8.4],[151,-6],outer]){
+                    for(const [x,y] of [[27,witness.rail],[98,witness.rail],witness.crest,witness.outer]){
                         const u=Math.floor((x-ox)*master.scale),v=Math.floor((y-oy)*master.scale)
                         const pixel=21+4*(v*w+u)
                         assert.ok(data[pixel]||data[pixel-4*w]||data[pixel+4*w],name+' misses '+x+','+y)

@@ -109,8 +109,14 @@ end
 -- Lockdown permits reusing a prepared panel. Check visibility and artwork
 -- identity only on notifications, without resolving or moving the layout.
 local function stillVisible(key,slot,profile,layout)
-    if not A.profileAnchorVisible(key,slot.parent,slot.anchor,profile,slot.surface)
-        or A.edgeAtlas(slot.anchor)~=slot.atlas then return false end
+    if not A.profileAnchorVisible(key,slot.parent,slot.anchor,profile,slot.surface) then return false end
+    -- Only the stock target canvas validates a changing base/ornament pair
+    -- in its visibility callback. All other surfaces need the bound atlas.
+    if A.edgeAtlas(slot.anchor)~=slot.atlas then
+        if key~="target" or profile.targetCanvas~=true or not A.targetFrame.visible(slot.parent,slot.anchor)
+            or (slot.surface and not slot.surface.visible)
+            or (not slot.surface and not A.builtinWeatherTargetActive(key)) then return false end
+    end
     if slot.surface then return A.integrationVisible(slot.surface,slot.parent,slot.anchor,layout,profile) end
     local check=A.profileVisibilityChecks[key]
     if check and A.builtinWeatherTargetActive(key) then
@@ -277,6 +283,13 @@ local function sameBlockedLayers(a,b)
     return true
 end
 
+-- A shared contour map identifies the same set of pre-baked layers.
+-- BBF fits with a different self-target bank have their own map.
+local function samePanel(a,b)
+    return a==b or (a and b and a.targetCanvas and b.targetCanvas
+        and a.contourLayouts and a.contourLayouts==b.contourLayouts)
+end
+
 local function bindResolved(self,key,parent,anchor,profile,width,height,layout,side,blocked,dormant,alternate,surface)
     local slot = slots[key]
     if not profile then return self:unbind(key) end
@@ -292,16 +305,24 @@ local function bindResolved(self,key,parent,anchor,profile,width,height,layout,s
     if not otherVariant then alternate=nil end
     -- Switching gamepad focus or target artwork can reuse a prepared pair.
     -- The normal bind checks below still handle scale, tier or anchor changes.
-    if alternate and slot and slot.peer and slot.peer.profile==profile
-        and slot.profile==alternate and (A.gamepadBars[key] or key=="target" and profile.alternateLayout) then
+    if alternate and slot and slot.peer and samePanel(slot.peer.profile,profile)
+        and samePanel(slot.profile,alternate) and (A.gamepadBars[key] or key=="target" and profile.alternateLayout) then
         swapPanel(slot)
     end
     local contour=readable(profile.contour) and type(profile.contour)=="string" and profile.contour or nil
-    local scale=slot and slot.profile==profile and slot.player.snowScale and A.profileSnowScale(parent) or nil
-    if slot and slot.surface==surface and slot.profile == profile and slot.contour==contour and slot.player.snowScale==scale and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
-        and (slot.peer and slot.peer.profile)==alternate and (not alternate or slot.peer.variant==otherVariant)
+    local compatible=slot and samePanel(slot.profile,profile)
+    local scale=compatible and slot.player.snowScale and A.profileSnowScale(parent) or nil
+    if compatible and slot.surface==surface and (slot.contour==contour or profile.targetCanvas)
+        and slot.player.snowScale==scale and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
+        and samePanel(slot.peer and slot.peer.profile,alternate) and (not alternate or slot.peer.variant==otherVariant)
         and slot.width == width and slot.height == height and slot.side == side and sameBlockedLayers(slot.blocked,blocked) then
-        slot.layout = layout
+        local changed=slot.contour~=contour
+        if changed then
+            if not contour or not slot.player:setContour(contour) then return self:unbind(key) end
+            slot.contour=contour
+            if not slot.suspended and slot.player.contourClasses then repaint(slot,slot.player.contourClasses) end
+        end
+        slot.layout,slot.profile,slot.player.profile=layout,profile,profile
         if slot.player.detached then slot.player:syncBarFrame() end
         -- A focus change in combat can expose the prepared panel without
         -- another layout pass. Keep its rendering scale in sync as well.
@@ -309,7 +330,7 @@ local function bindResolved(self,key,parent,anchor,profile,width,height,layout,s
         slot.transparent=dormant=="transparent"
         if dormant then watchAlpha(slot,slot.transparent) end
         if not dormant and not slot.suspended and readSlots(slot) then repaintSlots(slot.player.slotLayout) end
-        return setVisible(slot,not dormant)
+        return setVisible(slot,not dormant) or changed
     end
     local replaced = self:unbind(key)
     if not slot then slot = {key=key,player=A.newProfilePlayback(key)}; slots[key] = slot end

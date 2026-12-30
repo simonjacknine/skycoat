@@ -64,13 +64,15 @@ local function resolveTarget(key,lookup,prepare)
 
     local id,rim,dragon,w,h,x,y,scale,skinID=target.rim(owner,container,dormant,skin)
     if not id then return false end
-    local selfElite=skin.selfElite(dragon,container,true)
-    if skinID and selfElite==false then return false end
+    local prepareStock=dormant and id==target.layout
+    local selfElite
+    if not prepareStock then selfElite=skin.selfElite(dragon,container,true) end
+    if (skinID and selfElite==false) or (selfElite and not skinID and id~=target.layout) then return false end
     local fitted
     if skinID or selfElite and id==target.layout then
         fitted=skin.fit(source,skinID,selfElite,container)
         if not fitted then return false end
-    elseif not (id==target.layout and selfElite==nil and skin.hiddenElite(dragon)) then
+    elseif not prepareStock and not (id==target.layout and selfElite==nil and skin.hiddenElite(dragon)) then
         id=target.ornamentLayout(dragon,container,id,x,y,scale)
     end
     profile=fitted or lookup(id)
@@ -111,16 +113,16 @@ local function targetVisible(parent,anchor,id,profile)
     local custom=id:sub(1,#skin.id)==skin.id
     local shape=skin.selfElite(dragon,parent)
     if profile.npc then
-        if shape then return shape==profile.dragon,"self" end
+        if shape then return shape==profile.dragon and target.stockBase(anchor)==target.layout,"self" end
         if shape~=false or not shown then return false end
-        return target.visibleOrnament(dragon,id,shown,profile)
+        return target.visibleOrnament(dragon,id,shown,profile,anchor)
     end
     if (custom or shape or profile.dragon) and shape~=profile.dragon then return false end
     -- File-backed rims can both have a nil atlas. Verify their identity
     -- without measuring, allocating or moving a panel during lockdown.
     if custom then return skin.matches(anchor)==id end
     if shape or id==target.layout and shape==nil and skin.hiddenElite(dragon) then shown=false end
-    return target.visibleOrnament(dragon,id,shown,profile)
+    return target.visibleOrnament(dragon,id,shown,profile,anchor)
 end
 
 bbf.playerSurface={id="player",resolve=resolvePlayer,visible=playerVisible}

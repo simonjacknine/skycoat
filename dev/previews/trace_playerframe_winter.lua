@@ -31,35 +31,28 @@ else
     duration=20
 end
 if tier then C.command("effect "..tier) end
-local buttons={}
 if withRing then
-    local owners=dofile("tests/fixtures/minimap_controls_fixture.lua")(C)
-    for i,key in ipairs(A.minimapControls) do
-        buttons[owners[key]]=i+3
-        A.weatherProfileChanged(key)
-    end
+    dofile("tests/fixtures/minimap_controls_fixture.lua")(C)
+    for _,key in ipairs(A.minimapControls) do A.weatherProfileChanged(key) end
 end
 C.command("test night snow heavy")
 C.run(.5,60)
 local driver=A.profileRenderer
-assert(driver:isBound(target and "target" or "player"))
+-- The prepared elite and normal panels share a host and an anchor.
+local function panel(key)
+    return assert(driver:boundPlayback(key),key).frame
+end
+local panels={panel(target and "target" or "player")}
+if withRing then
+    panels[2],panels[3]=panel("minimap"),panel("minimapHeader")
+    for i,key in ipairs(A.minimapControls) do panels[i+3]=panel(key) end
+end
 local state=A.newWeatherState(seed)
 -- The release scenes use the same first snow draw as /skycoat seed.
 state.coverSeed=(scene=="minimap" or target) and assert(A.runtime.sim.coverSeed) or A.hash(seed,1)
 local frames={}
 local animations={}
-local panels={}
-for _,g in ipairs(groups) do
-    animations[g.texture]=g
-    local panel=g.texture.owner
-    local header=withRing and panel.parent==MinimapCluster.ZoneTextButton
-    if target then
-        if panel.parent==TargetFrame.TargetFrameContainer then panels[1]=panel end
-    else
-        panels[buttons[panel.parent] or header and 3 or panel.parent==MinimapBackdrop and 2 or 1]=panel
-    end
-end
-assert(panels[1] and (not withRing or panels[2] and panels[3]))
+for _,g in ipairs(groups) do animations[g.texture]=g end
 local offsets={}
 if withRing then
     local x,y,_,h=MinimapCompassTexture:GetRect()

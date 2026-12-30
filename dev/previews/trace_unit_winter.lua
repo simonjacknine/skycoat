@@ -7,14 +7,10 @@ C.command("fractures off")
 C.command("test night snow heavy")
 C.run(.5,60)
 local driver=A.profileRenderer
-assert(driver:isBound("player") and driver:isBound("target"))
-local panels,moving={},{}
-for _,group in ipairs(groups) do
-    local panel=group.texture.owner
-    moving[group.texture]=true
-    if panel.parent==PlayerFrame.PlayerFrameContainer then panels.player=panel end
-    if panel.parent==TargetFrame.TargetFrameContainer then panels.target=panel end
-end
+local panels={player=assert(driver:boundPlayback("player")).frame,
+    target=assert(driver:boundPlayback("target")).frame}
+local moving={}
+for _,group in ipairs(groups) do moving[group.texture]=true end
 -- Count actual calls on bound static regions, including a write of the
 -- same path. Do not infer this from differences between the visible poses.
 local writes={player=0,target=0}
