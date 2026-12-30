@@ -6,10 +6,10 @@
   "client": {"version": "1.60.1", "build": "71619", "interface": 16001, "locale": "enUS"},
   "studioExportSha256": "7bf61c2680f047174b54f54f5d37b085629c3bd3e66d0466ba276255e4614e08",
   "screenshots": [
-    {"file": "WoWScrnShot_122726_185302.jpg", "background": "gray", "sha256": "bf05a4a5e1d398f926b605c7dfc7b96b9eee42717d7b35225dfd8168799d0371"},
-    {"file": "WoWScrnShot_122726_185449.jpg", "background": "black", "sha256": "fbff52a78484ee88df8d1a237c30e35e960c02553e5e8264506efb7e4f22743e"},
-    {"file": "WoWScrnShot_122726_185450.jpg", "background": "white", "sha256": "f588a6596093d1f2a3d08920cfac94feca45acdac9ee5fc9c3fb8889485d0185"},
-    {"file": "WoWScrnShot_122726_185529.jpg", "background": "green", "sha256": "db3eb561c394056b91b65672f50010b4377b5627d1b863d74902abd2626804b7"}
+    {"storage": "local-only", "file": "WoWScrnShot_122726_185302.jpg", "background": "gray", "sha256": "bf05a4a5e1d398f926b605c7dfc7b96b9eee42717d7b35225dfd8168799d0371"},
+    {"storage": "local-only", "file": "WoWScrnShot_122726_185449.jpg", "background": "black", "sha256": "fbff52a78484ee88df8d1a237c30e35e960c02553e5e8264506efb7e4f22743e"},
+    {"storage": "local-only", "file": "WoWScrnShot_122726_185450.jpg", "background": "white", "sha256": "f588a6596093d1f2a3d08920cfac94feca45acdac9ee5fc9c3fb8889485d0185"},
+    {"storage": "local-only", "file": "WoWScrnShot_122726_185529.jpg", "background": "green", "sha256": "db3eb561c394056b91b65672f50010b4377b5627d1b863d74902abd2626804b7"}
   ],
   "screenPx": [3840, 2160],
   "baseUnitToPixels": 2.8125,

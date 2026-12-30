@@ -1,5 +1,7 @@
 # Prüfung der Skycoat-Codebasis für 0.17.7
 
+> Historical snapshot · [2026-12-08](../Archive.md) · See the archive for current guidance.
+
 Grundlage waren die 18 Hinweise aus `problemanalyse_codebasis.md`, der lokale Entwicklungsbranch `skycoat/effect-architecture-pilot` und der installierte Testbuild 0.17.6. Die Nummern entsprechen der Reihenfolge des Originaldokuments. Die Laufzeittests verwenden den simulierten Forever-Client unter Lua 5.1.
 
 Die folgenden Tests gehören zum [historischen Konturrenderer](../../tests/historical/README.md).

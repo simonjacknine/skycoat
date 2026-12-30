@@ -47,8 +47,10 @@
         "effectiveUIScale": {"$ref": "#/$defs/size"},
         "backgroundRGB": {"type": "string", "pattern": "^[0-9A-Fa-f]{6}$"},
         "original": {"$ref": "#/$defs/image"},
+        "identicalOriginal": {"$ref": "#/$defs/image"},
+        "identicalOriginals": {"type": "boolean"},
         "originals": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/image"}},
-        "measurement": {"$ref": "#/$defs/image"}
+        "measurement": {"$ref": "#/$defs/measurement"}
       }
     },
     "verification": {
@@ -80,7 +82,7 @@
           "studioProfileID": {"$ref": "#/$defs/text"},
           "studioVariant": {"$ref": "#/$defs/text"},
           "original": {"$ref": "#/$defs/image"},
-          "measurement": {"$ref": "#/$defs/image"}
+          "measurement": {"$ref": "#/$defs/measurement"}
         }
       }
     },
@@ -131,7 +133,7 @@
       "items": {
         "type": "object",
         "required": ["file", "sha256"],
-        "properties": {"file": {"$ref": "#/$defs/text"}, "sha256": {"$ref": "#/$defs/digest"}}
+        "properties": {"storage": {"const": "local-only"}, "file": {"$ref": "#/$defs/text"}, "sha256": {"$ref": "#/$defs/digest"}}
       }
     },
     "layouts": {
@@ -195,6 +197,14 @@
     "resolution": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "integer", "minimum": 1}},
     "ltrb": {"type": "array", "minItems": 4, "maxItems": 4, "items": {"type": "number"}},
     "image": {
+      "not": {"anyOf": [{"required": ["storage"]}, {"required": ["fingerprint"]}]},
+      "$ref": "#/$defs/captureFile"
+    },
+    "measurement": {
+      "$ref": "#/$defs/captureFile",
+      "properties": {"storage": {"const": "local-only"}}
+    },
+    "captureFile": {
       "type": "object",
       "required": ["filename", "sha256"],
       "properties": {"filename": {"$ref": "#/$defs/text"}, "sha256": {"$ref": "#/$defs/digest"}}

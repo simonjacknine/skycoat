@@ -30,6 +30,7 @@
         "TargetFrame.TargetFrameContent.TargetFrameContentMain.ManaBar.region6",
         "TargetFrame.TargetFrameContent.TargetFrameContentContextual.frame2"
       ],
+      "storage": "local-only",
       "filename": "TargetFrame-Messaufnahme.png",
       "sha256": "53a1e603792106d2ccc97606d31c95a630cc35cd9098e99e7190d52ac212eaad"
     }

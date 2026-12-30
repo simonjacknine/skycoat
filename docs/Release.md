@@ -1,4 +1,4 @@
-# Publishing Skycoat on CurseForge
+# Publishing Skycoat on GitHub and CurseForge
 
 The [release workflow](../.github/workflows/provider-generate.yml) uses [BigWigs Packager 2.7.0](https://github.com/BigWigsMods/packager/tree/01e8631a69c69d7654c788d152630d5fed9e3812) to build a WoW Forever ZIP. It lists Addon Gazette as an optional dependency on CurseForge and excludes development files.
 
@@ -13,9 +13,10 @@ Install all four folders side by side under `Interface/AddOns`. Every build incl
 
 | Trigger | Result |
 | --- | --- |
-| Push to `main` or manual branch build | Verified ZIP in the Actions artifact. No credentials required. |
-| Manual run on a matching tag or tag push with uploads disabled | Verified ZIP and separate bilingual `release-notes.md` in the artifact. |
-| First push of a new `vX.Y.Z` tag with uploads enabled | Same artifact plus a stable release on CurseForge. |
+| Push to `main` | Build and test a candidate. The artifact includes the original ZIP and a blank review record with the run ID. |
+| Manual branch build | Produce a test ZIP. Only a successful push build from `main` can supply a release. |
+| Manual tag run | Recheck a valid approval and its original artifact while it is available. No uploads. |
+| First push of a new approved `vX.Y.Z` tag | Publish the approved ZIP on GitHub, notify Discord and, when enabled, upload the same bytes to CurseForge. |
 
 ## One-time setup
 
@@ -23,13 +24,14 @@ Configure **GitHub → Settings → Secrets and variables → Actions** in `simo
 
 | Section | Name | Value |
 | --- | --- | --- |
+| Secrets | `DISCORD_PATCHNOTES_WEBHOOK` | Discord webhook for the release announcement |
 | Secrets | `CF_API_TOKEN` | [CurseForge API token](https://authors.curseforge.com/account/api-tokens) with Skycoat upload permissions |
 | Variables | `CURSEFORGE_PROJECT_ID` | Numeric **Skycoat** project ID on CurseForge |
 | Variables | `CURSEFORGE_ENABLED` | Leave empty until ready to publish. Set to `true` just before the release. |
 
-Store the token only as a secret. Only the final step of the separate upload job receives it. The built-in GitHub token needs read access. No personal GitHub token is required.
+Store the CurseForge token only as a secret. Only the final upload step receives it. Candidate verification uses read access to repository contents and Actions artifacts. Only the isolated GitHub release job requests `contents: write`. The CurseForge switch controls that service alone.
 
-Consider protecting `v*` tags to limit creation to release managers and prevent updates and deletions. Keep a single CurseForge deployment active to avoid duplicate publications.
+Protect `v*` tags to limit creation to release managers and prevent updates and deletions. The tagger attests to the human decisions. Automated checks cannot assess the quality of that evidence. Keep a single CurseForge deployment active to avoid duplicate publications.
 
 ## Preparing a release
 
@@ -38,20 +40,31 @@ Consider protecting `v*` tags to limit creation to release managers and prevent 
 3. **Update all four manifests.** Set the same WoW Forever interface and `## Version: X.Y.Z` without the leading `v` in each TOC listed above.
 4. **Update Gazette.** Run `python dev/release/gazette.py update` with the [pinned generator](../README.md#release-builds-with-addon-gazette-bigwigs-and-curseforge). It assigns sequential IDs and maintains schema 1. The [Gazette integration for BigWigs](https://github.com/simonjacknine/addongazette/blob/b569b31f01bc26790e0e7d14327e9489aa2a23f9/docs/BIGWIGS.md) validates this schema and the archive contents.
 5. **Commit the release files together.** Include both changelogs, all four TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua`.
-6. **Check the build.** Build from `main` or use **Actions → Build Skycoat with Addon Gazette and BigWigs → Run workflow**. Download `Skycoat.zip` from the `Skycoat-<Version>` artifact. With Gazette installed, run `/gazette check Skycoat`.
+6. **Check the build.** Use the successful push build from `main`. Download `Skycoat.zip` and `verification.json` from the same `Skycoat-<Version>` artifact. Check out the recorded commit. With Gazette installed, run `/gazette check Skycoat`.
 7. **Test in game.** Install all four folders from the ZIP. Check native weather with BetterBlizzFrames disabled, then enable BetterBlizzFrames and check its layouts. Confirm that `Skycoat_Preview` stays unloaded during live play and setup. Start `/skycoat demo`, switch to a manual test, then return with `/skycoat live`.
 8. **Verify the candidate.** Follow the [candidate checklist](architecture/runtime-reliability.md#candidate-checklist). Keep the Actions artifact files `Skycoat.zip` and `verification.json` together under `.release/`. Complete the review record and require `python dev/release/readiness.py check` to return **Release Ready** before creating the tag.
-9. **Publish after approval.** Enable uploads and push a new `vX.Y.Z` tag at the reviewed commit. Match all four TOCs and the latest Gazette entry. Set the switch back to `false` after a one-time publication. Otherwise it remains enabled for future tags.
+9. **Create the approved tag.** Check [Git identity](Contributing.md#git-identity) first. Match the version in all four TOCs and the latest Gazette entry. Replace `vX.Y.Z` below with the actual version. Run the commands in order and stop on any error.
+
+```sh
+python dev/release/readiness.py check
+python dev/release/readiness.py attest
+git tag -a vX.Y.Z -F .release/tag-message.json HEAD
+git push origin refs/tags/vX.Y.Z
+```
+
+Only `tag-message.json` is intended for publication. It contains the run ID, build identity, test list and per-stage approvals with SHA-256 fingerprints of the private records. Keep the completed `verification.json`, reviewed ZIP and evidence together privately. Never paste the original review into a tag. Enable CurseForge before pushing if desired, then disable it after a one-time publication.
 
 ## Release checks
 
 BigWigs always runs with `-d`. Skycoat then [compresses textures losslessly](Palettenkomprimierung.md#verlustfreie-komprimierung-beim-paketbau) before Gazette checks the packaged manifests and provider and computes the archive digest. Bilingual tag notes stay outside the game ZIP. The provider supplies the in-game text.
 
-Skycoat compares every packaged file in all four folders byte for byte with the build checkout. Both the build and the upload reject missing manifests and mismatched versions or interfaces. The upload uses the exact WoW Forever version from the four TOCs.
+The tag workflow checks the annotated tag and fetches the original artifact from the recorded successful push run on `main` at that exact commit. It verifies the original blank record, approved ZIP digest and installed test list, then reruns the installation tests. Expired artifacts require a new main candidate and fresh approval. Skycoat compares every packaged file in all four folders byte for byte with the build checkout. Both the build and the upload reject missing manifests and mismatched versions or interfaces. The upload uses the exact WoW Forever version from the four TOCs.
 
-The upload job rechecks the tag and both SHA-256 digests for the ZIP and Markdown. Interface `16001` maps to game version `1.60.1` with version type `88568`. The file ID in the log confirms CurseForge accepted the upload. Approval may follow later.
+GitHub publication verifies the tag object and both file digests, creates a draft and attaches `Skycoat-X.Y.Z.zip`. Publication requires the hosted asset name and SHA-256 to match. The [Discord workflow](../.github/workflows/discord-patchnotes.yml) runs directly after success because GitHub suppresses release events created with its built-in workflow token. A manual Discord dispatch sends a test message.
 
-**If an upload fails**, check CurseForge for an accepted file first. The workflow never retries a timed-out POST. Manual runs, reruns and moved tags do not upload. Adding secrets later does not publish an existing tag. Keep published tags intact and prepare a corrected version if needed.
+The CurseForge upload job rechecks the tag and both SHA-256 digests for the ZIP and Markdown. Interface `16001` maps to game version `1.60.1` with version type `88568`. The file ID in the log confirms CurseForge accepted the upload. Approval may follow later.
+
+**If an upload fails**, check GitHub for a draft or published release and CurseForge for an accepted file first. Compare the hosted ZIP with the approved digest before any manual recovery. The workflow never retries a timed-out POST. Manual runs, reruns and moved tags do not upload. Adding secrets later does not publish an existing tag. Keep published tags intact and prepare a corrected version if needed.
 
 ## Local checks without credentials
 
@@ -66,6 +79,7 @@ git -C "$SKYCOAT_GAZETTE_ACTION_DIR" checkout --detach b569b31f01bc26790e0e7d143
 git -C "$SKYCOAT_PACKAGER_DIR" checkout --detach 01e8631a69c69d7654c788d152630d5fed9e3812
 python -m pip install --only-binary=:all: --require-hashes -r dev/pipeline/compression-requirements.txt
 python tests/release_readiness.py
+python tests/publication.py
 python tests/weather_zip.py
 python tests/gazette_workflow.py
 python tests/bigwigs_workflow.py

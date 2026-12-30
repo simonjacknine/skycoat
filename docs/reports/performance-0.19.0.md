@@ -1,5 +1,7 @@
 # Skycoat 0.19.0 · Schneepalette im Lua-Replay
 
+> Historical snapshot · [2026-12-10](../Archive.md) · See the archive for current guidance.
+
 Bei starkem Schnee sank die mittlere CPU-Zeit pro simuliertem Bild von 0,149–0,151 ms für den alten Questtracker auf rund 0,0025 ms für einen vorbereiteten Teststreifen. Im zehnsekündigen Messfenster rief der alte Renderer 1.682 UI-Geometriemethoden auf. Der neue Renderer kam beim Abspielen mit 151 Texturwechseln und ohne Geometrieabfragen aus. Die sichtbare Schneemenge an der oberen Kante lag beim Teststreifen je nach Skalierung um 2,6 bzw. 6,3 % höher. Die Abnahme des vollständigen HUD und des Richtwerts von **1–2 % Skycoat-CPU im Spiel** steht aus. [Abnahmekriterien in #7](https://github.com/simonjacknine/skycoat/issues/7)
 
 ## CPU und Spitzen pro simuliertem Bild

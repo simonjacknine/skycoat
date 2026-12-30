@@ -37,6 +37,7 @@
     "identicalOriginals": true,
     "measurement": {
       "studioRegion": "Gesamtes Element",
+      "storage": "local-only",
       "filename": "ChatFrame1-Messaufnahme.png",
       "sha256": "990cc5c329b76ccb954ebf45ab08051b8e1e8046d922fd9e98f9c13bc8f20e5e"
     }

@@ -2,7 +2,11 @@
 
 [Master issue #73](https://github.com/simonjacknine/skycoat/issues/73) · [Integration API v1](integration-api-v1.md) · [Phase 0 audit](bbf-decoupling-audit.md)
 
-**Status** · The extraction is implemented locally. WoW Forever verification remains open. This phase preserves the existing artwork, saved settings and release history.
+**Historical snapshot · 29 December 2026** · [Phase 2](https://github.com/simonjacknine/skycoat/commit/b25a8bbf9f3b5cb25ac28b2e9d4c91408a0608fc) predates the separate preview module. The measurements and checklist below describe that build.
+
+[PR #75](https://github.com/simonjacknine/skycoat/pull/75) shipped in [Skycoat 1.0.4](https://github.com/simonjacknine/skycoat/releases/tag/v1.0.4) on 30 December 2026. Install all four folders from the ZIP together under `Interface/AddOns`. They are `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview` and `Skycoat_BetterBlizzFrames`.
+
+The maintainer confirmed weather on the player frame, target frame and Classic minimap after login and reload with the corrected build. No separate Addon Profiler measurements were reported.
 
 ## Who loads what
 
@@ -49,18 +53,18 @@ The 124-second comparison selected the same 12 excerpts at 30 fps before and aft
 - [Absent host](../../tests/integrations/integration_optional.lua) traps accidental BBF source execution and checks native fallback and command help.
 - [Package lifecycle](../../tests/integrations/integration_package.lua) covers early and late hosts, delayed palettes, duplicate notifications, disabled integration, activation during combat, removal and reuse of existing saved variables. The sibling declares no saved variables.
 - [Isolation](../../tests/integrations/integration_isolation.lua) checks nested palette mutations, failed fitting and restricted anchors. [Lifecycle](../../tests/integrations/integration_lifecycle.lua) includes cancellation during a delayed binding.
-- The [asset audit](../../dev/pipeline/audit_weather_assets.py) counts 20 core, 4,623 shared and 666 optional media paths. It loads the sibling after native profiles and checks dynamically fitted rain books. All 87 Lua files appear in their respective manifests.
-- The [release workflow](../../.github/workflows/provider-generate.yml) requires all three folders. [Release checks](../Release.md#local-checks-without-credentials) cover matching interfaces and versions, lossless ZIP compression, the Gazette provider and exact archive contents. No release tag or upload is needed in the project.
+- The Phase 2 [asset audit](../../dev/pipeline/audit_weather_assets.py) counted 20 core, 4,623 shared and 666 optional media paths. All 87 Lua files appeared in their respective manifests. See the [1.0.4 inventory](../Effektbestand.md#medien-und-geladene-dateien) for the later figures.
+- The [release workflow](../../.github/workflows/provider-generate.yml) now checks the four folders listed above. [Release checks](../Release.md#local-checks-without-credentials) cover matching interfaces and versions, lossless ZIP compression, the Gazette provider and exact archive contents.
 
 ### Offline results
 
 The final run passed 161 Lua 5.1 programs, 225 Node tests with zero skipped and 16 packaging and release tests. The Phase 0 baseline was 151, 223 and 14 respectively. TGA validation checked 3,760 files without repacking. Five snow palettes and 18 packaged guide links passed. The first run exposed two stale hand-built API fixtures in the storm and winter harmony tests. Both now validate the provider registration and retain their original texture counts.
 
-A separate full-source BigWigs smoke build in a temporary repository passed Gazette verification and a byte comparison of all 5,402 archive files, including the license. The subsequent lifecycle fix for self-cancellation was covered by the final suite, including its smaller BigWigs fixture. No release was published.
+A separate full-source BigWigs smoke build in a temporary repository passed Gazette verification and a byte comparison of all 5,402 archive files, including the license. The subsequent lifecycle fix for self-cancellation was covered by the final suite, including its smaller BigWigs fixture. The Phase 2 smoke build stayed local.
 
 ### WoW Forever sign-off checklist
 
-Test both native and BBF layouts at UI scales 0.75 and 1.00. Record client build, BBF version, settings, observations and any errors in #73 before marking the phase complete.
+This checklist records the original Phase 2 test plan at UI scales 0.75 and 1.00. For new tests, record client build, BBF version, settings, observations and any errors in the active issue.
 
 - [ ] Start without BBF. Confirm the sibling stays unloaded and native player, target, minimap, title and gamepad controls retain their effects.
 - [ ] Enable BBF and reload. Check Classic, HD, compact and mirrored frames, Big Debuffs, elite ornaments and changes of target type.

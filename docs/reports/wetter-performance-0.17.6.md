@@ -1,5 +1,7 @@
 # Wetter und Licht in Skycoat 0.17.6
 
+> Historical snapshot · [2026-12-08](../Archive.md) · See the archive for current guidance.
+
 Der Vergleich verwendet die Test-ZIPs 0.17.5 und 0.17.6 mit Lua 5.1. Im starken Schneesturm von 0.17.5 liefen im 30-Sekunden-Fenster 4.500 Treiberaufrufe. Jede der neun sichtbaren Außenkanten zeichnete 563-mal. Dazu kamen die Innenflächen von Minimap und Questtracker. Optionen, Sichtbarkeit und Bindung waren bereits zentral organisiert. Unnötige Arbeit entstand innerhalb dieser Zeichnungen und bei der Materialfortschreibung.
 
 ## Welche Arbeit entfällt

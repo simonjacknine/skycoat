@@ -33,7 +33,7 @@ The [release process](../Release.md#preparing-a-release) uses the following stag
 | Stage | Required evidence |
 | --- | --- |
 | Code Verified | Successful full checks for the candidate commit. Record the run URL or local test report with version and totals. |
-| Package Verified | The build compares every file against the checkout and executes the installation cases. It records the commit, ZIP SHA-256 and case list in `verification.json`. |
+| Package Verified | The build compares every file against the checkout and executes the installation cases. The main push build records its run ID, commit, ZIP SHA-256 and case list in `verification.json`. |
 | Visual Verified | Review the same candidate at 100% simulation and animation speed with a fixed seed. Record images or video at two UI scales. Check edge continuity, overhangs, rests, mirrored artwork, clear labels and independent sand lanes. |
 | Ingame Verified | Record the WoW Forever build, BBF version, settings, steps and results below. Include any script errors and Addon Profiler measurements under the same conditions. |
 | Release Ready | All four stages passed for the same candidate. A new commit or rebuilt archive requires a matching review. |
@@ -43,4 +43,4 @@ The [release process](../Release.md#preparing-a-release) uses the following stag
 3. Enable BBF and its integration, configure a mirrored target, an elite player and the Classic minimap. Cold start, then `/reload`. Verify both frames, the ring and title with `/skycoat test night snow heavy` and `/skycoat temperature cold`. Record `/skycoat doctor` and `/skycoat bbf`.
 4. Switch to rain, wind and fog. Change scale, target and bar visibility. Check the XP halves, chat focus, combat transitions, click-through and recovery after combat. Return with `/skycoat live` and restore previous preferences.
 
-Download the reviewed artifact to `.release/` at the matching checkout. Complete the `code`, `visual` and `ingame` entries with a reviewer, evidence and a boolean `passed` per stage. Leave unverified entries pending. Run `python dev/release/readiness.py check` before tagging. This local decision checks the reported evidence and archive identity. It neither performs a client review nor publishes a release.
+Download the reviewed artifact to `.release/` at the matching checkout. Complete the `code`, `visual` and `ingame` entries with a reviewer, evidence and a boolean `passed` per stage. Leave unverified entries pending. Run `python dev/release/readiness.py check` before tagging. Keep the record private. Use [the release commands](../Release.md#preparing-a-release) to generate a separate, public tag message. The tag workflow verifies the recorded main run, approvals and original ZIP again. The release manager remains responsible for confirming the client observations.

@@ -14,7 +14,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/simonjacknine/skycoat/actions/workflows/provider-generate.yml?query=branch%3Amain+is%3Asuccess"><strong>Get the test build</strong></a> ·
+  <a href="https://github.com/simonjacknine/skycoat/releases/latest"><strong>Download Skycoat</strong></a> ·
   <a href="#your-first-snowfall"><strong>Try a snowfall</strong></a> ·
   <a href="CHANGELOG.md">Patch notes</a> ·
   <a href="https://github.com/simonjacknine/skycoat/issues">Feedback</a>
@@ -22,18 +22,11 @@
 
 ## Installation
 
-Skycoat is available as a test build for **WoW Forever**. Each build includes
-the core, native weather artwork and an optional BetterBlizzFrames integration.
+1. Download **`Skycoat-<version>.zip`** from the [latest stable release](https://github.com/simonjacknine/skycoat/releases/latest) for **WoW Forever**. Choose the attached add-on ZIP under **Assets**.
+2. Close WoW. Extract all four folders side by side into `Interface/AddOns`. Update `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview` and `Skycoat_BetterBlizzFrames` together.
+3. Start WoW and enable **Skycoat** and **Skycoat Weather Palettes**. Enable **Skycoat Preview** for demos and manual weather tests. If you use BetterBlizzFrames, also enable **Skycoat [BetterBlizzFrames]**.
 
-1. Sign in to GitHub and open the newest [successful build on `main`](https://github.com/simonjacknine/skycoat/actions/workflows/provider-generate.yml?query=branch%3Amain+is%3Asuccess).
-2. Under **Artifacts**, download `Skycoat-<version>`. Open the downloaded archive to find `Skycoat.zip` inside.
-3. Close WoW and extract `Skycoat.zip` into your client's `Interface/AddOns` folder.
-4. Start WoW and enable **Skycoat** and **Skycoat Weather Palettes** on the AddOns screen.
-   Enable **Skycoat Preview** for demos and manual weather tests. If you use BetterBlizzFrames, also enable **Skycoat [BetterBlizzFrames]**.
-
-**Installing from source?** Copy `Skycoat/`, `Skycoat_Palettes/`, `Skycoat_Preview/` and
-`Skycoat_BetterBlizzFrames/` side by side into `Interface/AddOns`. Update
-all four folders together. The integration loads only with BetterBlizzFrames.
+**Testing an upcoming build?** Sign in to GitHub and open a [successful main build](https://github.com/simonjacknine/skycoat/actions/workflows/provider-generate.yml?query=branch%3Amain+is%3Asuccess). Download the `Skycoat-<version>` artifact and install the inner `Skycoat.zip` as above.
 
 ## Your first snowfall
 
@@ -162,6 +155,8 @@ Want weather on another frame? [Request a UI integration](https://github.com/sim
 
 ## Development
 
+Before contributing, follow the [Git privacy and artwork checklist](docs/Contributing.md).
+
 See [runtime reliability](docs/architecture/runtime-reliability.md) for the weather visibility matrix, installed tests and release evidence.
 
 The [UI integration guide](docs/architecture/ui-integration-guide.md) covers frame inspection, shared presets, motion and material export and adapter tests.
@@ -178,6 +173,7 @@ add-on from its TOC and exercises weather, storage, settings, layout bindings an
 python -m pip install 'lupa>=2.2,<3' 'Pillow>=11' 'jsonschema>=4.22,<5'
 python dev/validate_references.py
 python tests/reference_schemas.py
+python tests/git_privacy.py
 python tests/test_integration_inventory.py
 python tests/release_readiness.py
 python tests/run.py
@@ -202,10 +198,11 @@ For [in-game CPU comparisons](docs/effect-architecture.md#ingame-messen), measur
 all loaded Skycoat modules with Addon Profiler. Keep the HUD, seed, weather and UI scale
 the same across runs.
 
-Use the [public registration API](docs/effect-architecture.md) to add artwork or
-a UI layout. The [artwork matrix](docs/Skycoat-Wetterpaletten-Matrix.md) tracks
-coverage for [issue #5](https://github.com/simonjacknine/skycoat/issues/5).
+Start new UI integrations with [`RegisterIntegration` in API v1](docs/architecture/integration-api-v1.md).
+Use [`RegisterTarget` and `RegisterProfile`](docs/effect-architecture.md) for explicit target and profile overrides.
+Check the [artwork matrix](docs/Skycoat-Wetterpaletten-Matrix.md) and link new work to an active issue.
 See the [asset inventory](docs/Effektbestand.md) for export dependencies.
+See the [archive](docs/Archive.md) for early measurements and the [gallery](docs/art/Gallery.md) for motion studies.
 [Historical renderer tests](tests/historical/README.md) require their original checkout.
 
 </details>
@@ -218,8 +215,7 @@ See the [asset inventory](docs/Effektbestand.md) for export dependencies.
 The [build workflow](.github/workflows/provider-generate.yml) uses
 [BigWigs](.pkgmeta) to package all four folders in `Skycoat.zip`. It pins the
 packaged guides to the source commit and verifies the archive against the checkout.
-Pushes to `main` and manual runs produce GitHub Actions artifacts. The workflow
-has read-only repository access and creates no GitHub release.
+Pushes to `main` and manual runs produce GitHub Actions artifacts. An approved release tag reuses the exact reviewed main ZIP. Only the GitHub release job can publish the draft and attached ZIP.
 
 **One-time setup** for maintainers uses the same [Gazette generator](https://github.com/simonjacknine/addongazette/blob/main/docs/GENERATION.md)
 as CI. Run these commands in a Python 3.12 virtual environment from this repository.
@@ -253,7 +249,6 @@ direct installs work without a build step.
 Local builds and CI include only the installed release in the provider.
 CI reproduces the guarded v1 provider in staging. The Gazette BigWigs integration
 checks both languages and the packaged provider, then extracts the tagged sections
-for CurseForge. Uploads are off by default and require a new `vX.Y.Z` tag push.
-Follow the [first release and CurseForge setup guide](docs/Release.md) before enabling uploads.
+for GitHub and CurseForge. Follow the [release guide](docs/Release.md) to review the candidate and create the public tag message. CurseForge uploads require a separate switch.
 
 </details>

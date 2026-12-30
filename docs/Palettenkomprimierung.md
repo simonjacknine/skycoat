@@ -2,7 +2,18 @@
 
 ## Installierte Wettertexturen
 
-Die 3.209 TGA-Dateien in `Skycoat_Palettes/Media/` verwenden jetzt verlustfreie Lauflängenkodierung (TGA Typ 10). Eine Folge identischer Pixel benötigt nur einen Zähler und einen BGRA-Wert. Das spart besonders viel Platz in den transparenten Bereichen der Animationsblätter. Alle 1.595 BLP-Varianten bleiben im bereits komprimierten BC3-Format.
+[Skycoat 1.0.4](https://github.com/simonjacknine/skycoat/tree/v1.0.4) vom 30. Dezember 2026 (`f8fded92`) enthält in `Skycoat_Palettes/Media/` **3.188 TGA- und 1.436 BLP-Dateien**. Der [Formatvergleich](../dev/measure_palette_compression.mjs) erfasst nur diese gemeinsamen Paletten. Für den [Gesamtbestand aller vier Addon-Ordner](Effektbestand.md#medien-und-geladene-dateien) einschließlich der Medien des Hauptaddons und der BBF-Integration dient die zweite Prüfung.
+
+```sh
+node dev/measure_palette_compression.mjs --inventory
+python dev/pipeline/audit_weather_assets.py
+```
+
+Zur manuellen Installation alle vier Ordner aus derselben ZIP zusammen unter `Interface/AddOns` einsetzen. Vorhandene Ordner `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview` und `Skycoat_BetterBlizzFrames` jeweils vollständig ersetzen, damit entfallene Dateien nicht liegen bleiben.
+
+### Historischer Größenvergleich vom 24. Dezember 2026
+
+Bei der Umstellung auf verlustfreie Lauflängenkodierung (TGA Typ 10) in `12b84310` enthielt der Palettenordner 3.209 TGA-Dateien und 1.595 BLP-Varianten. Eine Folge identischer Pixel benötigt nur einen Zähler und einen BGRA-Wert. Das spart besonders viel Platz in den transparenten Bereichen der Animationsblätter. Die BLP-Varianten blieben im bereits komprimierten BC3-Format.
 
 | Logische Dateigröße | Vorher auf `e957df2` | Mit TGA-RLE |
 | --- | ---: | ---: |
@@ -11,7 +22,7 @@ Die 3.209 TGA-Dateien in `Skycoat_Palettes/Media/` verwenden jetzt verlustfreie 
 | Beide Addon-Ordner zusammen | 1.227.692.148 Byte | 336.221.204 Byte |
 | ZIP nach der Komprimierung beim Paketbau | 104.972.952 Byte | 101.011.492 Byte |
 
-**Die Installation ist um 891.470.944 Byte (72,61 %) kleiner.** Der Vergleich umfasst 4.888 Dateien aus zwei lokal geprüften Paketen mit denselben Anleitungen. Pillow hat die neuen TGA-Dateien aus der fertigen ZIP dekodiert. Alle 256.643.072 Pixel stimmten in sämtlichen vier Kanälen mit den ursprünglichen Daten überein, einschließlich der Farben unter vollständig transparenten Pixeln. Die übrigen 1.679 Dateien waren bytegleich. Die Texturabmessungen und damit die unkomprimierte Pixelmenge für die Darstellung bleiben gleich.
+**Die Installation wurde damals um 891.470.944 Byte (72,61 %) kleiner.** Der Vergleich umfasst 4.888 Dateien aus zwei lokal geprüften Paketen mit denselben Anleitungen. Pillow hat die neuen TGA-Dateien aus der fertigen ZIP dekodiert. Alle 256.643.072 Pixel stimmten in sämtlichen vier Kanälen mit den ursprünglichen Daten überein, einschließlich der Farben unter vollständig transparenten Pixeln. Die übrigen 1.679 Dateien waren bytegleich. Die Texturabmessungen und damit die unkomprimierte Pixelmenge für die Darstellung bleiben gleich.
 
 Der [TGA-Exporter](../dev/pipeline/tga.mjs) begrenzt Pakete auf eine Bildzeile und höchstens 128 Pixel. Für künftige Texturen bleibt Typ 2 zulässig, wenn er kleiner oder gleich groß ist. Der [Atlas-Exporter](../dev/pipeline/atlas.mjs) und der [Python-Export für Schnee](../dev/export_playerframe_snow.py) verwenden denselben Encoder. Vorschauen und Tests lesen beide Typen. Die Kodierung erfordert keinen neuen Lua-Code im Spiel.
 
@@ -20,13 +31,13 @@ node dev/pipeline/tga.mjs --check
 node --test tests/assets/tga.mjs
 ```
 
-`node dev/pipeline/tga.mjs --write` komprimiert importierte TGA-Dateien im Palettenordner. Die Prüfung vor dem Schreiben vergleicht auch die dekodierten Pixeldaten. Die [WoW-Texturdokumentation](https://warcraft.wiki.gg/wiki/API_TextureBase_SetTexture) nennt RLE-Unterstützung. Die Sichtprüfung in WoW Forever ist offen. Dafür bei UI-Skala 0,75 und 1,00 Schnee, Tauen, Sand, Regen, Nebel und Wind prüfen. Auf fehlende Texturen, grüne Flächen und Übergänge zwischen TGA und BLP achten.
+`node dev/pipeline/tga.mjs --write` komprimiert importierte TGA-Dateien in den Medienordnern von `Skycoat_Palettes` und `Skycoat_BetterBlizzFrames`. Die Prüfung vor dem Schreiben vergleicht auch die dekodierten Pixeldaten. Die [WoW-Texturdokumentation](https://warcraft.wiki.gg/wiki/API_TextureBase_SetTexture) nennt RLE-Unterstützung. Die Sichtprüfung in WoW Forever ist offen. Dafür bei UI-Skala 0,75 und 1,00 Schnee, Tauen, Sand, Regen, Nebel und Wind prüfen. Auf fehlende Texturen, grüne Flächen und Übergänge zwischen TGA und BLP achten.
 
 ## Verlustfreie Komprimierung beim Paketbau
 
-Nach dem BigWigs-Build prüft [compress_weather.py](../dev/pipeline/compress_weather.py) alle TGA- und BLP-Dateien unter `Skycoat_Palettes/Media/` und `Skycoat/Media/`. Pro Datei gewinnt der kleinste Datenstrom aus dem Original, libdeflate auf Stufe 12 und zlib auf Stufe 9. Bei Gleichstand bleibt das Original erhalten. Das ZIP verwendet weiterhin die üblichen Methoden Store und Deflate.
+Nach dem BigWigs-Build prüft [compress_weather.py](../dev/pipeline/compress_weather.py) alle TGA- und BLP-Dateien unter `Skycoat_Palettes/Media/`, `Skycoat/Media/` und `Skycoat_BetterBlizzFrames/Media/`. Pro Datei gewinnt der kleinste Datenstrom aus dem Original, libdeflate auf Stufe 12 und zlib auf Stufe 9. Bei Gleichstand bleibt das Original erhalten. Das ZIP verwendet weiterhin die üblichen Methoden Store und Deflate.
 
-Der Vergleich verwendet [das Paket von `1768ac9`](https://github.com/simonjacknine/skycoat/actions/runs/51560059215) und dieselbe ZIP nach lokaler Komprimierung. Gemessen wurde jeweils die innere `Skycoat.zip` für die Installation.
+Der historische Vergleich vom 24. Dezember 2026 verwendet [das Paket von `1768ac9`](https://github.com/simonjacknine/skycoat/actions/runs/51560059215) und dieselbe ZIP nach lokaler Komprimierung. Gemessen wurde jeweils die innere `Skycoat.zip` für die Installation.
 
 | Messgröße | BigWigs | Nach der Komprimierung |
 | --- | ---: | ---: |
@@ -45,7 +56,7 @@ Das Skript entpackt jeden Eintrag zum Vergleich im Speicher und ersetzt das Orig
 
 Alle 17 horizontalen Profile verwenden für D01 dieselben Texturen in beiden Windrichtungen. Die 68 TGA- und 204 BLP-Dateien für den separaten Westwind sind entfernt. **Das verifizierte BigWigs-ZIP ist um 31,84 MiB (24,15 %) kleiner.** Die native Darstellung in WoW Forever ist noch offen.
 
-Die Messwerte beziehen sich auf die beiden damaligen Builds. Der [aktuelle Medienbestand](Effektbestand.md#medien-und-geladene-dateien) umfasst auch spätere Ergänzungen.
+Die Messwerte beziehen sich auf die beiden Builds vom 22. Dezember 2026. Der [Medienbestand von 1.0.4](Effektbestand.md#medien-und-geladene-dateien) umfasst auch spätere Ergänzungen.
 
 | Messgröße | Vorher auf `7583ded` | Nachher |
 | --- | ---: | ---: |
@@ -58,8 +69,6 @@ Die Messwerte beziehen sich auf die beiden damaligen Builds. Der [aktuelle Medie
 | Varianten in `Media/Motion/Sand` | 468 | 264 |
 
 Die entfernten Grafiken belegen zusammen 116.763.320 Byte (111,35 MiB). Der Vergleich beider entpackter Pakete ergab bytegleiche Inhalte für alle verbleibenden Dateien bis auf `ProfilePlayback.lua`, `Sand.lua` und `Motion.lua`. Der erneute Export in einem leeren Ausgabeordner reproduzierte alle 670 Sandtexturen und `SandData.lua` bytegenau. Addon Gazette und die lokale CurseForge-Prüfung bestätigten das Testpaket. Sein SHA-256-Wert lautet `444ee12ec9285fc3c08bdfd58401222bfb76124789bc1533e6d4ee32153d8fcf`.
-
-Bei manueller Installation die beiden Addon-Ordner vollständig ersetzen. Beim Kopieren über eine alte Installation bleiben entfallene Dateien auf der Festplatte.
 
 ## Ausgangslage
 
@@ -92,7 +101,7 @@ Die Zeilen sind Alternativen zur selben Ausgangslage. Ihre Einsparungen übersch
 
 **Indizierte Texturen** sind hier nur für Bilder mit höchstens 256 verschiedenen RGB-Farben berücksichtigt, einschließlich der Farben unter vollständig transparenten Pixeln. Ein Byte je Farbindex und ein Byte je Alpha erhalten alle vier Kanäle. Der Versuch verwendet ein separates, im Arbeitsspeicher modelliertes BLP2-Format. Bei nur 189 der 352 Kandidaten sinken beide Größen strikt. Diese Auswahl spart 92,87 MiB installiert und 1,73 MiB ZIP-Nutzlast.
 
-**TGA-RLE** komprimiert große einfarbige oder leere Bereiche sehr gut. Deflate konnte diese Flächen bereits im damaligen ZIP stark verdichten. Der lokale Rückvergleich per ImageMagick belegte identische BGRA-Daten in allen 3.261 damaligen Bildern. Die [aktuelle Umstellung](#installierte-wettertexturen) umfasst auch die Leser für die Vorschau und die Tests.
+**TGA-RLE** komprimiert große einfarbige oder leere Bereiche sehr gut. Deflate konnte diese Flächen bereits im damaligen ZIP stark verdichten. Der lokale Rückvergleich per ImageMagick belegte identische BGRA-Daten in allen 3.261 damaligen Bildern. Die [Umstellung vom 24. Dezember 2026](#historischer-größenvergleich-vom-24-dezember-2026) umfasste auch die Leser für die Vorschau und die Tests.
 
 ## Native Rückwärtswiedergabe
 
@@ -149,7 +158,7 @@ node dev/measure_palette_compression.mjs --report /tmp/skycoat-paletten.jsonl
 node --test tests/assets/palette_compression.mjs tests/assets/motion_assets.mjs tests/assets/sand_assets.mjs
 ```
 
-Der Bericht gibt Bytewerte für den aktuellen Medienbestand aus. `saved` und `zipSaved` beziehen sich jeweils nur auf die angegebene Teilmenge. Die getrennte Prüfung der früheren Westwind-Texturen braucht einmalig Zugriff auf den historischen Git-Stand. Sie entpackt die Dateien außerhalb des Addons.
+Das Feld `inventory` enthält den untersuchten Ordner `Skycoat_Palettes/Media`, die Anzahl der TGA- und BLP-Dateien und deren Summe. `saved` und `zipSaved` geben die eingesparten Bytes für die jeweilige Teilmenge an. Die getrennte Prüfung der früheren Westwind-Texturen braucht einmalig Zugriff auf den historischen Git-Stand. Sie entpackt die Dateien außerhalb des Addons.
 
 ```sh
 reference=$(mktemp -d)

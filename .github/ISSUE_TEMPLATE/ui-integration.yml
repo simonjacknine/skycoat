@@ -41,4 +41,4 @@ body:
     id: references
     attributes:
       label: "Screenshots or layout details"
-      description: "Optional: attach an in-game screenshot with the frame visible. UI scale or frame names are helpful if known. Please remove private information from screenshots."
+      description: "Optional: attach an in-game screenshot with the frame visible. UI scale or frame names are helpful if known. Only share a reviewed copy. Remove names, realm, guild, chat, tooltips and metadata. Keep originals private."

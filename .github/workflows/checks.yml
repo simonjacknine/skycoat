@@ -24,6 +24,7 @@ jobs:
         with:
           node-version: '24'
       - run: python -m pip install 'lupa>=2.2,<3' 'Pillow>=11' 'jsonschema>=4.22,<5'
+      - run: python tests/git_privacy.py
       - name: Check UI references against Forever UI Studio exports
         run: |
           python dev/validate_references.py
@@ -34,6 +35,25 @@ jobs:
           python tests/weather_zip.py
           python tests/curseforge_workflow.py
           python tests/release_readiness.py
+          python tests/publication.py
+      - name: Test release preparation and packaging with pinned Gazette and BigWigs
+        env:
+          SKYCOAT_GAZETTE_DIR: ${{ runner.temp }}/gazette
+          SKYCOAT_GAZETTE_ACTION_DIR: ${{ runner.temp }}/gazette-action
+          SKYCOAT_PACKAGER_DIR: ${{ runner.temp }}/packager
+        run: |
+          set -euo pipefail
+          fetch_release_tool() {
+            git init -q "$1"
+            git -C "$1" fetch --no-tags --depth=1 "https://github.com/$2.git" "$3"
+            git -C "$1" checkout -q --detach "$3"
+          }
+          # Match the provider generator, ZIP verifier and packager in provider-generate.yml.
+          fetch_release_tool "$SKYCOAT_GAZETTE_DIR" simonjacknine/addongazette f592def4ff6ef4ae81dc661616c2d2fd21907d62
+          fetch_release_tool "$SKYCOAT_GAZETTE_ACTION_DIR" simonjacknine/addongazette b569b31f01bc26790e0e7d14327e9489aa2a23f9
+          fetch_release_tool "$SKYCOAT_PACKAGER_DIR" BigWigsMods/packager 01e8631a69c69d7654c788d152630d5fed9e3812
+          python tests/gazette_workflow.py
+          python tests/bigwigs_workflow.py
       - name: Prepare ImageMagick for ActionBar reference tests
         run: |
           if ! command -v magick && ! command -v convert; then

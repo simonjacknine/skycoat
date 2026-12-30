@@ -1,5 +1,7 @@
 # Code-Review der Wetterpaletten aus Issue #7
 
+> Historical snapshot · [2026-12-10](../Archive.md) · See the archive for current guidance.
+
 Geprüft wurde der Stand `d627159` auf `skycoat/issue-7-wetterpaletten`. Die Gegenproben verwenden den Lua-5.1-Testclient, registrierte Testpaletten und die Oberflächen- und Ereignisdefinitionen von WoW Forever. Die folgenden Korrekturen gehören zum selben Review.
 
 ## Wettermodell und gespeicherter Zustand

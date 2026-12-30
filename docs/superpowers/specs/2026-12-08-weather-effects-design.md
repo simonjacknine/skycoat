@@ -1,5 +1,7 @@
 # Skycoat · Wetterreise, Effektklassen und Paletten
 
+> Historical snapshot · [2026-12-08](../../Archive.md) · See the archive for current guidance.
+
 > Historischer Entwurf für den früheren Konturrenderer. Der aktuelle [Profilvertrag](../../effect-architecture.md) ersetzt diesen Plan.
 
 ## Ausgangspunkt und Aufgaben

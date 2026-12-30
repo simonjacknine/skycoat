@@ -1,17 +1,22 @@
 # Skycoat · Bereinigung der Wettereffekte
 
-Ausgehend von `963cec0` wurden 309 überholte TGA-Dateien mit insgesamt 61.281.722 Byte (58,44 MiB) aus dem Addon entfernt. Die verbleibenden Grafiken sind bytegleich. Die Löschung verringert die Installationsgröße. Die gemessene Zahl der Lua-Instruktionen in der laufenden Wiedergabe blieb gleich.
+Am 22. Dezember 2026 entfernte `1ed8837d` ausgehend von `963cec0` 309 überholte TGA-Dateien mit insgesamt 61.281.722 Byte (58,44 MiB) aus dem Addon. Die verbleibenden Grafiken waren bytegleich. Die Löschung verringerte die Installationsgröße. Die gemessene Zahl der Lua-Instruktionen in der laufenden Wiedergabe blieb gleich.
 
 In einem weiteren Schritt für [Issue #34](Palettenkomprimierung.md) sind 272 separate Westwindblätter entfallen. Direkt nach dieser Umstellung waren 4.756 Palettenmedien registriert.
 
 ## Medien und geladene Dateien
 
+Stand [Skycoat 1.0.4](https://github.com/simonjacknine/skycoat/tree/v1.0.4) vom 30. Dezember 2026 (`f8fded92`). Die [Bestandsprüfung](../dev/pipeline/audit_weather_assets.py) zählt die Dateien aller vier Addon-Ordner, einschließlich der bei Bedarf geladenen Module.
+
 | Ordner | Lua-Dateien laut TOC / vorhanden | Referenzierte Medien / vorhanden |
 | --- | ---: | ---: |
-| `Skycoat` | 30 / 30 | 14 / 14 |
-| `Skycoat_Palettes` | 36 / 36 | 4.804 / 4.804 |
+| `Skycoat` | 38 / 38 | 20 / 20 |
+| `Skycoat_Palettes` | 39 / 39 | 4.624 / 4.624 |
+| `Skycoat_Preview` | 3 / 3 | 0 / 0 |
+| `Skycoat_BetterBlizzFrames` | 16 / 16 | 666 / 666 |
+| **Gesamt** | **96 / 96** | **5.310 / 5.310** |
 
-Alle registrierten Medien sind vorhanden. Sämtliche Dateien in beiden Medienordnern werden referenziert. Zwölf Gruppen bytegleicher Dateien haben jeweils mehrere aktive Pfade. Dazu gehören die Minimap-Symbole für Kalender und Suche sowie einzelne Eisphasen. Diese Dateien bleiben Teil der Profile.
+Alle registrierten Medien sind vorhanden. Die Prüfung fand keine unregistrierten Dateien. In 18 Gruppen verweisen mehrere aktive Pfade auf bytegleiche Inhalte. Dazu gehören die Minimap-Symbole für Kalender und Suche sowie einzelne Eisphasen. Die Profile benötigen diese Pfade weiterhin.
 
 ### Historischer Stand der ersten Bereinigung
 
@@ -53,7 +58,7 @@ Die Prüfungen für Ränder, Schutzzonen, Übergänge und Zeichenreihenfolge ver
 
 - **Wetterauflagen bleiben dauerhaft passiv.** Der alte Eingabepfad der Wetterdemo und der entsprechende Eintrag in der Abarbeitungsliste wurden entfernt. Beim Laden wird die alte Kontoeinstellung gelöscht. [Tests für gespeicherte Einstellungen](../tests/engine/profile_choice.lua) und [Wetterdemo](../tests/engine/passive_weather.lua) sichern das ab. Die Verschiebefunktion des Minimap-Buttons bleibt erhalten.
 - **Entfernte Reste.** Dazu gehören ungenutzte Hilfen für Ablagerung und Konturgeometrie, alte Abflussmarkierungen, interne Adapterlisten, der Export von Kontur-Interna und eine ungenutzte Testhilfe. Skycoat liest weiterhin ältere Materialdaten.
-- **Profiling.** [profile_frames.py](../dev/profile_frames.py) und [compare_render_paths.py](../dev/compare_render_paths.py) laden beide aktuellen Addons und prüfen offline die Bindungen für Spieler, Ziel, Aktionsleiste und Questtracker. Die [CPU-Zeit im Spiel](effect-architecture.md#ingame-messen) lässt sich mit einem externen Addon wie Addon Profiler messen. Für [preview_art.py](../dev/previews/preview_art.py) ist kein Aufrufer im Repository bekannt. Vor einer Löschung externe Skripte prüfen.
+- **Profiling.** [profile_frames.py](../dev/profile_frames.py) und [compare_render_paths.py](../dev/compare_render_paths.py) prüfen offline die Bindungen für Spieler, Ziel, Aktionsleiste und Questtracker. Für die [CPU-Zeit im Spiel](effect-architecture.md#ingame-messen) alle geladenen Skycoat-Module im Addon Profiler erfassen. Für [preview_art.py](../dev/previews/preview_art.py) ist kein Aufrufer im Repository bekannt. Vor einer Löschung externe Skripte prüfen.
 
 ## Reproduzierbare Prüfung
 

@@ -4,11 +4,13 @@
 
 [Immersive und die neuen Innenflächen](art/Immersive.md) · [Winterpaletten vom 15. Dezember 2026](art/WinterHarmony/Winterpaletten.md) mit Konzeptvergleich, Profilen, Bewegungsphasen und Leistungsmessung.
 
-Die Matrix legt fest, welche passiven Wetterauflagen das native WoW-Forever-HUD verwendet. Die Original-UI bleibt unverändert. Wärme steuert Tauen und Trocknen. Luftfeuchte ist ein Klimawert. Eigene Hitze-, Tauperlen- und Lichtpaletten L01/L02 gehören nicht zum Umfang von [Renderer #7](https://github.com/simonjacknine/skycoat/issues/7).
+Die Matrix legt fest, welche passiven Wetterauflagen das native WoW-Forever-HUD verwendet. Die Original-UI bleibt unverändert. Wärme steuert Tauen und Trocknen. Luftfeuchte ist ein Klimawert. Eigene Hitze-, Tauperlen- und Lichtpaletten L01/L02 liegen außerhalb des Projektumfangs.
+
+Für neue Arbeiten ein [offenes Ticket](https://github.com/simonjacknine/skycoat/issues) auswählen oder anlegen und die [Produktionsanleitung](art/palette-production.md) beachten. Die abgeschlossenen Tickets [#5 zu den Paletten](https://github.com/simonjacknine/skycoat/issues/5), [#7 zum Renderer](https://github.com/simonjacknine/skycoat/issues/7) und [#12 zu Bruch und Wiederaufbau](https://github.com/simonjacknine/skycoat/issues/12) dokumentieren die ursprünglichen Anforderungen.
 
 **Stand der Prüfung**
 
-Der [Lua-Test der Matrix](../tests/engine/profile_weather_contract.lua) vergleicht 166 Kombinationen aus Ziel und Basislayout mit den tatsächlichen Registrierungen. Er prüft außerdem die Klassensignale anhand simulierter Clientmeldungen und der Vorschau. Der [Palettentest](../tests/engine/profile_palette_residency.lua) prüft Varianten und das Nachladen einzelner Ebenen. **Die Sicht-, Eingabe- und Leistungsprüfung in WoW Forever ist für alle Zeilen offen**, insbesondere bei UI-Skalierung 0,75 und 1,00. Die Arbeitsschritte und Referenzen stehen in Abschnitt 5.
+Der [Lua-Test der Matrix](../tests/engine/profile_weather_contract.lua) prüft für Skycoat 1.0.4 insgesamt 167 Registrierungen aus Ziel und Basislayout. Er prüft außerdem die Klassensignale anhand simulierter Clientmeldungen und der Vorschau. Der [Palettentest](../tests/engine/profile_palette_residency.lua) prüft Varianten und das Nachladen einzelner Ebenen. Eine vollständige Sicht-, Eingabe- und Leistungsprüfung aller Zeilen in WoW Forever steht aus, insbesondere bei UI-Skalierung 0,75 und 1,00. Die Arbeitsschritte und Referenzen stehen in Abschnitt 5.
 
 ## 1. Sollmatrix nach Layout und Zeichenklasse
 
@@ -104,7 +106,7 @@ Die **Startbudgets** sind Planwerte für die Produktion. Abschnitt 1 nennt die r
 
 **Produktionsregel I05:** Die volle I02-Auflage, Rissmaske, ablösbare Platte und Restkante erhalten denselben Ursprung und dieselbe transparente Leinwand. Am Ablösepunkt ergänzen sich Platte und Restkante pixelgenau zur vorher sichtbaren Eisauflage. Bahn und Skalierung sind pro Layout vorgegeben. Die Bahn muss beim Erstellen frei von geschützten Bereichen sein; passt sie nicht, wird I05 dort ausgelassen. Kein Nachmessen, keine Live-Kollisionen. I05 ist separat schaltbar. Spieler, normales Ziel C60 und Minimap-Ring besitzen eigene Bruchbilder. Die Sichtprüfung im Client steht aus.
 
-**Verbindliche Kennung:** `<build>/<ui-profil>/<effekt-id>/<variante>/<phase>`. Zu jedem Paket: Original-Screenshot, Quellen-/Buildreferenz, normierte Anker, Schutzmaske, gemeinsame transparente Leinwand, Phasenfolge mit Dauer, Kontaktbild der Folge, Test-Loop, RGBA-Master und WoW-Textur-Export. Produktionsdatei zeigt nur den Effekt, nie den Rahmen oder einen Hintergrund. Passgenaue Teilbilder werden nicht bei jeder Skalierung neu generiert.
+**Verbindliche Kennung** · `<build>/<ui-profil>/<effekt-id>/<variante>/<phase>`. Originalaufnahmen privat aufbewahren. Vor der Veröffentlichung einer geprüften Referenz die [Hinweise zu Datenschutz und Bildrechten](art/README.md) beachten. Zu jedem Paket gehören Quellen- und Buildangabe, normierte Anker, Schutzmaske, gemeinsame transparente Leinwand, Phasenfolge mit Dauer, Kontaktbild der Folge, Test-Loop, RGBA-Master und WoW-Textur-Export. Die Produktionsdatei zeigt nur den Effekt. Passgenaue Teilbilder werden nicht bei jeder Skalierung neu generiert.
 
 ---
 
@@ -143,10 +145,12 @@ Bei weiteren Kombinationen gelten die Auslöser aus Abschnitt 2. Prüfe jede Ric
 
 ## 5. Abarbeitungsliste mit Lieferungen je Welle
 
+Die Wellen dokumentieren den ursprünglichen Produktionsplan. Den aktuellen Stand, Prüfergebnisse und Freigaben im aktiven Ticket oder zugehörigen Pull Request festhalten.
+
 ### Welle 0 · Aufnahme und Geometrie
 - [x] [Bestand und fehlende UI-Vorlagen](art/README.md) mit den Layouts und Ankern der Adapter abgeglichen. Stand 13. Dezember 2026.
 - [ ] Forever-Build, UI-Skalierung und DPI/Pixelkalibrierung dokumentieren.
-- [ ] Für sämtliche Elemente in Abschnitt 1 Originalaufnahme, Mess-JSON, zulässige Innen-/Außenform und Schutzmaske anlegen; Adapter und Chat eindeutig kennzeichnen.
+- [ ] Für sämtliche Elemente in Abschnitt 1 die Originalaufnahme privat sichern, Mess-JSON, zulässige Innen- und Außenform sowie Schutzmaske anlegen. Adapter und Chat eindeutig kennzeichnen.
 - [ ] Profile und Ordnerkonvention festlegen; billige Fallbacks definieren: kein Asset bei nicht verifizierter Form, kein Wetter auf geschützten Regionen.
 - [ ] Zwei Referenzskalen plus native Referenzgröße vergleichen. Anker und Kontur müssen bei gleicher Layoutform passen.
 - [ ] Die Wiedergabe bleibt von laufenden Geometrieabfragen frei. Bei fehlendem Profil die Fläche auslassen. Ring und separate Minimap-Buttonprofile auf Klickbarkeit prüfen.
@@ -176,7 +180,7 @@ Bei weiteren Kombinationen gelten die Auslöser aus Abschnitt 2. Prüfe jede Ric
 - [ ] ActionBar · V01 in WoW Forever bei 0,75 und 1,00 abnehmen, anschließend V02–V04 prüfen. Rahmenkontakt, Symbole, Tastenbelegung, Procs, Klicks, Reload, Greifen und Wechsel der Leisten 2/3 mit echter EXP-Anzeige prüfen. Der gestreckte Studio-Rahmen belegt die native Größe nicht.
 - [x] ActionBar · [Senkrecht 4 und 4 + 5](art/ActionBar-Vertikal/README.md) als technischen Entwurf V01 am nativen Zwölferraster angebunden und offline geprüft. Je Leiste eine Kappe und zwei Seiten für I01, S02 mit R05, S01 und W02. Die eingeklappte Leiste hinterlässt keine Animationen.
 - [x] ActionBar · [Lose Schneeklumpen V01](art/ActionBar-Schneerutschen/README.md) an beiden Greifen und den Flanken der Hauptleiste, der waagerechten Zusatzleisten und der senkrechten Leisten 4/5. Drei wettersensitive Häufigkeitsstufen, Pulverzerfall und Schutzbereiche offline geprüft. Ingame-Abnahme bei beiden Skalen offen.
-- [ ] ActionBar · Originalaufnahmen und Mess-JSON für 4 allein sowie 4 + 5 nachreichen. Innenkanten, Tasten, Hotkeys, Procs, Klicks und Wechsel der Leisten im Client bei 0,75 und 1,00 prüfen. Keine Freigabe auf Basis des Rasters.
+- [ ] ActionBar · Geprüfte Referenzen und Mess-JSON für 4 allein sowie 4 + 5 nachreichen. Innenkanten, Tasten, Hotkeys, Procs, Klicks und Wechsel der Leisten im Client bei 0,75 und 1,00 prüfen. Keine Freigabe auf Basis des Rasters.
 - [x] ActionBar · [Horde-Wyvern links und rechts](art/ActionBar-Horde-Wyvern/README.md) aufgenommen. Originalbild, Messaufnahme, Studio-JSON und zwei getrennte SVG-Vorlagen für die C60-Anker sind vorhanden.
 - [x] ActionBar · [Beide Horde-Wyvern](art/ActionBar-Horde-Wyvern/README.md) mit eigenen Konturen produziert und offline geprüft. I01, S02/R05 V01–V04, S01, S04 mit je zwei Rutschbahnen, Eiswind und Schneeverwehung. Gemeinsames Schneemotiv mit Haupt- und EXP-Leiste.
 - [ ] ActionBar · Beide Wyvern im vollständigen HUD bei 0,75 und 1,00 prüfen. Zuerst V01, dann V02–V04. Flügelöffnungen, Augen, Seitenwechsel, erste Taste und Abstände zu EXP, Zusatzleisten, Menü und Taschen prüfen.

@@ -2,11 +2,11 @@
 
 ## 1. Confirm scope
 
-Check the [matrix](../Skycoat-Wetterpaletten-Matrix.md) and [issue #5](https://github.com/simonjacknine/skycoat/issues/5) for existing work and priorities. Work on **one approved layout and effect family** per iteration. Get the maintainer’s in-game approval for one visible variant before producing more. Link the work with `Refs #5` and leave the issue open.
+Check the [matrix](../Skycoat-Wetterpaletten-Matrix.md) and link the work to an active issue. [Issue #5](https://github.com/simonjacknine/skycoat/issues/5) records the original scope. Work on **one approved layout and effect family** per iteration. Get the maintainer’s in-game approval for one visible variant before producing more.
 
 Keep rain and meltwater. Heat, tropical humidity beads and standalone lighting are out of scope. Leave minimap buttons clickable and exclude them from masks and obstacle calculations.
 
-For a missing capability, document a reproduction and code reference in [#7 for rendering or adapters](https://github.com/simonjacknine/skycoat/issues/7) or [#12 for fracture or regrowth](https://github.com/simonjacknine/skycoat/issues/12). Avoid per-asset workarounds.
+For a missing capability, include a reproduction and code reference in the active issue. Historical background is available in [#7 for rendering or adapters](https://github.com/simonjacknine/skycoat/issues/7) or [#12 for fracture or regrowth](https://github.com/simonjacknine/skycoat/issues/12). Avoid per-asset workarounds.
 
 ## 2. Verify the reference
 
@@ -15,9 +15,9 @@ For a missing capability, document a reproduction and code reference in [#7 for 
 3. Save an uncropped, unscaled Studio screenshot on a solid contrasting background without guides. Keep the same view, position and scale. Enable pixel measurements, select the supporting artwork where possible, capture with the WoW screenshot key and copy the Studio JSON. Record build, resolution and effective UI scale.
 4. Convert `previewPx` and `normalized` from the Studio reference box to the renderer anchor. Keep pixels separate from UI units. Positive X points right and positive Y points up. For example, [PlayerFrame](../../Skycoat/Profiles/Blizzard/ProfilePlayer.lua) uses `player` and `UI-HUD-UnitFrame-Player-PortraitOn` with a 198 × 71 painted region inside a 232 × 100 parent. Vehicle and replacement frames are separate.
 
-Preserve originals. Keep raw captures and private data out of packages and public tickets without permission. If the Studio card, anchor, source files, tools or approval are missing, retain available evidence, report the blocker and label any planning template. Never invent measurements, game scenes or UI. AI-generated artwork is limited to effects.
+Keep original captures outside the checkout. Before publishing a reference, review names, guild, realm, chat, tooltips, paths and metadata. Use a neutral filename. Document source, owner and permission for third-party imagery separately from the code license. If the Studio card, anchor, source files, tools or approval are missing, retain available evidence, report the blocker and label any planning template. Never invent measurements, game scenes or UI. AI-generated artwork is limited to effects.
 
-Store one layout per folder in `docs/art/`. Link its captures in [reference.json](../../dev/schemas/reference.schema.json) and run `python dev/validate_references.py` before export.
+Store one layout per folder in `docs/art/`. Mark private measurements with `"storage": "local-only"`. Retain the source digest privately or in the record. Public captures need their file and SHA-256. Link the captures in [reference.json](../../dev/schemas/reference.schema.json) and run `python dev/validate_references.py` before export.
 
 ## 3. Build the master
 
@@ -64,4 +64,4 @@ Follow the [motion guide](Motion/README.md) and [texture lifecycle](../effect-ar
 
 **In game** — The reviewer checks the same layout at two scales such as 0.75 and 1.00. Test buildup, idle, thaw, fracture where applicable, class toggles, layout changes, clicks and reload. For S02 use `/skycoat test night snow heavy`, switch to clear warmer conditions, then restore `/skycoat live`.
 
-**In #5 or the linked PR** — Record profile and layout, effect and class, variant and phases, fracture or N/A, build and scales, asset path and commit, offline results, client evidence or pending status, and next step. Track open → reference verified → produced → client tested → approved. Approval requires the maintainer’s in-game review and does not authorize a release.
+**In the active issue or linked PR** — Record profile and layout, effect and class, variant and phases, fracture or N/A, build and scales, asset path and commit, offline results, client evidence or pending status, and next step. Track open → reference verified → produced → client tested → approved. Approval requires the maintainer’s in-game review and does not authorize a release.
