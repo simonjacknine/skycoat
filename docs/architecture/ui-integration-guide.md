@@ -19,7 +19,7 @@ Dimensions are UI units. For fitted artwork, identify the actual painted region 
 | Host | Starting point | Artwork |
 | --- | --- | --- |
 | Straight or rounded bar, vertical rail, square slot or circular button | [14-line test adapter](../../tests/addons/Skycoat_GenericTest/Adapter.lua) | Reuse the shared weather presets. Check supported dimensions. |
-| Complex contour with private art | [BBF bootstrap](../../Skycoat_BetterBlizzFrames/Bootstrap.lua) and [package contract](bbf-extraction.md) | Keep private data in a sibling with `Dependencies: Skycoat`, `LoadOnDemand: 1` and `LoadWith: HostFolder`. |
+| Complex contour with private art | [BBF bootstrap](../../Skycoat_BetterBlizzFrames/Bootstrap.lua) and [package contract](integration-api-v1.md#on-demand-packages) | Keep private data in `Skycoat_HostFolder`. Declare the host in both `LoadWith` and `X-Skycoat-Host`. |
 | Independently distributed integration | [Public API example](integration-api-v1.md#minimal-adapter) | Own the package, its art and its tests. |
 
 Use the host's actual folder name and a stable integration ID. Return `nil` from the getter to yield the surface or `false` to suppress an unsafe replacement. The explicit target override has priority. Use a layout notification for size changes. Do not write to the host, poll its geometry or alter protected anchors. Use the registration's teardown function when replacing or disabling the integration.

@@ -12,7 +12,7 @@ Run `python tests/run.py --suite contracts` from the repository root with Python
 | [Skycoat_FractureTest](../../tests/contracts/Skycoat_FractureTest_fixture.lua) | Load the development TOC after the shared palettes, either before login or after native playback starts. It replaces the native player profile through `RegisterProfile`. | Reduce three layers to the snow lip, restore the original profile and verify the source of the displayed texture. |
 | [Skycoat_GenericTest](../../tests/contracts/Skycoat_GenericTest_fixture.lua) | The mock UI replaces the native player frame before login or after native playback starts. | Resize the [generic three-slice preset](generic-flipbooks.md) between 120 and 420 UI units through the host observer. |
 
-Each package also has an absence case. Native snow must appear without loading the optional package. The BBF case additionally checks that Skycoat never queried the absent host.
+Each package also has an absence case. Native snow must appear without loading the optional package. The BBF case additionally checks that Skycoat skips the load-state query for an absent host. The [recovery tests](../../tests/integrations/integration_recovery.lua) suppress automatic `LoadWith` handling to check the real startup path for enabled but unloaded siblings. The [Classic minimap test](../../tests/integrations/bbf/profile_minimap_bbf.lua) verifies the ring and both supported title anchors.
 
 ## What fails the build
 

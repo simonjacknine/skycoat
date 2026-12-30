@@ -1,5 +1,5 @@
 -- BBF Forever 2.2.5, noPortrait.lua and shared/pixelBorderLayout.lua.
-local C,A,t,_,stats = dofile("tests/fixtures/bbf_fixture.lua")(true)
+local C,A,t,_,stats,_,groups = dofile("tests/fixtures/bbf_fixture.lua")(true)
 local bbf,art=C.addons.Skycoat_BetterBlizzFrames.bbf,A.profileArtwork
 local forever="Interface\\AddOns\\BetterBlizzFrames\\media\\foreverTextures\\PortraitOff-"
 local blizz="Interface\\AddOns\\BetterBlizzFrames\\media\\blizzTex\\UI-HUD-UnitFrame-Player-PortraitOff-"
@@ -61,6 +61,7 @@ for _,key in ipairs({"player","target"}) do
     end
     local function playback(spec)
         local driver=A.profileRenderer
+        if not player then TargetFrame.spellbar:SetShown(true) end
         A.weatherProfileChanged(key)
         local layout=select(6,A.resolveWeatherProfile(key))
         for _,weather in ipairs({"night snow heavy","day rain heavy","day sandstorm heavy"}) do
@@ -68,6 +69,18 @@ for _,key in ipairs({"player","target"}) do
             C.run(.75,60)
             assert(driver:matchesAnchor(key,layout,host,spec.anchor))
             assert(driver:visibleRegionCount(key)>0,key.." inactive during "..weather)
+        end
+        if not player then
+            local wind
+            for _,group in ipairs(groups) do
+                local texture=group.texture
+                if group.playing and texture.owner.parent==host and texture.path:find("TrackerD01",1,true) then
+                    assert(not texture.path:find("Spill"),"falling sand crossed the cast bar")
+                    wind=texture
+                end
+            end
+            assert(wind and wind.shown,spec.style.." lost airborne sand above the cast bar")
+            TargetFrame.spellbar:SetShown(false)
         end
     end
     for _,root in ipairs({forever,blizz}) do

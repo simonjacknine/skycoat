@@ -245,6 +245,7 @@ DEFAULT_CHAT_FRAME={AddMessage=function(_,msg) table.insert(C.messages,msg) end}
 -- runs. Keep file execution and the private namespace separate per addon.
 C.addons,C.loaded,C.disabled,C.manifests,C.addonQueries={},{},{},{},{}
 C.loadRequests={}
+C.installed={Skycoat=true,Skycoat_Palettes=true,Skycoat_Preview=true,Skycoat_BetterBlizzFrames=true}
 local function manifest(name)
     if C.manifests[name] then return C.manifests[name] end
     local folder=name
@@ -274,6 +275,19 @@ end
 -- Tests that simulate a specific client API can supply their own queries.
 if not C_AddOns or C_AddOns.testClient then
     C_AddOns={testClient=true}
+    local folders={}
+    function C_AddOns.GetNumAddOns()
+        folders={}
+        for name in pairs(C.installed) do folders[#folders+1]=name end
+        return #folders
+    end
+    function C_AddOns.GetAddOnName(i) return folders[i] end
+    function C_AddOns.GetAddOnMetadata(id,key)
+        local info=manifest(folders[id] or id)
+        return info and info[key]
+    end
+    function C_AddOns.DoesAddOnExist(name) return C.installed[name]==true end
+    function C_AddOns.GetAddOnEnableState(name) return C.disabled[name] and 0 or 2 end
     function C_AddOns.IsAddOnLoaded(name)
         C.addonQueries[name]=(C.addonQueries[name] or 0)+1
         return C.loaded[name]==true
@@ -294,11 +308,11 @@ local sibling="Skycoat_BetterBlizzFrames"
 manifest(sibling)
 function C.event(k,...)
     local name=k=="ADDON_LOADED" and ...
-    if name then C.loaded[name]=true end
+    if name then C.loaded[name],C.installed[name]=true,true end
     for _,f in ipairs(C.frames) do if f.events[k] then f.scripts.OnEvent(f,k,...) end end
     if name then
         local info=C.manifests[sibling]
-        if info and info.LoadOnDemand=="1" and C.loaded[info.LoadWith] and dependenciesReady(info)
+        if not C.skipLoadWith and info and info.LoadOnDemand=="1" and C.loaded[info.LoadWith] and dependenciesReady(info)
             and not C.disabled[sibling] and not C.addons[sibling] then C.loadAddon(sibling) end
     end
 end

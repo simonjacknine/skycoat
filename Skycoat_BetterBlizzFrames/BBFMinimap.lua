@@ -78,7 +78,9 @@ local function resolveHeader(_, _, _, ordered)
         or not watch(bar, "Button", title, "local") or not visible(bar)
         or not watch(label, "FontString", bar, "local") or not visible(label)
         or not headerMatches(bg) or not art.anchored(bg, "BOTTOM", title, "BOTTOM", 0, 0)
-        or not art.anchored(bar, "CENTER", bg, "CENTER", 0, 0)
+        -- BBF 2.2.5 centered the same 156-unit button using a left inset.
+        or not (art.anchored(bar, "CENTER", bg, "CENTER", 0, 0)
+            or art.anchored(bar, "LEFT", bg, "LEFT", 10, 0))
         or not art.anchored(label, "CENTER", bar, "CENTER", 0, 1) then return false end
     local _, _, _, _, offset = title:GetPoint(1)
     local scale = title:GetEffectiveScale()

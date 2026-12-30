@@ -98,7 +98,8 @@ local function visible(panel,name)
         if texture.shown and texture.path:find("Sand/"..name,1,true) then return texture end
     end
 end
--- The same foot mask protects auras and casts without losing the bank.
+-- Only falling grains reach auras, casts and the target of target. The
+-- bank and the airborne FlipBook must survive changes to the lower edge.
 C.command("test day sandstorm heavy")
 C.run(40,30)
 local panel
@@ -107,13 +108,30 @@ local bank=assert(visible(panel,"TargetD02"))
 local storm=assert(visible(panel,"TargetD01"))
 local spill=assert(visible(panel,"TargetD01Spill"))
 assert(storm~=spill)
+local wind
+for _,g in ipairs(groups) do if g.texture==storm and g.FlipBook then wind=g end end
+local starts=wind.plays
+local function checkFoot(busy)
+    C.run(.3,60)
+    assert(bank.shown and storm.shown and wind.playing and wind.plays==starts,
+        "target foot hid or restarted airborne sand")
+    assert(spill.shown==not busy,"falling sand crossed an occupied target foot or failed to resume")
+end
 local auras=TargetFrame.TargetFrameContent.TargetFrameContentContextual.Auras
 auras:SetSize(87,18)
-C.run(.3,60)
-assert(bank.shown and not storm.shown and not spill.shown)
+checkFoot(true)
 auras:SetSize(1,1)
-C.run(.3,60)
-assert(bank.shown and storm.shown and spill.shown)
+checkFoot(false)
+C.combat=true
+C.event("PLAYER_REGEN_DISABLED")
+for _,region in ipairs({TargetFrame.spellbar,TargetFrame.totFrame}) do
+    region:SetShown(true)
+    checkFoot(true)
+    region:SetShown(false)
+    checkFoot(false)
+end
+C.combat=false
+C.event("PLAYER_REGEN_ENABLED")
 
 C,A,groups=dofile("tests/fixtures/primary_chat_fixture.lua")(6257)
 inspect("chat",ChatFrame1,{"Sill","Rail"})

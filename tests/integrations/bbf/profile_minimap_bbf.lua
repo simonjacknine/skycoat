@@ -1,8 +1,8 @@
 -- BetterBlizzFrames Forever 2.2.6, shared/classicMinimap.lua.
-local C,A=dofile("tests/fixtures/player_winter_fixture.lua")(6257,true,true)
+local fixture=dofile("tests/fixtures/player_winter_fixture.lua")
+local C,A=fixture(6257,true,true)
 local driver=A.profileRenderer
 local container=MinimapCluster.MinimapContainer
-local zone=MinimapCluster.ZoneTextButton
 local compass,underlay=MinimapCompassTexture,MinimapCompassTextureUnderlay
 function compass:SetRotation(value) self.angle=value end
 function compass:GetRotation() return self.angle or 0 end
@@ -22,38 +22,44 @@ local function anchor(region,...)
     end
     function region:SetShown(on) self.visible=on end
 end
-local function border(parent,w,h,l,r,t,b)
-    local region=C.native(parent,"Texture",parent.x,parent.y,w,h)
-    region.file,region.uv=136468,{l,t,l,b,r,t,r,b}
-    function region:GetTextureFileID() return self.file end
-    function region:SetTexture(file) self.file=file end
-    function region:GetTexCoord() return unpack(self.uv) end
-    function region:GetNumMaskTextures() return self.mask and 1 or 0 end
-    function region:GetVertexOffset() return 0,0 end
-    return region
+local function classic(C)
+    local container,zone=MinimapCluster.MinimapContainer,MinimapCluster.ZoneTextButton
+    local compass,underlay=MinimapCompassTexture,MinimapCompassTextureUnderlay
+    local function border(parent,w,h,l,r,t,b)
+        local region=C.native(parent,"Texture",parent.x,parent.y,w,h)
+        region.file,region.uv=136468,{l,t,l,b,r,t,r,b}
+        function region:GetTextureFileID() return self.file end
+        function region:SetTexture(file) self.file=file end
+        function region:GetTexCoord() return unpack(self.uv) end
+        function region:GetNumMaskTextures() return self.mask and 1 or 0 end
+        function region:GetVertexOffset() return 0,0 end
+        return region
+    end
+    local skin=C.native(Minimap,"Frame",250,250,192,192)
+    skin.scale=Minimap:GetWidth()/140
+    anchor(skin,{"CENTER",Minimap,"CENTER",0,0})
+    local ring=border(skin,192,192,.25,1,.125,.875)
+    ring.x,ring.y=skin.x-8,skin.y-24
+    anchor(ring,{"TOPLEFT",skin,"TOPLEFT",-8,-24},{"BOTTOMRIGHT",skin,"BOTTOMRIGHT",-8,-24})
+    local moving=C.native(skin,"Frame",250,250,192,192)
+    moving.visible=false
+    compass.parent,underlay.parent=moving,C.native(UIParent,"Frame",0,0,1,1)
+    compass.atlas=nil
+    local title=C.native(container,"Frame",250,395,176,28)
+    title.scale=skin.scale*.8
+    anchor(title,{"BOTTOM",container,"CENTER",0,90})
+    local header=border(title,176,28,.3125,1,0,.109375)
+    anchor(header,{"BOTTOM",title,"BOTTOM",0,0})
+    zone.parent,zone.w,zone.h=title,156,12
+    zone.StateTexture.parent=underlay.parent
+    anchor(zone,{"CENTER",header,"CENTER",0,0})
+    MinimapZoneText.w=140
+    anchor(MinimapZoneText,{"CENTER",zone,"CENTER",0,1})
+    BBF={classicMinimapTextures={ring},classicMinimapHeader=header}
+    function BBF.ClassicMinimap() BBF.classicMinimapTextures={ring} end
+    return skin,ring,title,header,moving
 end
-local skin=C.native(Minimap,"Frame",250,250,192,192)
-skin.scale=Minimap:GetWidth()/140
-anchor(skin,{"CENTER",Minimap,"CENTER",0,0})
-local ring=border(skin,192,192,.25,1,.125,.875)
-ring.x,ring.y=skin.x-8,skin.y-24
-anchor(ring,{"TOPLEFT",skin,"TOPLEFT",-8,-24},{"BOTTOMRIGHT",skin,"BOTTOMRIGHT",-8,-24})
-local moving=C.native(skin,"Frame",250,250,192,192)
-moving.visible=false
-compass.parent,underlay.parent=moving,C.native(UIParent,"Frame",0,0,1,1)
-compass.atlas=nil
-local title=C.native(container,"Frame",250,395,176,28)
-title.scale=skin.scale*.8
-anchor(title,{"BOTTOM",container,"CENTER",0,90})
-local header=border(title,176,28,.3125,1,0,.109375)
-anchor(header,{"BOTTOM",title,"BOTTOM",0,0})
-zone.parent,zone.w,zone.h=title,156,12
-zone.StateTexture.parent=underlay.parent
-anchor(zone,{"CENTER",header,"CENTER",0,0})
-MinimapZoneText.w=140
-anchor(MinimapZoneText,{"CENTER",zone,"CENTER",0,1})
-BBF={classicMinimapTextures={ring},classicMinimapHeader=header}
-function BBF.ClassicMinimap() BBF.classicMinimapTextures={ring} end
+local skin,ring,title,header,moving=classic(C)
 A.weatherProfileChanged("minimap")
 C.run(.4,60)
 assert(not driver:isBound("minimap"),"unloaded BBF must not authorize foreign art")
@@ -112,6 +118,14 @@ title.points[1]={"TOP",container,"CENTER",0,-90}
 assert(not A.resolveWeatherProfile("minimapHeader") and A.resolveWeatherProfile("minimap")==skin)
 title.points[1]={"BOTTOM",container,"CENTER",0,90}
 assert(A.resolveWeatherProfile("minimapHeader")==title)
+-- BBF 2.2.5 forever/modules/classicMinimap.lua centers the 156-unit
+-- button with a ten-unit left inset on the 176-unit title plate.
+local zone=MinimapCluster.ZoneTextButton
+zone.points[1]={"LEFT",header,"LEFT",10,0}
+assert(A.resolveWeatherProfile("minimapHeader")==title,"missing 2.2.5 Classic title")
+zone.points[1][4]=11
+assert(not A.resolveWeatherProfile("minimapHeader"),"misaligned Classic title accepted")
+zone.points[1]={"CENTER",header,"CENTER",0,0}
 local function reject(obj,field,value)
     local old=obj[field]
     obj[field]=value
@@ -155,4 +169,19 @@ assert(driver:matchesAnchor("minimap",id,skin,ring),"applying the skin after log
 C.command("test day rain heavy")
 C.run(2,60)
 assert(driver:matchesAnchor("minimap",id,skin,ring) and driver:visibleRegionCount("minimap")>0)
+
+-- BBF may have already replaced the compass before Skycoat loads. The
+-- Classic ring and title must both work even if LoadWith never fires.
+local function beforeLoad(client)
+    client.skipLoadWith=true
+    skin,ring,title,header=classic(client)
+    client.event("ADDON_LOADED","BetterBlizzFrames")
+end
+local early,core=fixture(6257,true,true,{beforeLoad=beforeLoad})
+early.command("test night snow heavy")
+early.run(1,60)
+local renderer=core.profileRenderer
+assert(renderer:matchesAnchor("minimap",id,skin,ring),"early BBF skin lost its Classic ring")
+assert(renderer:matchesAnchor("minimapHeader",id.."-Header",title,header),"early BBF skin lost its title")
+assert(renderer:visibleRegionCount("minimap")>0 and renderer:visibleRegionCount("minimapHeader")>0)
 print("BBF Classic minimap and title follow their own metal edges, scaling, visibility and artwork changes.")
