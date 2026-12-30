@@ -8,11 +8,13 @@ Run `python tests/run.py --suite contracts` from the repository root with Python
 
 | Package | Startup and late activation | Change exercised |
 | --- | --- | --- |
-| [Skycoat_BetterBlizzFrames](../../tests/contracts/Skycoat_BetterBlizzFrames_fixture.lua) | The mock client delivers the BetterBlizzFrames event before Skycoat or after login. The shipped TOC controls loading of the adapter. | Switch the target from mirrored atlas art to the reduced large health bar and back through the host's setters. |
+| [Skycoat_BetterBlizzFrames](../../tests/contracts/Skycoat_BetterBlizzFrames_fixture.lua) | The mock client delivers the BetterBlizzFrames event before Skycoat or after login. Automatic loading gets a single chance on the host event. An early host exercises login recovery. | Switch the target from mirrored atlas art to the reduced large health bar and back through the host's setters. |
 | [Skycoat_FractureTest](../../tests/contracts/Skycoat_FractureTest_fixture.lua) | Load the development TOC after the shared palettes, either before login or after native playback starts. It replaces the native player profile through `RegisterProfile`. | Reduce three layers to the snow lip, restore the original profile and verify the source of the displayed texture. |
 | [Skycoat_GenericTest](../../tests/contracts/Skycoat_GenericTest_fixture.lua) | The mock UI replaces the native player frame before login or after native playback starts. | Resize the [generic three-slice preset](generic-flipbooks.md) between 120 and 420 UI units through the host observer. |
 
 Each package also has an absence case. Native snow must appear without loading the optional package. The BBF case additionally checks that Skycoat skips the load-state query for an absent host. The [recovery tests](../../tests/integrations/integration_recovery.lua) suppress automatic `LoadWith` handling to check the real startup path for enabled but unloaded siblings. The [Classic minimap test](../../tests/integrations/bbf/profile_minimap_bbf.lua) verifies the ring and both supported title anchors.
+
+See [runtime reliability](runtime-reliability.md) for the visibility matrix and installation checks.
 
 ## What fails the build
 

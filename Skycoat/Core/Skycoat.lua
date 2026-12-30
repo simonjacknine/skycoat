@@ -1004,6 +1004,7 @@ local function help()
     say("Weather · clear, rain, snow, sandstorm, other, unknown, storm, fog, frost, wind")
     say("/skycoat temperature <cold|mild|auto> · humidity <0–100|auto>")
     say("/skycoat climate [zone name] · Show live climate or try a zone. /skycoat status · Show current state.")
+    say("/skycoat doctor [surface] · Check packages and weather layers. Try /skycoat doctor target.")
     say("/skycoat inspect · Hover over a UI frame outside combat to copy its layout details.")
     A.integrationHelp(say)
     say("/skycoat on · off · icon <on|off> · motion <reduced|normal> · lightning <on|off> · fractures <on|off>")
@@ -1156,6 +1157,10 @@ local function command(input)
         end
         measurements()
     elseif cmd=="inspect" and #words==1 then A.inspectFrame(say)
+    elseif cmd=="doctor" and #words<=2 then
+        local time=R.mode~="live" and A.preview.presentationTime(R,GetTime())
+        local _,kind,level,gain,_,_,_,_,power=sceneAt(time)
+        A.doctor(say,words[2],kind,power or A.levelPower(level)*(gain or 1))
     elseif cmd=="status" then status()
     elseif not A.integrationCommand(cmd,say) then help() end
 end

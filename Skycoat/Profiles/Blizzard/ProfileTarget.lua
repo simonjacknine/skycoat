@@ -107,22 +107,33 @@ local function present(region)
 end
 
 local function occupied(owner,auras)
-    if present(owner.spellbar)~=false or present(owner.totFrame)~=false then return true end
+    local cast=present(owner.spellbar)
+    if cast~=false then return cast and "cast bar" or "restricted lower edge" end
+    local secondary=present(owner.totFrame)
+    if secondary~=false then return secondary and "target of target" or "restricted lower edge" end
     if readable(owner.buffsOnTop) and owner.buffsOnTop==true then return false end
     local active=present(auras)
-    if active~=true then return active==nil end
+    if active==nil then return "restricted lower edge" end
+    if not active then return end
     local w,h=auras:GetSize()
-    return not A.finite(w) or not A.finite(h) or w>1 or h>1
-end
-
-local function footMask(owner,auras,profile)
-    local ok,busy=pcall(occupied,owner,auras)
-    if not ok or busy then return profile.targetFoot end
+    if not A.finite(w) or not A.finite(h) then return "restricted lower edge" end
+    if w>1 or h>1 then return "auras" end
 end
 
 -- HookScript persists through profile changes. A shared callback keeps
 -- retired profiles and their foreign backing frames out of the hook closure.
 local foot=setmetatable({}, {__mode="v"})
+local function footMask(owner,auras,profile)
+    local ok,reason=pcall(occupied,owner,auras)
+    if not ok then reason="restricted lower edge" end
+    foot.reason=reason
+    if reason then return profile.targetFoot end
+end
+
+function A.targetFootReason(profile)
+    if foot.profile==profile then return foot.reason end
+end
+
 local function footChanged(region)
     local owner,profile=foot.owner,foot.profile
     if not owner or not profile or not A.builtinWeatherTargetActive("target",c60) then return end

@@ -3,7 +3,7 @@
 local _, A = ...
 local readable, available = A.readableProfileValue, A.availableWeatherRegion
 local registry, routes, commands, deferred = {}, {}, {}, {}
-local failures, idle = {}, {}
+local failures, failurePackages, idle = {}, {}, {}
 local paletteProvider,genericProvider
 local function name(value)
     return readable(value) and type(value)=="string" and value~=""
@@ -37,7 +37,8 @@ local function publish(owner,adding,resolving)
     end
 end
 
-local function record(id,stage,reason)
+local function record(id,stage,reason,package)
+    failurePackages[id]=package
     local text=name(reason) and reason:sub(1,180) or "callback failed"
     failures[id]=stage.." · "..text
 end
@@ -47,14 +48,14 @@ local function finish(owner)
         local teardown=owner.teardown
         owner.teardown=nil
         local ok,err=pcall(teardown)
-        if not ok then record(owner.id,"teardown",err) end
+        if not ok then record(owner.id,"teardown",err,owner.package) end
     end
     owner.surfaces,owner.spec,owner.palettes=nil,nil,nil
 end
 local function retire(owner,stage,reason,resolving)
     if owner.retired then return end
     owner.retired=true
-    if stage then record(owner.id,stage,reason) end
+    if stage then record(owner.id,stage,reason,owner.package) end
     registry[owner.id]=nil
     if owner.command then commands[owner.command]=nil end
     if owner.cancel then owner.cancel(); owner.cancel=nil end
@@ -278,7 +279,7 @@ function A.registerIntegration(id,spec)
     if generic and spec.palettes then return nil,"Generic presets use shared palettes" end
     if hero and not spec.package then return nil,"A fitted integration needs a package name" end
     local owner={id=id,spec=spec,hero=hero,generic=generic,priority=priority,command=spec.command,package=spec.package}
-    registry[id],failures[id]=owner,nil
+    registry[id],failures[id],failurePackages[id]=owner,nil,nil
     if owner.command then commands[owner.command]=owner end
     if spec.addon then
         owner.cancel=A.whenAddonLoaded(spec.addon,function() activate(owner) end)
@@ -418,6 +419,28 @@ local function waitingReason(owner)
     if owner.waitingForPalette then return owner.id.." is waiting for shared palettes." end
     if deferred[owner] then return owner.id.." is waiting for combat to end." end
 end
+function A.integrationDiagnostics(report,failed)
+    for folder,host in pairs(A.integrationHosts) do
+        local status=deferred[folder] and "WAITING FOR COMBAT" or failures[folder] and "FAILED"
+        for _,package in pairs(failurePackages) do
+            if package==folder then status="FAILED"; break end
+        end
+        for _,owner in pairs(registry) do
+            if owner.package==folder then
+                status=owner.active and "ACTIVE" or waitingReason(owner) or "WAITING"
+                break
+            end
+        end
+        report(folder,host,status)
+    end
+    for id,message in pairs(failures) do failed(id.." · "..message) end
+    return paletteProvider~=nil
+end
+
+function A.integrationIdleReason(key)
+    return idle[key]
+end
+
 function A.integrationStatus(say)
     for _,owner in pairs(registry) do
         local reason=waitingReason(owner)

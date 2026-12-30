@@ -93,6 +93,7 @@ German clients receive German notes. Other clients receive English notes. Gazett
 | `/skycoat temperature <cold\|mild\|auto>` | Set simulated air temperature. |
 | `/skycoat humidity <0–100\|auto>` | Set the humidity readout for a manual climate probe. |
 | `/skycoat climate [zone name]` | Show the live climate or try a zone such as `Ironforge`. English and German place names are accepted. |
+| `/skycoat doctor [surface]` | Check loaded integrations, weather and active frames. Use `/skycoat doctor target` for per-layer state and blocking reasons. |
 | `/skycoat status` | Show the mode, climate, frames, and live readings. The numbers after **Action Bars** identify the bars currently carrying weather. |
 | `/skycoat bbf` | Outside combat, inspect the detected BetterBlizzFrames layout, artwork and measurements for the player and target separately. |
 | `/skycoat measure` | Show the current raw reading, source and effective live precipitation. |

@@ -296,7 +296,7 @@ if not C_AddOns or C_AddOns.testClient then
         C.loadRequests[name]=(C.loadRequests[name] or 0)+1
         if C.loaded[name] then return true end
         local info=manifest(name)
-        if not info then return false,"MISSING" end
+        if not C.installed[name] or not info then return false,"MISSING" end
         if C.disabled[name] then return false,"DISABLED" end
         if info.LoadOnDemand~="1" then return false,"NOT_DEMAND_LOADED" end
         if not dependenciesReady(info) then return false,"DEP_MISSING" end
@@ -304,16 +304,22 @@ if not C_AddOns or C_AddOns.testClient then
         return true
     end
 end
-local sibling="Skycoat_BetterBlizzFrames"
-manifest(sibling)
+-- Cache each installed manifest separately from executing its Lua.
+for folder in pairs(C.installed) do manifest(folder) end
 function C.event(k,...)
     local name=k=="ADDON_LOADED" and ...
+    local first=name and not C.loaded[name]
     if name then C.loaded[name],C.installed[name]=true,true end
     for _,f in ipairs(C.frames) do if f.events[k] then f.scripts.OnEvent(f,k,...) end end
-    if name then
-        local info=C.manifests[sibling]
-        if not C.skipLoadWith and info and info.LoadOnDemand=="1" and C.loaded[info.LoadWith] and dependenciesReady(info)
-            and not C.disabled[sibling] and not C.addons[sibling] then C.loadAddon(sibling) end
+    -- Model a single opportunity. Dependencies that arrive after the host
+    -- cannot silently rescue the integration on an unrelated event.
+    if first and not C.skipLoadWith then
+        for folder,info in pairs(C.manifests) do
+            if info.LoadOnDemand=="1" and info.LoadWith==name and C.installed[folder]
+                and not C.disabled[folder] and not C.addons[folder] and dependenciesReady(info) then
+                C.loadAddon(folder)
+            end
+        end
     end
 end
 function C.advance(dt)
@@ -338,11 +344,11 @@ function C.loadAddon(name)
     C.event("ADDON_LOADED",name)
     return namespace
 end
-function C.load(beforeLogin)
+function C.load(beforeLogin,reload)
     local A=C.loadAddon("Skycoat")
     if beforeLogin then beforeLogin(C,A) end
     C.event("PLAYER_LOGIN")
-    C.event("PLAYER_ENTERING_WORLD",true,false)
+    C.event("PLAYER_ENTERING_WORLD",not reload,reload==true)
     C.event("LOADING_SCREEN_DISABLED")
     C.runtime=A.runtime
     return A

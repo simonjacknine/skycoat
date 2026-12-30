@@ -83,6 +83,7 @@ expect("XPLeftR01","XPLeftR03","XPLeftR04","XPLeftW01")
 C.command("test day sandstorm heavy")
 C.run(90,30)
 expect("XPLeftD01","XPLeftD02")
+dofile("tests/helpers/weather_visibility.lua").check(C,A,{xp="full"})
 
 -- Retain the identity, visibility and geometry checks of the wide bar.
 track.isExpBar=false

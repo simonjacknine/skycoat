@@ -44,7 +44,10 @@ C,A=fixture(true,{beforeLoad=function(c,layout)
         if name==host and waiting then return true,false end
         return query(name)
     end
-end,beforeLogin=function() waiting=false end})
+end,beforeLogin=function(c)
+    c.loadAddon(folder)
+    waiting=false
+end})
 C.run(.75,60)
 assert(A.profileRenderer:boundIntegration("target")==host,"lost an in-flight host on login")
 assert(not C.loadRequests[folder],"the sibling already registered")

@@ -27,6 +27,7 @@ Run `/skycoat inspect` outside combat and use the [request form](.github/ISSUE_T
 - **Documentation only** — Check links and run `git diff --check`.
 - **Runtime or assets** — Run the [full checks](README.md#development). Preserve [frame deadlines](tests/engine/frame_deadline.lua), residency, teardown, combat and archive checks.
 - **Lua tests** — `python tests/run.py` runs Lua 5.1 units and contracts. Append `--suite contracts` for integration contracts alone. Keep support files in `tests/helpers/` and `tests/fixtures/`. Pair each registration with a `tests/contracts/` descriptor, including embedded integrations. Run `python tests/test_integration_inventory.py` when changing discovery.
+- Extend the [visibility matrix](docs/architecture/runtime-reliability.md) when adding weather or surfaces. Exercise missed host loads and use `/skycoat doctor [surface]` for client reports. Require the candidate checklist before tagging.
 - Report what passed, failed or was skipped. Separate offline results from in-game observations. Compare CPU with Addon Profiler under identical HUD, scene, seed, intensity and UI scale. Visual changes require explicit review.
 
 ## Releases

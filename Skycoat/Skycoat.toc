@@ -41,5 +41,6 @@ UI\Onboarding.lua
 UI\Options.lua
 UI\MinimapButton.lua
 UI\Inspect.lua
+UI\Doctor.lua
 Core\Skycoat.lua
 GazetteProvider.lua

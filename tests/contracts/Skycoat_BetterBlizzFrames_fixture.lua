@@ -5,7 +5,7 @@ local portrait=host.."-Target-PlayerPortrait"
 function spec.open(order,options)
     local early=order=="early"
     options.beforeLogin=function(C)
-        assert((C.addons[spec.package]~=nil)==early,"LoadWith did not respect host availability")
+        assert(not C.addons[spec.package],"client retried a missing or pre-core host event")
     end
     local beforeLoad=options.beforeLoad
     options.beforeLoad=function(C,layout)
