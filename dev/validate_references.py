@@ -82,6 +82,59 @@ def links(reference):
                 yield variant["directory"], variant[unit]
 
 
+def check_files(path, reference):
+    """Require public bytes and keep declared private sources outside the tree."""
+    base = path.parent.resolve()
+
+    def check(record, directory="", alias=None):
+        name = record.get("filename") or record.get("file") or record["fingerprint"]
+        if name in (".", "..") or any(c in name for c in "/\\:\0"):
+            raise ValueError(f"{path}: unsafe capture filename")
+        source = base / directory / name
+        if not source.resolve().is_relative_to(base) or source.is_symlink():
+            raise ValueError(f"{path}: capture outside the reference folder")
+        if record.get("storage") == "local-only":
+            if source.exists():
+                raise ValueError(f"{source}: keep local-only evidence outside the reference folder")
+            return
+        if alias is not None:
+            if alias["sha256"] != record["sha256"] or alias["filename"] == name:
+                raise ValueError(f"{path}: invalid identical original")
+            if not source.exists():
+                return  # The canonical original was checked first.
+        if not source.is_file():
+            raise ValueError(f"{source}: missing public capture")
+        raw = source.read_bytes()
+        if "fingerprint" in record:
+            raw = raw.replace(b"\r\n", b"\n")
+        if hashlib.sha256(raw).hexdigest() != record["sha256"]:
+            raise ValueError(f"{source}: capture sha256 mismatch")
+
+    for group in (reference.get("capture", {}), *reference.get("measurements", {}).values()):
+        for key in ("original", "measurement"):
+            if key in group:
+                check(group[key])
+        if "identicalOriginal" in group:
+            if "original" not in group:
+                raise ValueError(f"{path}: missing canonical original")
+            check(group["identicalOriginal"], alias=group["original"])
+        originals = group.get("originals", [])
+        if group.get("identicalOriginals") and len(originals) < 2:
+            raise ValueError(f"{path}: expected multiple identical originals")
+        for index, record in enumerate(originals):
+            check(record, alias=originals[0] if index and group.get("identicalOriginals") else None)
+    for record in reference.get("screenshots", []):
+        check(record)
+    for variant in reference.get("variants", []):
+        for color, record in variant["screenshots"].items():
+            if "fingerprint" in record and (
+                reference["addon"] != "BetterBlizzFrames" or variant.get("unit") != "player"
+                or variant.get("bar") != "big" or record["fingerprint"] != f"player-big-{color}.json"
+            ):
+                raise ValueError(f"{path}: unexpected fingerprint")
+            check(record, variant.get("directory", ""))
+
+
 def validate(root):
     """Check a directory or a single file, including linked Studio exports."""
     reference_schema = validator("reference")
@@ -92,9 +145,11 @@ def validate(root):
     if not references and not exports:
         raise ValueError(f"{root}: no reference.json or studio-export*.json files found")
 
+    manifests = []
     linked = []
     for path in references:
         reference, _ = load(path, reference_schema)
+        manifests.append((path, reference))
         for directory, link in links(reference):
             export = path.parent / directory / link["studioExport"]
             if not export.resolve().is_relative_to(path.parent.resolve()):
@@ -125,6 +180,8 @@ def validate(root):
                 raise ValueError(f"{path}: {field} does not match {export}")
         if not ids.issuperset(link.get("anchorRegions", [])):
             raise ValueError(f"{path}: missing anchor region in {export}")
+    for path, reference in manifests:
+        check_files(path, reference)
     return len(references), len(exports)
 
 

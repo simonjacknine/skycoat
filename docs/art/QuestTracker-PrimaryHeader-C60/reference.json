@@ -87,6 +87,7 @@
           "width": 542,
           "height": 73
         },
+        "storage": "local-only",
         "filename": "QuestTracker-Messaufnahme-native.png",
         "sha256": "9e1483391917a0ab1570fd5568d373042f79521ec8c057d827b711f5c2ae2843"
       },
@@ -136,6 +137,7 @@
           "width": 540,
           "height": 192
         },
+        "storage": "local-only",
         "filename": "QuestTracker-Messaufnahme-one-line.png",
         "sha256": "b5197b635b68e40a8dcd29d6aad2ac476d11028476ec546539a80e61a9d0bae2"
       },

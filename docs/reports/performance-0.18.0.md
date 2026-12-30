@@ -1,5 +1,7 @@
 # Skycoat 0.18.0 · Vergleich mit dem Cloud-Build
 
+> Historical snapshot · [2026-12-08](../Archive.md) · See the archive for current guidance.
+
 Verglichen wurden der Cloud-Commit `ffb4baa` und der lokale Testbuild 0.18.0 samt Wetterreise und Effektpaletten. Beide ZIPs liefen in einem nachgebildeten WoW-HUD mit Lua 5.1, Seed 1729, Effektstufe Immersive, beiden Reglern auf 100 % und 120 simulierten Bildern pro Sekunde. Nach zehn Sekunden Aufwärmzeit wechselte die Reihenfolge der Builds über fünf Läufe zu je 15 Sekunden. Die Werte sind Mediane der fünf Läufe. Der Speicherwert stammt aus einem separaten Lauf mit pausierter Garbage Collection.
 
 | Szene | Mittel in ms/Bild, Cloud → lokal | P95 in ms, Cloud → lokal | Spitze in ms, Cloud → lokal | Lua-Allokationen in KiB/s, Cloud → lokal |

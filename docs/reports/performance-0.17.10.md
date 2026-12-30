@@ -1,5 +1,7 @@
 # Skycoat 0.17.10 · Wetter- und Lichtperformance
 
+> Historical snapshot · [2026-12-08](../Archive.md) · See the archive for current guidance.
+
 ## Vergleich mit 0.17.9
 
 Beide Builds wurden aus ihren ZIP-Dateien mit Lua 5.1 im gleichen simulierten HUD ausgeführt. Minimap, Blizzard-Questtracker, Spieler, Ziel und Hauptaktionsleiste waren sichtbar. Alle Szenen verwenden Seed 1729, Effektstufe 3, normale Bewegung und 120 simulierte Bilder pro Sekunde. Die Schneeläufe verwenden dasselbe starke Live-Wetter. Beim Wischtest bewegt sich der Zeiger reproduzierbar über den Tracker.

@@ -1,5 +1,7 @@
 # Nachprüfung der 18 Skycoat-Befunde für 0.17.8
 
+> Historical snapshot · [2026-12-08](../Archive.md) · See the archive for current guidance.
+
 **Nachtrag zu 0.17.9.** Die vier unten beschriebenen Gegenproben sind jetzt Regressionstests. Für Punkt 5.4 belegen die Bossstatistiken 63580 und 63581 die physischen Instanz-IDs 2981 (Hyjalgipfel) und 3052 (Tiefengrabhügel). Skycoat verwendet beide IDs in der Live-Klimaabfrage. Die folgende Tabelle dokumentiert den früheren Stand 0.17.8. [Klimakatalog und Quellen](../../Skycoat/Zonenklima.md)
 
 Am 7. Dezember 2026 wurden die Punkte aus `problemanalyse_codebasis.md` gegen den Quellstand auf `skycoat/effect-architecture-pilot`, das Test-ZIP 0.17.8 und die Forever-Installation geprüft. Alle 141 ausgelieferten Dateien waren bytegleich. Alle 82 Testprogramme bestanden in jeweils einem eigenen Lua-5.1-Interpreter. Die zusätzlichen Gegenproben liefen mit derselben Client-Simulation.

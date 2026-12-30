@@ -1,5 +1,7 @@
 # Skycoat 0.18.1 im Vergleich
 
+> Historical snapshot · [2026-12-08](../Archive.md) · See the archive for current guidance.
+
 Im starken Schneefall halbierte sich die P95-Zeit des Lua-Replays gegenüber dem in der Spezifikation genannten Ausgangsbuild `28e3615`. Die mittlere Zeit pro Bild stieg von 0,1060 auf 0,1749 ms. Gegenüber dem unmittelbar vorherigen Testbuild 0.18.0 sank die Zahl der Treiber-OnUpdates im selben Szenario von 1.800 auf 1.336, die mittlere Zeit stieg um 6 %. Der Build erreicht damit einen Teil des Leistungsziels.
 
 ## Messaufbau

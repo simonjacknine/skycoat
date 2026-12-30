@@ -12,7 +12,7 @@
 {"frame":"MyUI_Player","parents":["MyUI_HUD","UIParent"],"truncated":false,"width":198.5,"height":71,"effectiveScale":0.75,"strata":"LOW","level":12}
 ```
 
-Dimensions are UI units. For fitted artwork, identify the actual painted region with Forever UI Studio at 100% preview scale. Record the clean original, measurements, anchor, protected areas and allowed overhang. Keep private captures local. The inspector alone cannot establish pixel contacts.
+Dimensions are UI units. For fitted artwork, identify the actual painted region with Forever UI Studio at 100% preview scale. Record the clean original, measurements, anchor, protected areas and allowed overhang. Keep originals outside the checkout and follow the [capture privacy checklist](../art/palette-production.md#2-verify-the-reference). The inspector alone cannot establish pixel contacts.
 
 ## Choose a binding
 
@@ -34,7 +34,7 @@ python dev/validate_references.py
 python tests/reference_schemas.py
 ```
 
-The [reference schema](../../dev/schemas/reference.schema.json) covers native surfaces, composite bars, gamepad captures and add-on variants. The [Studio schema](../../dev/schemas/studio-export.schema.json) covers measurements. The validator checks linked files, region IDs, protected areas, rectangle sizes, build, profile, variant and supplied digests. Normalized overhang may extend beyond the reference box. The gamepad capture currently has only an external Studio digest, so its original export cannot be independently checked.
+The [reference schema](../../dev/schemas/reference.schema.json) covers native surfaces, composite bars, gamepad captures and add-on variants. The [Studio schema](../../dev/schemas/studio-export.schema.json) covers measurements. The validator checks linked files, region IDs, protected areas, rectangle sizes, build, profile, variant and supplied digests. Normalized overhang may extend beyond the reference box. An explicit `local-only` measurement or gamepad screenshot holds an unverified source digest. Public captures require matching bytes. Declared identical originals share a verified canonical file. The gamepad capture currently has only an external Studio digest, so its original export cannot be independently checked.
 
 ## Bake custom motion and material stages
 

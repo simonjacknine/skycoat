@@ -1,5 +1,7 @@
 # Skycoat 0.17.2 · CPU-Profil bei starkem Schnee
 
+> Historical snapshot · [2026-12-08](../Archive.md) · See the archive for current guidance.
+
 **Der größte gemessene Kostenblock ist das gemeinsame Zeichnen der Rahmenkanten.** In der nachgestellten Szene entfielen 78,5 % der gemessenen Skycoat-Zeit auf die neun sichtbaren Außenkanten. Die äußeren Trackerflocken, auf die der Renderer-Pilot zielt, beanspruchten im Legacy-Lauf 1,35 %. Zwei gezielte Änderungen im lokalen Versuch senkten die Zeit des Skycoat-Treibers zusammen um 15,0 %. Der Vergleich im WoW-Client steht aus.
 
 ## Was die Ingame-Anzeige aussagt

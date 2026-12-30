@@ -1,3 +1,5 @@
+// Inventory and full reports cover shared palettes only. The package-wide
+// audit (dev/pipeline/audit_weather_assets.py) includes core and host media.
 // Offline only. Compare encodings in memory, never replace shipped artwork.
 // Run from the repository root with ImageMagick 7 and Info-ZIP 3.0.
 import assert from 'node:assert/strict'
@@ -12,6 +14,16 @@ import {decodeTGA,packTGA,readTGA} from './pipeline/tga.mjs'
 
 const root='Skycoat_Palettes/Media'
 const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
+
+function paletteFiles(){
+    return readdirSync(root,{recursive:true}).filter(name=>/\.(tga|blp)$/.test(name))
+        .map(name=>name.replaceAll('\\','/')).sort()
+}
+
+function inventory(files){
+    const tga=files.filter(name=>name.endsWith('.tga')).length
+    return {root,tga,blp:files.length-tga,total:files.length}
+}
 
 // Measure only the deflated payload. ZIP compresses every file separately.
 // Use the central directory since a streamed entry can have a data descriptor.
@@ -166,9 +178,8 @@ function verifyWest(reference){
 }
 
 function report(records){
-    const files=readdirSync(root,{recursive:true}).filter(name=>/\.(tga|blp)$/.test(name))
-        .map(name=>name.replaceAll('\\','/'))
-    assert.deepEqual(records.map(r=>r.name).sort(),files.sort(),'incomplete or duplicate measurement rows')
+    const files=paletteFiles()
+    assert.deepEqual(records.map(r=>r.name).sort(),files,'incomplete or duplicate measurement rows')
     const seen=new Set(),duplicates=[]
     for(const entry of records){
         const {name,original}=entry
@@ -203,7 +214,7 @@ function report(records){
     for(const format of ['indexed','rle']){
         groups[format+'SmallerBoth']=records.filter(r=>r[format]&&r[format].bytes<r.original.bytes&&r[format].zip<r.original.zip)
     }
-    const output={}
+    const output={inventory:inventory(files)}
     for(const [name,group] of Object.entries(groups)){
         output[name]={}
         for(const format of ['original','raw','bc3','rle','indexed']){
@@ -216,7 +227,10 @@ function report(records){
 
 if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
     const files=process.argv.slice(2)
-    if(files[0]==='--verify-west'){
+    if(files[0]==='--inventory'){
+        assert.equal(files.length,1,'--inventory counts all shared palettes')
+        console.log(JSON.stringify(inventory(paletteFiles())))
+    }else if(files[0]==='--verify-west'){
         assert.equal(files.length,2,'provide the former Skycoat_Palettes/Media directory')
         verifyWest(files[1])
     }else if(files[0]==='--report'){
@@ -224,9 +238,7 @@ if(process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href){
         console.log(JSON.stringify(report(data),null,2))
     }else{
         if(!files.length){
-            for(const name of readdirSync(root,{recursive:true}).sort()){
-                if(/\.(tga|blp)$/.test(name)) files.push(join(root,name))
-            }
+            for(const name of paletteFiles()) files.push(join(root,name))
         }
         for(const file of files) console.log(JSON.stringify(measure(file)))
     }

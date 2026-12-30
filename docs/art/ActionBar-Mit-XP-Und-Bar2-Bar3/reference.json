@@ -28,6 +28,7 @@
     "measurement": {
       "studioRegion": "Gesamtes Element",
       "overlay": "Screen Captured",
+      "storage": "local-only",
       "filename": "ActionBar-EXP-Bar2-Bar3-Messaufnahme.png",
       "resolutionPx": {
         "width": 3840,

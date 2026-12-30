@@ -1,5 +1,6 @@
 """Mutation tests for the Studio and Skycoat reference validation gate."""
 
+import hashlib
 import json
 from pathlib import Path
 import subprocess
@@ -38,6 +39,45 @@ class ReferenceSchemas(unittest.TestCase):
                     parent = parent[int(part) if isinstance(parent, list) else part]
                 parent[key] = invalid
                 self.assertFalse(validator.is_valid(reference))
+
+    def test_public_capture_and_identical_original(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "reference.json"
+            original = {"filename": "a.jpg", "sha256": hashlib.sha256(b"a").hexdigest()}
+            twin = dict(original, filename="b.jpg")
+            for capture in ({"original": original, "identicalOriginal": twin},
+                            {"originals": [original, twin], "identicalOriginals": True}):
+                source = path.parent / "a.jpg"
+                source.write_bytes(b"a")
+                checks.check_files(path, {"capture": capture})
+                twin["sha256"] = "0"*64
+                with self.assertRaisesRegex(ValueError, "identical"):
+                    checks.check_files(path, {"capture": capture})
+                twin["sha256"] = original["sha256"]
+                source.write_bytes(b"b")
+                with self.assertRaisesRegex(ValueError, "sha256"):
+                    checks.check_files(path, {"capture": capture})
+                source.unlink()
+                with self.assertRaisesRegex(ValueError, "missing public"):
+                    checks.check_files(path, {"capture": capture})
+
+    def test_local_only_measurements_and_paths(self):
+        data = read("Minimap-Standardring")
+        schema = checks.validator("reference")
+        schema.validate(data)
+        data["capture"]["original"]["storage"] = "local-only"
+        self.assertFalse(schema.is_valid(data))
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "reference.json"
+            item = data["capture"]["measurement"]
+            reference = {"capture": {"measurement": item}}
+            checks.check_files(path, reference)
+            (path.parent / item["filename"]).touch()
+            with self.assertRaisesRegex(ValueError, "local-only"):
+                checks.check_files(path, reference)
+            for name in ("../escape", "C:\\path", "/absolute"):
+                with self.assertRaisesRegex(ValueError, "unsafe"):
+                    checks.check_files(path, {"screenshots": [dict(item, filename=name)]})
 
     def test_studio_identity_scale_and_anchor(self):
         validator = checks.validator("studio-export")

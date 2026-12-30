@@ -29,7 +29,7 @@ Ohne lesbaren, endlichen Wert im Bereich 0 bis 1 nutzt Skycoat bei aktivem Niede
 
 ## Ortsnebel
 
-Der Ortsnebel ist eine gestalterische Vorgabe. Die Werte beschreiben das Zielsignal der vorhandenen H02-Palette. Diese wird auf unterstützten Spieler- und Zielrahmen, Minimap-Ring, Zonenleiste und Questtracker-Kopf verwendet.
+Der Ortsnebel ist eine gestalterische Vorgabe. Die Werte bestimmen die Zielstärke der H02-Palette. Nebel erscheint auf unterstützten Spieler- und Zielrahmen, am Minimap-Ring und seiner Zonenleiste sowie am Kopf des Questtrackers. Er folgt auch den Kanten der Aktionsleisten, ihren Endstücken und dem freien Abschnitt der XP-Leiste. Bei den Chatfenstern 1–10 kann er an der Oberkante und der freien rechten Schiene erscheinen. Beim Tippen ruht er an beiden Kanten des aktiven Fensters.
 
 | Außenbereich | Nebel | Dungeon | Nebel |
 | --- | ---: | --- | ---: |

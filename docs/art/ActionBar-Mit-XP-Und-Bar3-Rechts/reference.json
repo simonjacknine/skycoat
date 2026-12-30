@@ -27,6 +27,7 @@
     },
     "measurement": {
       "studioRegion": "Gesamtes Element",
+      "storage": "local-only",
       "filename": "ActionBar-EXP-Bar3-Messaufnahme.png",
       "resolutionPx": {
         "width": 3840,

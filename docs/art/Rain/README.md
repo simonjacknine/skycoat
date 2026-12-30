@@ -1,6 +1,6 @@
 # Regen, Nässe, Wind, Sturm und Blitz
 
-[Vorher und nachher am Spielerrahmen (20 Sekunden)](Regen-Vergleich.mp4) · [Bisherige Studiovorschau](Skycoat-Wetter.webp) · [Blitz bei 8,55 Sekunden](Skycoat-Wetter.png)
+[Vorher und nachher am Spielerrahmen (20 Sekunden)](https://raw.githubusercontent.com/simonjacknine/skycoat/f8fded920efa1f2073ef665b2a0fa828353debc6/docs/art/Rain/Regen-Vergleich.mp4) · [Bisherige Studiovorschau](https://raw.githubusercontent.com/simonjacknine/skycoat/f8fded920efa1f2073ef665b2a0fa828353debc6/docs/art/Rain/Skycoat-Wetter.webp) · [Blitz bei 8,55 Sekunden](Skycoat-Wetter.png)
 
 Die Vorlagen vom 16. Dezember zeigen [Spielerrahmen](../concepts/skycoat_playerframe_rain_storm_concept.jpg), [Minimap](../concepts/skycoat_minimap_rain_storm_concept.jpg), [Questtracker](../concepts/skycoat_questtracker_rain_storm_concept.jpg) und [Aktionsleiste](../concepts/skycoat_actionbar_rain_storm_concept.jpg). Die JPGs bleiben als unveränderte Referenzen in der Dokumentation. Der Client lädt ausschließlich die vorbereiteten Effekttexturen.
 
@@ -80,7 +80,7 @@ Die drei Stufen verwenden die vorhandenen Regler. Subtle zeigt die Grundschicht 
 
 In jeder Masterebene beschreibt `box` den Anker und die Ausdehnung in UI-Einheiten. `cell` enthält die Pixelmaße einer Atlaszelle. `density` enthält die Zellmaße für leichten und mittleren Regen. `lanes` enthält für W01 jeweils Anfangs- und Endpunkt sowie die Bogenhöhe. Die Blitzkontakte sind in [rain_lightning.mjs](../../../dev/rain_lightning.mjs) hinterlegt. `rails` enthält Polylinien aus X/Y-Paaren. Jede Bahn in `drops` definiert X, Y, Fallhöhe, seitliche Verschiebung, Führung am Rand (1) oder freier Fall (0) und optional den Radius. `protect` enthält Kreise oder Rechtecke. Bei gemeinsamen Bahnen dreht der Export den Start der nativen Schleife auf ein sichtbares Bild, damit ein Einstieg bei pausierter Bewegung funktioniert. Die Glasreflexe und Bahnen entstehen vollständig vor dem Spielstart.
 
-Mit `node dev/rain_study.mjs` entstehen der [Kontaktbogen auf der Studioaufnahme](Player.png) und die [zehnsekündige Wiedergabe](Player.webp). Der Test verwendet den Lua-Treiber mit simuliertem Wetter und nachgebildetem Fortschritt der nativen Animationen. Benötigt werden ImageMagick, sharp und Python mit lupa. Die vier Bilder zeigen Beginn, Regen, Sturm und Restnässe.
+Mit `node dev/rain_study.mjs` entstehen der [Kontaktbogen auf der Studioaufnahme](Player.png) und die [zehnsekündige Wiedergabe](https://raw.githubusercontent.com/simonjacknine/skycoat/f8fded920efa1f2073ef665b2a0fa828353debc6/docs/art/Rain/Player.webp). Der Test verwendet den Lua-Treiber mit simuliertem Wetter und nachgebildetem Fortschritt der nativen Animationen. Benötigt werden ImageMagick, sharp und Python mit lupa. Die vier Bilder zeigen Beginn, Regen, Sturm und Restnässe.
 
 ### Messung am 16. Dezember 2026 vor der Aufteilung der Tropfenbahnen
 

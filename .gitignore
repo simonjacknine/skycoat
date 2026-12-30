@@ -12,3 +12,25 @@ __pycache__/
 /Skycoat*.png
 /Skycoat*.mp4
 /*-sichten.jpg
+
+# Local credentials, client data and unreviewed capture material
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.key
+/.private/
+/WTF/
+/Screenshots/
+SavedVariables/
+WoWScrnShot_*
+*-Messaufnahme*.png
+/.idea/
+/.vscode/
+/docs/art/Rain/Player.webp
+/docs/art/Rain/Regen-Vergleich.mp4
+/docs/art/Rain/Skycoat-Wetter.webp
+/docs/art/ImmersiveButtons/Motion.webp
+/docs/art/ImmersiveChat/Snowfall.webp
+/docs/art/ImmersiveChat/Thaw.webp

@@ -1,5 +1,7 @@
 # Skycoat 0.17.4 · Zeichenkosten bei Schnee
 
+> Historical snapshot · [2026-12-08](../Archive.md) · See the archive for current guidance.
+
 Im Spieltest lag Skycoat nach dem Update auf 0.17.3 weiterhin über 10 % in der WoW-Anzeige. Das installierte 0.17.3-Paket stimmte in allen 141 Dateien mit dem Vergleichs-ZIP überein. Im zuletzt gespeicherten Profil waren **Immersive**, normale Bewegung, der **Lua**-Renderer und alle Rahmenmodule aktiv. Wischen war ausgeschaltet. Die Analyse berücksichtigt dieses Profil und den Legacy-Lauf aus dem bisherigen Messprotokoll. [Messung zu 0.17.3](schnee-performance-0.17.2.md)
 
 ## Wofür 0.17.3 seine Zeit aufwendet

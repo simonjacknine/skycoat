@@ -4,8 +4,13 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+  workflow_call:
+    secrets:
+      DISCORD_PATCHNOTES_WEBHOOK:
+        required: true
 
-permissions: {}
+permissions:
+  contents: read
 
 concurrency:
   group: discord-patch-notes-${{ github.event_name }}-${{ github.ref }}
@@ -15,10 +20,16 @@ jobs:
   notify:
     if: >-
       (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'push' && github.ref_type == 'tag' && github.run_attempt == 1) ||
       (github.event_name == 'release' && !github.event.release.prerelease &&
        !github.event.release.draft && github.run_attempt == 1)
     runs-on: ubuntu-latest
     steps:
+      - name: Read the published release for an automated tag
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" > "$RUNNER_TEMP/published.json"
       - name: Post to Discord
         env:
           WEBHOOK_URL: ${{ secrets.DISCORD_PATCHNOTES_WEBHOOK }}
@@ -34,6 +45,13 @@ jobs:
           import re
           from urllib.parse import urlsplit
           
+          if os.environ["EVENT_NAME"] == "push":
+              with open(os.path.join(os.environ["RUNNER_TEMP"], "published.json")) as source:
+                  release = json.load(source)
+              if release["draft"] or release["prerelease"] or release["tag_name"] != os.environ["GITHUB_REF_NAME"]:
+                  raise SystemExit("Expected a published stable release for this tag.")
+              os.environ.update(RELEASE_TAG=release["tag_name"], RELEASE_URL=release["html_url"],
+                                RELEASE_BODY=release["body"] or "")
           if os.environ["EVENT_NAME"] == "workflow_dispatch":
               content = "Skycoat patch notes test. Release notifications will appear here."
           else:

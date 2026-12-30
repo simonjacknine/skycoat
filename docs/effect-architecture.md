@@ -2,7 +2,7 @@
 
 ## Vorbereitete Wetterprofile · Issue #7
 
-Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrenderer. Der Treiber bindet eine Fläche erst, wenn ein Grafikanbieter ein passendes Layout registriert hat. Fehlt es, bleibt die Fläche frei. Skycoat unterstützt das native WoW-Forever-HUD. Die Freigabe und Auslieferung der Grafiken für das Spiel-HUD erfolgt in Issue #5. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md) · [Historischer Schneevergleich](reports/performance-0.19.0.md) · [Code-Review und Regressionstests](reports/code-review-0.19.0.md)
+Ab 0.19.0 verwenden Live-Wetter, manuelle Tests und Demos denselben Palettenrenderer. Der Treiber bindet eine Fläche erst, wenn ein Grafikanbieter ein passendes Layout registriert hat. Fehlt es, bleibt die Fläche frei. Skycoat unterstützt das native WoW-Forever-HUD. Das abgeschlossene [Issue #7](https://github.com/simonjacknine/skycoat/issues/7) dokumentiert den ursprünglichen Renderer. [Produktionsmatrix](Skycoat-Wetterpaletten-Matrix.md) · [Historischer Schneevergleich](reports/performance-0.19.0.md) · [Code-Review und Regressionstests](reports/code-review-0.19.0.md)
 
 | Oberfläche | Layout-ID für die Grafikproduktion | Anker |
 | --- | --- | --- |
@@ -22,7 +22,9 @@ Die Bindung prüft die benannte Originalgrafik und ihre Maße bei einer Layoutä
 
 ### Optionale Erweiterungen
 
-Skycoat bindet das native HUD ein und erkennt ausgewählte Änderungen an dessen Rahmen. Externe Anbieter können über `SkycoatWeatherProfiles.WhenAddonLoaded` auf das Laden eines Add-ons warten und dann über `RegisterTarget` und `RegisterProfile` eigene Flächen anmelden. Der [Modullader](../Skycoat/Core/AddonModules.lua) fragt den Ladestatus einmal pro Add-on ab. Später geladene Module aktiviert `ADDON_LOADED`. Ein [explizit registrierter Anbieter](../tests/integrations/addon_modules.lua) behält Vorrang.
+Neue UI-Integrationen verwenden `SkycoatWeatherProfiles.RegisterIntegration` mit `apiVersion = 1`. Das [Beispiel für API v1](architecture/integration-api-v1.md#minimal-adapter) zeigt, wie ein Adapter den Addon-Ordner des Hosts, die unterstützten Flächen und deren Anker angibt. Für Standardformen zuerst die [gemeinsamen FlipBook-Vorlagen](architecture/generic-flipbooks.md) prüfen. Die [Anleitung für UI-Integrationen](architecture/ui-integration-guide.md) beschreibt die Vermessung eigener Formen.
+
+Der [Modullader](../Skycoat/Core/AddonModules.lua) fragt den Ladestatus einmal pro Addon ab. Später geladene Module aktiviert `ADDON_LOADED`. Skycoat prüft Integrationen je Fläche nach absteigender Priorität, bei Gleichstand nach aufsteigender ID und zuletzt den nativen Adapter. Gibt `getFrame()` den Wert `nil` zurück, ist der nächste Anbieter an der Reihe. `false` sperrt die Fläche bei unsicherer Ersatzgrafik. Ein [explizit registrierter Anbieter](../tests/integrations/addon_modules.lua) behält Vorrang.
 
 #### BetterBlizzFrames
 
@@ -151,7 +153,11 @@ Das Hauptfenster erkennt Skycoat am Verweis `GENERAL_CHAT_DOCK.primary` auf `Cha
 
 Die Oberkante läuft unabhängig von der rechten Kante. Beim Tippen bleiben die ruhenden Auflagen erhalten. Die Unterkante bleibt immer frei. Liefert `MinimalScrollBar` keine Breite, prüft Skycoat beide Originalanker und hält die gesamte Scrollspalte frei. Bei abweichenden Ankern oder geschützten Koordinaten entfällt die Ausweichberechnung. `/skycoat status` zeigt für `ChatFrame1` das aktive Layout oder den Grund für die fehlende Bindung und die Zahl der sichtbaren Schichten an. [Test des angedockten Standardfensters](../tests/profiles/profile_chat_forever.lua)
 
-**Ein neues Layout anbinden.** Ein Addon mit TOC-Abhängigkeit `Skycoat` verwendet die Funktionen von `SkycoatWeatherProfiles` mit Punktnotation. `RegisterTarget(key, resolver)` hinterlegt für einen stabilen Zielschlüssel eine Funktion, die Layout-ID, Elternframe, Ankerregion, Breite und Höhe in lokalen Einheiten des Elternframes zurückgibt. `RegisterProfile(key, layoutID, profile)` ordnet der Layout-ID eine unveränderliche Profiltabelle zu. Beide Registrierungen können in beliebiger Reihenfolge eintreffen. Der Anbieter ruft `Invalidate(key)` bei Austausch, Größen-, Sichtbarkeits- oder Layoutwechsel auf. Gewöhnliches Verschieben folgt dem relativen Anker. Ein neues Tabellenobjekt ersetzt das Profil, `nil` entfernt es. [Ausführbares Integrationsbeispiel](../tests/engine/profile_driver.lua)
+**Ein neues Layout anbinden.** Mit [`RegisterIntegration` (API v1)](architecture/integration-api-v1.md) die Flächen und eine gemeinsame Vorlage oder private Palette anmelden. Externe Adapter deklarieren `Skycoat` als TOC-Abhängigkeit. Bei Layoutänderungen die betroffenen Flächen über die API zur erneuten Prüfung anmelden. Gewöhnliches Verschieben folgt dem relativen Anker.
+
+**Ein Ziel ausdrücklich übernehmen.** `RegisterTarget(key, resolver)` ist für Anbieter gedacht, die einen Zielschlüssel exklusiv steuern. Der Resolver liefert Layout-ID, Elternframe, Ankerregion, Breite und Höhe in lokalen Einheiten des Elternframes. Er hat Vorrang vor allen Integrationen und dem nativen Adapter, auch wenn er `nil` liefert. Erst `RegisterTarget(key, nil)` gibt den Schlüssel frei. Bei Austausch, Größen-, Sichtbarkeits- oder Layoutwechsel ruft der Anbieter `Invalidate(key)` auf.
+
+**Ein öffentliches Profil bereitstellen oder ersetzen.** `RegisterProfile(key, layoutID, profile)` ordnet dem Layout eine unveränderliche Profiltabelle zu. So kann ein Grafikpaket einem vorhandenen Ziel ein Profil geben, ohne dessen Anker zu übernehmen. Ein neues Tabellenobjekt ersetzt das Profil, `nil` entfernt es. [Beispiel für direkte Registrierungen](../tests/engine/profile_driver.lua)
 
 **Paletten erstellen.** Ein Profil enthält die Referenzmaße `width` und `height` sowie eine geordnete Liste `layers`. Jede Schicht benennt `class`, `point`, `relativePoint`, `x`, `y`, `width`, `height` und die Texturpfade `phases`. Bei Belägen stehen die Phasen in Reihenfolge zunehmender Masse. `thaw` kann eine eigene Reihe für die verbleibende Restmasse liefern. Ohne eigene Taureihe durchläuft der Belag beim Abbau die Wachstumsphasen rückwärts. Bei Bewegungsfolgen gibt `frameSeconds` die Dauer eines gemalten Bildes auf der Effektuhr an. Der Anker und die vorbereiteten Überhänge werden beim Binden skaliert. Bei einem Phasenwechsel wechselt nur die Textur. [Wiedergabe und Beispielprofile](../tests/engine/profile_playback.lua)
 
@@ -251,7 +257,7 @@ I05 und S04 werden ab 75 % Belag bruchbereit. Eine Eisplatte löst sich beim Ein
 2. Mit `/skycoat weather wind` die Schneelippe lösen. Danach mit `/skycoat weather clear` und `/skycoat temperature mild` das Abrutschen der Eisplatte auslösen. Ansatz, verbleibende Kante, Abbau und Bedienbarkeit des darunterliegenden Rahmens prüfen.
 3. Bei UI-Skalierung 0,75 und 1,00 mit gleichem Seed und gleicher Szene wiederholen. Ruhende Auflage und Bruch im externen Profiler getrennt messen. Eine pausierte Eisspitze muss beim nächsten Materialwechsel die aktuelle Pose zeigen. Nach vollständigem Abtauen beginnt ein neuer Zyklus. [Lebensdauer der Bruchstücke](../tests/engine/profile_fracture_lifecycle.lua)
 
-Die Testgrafiken dienen der Funktionsprüfung. Produktionspaletten und visuelle Freigabe werden in [Issue #5](https://github.com/simonjacknine/skycoat/issues/5) geführt.
+Die Testgrafiken dienen der Funktionsprüfung. Das abgeschlossene [Issue #5](https://github.com/simonjacknine/skycoat/issues/5) dokumentiert die ursprünglichen Produktionspaletten. Für neue Arbeiten die [Produktionsanleitung](art/palette-production.md) verwenden und die visuelle Freigabe im aktiven Ticket oder zugehörigen Pull Request festhalten.
 
 ### Abnahme von Issue #7
 
@@ -272,7 +278,7 @@ Für den Nachweis im WoW-Forever-Client einen externen Profiler wie **Addon Prof
 | Starkes Dauerwetter, je ein Lauf mit Regen, Schnee und Sand | höchstens 12 ms CPU-Zeit pro Sekunde |
 | Zusätzliche Framezeit am 95. Perzentil gegenüber ausgeschaltetem Skycoat | höchstens 1 ms |
 
-1. Clientbuild, Commit, Hardware, Auflösung, sichtbare Flächen und Effektstufe festhalten. Beide Addon-Ordner einbeziehen. Den Profiler auch im Vergleichslauf mit `/skycoat off` aktiv lassen.
+1. Clientbuild, Commit, Hardware, Auflösung, sichtbare Flächen und Effektstufe festhalten. Alle geladenen Module erfassen und ihre CPU-Zeiten je Lauf zusammenzählen. Zu `Skycoat` und `Skycoat_Palettes` kommen je nach Szene `Skycoat_Preview` und `Skycoat_BetterBlizzFrames` hinzu. Die geladenen Module protokollieren und den Profiler auch im Vergleichslauf mit `/skycoat off` aktiv lassen.
 2. Mit `/skycoat on`, `/skycoat seed 1729`, `/skycoat simulation 100` und `/skycoat speed 100` beginnen. Bei UI-Skalierung 0,75 und 1,00 je drei Läufe von 60 Sekunden durchführen. Erstladung und warmen Cache separat dokumentieren.
 3. Beispielsweise `/skycoat test night rain heavy` wählen. Aufgewärmte Dauerlast getrennt von Aufbau, Ortswechsel, Kampf, Fahrzeugwechsel und Abbau messen. Bei Regen auch die Kosten der nativen Schleifenenden erfassen. Nur bei belegter Last eine gemeinsame Taktung untersuchen. Zufall, Pausen und Übereinstimmung der Übergänge müssen erhalten bleiben.
 4. CPU-Zeit je Sekunde, Median der Läufe, Spitzen, sichtbare Belegung und die native Anzeige festhalten. Framezeiten mit einer geeigneten Framezeitaufzeichnung separat vergleichen, falls der Profiler sie nicht liefert. Mit `/skycoat live` abschließen.

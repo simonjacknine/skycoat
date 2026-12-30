@@ -28,6 +28,7 @@
       "missingRegions": [
         "mapViewport"
       ],
+      "storage": "local-only",
       "filename": "Minimap-Messaufnahme.png",
       "sha256": "25a1803b5a945b8e1a8e97cc112a5221748fd2cba180ae5abd8ee93cd62899c1"
     }

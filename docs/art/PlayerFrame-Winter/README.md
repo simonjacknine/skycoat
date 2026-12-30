@@ -1,6 +1,6 @@
 # PlayerFrame · Winter V01
 
-Refs #5 · produziert und offline geprüft · Ingame-Abnahme offen
+Historischer Auftrag [#5](https://github.com/simonjacknine/skycoat/issues/5) · produziert und offline geprüft · Ingame-Abnahme offen
 
 Die [Konzeptzeichnung](../concepts/skycoat_playerframe_concept.jpg) zeigt fünf Situationen. Im leichten Frost zeichnet sich die Kontur ab. Kompakter Schnee liegt auf dem Porträtbogen und sammelt sich in den beiden Ecken der Namensleiste. Unter Tiefschnee hängen mehrere ungleich lange Zapfen in Gruppen. Wind bewegt losen Pulverschnee diagonal über die Kanten. Bei Wärme weichen die Auflagen auf und Schmelzwasser tropft an der Unterkante ab.
 
@@ -54,8 +54,8 @@ Die Restkante entspricht pixelgenau `I03TipGrow1`. Bei anhaltendem Frost wächst
 ## Quellen, Export und Prüfung
 
 - [material.png](material.png) ist die transparente Materialvorlage aus ImageGen. Die gleichnamigen Ebenenpaare je Belag bestehen aus RGBA-Motiv und Maske mit rotem Wachstumskanal und grünem Taukanal. Das [Manifest](master.json) enthält Zeichenreihenfolge, Kontaktlinien, Schutzflächen, Varianten, Bewegungsdaten und Zustandsraster. Die Atlaszellen der Bewegungsfolgen werden mit festen Seeds vorab erzeugt.
-- Der normale Export liest die bearbeiteten Ebenen, schreibt 58 TGA-Dateien in `Skycoat_Palettes/Media/PlayerFrame/Winter` und erzeugt `PlayerFrameWinterData.lua`. Nur mit `--fit` werden die bearbeitbaren Motiv- und Maskendateien aus dem Material neu aufgebaut und überschrieben. Der Export kontrolliert die Deckung der Stufen, alle geschützten Pixelzentren, alle drei Flugbahnen und die exakte Zusammensetzung des Bruchs vor hellem und dunklem Grund.
-- Die TOC lädt zuerst die fünf S02-Konturen, danach die Winterdaten und die gemeinsame Registrierung. `Skycoat` und `Skycoat_Palettes` zusammen aktualisieren. Nur die beiden Addon-Ordner gehören ins Spiel.
+- Der normale Export liest die bearbeiteten Ebenen, schreibt 62 TGA-Dateien einschließlich der vier zusätzlichen S01-Dichtestufen in `Skycoat_Palettes/Media/PlayerFrame/Winter` und erzeugt `PlayerFrameWinterData.lua`. Nur mit `--fit` werden die bearbeitbaren Motiv- und Maskendateien aus dem Material neu aufgebaut und überschrieben. Der Export kontrolliert die Deckung der Stufen, alle geschützten Pixelzentren, alle drei Flugbahnen und die exakte Zusammensetzung des Bruchs vor hellem und dunklem Grund.
+- Die TOC lädt zuerst die fünf S02-Konturen, danach die Winterdaten und die gemeinsame Registrierung. Für die manuelle Installation alle vier Ordner aus derselben [Release-ZIP](https://github.com/simonjacknine/skycoat/releases/latest) gemeinsam unter `Interface/AddOns` aktualisieren. Dazu gehören `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview` und `Skycoat_BetterBlizzFrames`.
 - Werkzeuge für die Offline-Prüfung sind Node.js 20+, ImageMagick 7, Python mit `lupa.lua51`, DejaVu Sans und für die MP4 FFmpeg mit libx264. Alle Befehle im Repository-Stamm ausführen.
 
 ```sh
