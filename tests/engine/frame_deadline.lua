@@ -83,7 +83,8 @@ for _,order in ipairs({"absent","early"}) do
             end
         end
     end
-    watch(addon,{"selectGenericProfile","bindGenericClip","releaseGenericClip","maskGenericRow"})
+    watch(addon,{"selectGenericProfile","bindGenericClip","releaseGenericClip","maskGenericRow",
+        "bindGenericAir","fitGenericAir"})
     watch(addon.profileRenderer,{"bind"})
     watch(getmetatable(UIParent),{"GetRect","GetCenter","GetWidth","GetHeight","GetSize","GetEffectiveScale"})
     watch(getmetatable(loop.texture.owner),{"GetRect","GetCenter","GetPoint","GetNumPoints",

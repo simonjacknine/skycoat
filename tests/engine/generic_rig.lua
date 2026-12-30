@@ -85,19 +85,33 @@ local function check(w,path,width,height)
     assert(not right.texture.uv or right.texture.uv[1]==0)
     local mask=assert(view.clip.mask)
     assert(mask.sourcePath==A.wetEndMaskPath)
-    for _,t in ipairs({bank.texture,bank.mix.texture,lane.texture}) do
+    for _,t in ipairs({bank.texture,bank.mix.texture}) do
         assert(t.owner==clip and #t.masks==1 and t.masks[1]==mask)
+    end
+    local air=assert(view.activeAir,"missing atmospheric mask")
+    assert(air.mask.owner==panel and air.mask~=mask and air.mask.point=="TOP")
+    assert(math.abs(air.mask.w-w*1.2)<.001 and air.mask.x==0)
+    for _,id in ipairs({"snowfall","rain","fog","wind","storm","lightning","sandstorm"}) do
+        local row=view.classes[id][1]
+        local t=row.mix and row.mix.original or row.texture
+        assert(t.owner==panel and #t.masks==1 and t.masks[1]==air.mask,id)
+        assert(t.relative=="TOP" and t.w>=air.mask.w,id.." clipped at "..w)
+        assert(t.y==(id=="snowfall" and 0 or -1))
+        if row.mix then
+            assert(row.mix.texture.masks[1]==air.mask and row.texture.masks[1]==air.mask)
+        end
     end
     local dune=assert(view.classes.sand[1])
     for _,plane in ipairs({dune,dune.wash,dune.dune,dune.dune.wash}) do
         assert(plane.texture.masks[1]==mask and #plane.texture.masks==1)
     end
-    assert(bank.mix.original.w>=w-42 and lane.texture.w==width and lane.texture.h==height)
+    assert(bank.mix.original.w>=w-42 and lane.texture.w==math.max(width,air.mask.w) and lane.texture.h==height)
     assert(lane.texture.path==path and lane.repeatGroup.playing and lane.book.frames==32)
 end
 local function idle()
-    assert(not driver:isBound("player") and not view.activeClip and not clip:IsShown())
+    assert(not driver:isBound("player") and not view.activeClip and not view.activeAir and not clip:IsShown())
     for _,t in ipairs(clip.textures) do assert(not t.shown and #t.masks==0) end
+    for _,t in ipairs(panel.textures) do assert(#t.masks==0) end
 end
 local frames,regions,animations=#C.frames,#clip.textures,#groups
 check(120,"Harmony/HeaderS01",152,12)
@@ -105,6 +119,13 @@ check(240,"Tracker/RailS01",269,26)
 check(420,"Harmony/SillS01",419,24)
 check(560,"ActionBar/GridS01",562,44)
 check(900,"Harmony/XPS01",1020,38)
+check(80,"Harmony/HeaderS01",152,12)
+check(192,"Harmony/HeaderS01",152,12)
+check(308,"Tracker/RailS01",269,26)
+check(320,"Harmony/SillS01",419,24)
+check(460,"Harmony/SillS01",419,24)
+check(600,"ActionBar/GridS01",562,44)
+check(1060,"Harmony/XPS01",1020,38)
 check(120,"Harmony/HeaderS01",152,12)
 assert(#C.frames==frames and #clip.textures==regions and #groups==animations,"resize grew the pool")
 
@@ -128,6 +149,15 @@ for i=1,3 do assert(not isolated.pool[i].cropped) end
 resize(79); idle()
 resize(120,11); idle()
 resize(1061); idle()
+-- A cold air mask may only suspend the rows using it.
+cold=view.air.mask.sourcePath
+resize(320)
+assert(pending and view.pool[4].slotHidden and not view.pool[3].slotHidden)
+cold=false
+poll()
+C.run(.5,60)
+assert(view.pool[4].repeatGroup.playing and not view.pool[4].slotHidden)
+resize(79); idle()
 cold=true
 resize(240)
 assert(pending and not view.pool[4].repeatGroup.playing and view.pool[4].slotHidden)
@@ -160,7 +190,7 @@ resize(120)
 local function gated(value)
     for _,id in ipairs({"snowslide","sandstorm","runoff"}) do
         for _,row in ipairs(view.classes[id]) do
-            if row.texture.owner==panel then
+            if row.texture.owner==panel and row.texture.masks[1]~=view.activeAir.mask then
                 assert(#row.texture.masks==0)
                 assert((row.slotHidden==true)==value,id.." gate")
                 if value then assert(not row.repeatGroup.playing) end
@@ -170,7 +200,7 @@ local function gated(value)
 end
 gated(true)
 local caps=#panel.masks
-assert(pending and caps==6 and view.pool[1].slotHidden and view.pool[4].slotHidden)
+assert(pending and caps==7 and view.pool[1].slotHidden and not view.pool[4].slotHidden)
 cold=false
 poll()
 C.run(.5,60)
@@ -278,11 +308,11 @@ resize(40,40)
 assert(driver:boundIntegration("player")=="Square")
 local tile=view.pool[3].texture
 assert(tile~=circle and tile.owner==panel and not view.activeClip and not clip:IsShown())
-assert(tile.w==40 and tile.h==40 and #tile.masks==0 and #circle.masks==0)
+assert(tile.w==48 and tile.h==40 and tile.masks[1]==view.activeAir.mask and #circle.masks==0)
 resize(38,38)
-assert(view.profile.width==36 and tile.w==38 and tile.h==38)
+assert(view.profile.width==36 and tile.w==38*1.2 and tile.h==38)
 resize(39,39)
-assert(view.profile.width==40 and tile.w==39 and tile.h==39)
+assert(view.profile.width==40 and tile.w==39*1.2 and tile.h==39)
 square()
 C.run(.5,60)
 idle()

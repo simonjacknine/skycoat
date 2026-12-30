@@ -7,10 +7,15 @@ local C,A,groups,ctx=spec.open("early",{
 local driver=A.profileRenderer
 C.command("test night snow heavy")
 C.run(10,60)
-local function active(width)
+local function active(path,width)
     assert(driver:visibleRegionCount("player")>0)
     for _,group in ipairs(groups) do
-        if group.playing and group.FlipBook and group.texture.w==width then return end
+        local t=group.texture
+        if group.playing and group.FlipBook and t.path==path then
+            assert(t.w==width and t.relative=="TOP" and t.y==0)
+            assert(#t.masks==1 and t.masks[1].w==ctx.host.w*1.2,"stale atmospheric mask")
+            return
+        end
     end
     error("missing prepared book for width "..width)
 end
@@ -40,17 +45,17 @@ local function resize(width,public)
     calls.stop()
     assert(calls.resolutions==1,"expected one safe layout pass")
 end
-active(152)
+active("Harmony/HeaderS01",152)
 resize(420)
-active(419)
+active("Harmony/SillS01",504)
 resize(240,"UI_SCALE_CHANGED")
-active(269)
+active("Tracker/RailS01",288)
 resize(120,"DISPLAY_SIZE_CHANGED")
-active(152)
+active("Harmony/HeaderS01",152)
 resize(420,"EDIT_MODE_LAYOUTS_UPDATED")
-active(419)
+active("Harmony/SillS01",504)
 resize(1500,true)
 assert(not driver:isBound("player"))
 ctx.host:SetSize(120,40)
 C.run(1,60)
-active(152)
+active("Harmony/HeaderS01",152)
