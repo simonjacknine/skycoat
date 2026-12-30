@@ -40,7 +40,8 @@ Consider protecting `v*` tags to limit creation to release managers and prevent 
 5. **Commit the release files together.** Include both changelogs, all four TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua`.
 6. **Check the build.** Build from `main` or use **Actions → Build Skycoat with Addon Gazette and BigWigs → Run workflow**. Download `Skycoat.zip` from the `Skycoat-<Version>` artifact. With Gazette installed, run `/gazette check Skycoat`.
 7. **Test in game.** Install all four folders from the ZIP. Check native weather with BetterBlizzFrames disabled, then enable BetterBlizzFrames and check its layouts. Confirm that `Skycoat_Preview` stays unloaded during live play and setup. Start `/skycoat demo`, switch to a manual test, then return with `/skycoat live`.
-8. **Publish after approval.** Enable uploads and push a new `vX.Y.Z` tag at the reviewed commit. Match all four TOCs and the latest Gazette entry. Set the switch back to `false` after a one-time publication. Otherwise it remains enabled for future tags.
+8. **Verify the candidate.** Follow the [candidate checklist](architecture/runtime-reliability.md#candidate-checklist). Keep the Actions artifact files `Skycoat.zip` and `verification.json` together under `.release/`. Complete the review record and require `python dev/release/readiness.py check` to return **Release Ready** before creating the tag.
+9. **Publish after approval.** Enable uploads and push a new `vX.Y.Z` tag at the reviewed commit. Match all four TOCs and the latest Gazette entry. Set the switch back to `false` after a one-time publication. Otherwise it remains enabled for future tags.
 
 ## Release checks
 
@@ -64,11 +65,14 @@ export SKYCOAT_PACKAGER_DIR=../skycoat-packager
 git -C "$SKYCOAT_GAZETTE_ACTION_DIR" checkout --detach b569b31f01bc26790e0e7d14327e9489aa2a23f9
 git -C "$SKYCOAT_PACKAGER_DIR" checkout --detach 01e8631a69c69d7654c788d152630d5fed9e3812
 python -m pip install --only-binary=:all: --require-hashes -r dev/pipeline/compression-requirements.txt
+python tests/release_readiness.py
 python tests/weather_zip.py
 python tests/gazette_workflow.py
 python tests/bigwigs_workflow.py
 python tests/curseforge_workflow.py
 ```
+
+For a full checkout with pinned guide links and a fresh compressed ZIP, install Lupa 2.x and run `python dev/release/readiness.py prepare`. This verifies the file set and runs the installation cases before writing the review record. Keep older review records with their own archives.
 
 The BigWigs smoke test builds and compresses a small fixture in a temporary Git repository. The upload test uses a mock CurseForge API.
 

@@ -495,6 +495,14 @@ expect("TrackingW02",3)
 C.command("test day fog heavy")
 C.run(12,20)
 expect("TrackerH02",1)
+-- The stance override and the right group share one socket. Only the
+-- active owner may contribute weather as the input layout changes.
+local matrix=dofile("tests/helpers/weather_visibility.lua")
+matrix.check(C,A,{gamepadtop="full",gamepadleft="full",gamepadbottom="full",gamepadstance="full"})
+assert(P:visibleRegionCount("gamepadright")==0)
+stance.visible,right.visible=false,true
+matrix.check(C,A,{gamepadright="full"})
+assert(P:visibleRegionCount("gamepadstance")==0)
 -- Exercise real variant swaps as well as the single-texture fallback
 -- above. A loop boundary may change the take, never the slot geometry.
 local function runoffSequence(seed)

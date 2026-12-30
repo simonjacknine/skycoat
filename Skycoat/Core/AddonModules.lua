@@ -1,6 +1,9 @@
 local addon, A = ...
 local readable = A.readableProfileValue
 local modules = {}
+-- Retain declarations only. Diagnostics must never repeat discovery or
+-- load a host just to determine whether its integration is registered.
+A.integrationHosts={}
 
 -- Share the host check between the adapter and its artwork.
 local function loaded(name)
@@ -53,6 +56,7 @@ end
 local function discover(api,folder,request)
     local host=api.GetAddOnMetadata(folder,"X-Skycoat-Host")
     if type(host)~="string" or host=="" or folder~=addon.."_"..host then return end
+    A.integrationHosts[folder]=host
     if api.DoesAddOnExist and not api.DoesAddOnExist(host) then return end
     if api.GetAddOnEnableState and api.GetAddOnEnableState(folder)==0 then return end
     -- A sibling loaded together with its host may have seen only the

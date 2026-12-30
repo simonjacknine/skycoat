@@ -423,6 +423,11 @@ function renderer:boundLayout(key)
     if self:isBound(key) then return slots[key].layout end
 end
 
+-- Only the currently exposed panel can contribute to a diagnostic snapshot.
+function renderer:boundPlayback(key)
+    if self:isBound(key) then return slots[key].player,slots[key].blocked end
+end
+
 function renderer:boundSurface(key)
     local slot=slots[key]
     return slot and slot.surface

@@ -154,11 +154,15 @@ Read the [English patch notes](CHANGELOG.md) or [German patch notes](CHANGELOG.d
 your WoW Forever build, Skycoat version, UI scale, affected frame and steps
 to reproduce the problem. If you used a preview, include the command and seed.
 
+Use `/skycoat doctor` to check loaded packages and active frames. Use `/skycoat doctor target` to see which layers are active, paused or blocked. Include the relevant output in your report.
+
 To capture a frame, type `/skycoat inspect` outside combat, hover over the frame and press Enter. Review the selected JSON before sharing it.
 
 Want weather on another frame? [Request a UI integration](https://github.com/simonjacknine/skycoat/issues/new?template=ui-integration.yml).
 
 ## Development
+
+See [runtime reliability](docs/architecture/runtime-reliability.md) for the weather visibility matrix, installed tests and release evidence.
 
 The [UI integration guide](docs/architecture/ui-integration-guide.md) covers frame inspection, shared presets, motion and material export and adapter tests.
 Use [previews](dev/previews/) for renders and traces, [pipeline](dev/pipeline/) for texture checks and compression and [release](dev/release/) for packaging and publishing. Existing top-level preview and release commands still work.
@@ -175,6 +179,7 @@ python -m pip install 'lupa>=2.2,<3' 'Pillow>=11' 'jsonschema>=4.22,<5'
 python dev/validate_references.py
 python tests/reference_schemas.py
 python tests/test_integration_inventory.py
+python tests/release_readiness.py
 python tests/run.py
 node dev/pipeline/tga.mjs --check
 node --test tests/assets/*.mjs

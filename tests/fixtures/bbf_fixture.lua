@@ -74,7 +74,7 @@ return function(loaded,options)
     end
     SkycoatDB=options.saved or {effectSetupComplete=true,player=true,target=true,effekt=3,seed=6257,seedRandom=false}
     if options.beforeLoad then options.beforeLoad(C,layout) end
-    local A=C.load(options.beforeLogin)
+    local A=C.load(options.beforeLogin,options.reload)
     if not options.deferPalettes then C.loadAddon("Skycoat_Palettes") end
     return C,A,t,layout,stats,units,groups
 end

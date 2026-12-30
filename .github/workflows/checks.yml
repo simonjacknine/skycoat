@@ -33,6 +33,7 @@ jobs:
           python -m pip install --only-binary=:all: --require-hashes -r dev/pipeline/compression-requirements.txt
           python tests/weather_zip.py
           python tests/curseforge_workflow.py
+          python tests/release_readiness.py
       - name: Prepare ImageMagick for ActionBar reference tests
         run: |
           if ! command -v magick && ! command -v convert; then

@@ -1003,6 +1003,17 @@ function A.newProfilePlayback(key)
     return setmetatable({pool={}, classes={},motionSalt=targetSalt(key or "")}, Playback)
 end
 
+-- Read the native clock state without advancing the seeded motion stream.
+function A.playbackState(row)
+    if row.loadChecks then return "LOADING" end
+    if row.flight and row.flight.shown and not row.flight.pending then return "IN FLIGHT" end
+    if not row.shown then return end
+    if not row.loop then return "VISIBLE" end
+    if not repeats[row] or flightRate==0 then return "PAUSED" end
+    if row.motion and row.motion.rest then return "REST" end
+    return "PLAYING"
+end
+
 function Playback:resetMotion()
     self.motionSeed,self.motionHistory=nil,nil
     for i=1,self.used or 0 do
