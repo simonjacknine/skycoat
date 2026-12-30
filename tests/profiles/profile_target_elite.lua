@@ -56,10 +56,21 @@ C.run(10,30)
 selectTarget("")
 local cover=A.runtime.sim.coverSeed
 local plain=driver:boundPlayback("target").frame
-elite(gold)
-assert(driver:boundPlayback("target").frame~=plain,"rebuilt a prepared panel on a normal-to-elite swap")
-selectTarget("")
-assert(matrix.visible(A,"target","snow") and A.runtime.sim.coverSeed==cover)
+local function textureCount()
+    local n=0
+    for _,panel in ipairs(C.frames) do
+        if panel.parent==host then n=n+#panel.textures end
+    end
+    return n
+end
+local capacity=textureCount()
+for i=1,3 do
+    elite(gold)
+    assert(driver:boundPlayback("target").frame~=plain,"rebuilt a prepared panel on a normal-to-elite swap")
+    selectTarget("")
+    assert(driver:boundPlayback("target").frame==plain and textureCount()==capacity)
+    assert(matrix.visible(A,"target","snow") and A.runtime.sim.coverSeed==cover)
+end
 selectTarget(nil)
 -- A dormant target may be the only preflight opportunity before lockdown.
 C.combat=true

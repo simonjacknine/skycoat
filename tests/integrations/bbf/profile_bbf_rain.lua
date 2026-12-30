@@ -103,7 +103,7 @@ for _,key in ipairs({"player","target"}) do
             local steady={}
             for _,id in ipairs({"rain","rainfilm","runoff"}) do
                 for _,row in ipairs(v.classes[id]) do
-                    if row.loop and not v.contourMotions[row] and row.repeatGroup.playing then
+                    if row.loop and not v.contourRows[row] and row.repeatGroup.playing then
                         steady[row]=row.repeatGroup.starts
                     end
                 end
