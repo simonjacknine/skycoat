@@ -235,18 +235,29 @@ local function activate(owner)
     publish(owner,true)
 end
 
+-- A startup callback may register another adapter and rehash the Lua 5.1
+-- registry. Finish the scan before calling any adapter. New ones start via
+-- registerIntegration, and activate ignores owners retired by an earlier call.
+local function activateWaiting(flag)
+    local pending={}
+    for _,owner in pairs(registry) do
+        if owner[flag] then pending[#pending+1]=owner end
+    end
+    for _,owner in ipairs(pending) do
+        if owner[flag] then
+            owner[flag]=nil
+            activate(owner)
+        end
+    end
+end
+
 -- LoadWith can run before or after the palette TOC. Publish only after
 -- the last native registration, independently of sibling discovery.
 function A.registerPaletteProvider(version,factory,generic)
     if version~=1 or type(factory)~="function" or paletteProvider then return false end
     if generic~=nil and type(generic)~="function" then return false end
     paletteProvider,genericProvider=factory,generic
-    for _,owner in pairs(registry) do
-        if owner.waitingForPalette then
-            owner.waitingForPalette=nil
-            activate(owner)
-        end
-    end
+    activateWaiting("waitingForPalette")
     return true
 end
 
@@ -310,9 +321,7 @@ function A.resumeIntegrations(login)
         deferred[owner]=nil
         resume(owner)
     end
-    if login then
-        for _,owner in pairs(registry) do if owner.waiting then activate(owner) end end
-    end
+    if login then activateWaiting("waiting") end
 end
 function A.integrationLoaded(folder)
     local owner=registry[folder]
