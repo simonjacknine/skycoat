@@ -37,9 +37,9 @@ local function publish(owner,adding,resolving)
     end
 end
 
-local function record(owner,stage,reason)
+local function record(id,stage,reason)
     local text=name(reason) and reason:sub(1,180) or "callback failed"
-    failures[owner.id]=stage.." · "..text
+    failures[id]=stage.." · "..text
 end
 local function finish(owner)
     deferred[owner]=nil
@@ -47,14 +47,14 @@ local function finish(owner)
         local teardown=owner.teardown
         owner.teardown=nil
         local ok,err=pcall(teardown)
-        if not ok then record(owner,"teardown",err) end
+        if not ok then record(owner.id,"teardown",err) end
     end
     owner.surfaces,owner.spec,owner.palettes=nil,nil,nil
 end
 local function retire(owner,stage,reason,resolving)
     if owner.retired then return end
     owner.retired=true
-    if stage then record(owner,stage,reason) end
+    if stage then record(owner.id,stage,reason) end
     registry[owner.id]=nil
     if owner.command then commands[owner.command]=nil end
     if owner.cancel then owner.cancel(); owner.cancel=nil end
@@ -235,7 +235,7 @@ local function activate(owner)
 end
 
 -- LoadWith can run before or after the palette TOC. Publish only after
--- the last native registration. Never probe an optional add-on from core.
+-- the last native registration, independently of sibling discovery.
 function A.registerPaletteProvider(version,factory,generic)
     if version~=1 or type(factory)~="function" or paletteProvider then return false end
     if generic~=nil and type(generic)~="function" then return false end
@@ -286,10 +286,29 @@ function A.registerIntegration(id,spec)
     if owner.retired then return nil,failures[id] end
     return function() retire(owner) end
 end
+local function requestPackage(folder)
+    if A.integrationPackage(folder) then return end
+    if locked() then deferred[folder]=requestPackage; return end
+    local ok,loaded,reason=pcall(C_AddOns.LoadAddOn,folder)
+    if not ok or not loaded then
+        record(folder,"load",ok and reason or loaded)
+    elseif not A.integrationPackage(folder) then
+        failures[folder]="package loaded without registering an integration"
+    end
+end
+
 function A.resumeIntegrations(login)
+    if login then A.discoverIntegrationPackages(requestPackage,record) end
     if locked() then return end
     A.releaseIntegrationPanels()
-    for owner,resume in pairs(deferred) do resume(owner) end
+    -- Loading a package can synchronously register an owner and rehash
+    -- this table. Never retain a Lua 5.1 iterator across a callback.
+    while not locked() do
+        local owner,resume=next(deferred)
+        if not owner then break end
+        deferred[owner]=nil
+        resume(owner)
+    end
     if login then
         for _,owner in pairs(registry) do if owner.waiting then activate(owner) end end
     end

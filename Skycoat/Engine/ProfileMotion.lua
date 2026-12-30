@@ -362,8 +362,10 @@ function M.sample(row,alpha,state)
             elseif m.support=="snow" and state.snow then allowed=A.snowSlideReady(state) end
         end
         m.requireBank=allowed~=nil
-        m.blocked=m.requireBank and (not allowed or not view.classes[m.support]
-            or view.blocked and view.blocked[m.support]=="hide")
+        -- A busy foot can keep the deposit visible but close its outlets.
+        -- Airborne loops have no material support and keep their own clock.
+        local mode=view.blocked and view.blocked[m.support]
+        m.blocked=mode=="still" or m.requireBank and (not allowed or not view.classes[m.support] or mode=="hide")
         if m.blocked then return 0 end
     end
     if not m.active then

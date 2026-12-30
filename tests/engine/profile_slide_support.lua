@@ -63,6 +63,10 @@ draw(true,false,false)
 -- Only the visible topmost deposit can shed loose material.
 state.kind,state.wind,state.surfaceC,state.snow="wind",1,-10,1
 draw(false,true)
+driver:setClassMask("actionbar2",profile,{sand="still"})
+draw(false,true,false)
+driver:setClassMask("actionbar2",profile,nil)
+draw(false,true,false)
 driver:setClassMask("actionbar2",profile,{snow="hide"})
 draw(false,true,false,"actionbar2")
 driver:setClassMask("actionbar2",profile,nil)

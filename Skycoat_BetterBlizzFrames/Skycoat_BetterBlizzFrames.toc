@@ -6,6 +6,7 @@
 ## Dependencies: Skycoat
 ## LoadOnDemand: 1
 ## LoadWith: BetterBlizzFrames
+## X-Skycoat-Host: BetterBlizzFrames
 ## X-Part-Of: Skycoat
 
 Bootstrap.lua

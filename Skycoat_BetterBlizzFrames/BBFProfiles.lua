@@ -200,7 +200,7 @@ local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
         snowContinuity=true,snowCoverSalt=source.snowCoverSalt}
     if key=="target" then
         profile.targetFoot={icefringe=rim and "compact" or "hide",icicle="hide",icechips="hide",meltwater="hide",runoff="hide"}
-        if not (rim and shapes.sandFlank) then profile.targetFoot.sandstorm="hide" end
+        if not (rim and shapes.sandFlank) then profile.targetFoot.sand="still" end
     end
     -- The snout occupies the first six units of the painted upper
     -- ledge. Reduced health bars start below it and keep their own join.

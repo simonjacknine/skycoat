@@ -21,7 +21,7 @@ palette.addFog(layers,"Target")
 palette.addRain(layers,"Target",1)
 -- Deposits stay on the rim. Only the falling grains reach the aura row.
 foot.runoff="hide"
-foot.sandstorm="hide"
+foot.sand="still"
 palette.RegisterProfile("target",data.profile,{
     width=194,height=68,layers=layers,variants=variants,targetFoot=foot,atContainerLevel=true,
     immersive=palette.interior("target"), unitFace=true, snowContinuity=true,

@@ -50,6 +50,21 @@ if remove then adapter.unregister = remove else print(reason) end
 
 Use a stable, unique ID. Successful registration returns an idempotent removal function, including when activation must wait. A rejected registration or synchronous initialization failure returns `nil, reason`. An asynchronous failure appears in `/skycoat status`. Call the removal function before replacing a declaration.
 
+## On-demand packages
+
+For a bundled integration with private artwork, name the folder `Skycoat_ExampleUI` and use the exact host folder name in its TOC.
+
+```toc
+## Dependencies: Skycoat
+## LoadOnDemand: 1
+## LoadWith: ExampleUI
+## X-Skycoat-Host: ExampleUI
+```
+
+In WoW Forever an enabled sibling can remain unloaded after the host starts. At `PLAYER_LOGIN`, Skycoat reads the installed folder names once and checks custom metadata only for its own siblings. It reconciles pending host notifications and requests an unregistered sibling if its host is loaded. Later hosts wake their adapters through `ADDON_LOADED`. A disabled sibling stays disabled. Load requests during combat wait for the next safe resume. Failures appear in `/skycoat status`.
+
+Use the [recovery test](../../tests/integrations/integration_recovery.lua) to exercise startup with automatic loading suppressed. Explicitly registered and independently distributed integrations can still use the API without discovery.
+
 ## Activation and ownership
 
 Omit `kind` for an ordinary preset or specify `"generic"` for shared shapes or `"hero"` for fitted art. Unknown kinds fail registration. A surface's `id` controls its settings. Optional `role` only confirms that mapping. Use `unit_player` with `player` or `unit_target` with `target`. Omit it for other IDs.
@@ -109,6 +124,7 @@ A custom adapter with measured artwork declares `kind = "hero"` and its own `pac
 - `lookup(layout)` is scoped to the current surface. It returns an isolated copy on first use and reuses it on subsequent fits. Register a replacement table to publish an updated source profile. Weak keys allow replaced sources to expire.
 - Set `requiresPalettes = true` to wait for the shared palette package. Its last TOC entry registers a versioned factory through `RegisterPaletteProvider(1, factory)`. Only that package publishes the provider. The integration receives its own tools in `ctx.tools` during activation. The host gate, palette gate and combat restrictions all apply.
 - Store fitted profiles and adapter-only presets in the sibling namespace. Return the preset map from `palettes(ctx)`. Skycoat resolves the fitted profile first, followed by a private preset and finally a registered layout for this surface.
+- On a target with a busy lower edge, use `targetFoot.sand = "still"` to stop releases that require a sand deposit (`loop.support = "sand"`). Deposits stay visible and airborne gusts keep playing. Leave this entry unset for short side releases that clear the auras. Setting `sandstorm = "hide"` hides the entire class, including the gusts.
 
 See [the BBF registration](../../Skycoat_BetterBlizzFrames/BBFIntegration.lua), [the shared provider](../../Skycoat_Palettes/PaletteTools.lua) and [the Phase 2 extraction report](bbf-extraction.md).
 

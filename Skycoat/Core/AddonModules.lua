@@ -1,9 +1,8 @@
-local _, A = ...
+local addon, A = ...
 local readable = A.readableProfileValue
 local modules = {}
 
--- One query per addon folder, shared by its adapter and artwork. A pending
--- load is completed by ADDON_LOADED, never by polling the frame tree.
+-- Share the host check between the adapter and its artwork.
 local function loaded(name)
     local query = C_AddOns and C_AddOns.IsAddOnLoaded or IsAddOnLoaded
     if not query then return false end
@@ -30,9 +29,7 @@ function A.whenAddonLoaded(name, callback)
     return function() pending[index] = false end
 end
 
-function A.addonModuleLoaded(name)
-    if not readable(name) or type(name) ~= "string" then return end
-    if A.integrationLoaded then A.integrationLoaded(name) end
+local function complete(name)
     local key = name:lower()
     local pending = modules[key]
     if not pending or pending == true then return end
@@ -41,5 +38,41 @@ function A.addonModuleLoaded(name)
         -- A caller can retain its cancellation handle after delivery.
         pending[index] = false
         if callback then start(callback) end
+    end
+end
+
+function A.addonModuleLoaded(name)
+    if not readable(name) or type(name) ~= "string" then return end
+    if A.integrationLoaded then A.integrationLoaded(name) end
+    complete(name)
+end
+
+-- A host may have finished loading before Skycoat could receive its event.
+-- LoadWith is a hint. Discover only opted-in siblings once at login, using
+-- their own metadata so core needs no host names or private adapter code.
+local function discover(api,folder,request)
+    local host=api.GetAddOnMetadata(folder,"X-Skycoat-Host")
+    if type(host)~="string" or host=="" or folder~=addon.."_"..host then return end
+    if api.DoesAddOnExist and not api.DoesAddOnExist(host) then return end
+    if api.GetAddOnEnableState and api.GetAddOnEnableState(folder)==0 then return end
+    -- A sibling loaded together with its host may have seen only the
+    -- loadedOrLoading flag. Reconcile that pending callback once.
+    if type(modules[host:lower()])=="table" and loaded(host) then complete(host) end
+    if not A.integrationPackage(folder) then
+        A.whenAddonLoaded(host,function() request(folder) end)
+    end
+end
+
+function A.discoverIntegrationPackages(request,record)
+    local api=C_AddOns
+    local getName=api and (api.GetAddOnName or api.GetAddOnInfo)
+    if not (getName and api.GetNumAddOns and api.GetAddOnMetadata and api.LoadAddOn) then return end
+    local prefix=addon.."_"
+    for i=1,api.GetNumAddOns() do
+        local folder=getName(i)
+        if readable(folder) and type(folder)=="string" and folder:find(prefix,1,true)==1 then
+            local ok,err=pcall(discover,api,folder,request)
+            if not ok then record(folder,"metadata",err) end
+        end
     end
 end
