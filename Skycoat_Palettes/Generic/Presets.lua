@@ -4,6 +4,15 @@ local addon,palette=...
 local media="Interface\\AddOns\\"..addon.."\\Media\\"
 local winterLayer,configureRows=palette.winterLayer,palette.configureRows
 local buttons,arc,flurries=palette.buttonWeather,palette.portraitArc.arc,palette.flurries
+-- Air follows the entire painted width. Contacts keep their authored sockets
+-- and gravity follows the material that feeds it, even for shared classes.
+local air={mask=media.."GenericAir.tga",overhang=.10}
+local gravity={runoff=true,snowslide=true,meltwater=true,icicle=true,icechips=true}
+local function band(row)
+    if gravity[row.class] or row.loop and row.loop.support=="sand" then return "gravity" end
+    if row.loop and row.class~="rainfilm" then return "atmosphere" end
+    return "surface"
+end
 local function flurry(name)
     return winterLayer(media.."Harmony\\",name.."S01",flurries[name],nil,"Harmony")
 end
@@ -98,20 +107,23 @@ local function rectangular()
     end
     local standard,long=weather("Grid"),weather("XP")
     local function bucket(width,cover,flakes,top,bottom)
-        -- The clip overlaps the feathered inner edge of each cap. Both the
-        -- material and the flurry keep their complete authored canvas.
+        -- The contact clip ends one unit below the host's upper edge.
+        -- Keep the same landing line when anchoring air directly to the host.
         local bank=place(cover,"BOTTOM","BOTTOM",0,cover.y or 0,cover.width,cover.height)
-        local lane=place(flakes,"BOTTOM","BOTTOM",0,1,flakes.width,flakes.height)
-        bank.center,lane.center,lane.motionKey=true,true,"generic.rect.flakes"
+        local lane=place(flakes,"BOTTOM","TOP",0,0,flakes.width,flakes.height)
+        bank.center,lane.motionKey=true,"generic.rect.flakes"
         local rows={left,right,bank,lane}
-        -- Clip the existing full-width horizontal strips at their contact
-        -- line. The narrowest and widest bindings share the same pool.
         for _,source in ipairs(width<=600 and standard or long) do
-            local row=place(source,"BOTTOM","BOTTOM",0,0,source.width,source.height)
-            -- The original lightning is off-centre. Keep the strike inside
-            -- the narrowest visible window of each authored strip.
+            local row=place(source,"BOTTOM","TOP",0,-1,source.width,source.height)
+            local region=band(row)
+            if region=="surface" then
+                row.relativePoint,row.y,row.center="BOTTOM",0,true
+            elseif region=="gravity" then
+                -- The row of tiny drops spans the rim, not the air above it.
+                row.spanExtra=0
+            end
+            -- The original lightning is off-centre in the source strip.
             if row.class=="lightning" then row.x=width<=600 and -140 or -100 end
-            row.center=true
             rows[#rows+1]=row
         end
         endcap(rows,"LEFT",first)
@@ -145,7 +157,7 @@ local function rounded()
             if layer.point=="BOTTOMLEFT" or layer.point=="BOTTOMRIGHT" then
                 ends[#ends+1]=layer
                 layer.shoulder=#ends
-            elseif layer.loop and not layer.center then
+            elseif band(layer)=="gravity" and layer.loop then
                 -- Outlets need a visible rim, but the mask would crop the fall.
                 layer.waitForShoulders=true
             end
@@ -235,8 +247,8 @@ local function circular()
     return profiles
 end
 
--- Reuse the compiled Bar4 banks. Only the head follows host width. Both
--- side canvases keep their authored drop distance and clip at the bottom.
+-- Solid side banks clip at the foot. Moving trails keep the same starting
+-- sockets on the outer frame so they can fade below the foot.
 local function vertical()
     local rows={}
     local bar=palette.actionVertical.bars[1]
@@ -246,6 +258,15 @@ local function vertical()
         rows[#rows+1]=row
         return row
     end
+    local function flank(source,strip,point,x)
+        local lift=source.class=="snowslide" and 8 or 0
+        local row=add(strip,source,point,point,x,lift,strip.depth,562+lift)
+        if band(row)=="surface" then
+            row.x,row.y,row.center=0,lift-8,true
+        else
+            row.trail=true
+        end
+    end
     for _,source in ipairs(palette.verticalStrips) do
         if source.top then
             local extra=source.headOnly and 0 or bar.left+bar.right
@@ -254,9 +275,8 @@ local function vertical()
             row.spanExtra=extra
         end
         if source.left then
-            local lift=source.class=="snowslide" and 8 or 0
-            add(source.left,source,"TOPLEFT","TOPLEFT",0,lift-8,bar.left,562+lift).center=true
-            add(source.right,source,"TOPRIGHT","TOPRIGHT",0,lift-8,bar.right,562+lift).center=true
+            flank(source,source.left,"TOPLEFT",-bar.left)
+            flank(source,source.right,"TOPRIGHT",bar.right)
         end
     end
     addTip(rows)
@@ -274,7 +294,11 @@ function palette.genericPreset(name)
     if not builders[name] then return end
     if not cache[name] then
         local buckets=builders[name]()
-        for _,profile in ipairs(buckets) do configureRows(profile.layers) end
+        for _,profile in ipairs(buckets) do
+            profile.air=air
+            for _,row in ipairs(profile.layers) do row.band=band(row) end
+            configureRows(profile.layers)
+        end
         cache[name]=buckets
     end
     return cache[name]

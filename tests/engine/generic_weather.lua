@@ -102,21 +102,46 @@ local function exercise(preset,width,height)
         assert(tip.canFall and tip.flight and #tip.phases==10)
         assert(tip.texture.w==16 and tip.texture.h==32)
     end
+    local air=assert(view.activeAir)
+    for _,id in ipairs({"snowfall","sandstorm","wind","fog","lightning","rain","storm"}) do
+        local t=assert(view.classes[id])[1].texture
+        if id=="snowfall" and preset=="circle_ring_standard" then
+            assert(t.masks[1]==view.activeClip.mask)
+        else
+            assert(t.owner==view.frame and t.masks[1]==air.mask,preset.." / "..id)
+            assert((t.all or t).w>=air.width,id)
+        end
+    end
     if preset=="rail_vertical" then
         local clip=view.clip.frame
         assert(clip:GetClipsChildren() and clip:IsShown())
         assert(#view.classes.sand==1 and view.classes.sand[1].texture.owner==view.frame)
         assert(view.classes.sand[1].texture.w==width)
-        for _,id in ipairs({"snow","snowfall","sandstorm","fog"}) do
+        for _,id in ipairs({"snow","snowfall","sandstorm","fog","snowdrift","icewind","storm","rain"}) do
             local rows=view.classes[id]
             assert(#rows==3,id)
-            assert(rows[1].texture.w==width+6 and rows[1].texture.owner==view.frame,id)
+            local head=rows[1].texture
+            assert((head.all or head).w==(id=="snow" and width+6 or (width+6)*1.2) and head.owner==view.frame,id)
             for i=2,3 do
                 local t=rows[i].texture
-                assert(t.owner==clip and t.h==562 and t.w==(i==2 and 2 or 4),id)
+                local box=t.all or t
+                assert(box.w==(i==2 and 2 or 4),id)
+                if id=="snow" then
+                    assert(t.owner==clip and box.h==562)
+                else
+                    assert(t.owner==view.frame and t.masks[1]==air.mask and box.h>=air.bottom,id)
+                    assert(box.x==(i==2 and -2 or 4) and box.y==0)
+                end
             end
         end
-        assert(#view.classes.runoff==2)
+        for _,id in ipairs({"snowslide","runoff"}) do
+            assert(#view.classes[id]==2 and air.bottom>height)
+            for _,row in ipairs(view.classes[id]) do
+                local t=row.texture
+                local box=t.all or t
+                assert(t.owner==view.frame and t.masks[1]==air.mask and box.h>=air.bottom+box.y)
+            end
+        end
     end
     local sand=view.classes.sand[1]
     assert(sand.wash and sand.thaw and #sand.thaw==#sand.phases)
@@ -156,3 +181,5 @@ end
 for _,size in ipairs({24,28,32,36,40,45,48,56,64,72,80,96}) do exercise("grid_slot_square",size,size) end
 for _,size in ipairs({32,36,40,48,56,64,80,96,120,128,144,160,192,224,256}) do exercise("circle_ring_standard",size,size) end
 exercise("rail_vertical",40,276)
+exercise("rail_vertical",32,80)
+exercise("rail_vertical",64,562)

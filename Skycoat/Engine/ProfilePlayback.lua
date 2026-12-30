@@ -1295,7 +1295,7 @@ local function supportedLayer(layer,caps,counts)
 end
 
 local function releaseRows(self,count)
-    if self.activeClip then A.releaseGenericClip(self) end
+    if self.activeClip or self.activeAir then A.releaseGenericClip(self) end
     if self.slotLayout then A.releaseSlotMasks(self.slotLayout); self.slotLayout=nil end
     for i = 1, count do
         local row = self.pool[i]
@@ -1361,6 +1361,7 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 if used == 0 then
                     bindFrame(self, parent, anchor, width, height, side, profile, surface)
                     if generic and profile.clip then A.bindGenericClip(self,profile.clip) end
+                    if generic and profile.air then A.bindGenericAir(self,profile,width,height) end
                 end
                 used = used + 1
                 -- A texture and its animation targets stay on the frame that
@@ -1401,10 +1402,16 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     texture:SetTexCoord(0,1,0,1)
                 end
                 row.cropped=not not crop
-                texture:ClearAllPoints()
-                texture:SetPoint(layer.point, panel, layer.relativePoint, layer.x * sx, layer.y * sy)
+                local air=generic and not clip and (layer.band=="atmosphere" or layer.trail) and self.activeAir
+                local x,y=layer.x*sx,layer.y*sy
                 local drawWidth=generic and layer.spanExtra and width+layer.spanExtra or layer.width*sx
-                texture:SetSize(drawWidth,layer.height*sy)
+                local drawHeight=layer.height*sy
+                if air then
+                    x,drawWidth,drawHeight=A.fitGenericAir(air,layer,x,y,drawWidth,drawHeight)
+                end
+                texture:ClearAllPoints()
+                texture:SetPoint(layer.point,panel,layer.relativePoint,x,y)
+                texture:SetSize(drawWidth,drawHeight)
                 row.guarded=textures.supported(texture)
                 -- A profile without separate thaw art recedes through the same painted phases.
                 row.phases, row.thaw = layer.phases, layer.phases
@@ -1422,8 +1429,8 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     end
                     local extra=row.wash.texture
                     extra:ClearAllPoints()
-                    extra:SetPoint(layer.point,panel,layer.relativePoint,layer.x*sx,layer.y*sy)
-                    extra:SetSize(drawWidth,layer.height*sy)
+                    extra:SetPoint(layer.point,panel,layer.relativePoint,x,y)
+                    extra:SetSize(drawWidth,drawHeight)
                     if crop then extra:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
                     else extra:SetTexCoord(0,1,0,1) end
                     applyTint(row.wash,layer.tint)
@@ -1460,7 +1467,9 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 end
                 row.canFall=flight~=nil
                 if flight then prepareFlight(panel,row,layer,sx,sy,flight) end
-                if generic and self.activeClip and self.activeClip.masked
+                if air then
+                    A.maskGenericRow(air,row,layer)
+                elseif generic and self.activeClip and self.activeClip.masked
                     and (clip or layer.shoulder or layer.waitForShoulders) then
                     A.maskGenericRow(self.activeClip,row,layer)
                 end

@@ -321,6 +321,8 @@ local function bindResolved(self,key,parent,anchor,profile,width,height,layout,s
     end
     local clip=slot.player.activeClip
     if clip and clip.waiting then clip.slot,clip.repaint=slot,repaint end
+    local air=slot.player.activeAir
+    if air and air.waiting then air.slot,air.repaint=slot,repaint end
     slot.blocked,slot.surface=blocked,surface
     slot.parent, slot.anchor, slot.profile, slot.width, slot.height = parent, anchor, profile, width, height
     slot.layout, slot.side, slot.tier, slot.variant = layout, side, tier, variant
