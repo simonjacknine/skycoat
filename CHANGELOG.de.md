@@ -2,6 +2,24 @@
 
 ## [Unveröffentlicht]
 
+## [1.0.5] - 2026-12-31
+
+### Neu
+
+- Unter **Skycoat → Frames → Effects by frame** wählst du die Wettereffekte für jeden Rahmen einzeln. So kannst du den Nebel (**Fog**) auf nur einer Aktionsleiste ausblenden. Was du unter **Weather effects** deaktivierst, bleibt überall aus.
+- Mit **Frame profile** stellst du die Detailstufe pro Rahmen auf **Subtle**, **Balanced** oder **Immersive**. Im Gamepad-Modus wählst du Rahmen und Profil über Schieberegler.
+- Mit **Action bar profile** stellst du alle Aktionsleisten gemeinsam ein, auch die Gamepad-Leisten. Ein eigenes Profil für eine einzelne Leiste hat Vorrang. Die EP-Leiste bleibt unabhängig.
+- **Reset this frame** setzt das Profil und die Effekte des ausgewählten Rahmens auf die übergeordneten Einstellungen zurück. Der Hauptschalter bleibt unverändert.
+
+### Verbessert
+
+- `/skycoat doctor target` zeigt jetzt, welches Profil für den Zielrahmen gilt, woher es stammt und ob eine Änderung aussteht.
+
+### Behoben
+
+- Bei Elitegegnern, seltenen Gegnern und Bossen folgen Schnee, Eis, Regen und Sand jetzt dem goldenen oder silbernen Drachen am Zielporträt. Das funktioniert auch beim Zielwechsel im Kampf und mit unterstützten Layouts von BetterBlizzFrames.
+- In den BetterBlizzFrames-Layouts **No Portrait** und **Pixel Border** bleiben die Effekte auf den Leisten. Das kleine Symbol für den Rang des Ziels bleibt frei.
+
 ## [1.0.4] - 2026-12-30
 
 ### Wichtig

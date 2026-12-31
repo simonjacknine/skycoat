@@ -1,6 +1,6 @@
 {
   "addon": "Skycoat",
-  "checksum": "f221f1e5b224acc58ed1bfd7e93943fc766a20c0a473f8151533a72a2db64ba2",
+  "checksum": "343227439db40a5f22e877ba15be1dfbfcb83750a083ff008a0fec2443ebc5bb",
   "entries": [
     {
       "id": 1,
@@ -699,6 +699,82 @@
         "enUS": "c185ad215a10f3c985a60b4102624d33e10b280fc8a7f8b8cc0824fa9afc2f24"
       },
       "version": "1.0.4"
+    },
+    {
+      "id": 12,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Unter Skycoat → Frames → Effects by frame wählst du die Wettereffekte für jeden Rahmen einzeln. So kannst du den Nebel (Fog) auf nur einer Aktionsleiste ausblenden. Was du unter Weather effects deaktivierst, bleibt überall aus.",
+              "type": "new"
+            },
+            {
+              "text": "Mit Frame profile stellst du die Detailstufe pro Rahmen auf Subtle, Balanced oder Immersive. Im Gamepad-Modus wählst du Rahmen und Profil über Schieberegler.",
+              "type": "new"
+            },
+            {
+              "text": "Mit Action bar profile stellst du alle Aktionsleisten gemeinsam ein, auch die Gamepad-Leisten. Ein eigenes Profil für eine einzelne Leiste hat Vorrang. Die EP-Leiste bleibt unabhängig.",
+              "type": "new"
+            },
+            {
+              "text": "Reset this frame setzt das Profil und die Effekte des ausgewählten Rahmens auf die übergeordneten Einstellungen zurück. Der Hauptschalter bleibt unverändert.",
+              "type": "new"
+            },
+            {
+              "text": "/skycoat doctor target zeigt jetzt, welches Profil für den Zielrahmen gilt, woher es stammt und ob eine Änderung aussteht.",
+              "type": "improved"
+            },
+            {
+              "text": "Bei Elitegegnern, seltenen Gegnern und Bossen folgen Schnee, Eis, Regen und Sand jetzt dem goldenen oder silbernen Drachen am Zielporträt. Das funktioniert auch beim Zielwechsel im Kampf und mit unterstützten Layouts von BetterBlizzFrames.",
+              "type": "fixed"
+            },
+            {
+              "text": "In den BetterBlizzFrames-Layouts No Portrait und Pixel Border bleiben die Effekte auf den Leisten. Das kleine Symbol für den Rang des Ziels bleibt frei.",
+              "type": "fixed"
+            }
+          ],
+          "date": "2026-12-31"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "Under Skycoat → Frames → Effects by frame, choose which weather effects appear on each frame. For example, turn off Fog on just one action bar. Effects you disable under Weather effects stay off everywhere.",
+              "type": "new"
+            },
+            {
+              "text": "Use Frame profile to set the detail level of a single frame to Subtle, Balanced or Immersive. In the gamepad UI, use sliders to select the frame and profile.",
+              "type": "new"
+            },
+            {
+              "text": "Set Action bar profile for all action bars, including gamepad bars. A bar’s own profile takes priority. The experience bar stays independent.",
+              "type": "new"
+            },
+            {
+              "text": "Reset this frame restores the inherited profile and effect settings for the selected frame without changing its main switch.",
+              "type": "new"
+            },
+            {
+              "text": "/skycoat doctor target now shows which profile the target frame uses, where it comes from and whether a change is pending.",
+              "type": "improved"
+            },
+            {
+              "text": "Snow, ice, rain and sand now follow the gold or silver dragon around elite, rare and boss target portraits. This also works when switching targets in combat and on supported BetterBlizzFrames layouts.",
+              "type": "fixed"
+            },
+            {
+              "text": "In the No Portrait and Pixel Border layouts of BetterBlizzFrames, weather stays on the bars and leaves the small target classification icon clear.",
+              "type": "fixed"
+            }
+          ],
+          "date": "2026-12-31"
+        }
+      },
+      "sha256": {
+        "deDE": "c184434042aeba65ec129cf6a4ac1180af8be12582dcffea53c793157aeb649c",
+        "enUS": "66cfcbda016347c5208a0f759080e8e234fbd3435e0b8776346411692e2854b9"
+      },
+      "version": "1.0.5"
     }
   ],
   "fallback": "enUS",
