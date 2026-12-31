@@ -172,6 +172,13 @@ local function artwork(key,owner,container,host,rim,watch)
         player and .09375 or 1,0,.78125) then return shape end
 end
 
+-- BBF's UpdateClassicHDElite anchors its target atlas to the portrait.
+-- Rare Elite is a desaturated Gold-Winged, with the same contact points.
+local function targetBox(shape)
+    if shape=="winged" then return 107,92,32,15 end
+    return 97.5,102,22,20
+end
+
 -- PlayerElite modes 4-7 and UpdateClassicHDElite use separate C60
 -- textures on both Classic and Classic HD. EliteOverlay is only a tint
 -- over a dragon already baked into the Classic texture.
@@ -191,10 +198,11 @@ local function overlay(key,container,host,watch)
     if not shape then return false end
     if watch then
         local wing=shape=="winged"
-        local width=wing and 107 or (player and 99 or 97.5)
-        local height=wing and 92 or (player and 103 or 102)
-        local dx=player and (wing and -6 or 3) or (wing and 32 or 22)
-        local dy=player and (wing and -7 or -2) or (wing and 15 or 20)
+        local width,height,dx,dy=targetBox(shape)
+        if player then
+            width,height=wing and 107 or 99,wing and 92 or 103
+            dx,dy=wing and -6 or 3,wing and -7 or -2
+        end
         local point=player and "TOPLEFT" or "TOPRIGHT"
         local relative=player and host or container.Portrait
         if not player and not watch(relative,"Texture",nil,"local") then return false end
@@ -206,6 +214,34 @@ local function overlay(key,container,host,watch)
             or not art.rect(dragon,x+dx,y+100+dy-height,width,height,host:GetEffectiveScale()) then return false end
     end
     return shape,dragon
+end
+
+-- HDElite is created lazily, sometimes after lockdown has begun. Prepare
+-- both placements from the validated portrait while geometry is readable.
+local function wantsDragon(spec)
+    if spec.dragon then return true end
+    if not readable(BBF) then return false end
+    if type(BBF)=="table" and type(BBF.ClassicHDEliteActive)=="function" then
+        local ok,enabled=pcall(BBF.ClassicHDEliteActive)
+        return ok and readable(enabled) and enabled==true
+    end
+    return spec.hd or spec.parent.HDElite~=nil
+end
+
+function bbf.classicDragonEnabled(spec)
+    return spec.dragonRight~=nil
+end
+
+function bbf.classicOrnamentSpec(spec,name)
+    local fit={}
+    for k,v in pairs(spec) do fit[k]=v end
+    local width,height,dx,dy=targetBox(name)
+    fit.dragon=name
+    fit.overlay=spec.parent.HDElite
+    fit.dragonX=(spec.dragonRight+dx-width)/spec.width
+    fit.dragonY=(spec.dragonTop-dy)/spec.height
+    fit.dragonW,fit.dragonH=width/spec.width,height/spec.height
+    return fit
 end
 
 function bbf.classic(key,owner,container,watch,visible)
@@ -238,6 +274,13 @@ function bbf.classic(key,owner,container,watch,visible)
         spec.overlay=dragon
         bbf.addDragon(spec,container,key,name,dragon,rim)
     end
+    if key=="target" and not shape.ornament and wantsDragon(spec)
+        and (name or watch(container.Portrait,"Texture",nil,"local"))
+        and art.rect(container.Portrait,x+232-23-62,y+100-22-62,62,62,scale) then
+        local rx,ry=rim:GetRect()
+        spec.dragonPortrait=container.Portrait
+        spec.dragonRight,spec.dragonTop=x+232-23-rx,ry+ah-(y+100-22)
+    end
     return spec
 end
 
@@ -254,9 +297,14 @@ function bbf.classicVisible(key,owner,container,spec)
     -- Hiding mana removes the inner divider but leaves both outer edges
     -- and the portrait in place, including the HD and large variants.
     if not shape or shape.big~=spec.big or shape.hd~=spec.hd then return false end
-    -- Separate ornaments have different anchors. Only reuse the fitted
-    -- overlay while its own region and atlas still match.
+    -- BBF may create HDElite for the first time in combat. Reuse the
+    -- prepared placements only on its own validated overlay.
     local name,dragon=overlay(key,container,host)
+    if spec.dragonBank then
+        if not name or shape.ornament or spec.overlay and dragon~=spec.overlay
+            or not readable(container.Portrait) or container.Portrait~=spec.dragonPortrait then return false end
+        return true,name
+    end
     if name~=spec.dragon or dragon~=spec.overlay or name and shape.ornament then return false end
     return true,shape.ornament or "classic"
 end

@@ -227,9 +227,10 @@ local function dragonBox(shape,player)
     return dx,dy,wing and 110 or 100,wing and (player and 91 or 90) or 100
 end
 
--- nil means no painted overlay. false delegates foreign target art to
--- Blizzard's own boss resolver and rejects it on a mirrored player rim.
-local function dragonShape(dragon,container,player,measure)
+-- A marked self-target uses BBF's own atlas. On a replacement rim the
+-- same texture can instead hold a Blizzard NPC dragon, including the
+-- shorter winged silver atlas. Reserve "silver" for BBF's plain spine.
+local function dragonShape(dragon,container,player,measure,allowNPC)
     if not readable(dragon) then return false end
     if not dragon then return end
     if not A.availableWeatherRegion(dragon) then return false end
@@ -238,7 +239,12 @@ local function dragonShape(dragon,container,player,measure)
     if not shown or not A.weatherRegionPainted(dragon) then return end
     if not player then
         local marked=dragon.bbfSelfElite
-        if not readable(marked) or marked~=true then return false end
+        if not readable(marked) then return false end
+        if marked~=true then
+            if not allowNPC or marked then return false end
+            local shape=A.targetFrame.npcOrnament(dragon,container,measure)
+            return shape=="silver" and "silverWinged" or shape
+        end
     end
     local shape=bbf.dragonAtlas(dragon)
     local parent=dragon:GetParent()
@@ -261,17 +267,23 @@ function target.selfElite(dragon,container,measure)
     return dragonShape(dragon,container,false,measure)
 end
 
--- A zero-alpha self ornament can stay shown on the native C60 rim.
--- Do not infer transparency from inaccessible texture data.
-function target.hiddenElite(dragon)
-    if not readable(dragon.bbfSelfElite) or dragon.bbfSelfElite~=true or not bbf.dragonAtlas(dragon) then return false end
+function target.customDragon(dragon,container,measure)
+    return dragonShape(dragon,container,false,measure,true)
+end
+
+-- hideRareDragonTexture leaves a shown but transparent NPC dragon on
+-- the stock rim. Require a real alpha reading and the complete atlas pair.
+function target.hiddenElite(dragon,container,base,measure)
+    local marked=dragon.bbfSelfElite
+    if not base or not readable(marked) then return false end
     local alpha=dragon:GetAlpha()
-    if A.finite(alpha) and alpha<=.002 then return true end
-    if dragon.GetVertexColor then
+    if not (A.finite(alpha) and alpha<=.002) then
+        if not dragon.GetVertexColor then return false end
         local _,_,_,vertex=dragon:GetVertexColor()
-        return A.finite(vertex) and vertex<=.002
+        if not A.finite(vertex) or vertex>.002 then return false end
     end
-    return false
+    if marked then return marked==true and base==A.targetFrame.layout and bbf.dragonAtlas(dragon) end
+    return A.targetFrame.npcOrnament(dragon,container,measure,base)
 end
 
 -- A rounded base can move by half a physical pixel while the ornament
@@ -304,45 +316,39 @@ local function targetSpec(id)
     return spec
 end
 
-function target.fit(source,id,shape,container)
+function target.fit(source,id,shape,container,prepare)
     if not source or source.width~=194 or source.height~=68 then return end
     if not id and not shape then return source end
     local spec=targetSpec(id)
+    spec.parent,spec.anchor=container,container.FrameTexture
     if shape then bbf.addDragon(spec,container,"target",shape) end
-    return bbf.fit("target",source,spec)
+    return bbf.fitTarget(source,spec,prepare)
 end
 
--- Prepare one alternative on the same anchor before lockdown. A visible
--- player dragon supplies the exact atlas BBF will use for a self-target.
--- Classifications with their own baked art use the Classic contour banks.
-function target.alternate(source,id,container,profile)
-    if not source or source.width~=194 or source.height~=68 then return end
-    local current=profile.bbfSpec
-    if current and not current.dragon and current.style~="retail" and current.style~="prepatch" then return end
-    local shape
-    if not profile.dragon then
-        shape=bbf.playerDragon(PlayerFrame.PlayerFrameContainer,true)
-        if not shape then return end
-    elseif not current then
-        return target.fit(source,id,nil,container)
-    end
-    local spec
-    if current then
-        spec={}
-        for field,value in pairs(current) do spec[field]=value end
-        spec.dragon,spec.overlay,spec.ornament=nil,nil,nil
-        spec.dragonX,spec.dragonY,spec.dragonW,spec.dragonH=nil,nil,nil,nil
+-- Project the logical container anchor onto the actual (possibly rounded)
+-- rim before lockdown. No visible player dragon is needed for NPCs.
+function bbf.targetOrnamentSpec(spec,name)
+    local fit={}
+    for k,v in pairs(spec) do fit[k]=v end
+    local dx,dy,w,h
+    if name=="silver" then
+        dx,dy,w,h=dragonBox(name,false)
     else
-        spec=targetSpec(id)
+        dx,dy,w,h=A.targetFrame.ornamentBox(name=="silverWinged" and "silver" or name)
     end
-    if shape then
-        local dx,dy,w,h=dragonBox(shape,false)
-        local x,y,cw,ch=container:GetRect()
-        placeDragon(spec,container.FrameTexture,shape,x+cw+dx-w,y+ch+dy-h,w,h)
-    end
-    local other=bbf.fit("target",source,spec)
-    if other and current then other.bbfSpec=spec end
-    return other
+    local x,y,cw,ch=spec.parent:GetRect()
+    placeDragon(fit,spec.anchor,name,x+cw+dx-w,y+ch+dy-h,w,h)
+    return fit
+end
+
+-- Stock C60 already has a native NPC bank. Only BBF's optional self
+-- dragon needs fitting onto that canvas.
+function target.alternate(source,container)
+    local shape=bbf.playerDragon(PlayerFrame.PlayerFrameContainer,true)
+    if not shape then return end
+    local spec=targetSpec()
+    spec.parent,spec.anchor=container,container.FrameTexture
+    return bbf.fit("target",source,bbf.targetOrnamentSpec(spec,shape))
 end
 
 -- A BBF skin can replace the visible rim with a sibling of the stock
@@ -357,7 +363,7 @@ local function visible(region,dormant)
 end
 local function dormantVisible(region) return visible(region,true) end
 
-function bbf.resolve(key,owner,container,source,watch,dormant)
+function bbf.resolve(key,owner,container,source,watch,dormant,prepare)
     if not watch then
         if not playerBegin() then return false end
         watch=playerWatch
@@ -385,11 +391,16 @@ function bbf.resolve(key,owner,container,source,watch,dormant)
         if not watch(vehicle,"Texture",container,"local") or not watch(alternate,"Texture",container,"local")
             or test(vehicle) or test(alternate) then return false end
     end
-    local profile=bbf.fit(key,source,spec)
-    if not profile then return false end
     spec.check=check
-    profile.bbfSpec=spec
-    return spec,profile
+    local profile,other
+    if key=="target" then
+        profile,other=bbf.fitTarget(source,spec,prepare)
+    else
+        profile=bbf.fit(key,source,spec)
+        if profile then profile.bbfSpec=spec end
+    end
+    if not profile then return false end
+    return spec,profile,other
 end
 
 function bbf.visible(key,owner,container,parent,anchor,spec)
@@ -437,8 +448,10 @@ local function inspect(key,owner)
     end
     if host==container then
         local shape=dragonShape(container[key=="player" and "PlayerElite" or "BossPortraitFrameTexture"],
-            container,key=="player",true)
-        if shape then details=details.." · BBF elite "..shape
+            container,key=="player",true,true)
+        if shape and key=="target" and not container.BossPortraitFrameTexture.bbfSelfElite then
+            details=details.." · NPC "..shape
+        elseif shape then details=details.." · BBF elite "..shape
         elseif shape==false then details=details.." · other ornament" end
     end
     return kind.." · "..details

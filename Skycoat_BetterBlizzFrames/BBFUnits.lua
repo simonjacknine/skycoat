@@ -42,11 +42,10 @@ local function playerVisible(parent,anchor,id,profile)
         and bbf.playerSkin.portrait(parent,anchor,custom)
 end
 
-local function alternate(prepare,source,skinID,container,profile)
-    if not prepare then return end
+local function stockSelf(source,container)
     -- Unreadable player art must never invalidate a verified target.
-    local ok,other=pcall(skin.alternate,source,skinID,container,profile)
-    if ok and other~=profile then return other end
+    local ok,other=pcall(skin.alternate,source,container)
+    if ok then return other end
 end
 
 local function resolveTarget(key,lookup,prepare)
@@ -54,32 +53,41 @@ local function resolveTarget(key,lookup,prepare)
     if not source then return end
     local owner,container,dormant=target.begin(prepare)
     if not owner or not A.availableWeatherRegion(container) then return false end
-    local spec,profile=bbf.resolve(key,owner,container,source,target.watch,dormant)
+    local spec,profile,other=bbf.resolve(key,owner,container,source,target.watch,dormant,prepare)
     if spec==false then return false end
     if spec then
-        local other=alternate(prepare,source,nil,container,profile)
         return target.binding(owner,targetPrefix..spec.style,spec.parent,spec.anchor,
             spec.width,spec.height,profile,dormant,profile,other)
     end
 
     local id,rim,dragon,w,h,x,y,scale,skinID=target.rim(owner,container,dormant,skin)
     if not id then return false end
+    if skinID then
+        local shape=skin.customDragon(dragon,container,true)
+        if shape==false then return false end
+        profile,other=skin.fit(source,skinID,shape,container,prepare)
+        if not profile then return false end
+        return target.binding(owner,id,container,rim,w,h,profile,dormant,profile,other)
+    end
     local prepareStock=dormant and id==target.layout
     local selfElite
     if not prepareStock then selfElite=skin.selfElite(dragon,container,true) end
-    if (skinID and selfElite==false) or (selfElite and not skinID and id~=target.layout) then return false end
+    if selfElite and id~=target.layout then return false end
     local fitted
-    if skinID or selfElite and id==target.layout then
-        fitted=skin.fit(source,skinID,selfElite,container)
+    if selfElite then
+        fitted=skin.fit(source,nil,selfElite,container)
         if not fitted then return false end
-    elseif not prepareStock and not (id==target.layout and selfElite==nil and skin.hiddenElite(dragon)) then
-        id=target.ornamentLayout(dragon,container,id,x,y,scale)
+    elseif not prepareStock then
+        if selfElite==nil and dragon:IsShown() and skin.hiddenElite(dragon,container,id,true) then
+            id=target.layout
+        else
+            id=target.ornamentLayout(dragon,container,id,x,y,scale)
+        end
     end
     profile=fitted or lookup(id)
     if not readable(profile) or not profile then return false end
-    local other
-    if prepare and not skinID and source.alternateLayout and (id==target.layout or profile.contourLayouts) then
-        local selfFit=fitted or alternate(true,source,nil,container,source)
+    if prepare and source.alternateLayout and (id==target.layout or profile.contourLayouts) then
+        local selfFit=fitted or stockSelf(source,container)
         if id==target.layout and not fitted then
             local npc=lookup(source.alternateLayout)
             other=bbf.stockOrnaments(npc,selfFit,false) or selfFit
@@ -88,8 +96,8 @@ local function resolveTarget(key,lookup,prepare)
             fitted=bbf.stockOrnaments(npc,selfFit,fitted~=nil) or fitted
             profile,other=fitted or profile,source
         end
-    else
-        other=alternate(prepare and (skinID or id==target.layout),source,skinID,container,profile)
+    elseif prepare and id==target.layout then
+        other=fitted and source or stockSelf(source,container)
     end
     return target.binding(owner,id,container,rim,w,h,profile,dormant,fitted,other)
 end
@@ -110,18 +118,24 @@ local function targetVisible(parent,anchor,id,profile)
     local dragon=parent.BossPortraitFrameTexture
     local shown=dragon:IsShown()
     if not readable(shown) then return false end
-    local custom=id:sub(1,#skin.id)==skin.id
+    -- Mirrored player art has no atlas. Validate the file and UVs before
+    -- choosing a pre-positioned contour, including a rare NPC's silver wing.
+    if id:sub(1,#skin.id)==skin.id then
+        if skin.matches(anchor)~=id then return false end
+        local shape=skin.customDragon(dragon,parent)
+        if profile.preparedContours then return not not shape,shape end
+        return shape==profile.dragon
+    end
     local shape=skin.selfElite(dragon,parent)
     if profile.npc then
         if shape then return shape==profile.dragon and target.stockBase(anchor)==target.layout,"self" end
         if shape~=false or not shown then return false end
         return target.visibleOrnament(dragon,id,shown,profile,anchor)
     end
-    if (custom or shape or profile.dragon) and shape~=profile.dragon then return false end
-    -- File-backed rims can both have a nil atlas. Verify their identity
-    -- without measuring, allocating or moving a panel during lockdown.
-    if custom then return skin.matches(anchor)==id end
-    if shape or id==target.layout and shape==nil and skin.hiddenElite(dragon) then shown=false end
+    if (shape or profile.dragon) and shape~=profile.dragon then return false end
+    if shown and shape==nil and id==target.layout and not profile.contourLayouts
+        and skin.hiddenElite(dragon,parent,target.stockBase(anchor),false) then return true end
+    if shape then shown=false end
     return target.visibleOrnament(dragon,id,shown,profile,anchor)
 end
 

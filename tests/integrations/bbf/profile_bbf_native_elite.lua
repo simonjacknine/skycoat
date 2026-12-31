@@ -72,7 +72,22 @@ for _,combat in ipairs({false,true}) do
         C.event("PLAYER_REGEN_DISABLED")
     end
     change("-Boss-Gold","gold",100,100,0,1)
+    -- BBF's hideRareDragonTexture sets the alpha of the ornament alone.
+    -- A verified stock rim keeps its plain weather and regains its own
+    -- contacts when the dragon becomes opaque again.
+    dragon:SetAlpha(0)
+    C.run(.5,30)
+    check("")
+    dragon:SetAlpha(1)
+    C.run(.5,30)
+    check("-Boss-Gold","gold")
     rareSilver()
+    dragon:SetAlpha(0)
+    C.run(.5,30)
+    check("")
+    dragon:SetAlpha(1)
+    C.run(.5,30)
+    check("-Boss-Rare-Silver-Winged","silver",true)
     rareBoss()
     change("-Boss-Gold-Winged","winged",110,90,11,-4)
     rareSilver()

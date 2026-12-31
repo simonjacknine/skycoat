@@ -139,7 +139,10 @@ combatTarget(true,true)
 combatTarget(false,true)
 A.setProfileClassEnabled("snow",true)
 boss:SetShown(true)
-assert(not A.profileRenderer:isBound("target"),"unmarked ornament must not borrow the self fit")
+C.event("PLAYER_TARGET_CHANGED")
+C.run(.5,60)
+assert(A.profileRenderer:isBound("target") and A.profileRenderer:visibleRegionCount("target")>0,
+    "switching from a plain target to an unmarked NPC dragon removed weather")
 combatTarget(true)
 C.combat=false
 C.event("PLAYER_REGEN_ENABLED")
@@ -227,5 +230,5 @@ boss.stretch=nil
 d:SetPoint("TOPLEFT",p,"TOPLEFT",12,0)
 assert(not A.resolveWeatherProfile("player"))
 boss.bbfSelfElite=nil
-assert(not A.resolveWeatherProfile("target"))
+assert(A.resolveWeatherProfile("target"),"malformed player dragon suppressed a valid NPC target")
 print("BBF Starter and Bodify separate dragon overlays, mirror, switches and alpha passed.")

@@ -78,11 +78,13 @@ palette.onPalettes(function()
             crown(profile,"Rim",player and 74 or 158,45,34/32,34/32,plain)
             crown(profile,"ClassicWing"..side,0,0,1,1,winged)
             crown(profile,"ClassicSpine"..side,0,0,1,1,spiked)
-        elseif spec.dragon then
-            local wing=spec.dragon=="winged"
+        elseif g.dragons then
             local w,h=profile.width,profile.height
-            crown(profile,(wing and "Wing" or "Spine")..side,spec.dragonX*w,spec.dragonY*h,
-                spec.dragonW*w/(wing and 110 or 100),spec.dragonH*h/(wing and 90 or 100))
+            for _,d in ipairs(g.dragons) do
+                local wing=d.dragon=="winged" or d.dragon=="silverWinged"
+                crown(profile,(wing and "Wing" or "Spine")..side,d.dragonX*w,d.dragonY*h,
+                    d.dragonW*w/(wing and 110 or 100),d.dragonH*h/(wing and 90 or 100),d.only)
+            end
         else
             local scale=(rim.radius-1)/32
             crown(profile,"Rim",rim.x,rim.y,scale,scale)

@@ -100,6 +100,17 @@ local function originalDragon(dragon,form)
         and art.unmasked(dragon) and art.original(dragon,form.w,form.h)
 end
 
+-- A replacement rim can retain Blizzard's original NPC ornament. Validate
+-- that texture independently, without relaxing the stock base/atlas pair.
+local function originalOrnament(dragon,container,x,y,scale)
+    local form=ornaments[A.edgeAtlas(dragon)]
+    local parent=dragon:GetParent()
+    if not form or not readable(parent) or parent~=container or not originalDragon(dragon,form) then return end
+    if x and (not art.anchored(dragon,"TOPRIGHT",container,"TOPRIGHT",form.x,form.y)
+        or not rect(dragon,x+232+form.x-form.w,y+100+form.y-form.h,form.w,form.h,scale)) then return end
+    return form
+end
+
 local function ornamentLayout(dragon,container,base,x,y,scale)
     local shown = dragon:IsShown()
     if not readable(shown) then return end
@@ -107,11 +118,8 @@ local function ornamentLayout(dragon,container,base,x,y,scale)
         if base ~= rare then return base end
         return
     end
-    local form = ornaments[A.edgeAtlas(dragon)]
-    if not form or not visible(dragon) or not originalDragon(dragon,form)
-        or not contour(base,form) then return end
-    if not art.anchored(dragon,"TOPRIGHT",container,"TOPRIGHT",form.x,form.y)
-        or not rect(dragon,x+232+form.x-form.w,y+100+form.y-form.h,form.w,form.h,scale) then return end
+    local form=originalOrnament(dragon,container,x,y,scale)
+    if not form or not visible(dragon) or not contour(base,form) then return end
     return base..form.suffix
 end
 
@@ -194,17 +202,35 @@ function frame.visibleOrnament(dragon,layout,shown,profile,anchor)
         if (base~=c60 and base~=rare) or not art.unmasked(anchor) then return false end
         if not shown then return base==c60 and not profile.contourLayouts end
         if not profile.contourLayouts then return false end
-        local form=ornaments[A.edgeAtlas(dragon)]
+        local form=originalOrnament(dragon,TargetFrame.TargetFrameContainer)
         local shape=form and contour(base,form)
-        local parent=dragon:GetParent()
-        if not shape or not readable(parent) or parent~=TargetFrame.TargetFrameContainer
-            or not A.weatherRegionPainted(dragon) or not originalDragon(dragon,form) then return false end
+        if not shape or not A.weatherRegionPainted(dragon) then return false end
         return profile.contourLayouts[shape]~=nil,shape
     end
     local suffix=layout:match("(%-Boss%-.+)$")
     if not shown then return not suffix end
     local form=ornaments[A.edgeAtlas(dragon)]
     return form and form.suffix==suffix
+end
+
+function frame.npcOrnament(dragon,container,measure,base)
+    local x,y,scale
+    if measure then
+        x,y=container:GetRect()
+        scale=container:GetEffectiveScale()
+        if not A.finite(x) or not A.finite(y) or not A.finite(scale) then return false end
+    end
+    local form=originalOrnament(dragon,container,x,y,scale)
+    if base then
+        return (base==c60 or base==rare) and form and contour(base,form) or false
+    end
+    return form and form.contour or false
+end
+
+function frame.ornamentBox(name)
+    for _,form in pairs(ornaments) do
+        if form.contour==name then return form.x,form.y,form.w,form.h end
+    end
 end
 
 frame.stockBase=stockBase

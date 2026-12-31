@@ -71,13 +71,13 @@ palette.onPalettes(function()
     palette.unitShapes.release={player=release("player"),target=release("target")}
 
     local function dragon(profile,player,spec)
-        local wing=spec.dragon=="winged"
+        local wing=spec.dragon=="winged" or spec.dragon=="silverWinged"
         local width,height=profile.width*spec.dragonW,profile.height*spec.dragonH
         local sx,sy=width/(wing and 110 or 100),height/(wing and 90 or 100)
         local x=(wing and 92 or 84)*sx
         arc(profile,player,profile.width*spec.dragonX+(player and width-x or x),
             profile.height*spec.dragonY+(wing and 25.5 or 21.5)*sy,
-            (wing and 15.5 or 12.5)*sx,(wing and 27.5 or 21)*sy)
+            (wing and 15.5 or 12.5)*sx,(wing and 27.5 or 21)*sy,spec.only)
     end
 
     function palette.unitShapes.addSlides(profile,key,spec,g)
@@ -89,8 +89,8 @@ palette.onPalettes(function()
             for _,path in ipairs(classic) do
                 arc(profile,player,player and 232-path[1] or path[1],path[2],path[3],path[4],path[5])
             end
-        elseif spec and spec.dragon then
-            dragon(profile,player,spec)
+        elseif g.dragons then
+            for _,placement in ipairs(g.dragons) do dragon(profile,player,placement) end
         elseif rim then
             local r=rim.radius
             -- A plain portrait has its level badge closer to the ring than

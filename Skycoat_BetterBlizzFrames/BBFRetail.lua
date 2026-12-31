@@ -122,15 +122,9 @@ local function ornament(key,container,watch,visible)
     return decorations[A.edgeAtlas(dragon)] or false
 end
 
--- A BBF self ornament can stay on the container when the underlying
--- player or target rim is changed to Retail. Leave native NPC art alone.
 local function overlay(key,container,measure)
     if key=="player" then return bbf.playerDragon(container,measure) end
-    local dragon=container.BossPortraitFrameTexture
-    if not A.availableWeatherRegion(dragon) then return end
-    local marked=dragon.bbfSelfElite
-    if not readable(marked) then return false end
-    if marked then return bbf.targetSkin.selfElite(dragon,container,measure) end
+    return bbf.targetSkin.customDragon(container.BossPortraitFrameTexture,container,measure)
 end
 
 local portraitChanges={"AddMaskTexture","RemoveMaskTexture"}
@@ -215,11 +209,21 @@ function bbf.retailVisible(key,owner,container,spec)
     local parent,rimParent=container:GetParent(),rim:GetParent()
     if not readable(parent) or parent~=owner or not readable(rimParent) or rimParent~=container then return false end
     local style,name,flip,_,_,mod,noShadow=identify(key,rim)
-    if style~=spec.style or flip~=spec.mirrored or noShadow~=spec.noShadow then return false end
+    if not style or flip~=spec.mirrored or noShadow~=spec.noShadow then return false end
+    if style~=spec.style then
+        -- BBF 2.2.6b omits Target-Rare-PortraitOn from PREPATCH_BASE.
+        -- Its replacement is the Retail rare crop on the same 192x67 rim.
+        local rare="Target-Rare-PortraitOn"
+        if key~="target" or not (style=="retail" and name==rare or spec.style=="retail" and spec.retailArt==rare) then
+            return false
+        end
+    end
     -- Rare targets and hidden mana change the interior only. Match the
     -- same outer rails as bbf.fit, including the shorter minus-mob frame.
     local minus="Target-MinusMob-PortraitOn"
     if (mod and mod.big)~=spec.big or (name==minus)~=(spec.retailArt==minus) then return false end
-    return ornament(key,container,nil,A.edgeVisible)~=false and overlay(key,container)==spec.dragon
-        and face(key,owner,container,spec,nil,A.edgeVisible)
+    local shape=overlay(key,container)
+    if shape==false or not face(key,owner,container,spec,nil,A.edgeVisible) then return false end
+    if spec.dragonBank then return not not shape,shape end
+    return shape==spec.dragon
 end

@@ -66,8 +66,10 @@ the frame selector and the four choices under **Demos**, even when you use a mou
 **Using BetterBlizzFrames?** Skycoat follows the player and target frames in
 Classic, Classic HD, Forever, Retail and Pre-patch layouts. This includes
 decorated Classic frames, Big and XL health bars, hidden mana, No Portrait
-and Pixel Border. On Classic frames, snow, ice, rain and sand follow the
-wings of Elite and Rare Elite dragons and the separate spines of Rare dragons.
+and Pixel Border. On portrait layouts, snow, ice, rain and sand follow
+the visible gold or silver dragon when you switch targets, even in combat.
+No Portrait and Pixel Border keep weather on the bars and leave the small
+classification icon clear.
 The Classic minimap also gets weather on its ring and on the zone title
 when it sits above the map. Use `/skycoat status` to check the active layout.
 Outside combat, `/skycoat bbf` shows the player and target artwork,

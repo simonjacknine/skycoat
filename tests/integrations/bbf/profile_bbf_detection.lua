@@ -56,7 +56,13 @@ change()
 check("target",target)
 boss.bbfSelfElite=nil
 change()
-assert(not A.profileRenderer:isBound("target"))
+check("target",target) -- The winged gold atlas also occurs on NPC bosses.
+boss.rotation=.25
+change()
+check("target",nil)
+boss.rotation=nil
+change()
+check("target",target)
 assert(stats.reads==reads,"elite check read protected geometry in combat")
 C.combat=false
 C.event("PLAYER_REGEN_ENABLED")

@@ -195,6 +195,44 @@ local function unitWeather(profile,source,key,g)
     end
 end
 
+-- One prepared placement per distinct silhouette. Gold and BBF's
+-- unwinged silver share their motion tracks but have separate films.
+local spine={gold=true,silver=true}
+local goldOnly,silverOnly={gold=true},{silver=true}
+local wingOnly,rareOnly={winged=true},{silverWinged=true}
+local function dragonPlacements(spec)
+    if not spec.dragonBank then return {spec} end
+    local classic=spec.check==bbf.classicVisible
+    local project=classic and bbf.classicOrnamentSpec or bbf.targetOrnamentSpec
+    local plain,wing=spec,project(spec,"winged")
+    plain.only,wing.only=spine,wingOnly
+    local placements={plain,wing}
+    if not classic then
+        local rare=project(spec,"silverWinged")
+        rare.only=rareOnly
+        placements[3]=rare
+    end
+    return placements
+end
+
+local function dragonLayers(profile,player,placement,name,only)
+    local wing=name=="winged" or name=="silverWinged"
+    local elite=A.unitShapes.elite
+    local layers=elite and elite[wing and "winged" or name]
+    if not layers then return false end
+    local w,h=profile.width,profile.height
+    local width,height=w*placement.dragonW,h*placement.dragonH
+    local sx,sy=width/(wing and 110 or 100),height/(wing and 90 or 100)
+    for _,layer in ipairs(layers) do
+        -- Mirror around the actual atlas, including its unequal margins.
+        local x=player and width-(layer.x+layer.width)*sx or layer.x*sx
+        local row=place(layer,placement.dragonX*w+x,layer.y*sy-placement.dragonY*h,sx,sy)
+        row.mirrorX,row.onlyContours=player,only
+        profile.layers[#profile.layers+1]=row
+    end
+    return true
+end
+
 local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
     local shapes=A.unitShapes
     if not shapes or not shapes.rails or rim and not shapes.portrait then return end
@@ -206,11 +244,15 @@ local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
     end
     -- The snout occupies the first six units of the painted upper
     -- ledge. Reduced health bars start below it and keep their own join.
+    local dragons
     if spec and spec.dragon then
-        local wing=spec.dragon=="winged"
-        local dx,dy=spec.dragonX*w,spec.dragonY*h
-        if top-dy<=(wing and 25 or 30) then
-            if key=="player" then left=dx+spec.dragonW*w-6 else right=dx+6 end
+        dragons=dragonPlacements(spec)
+        for _,d in ipairs(dragons) do
+            local wing=d.dragon=="winged" or d.dragon=="silverWinged"
+            local dx,dy=d.dragonX*w,d.dragonY*h
+            if top-dy<=(wing and 25 or 30) then
+                if key=="player" then left=dx+d.dragonW*w-6 else right=math.min(right,dx+6) end
+            end
         end
         -- The small portrait at the root of the dragon sits on top of
         -- the target's name rail. Only the upper contact stops early.
@@ -258,20 +300,13 @@ local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
         -- Scale from the painted outside radius. Glass uses the interior
         -- mask and must remain independent of the rim and its clearances.
         local portrait=shapes.portrait
-        if spec and spec.dragon then
-            local layers=shapes.elite and shapes.elite[spec.dragon]
-            if not layers then return end
+        if dragons then
             profile.dragon=spec.dragon
-            local wing=spec.dragon=="winged"
-            local width,height=w*spec.dragonW,h*spec.dragonH
-            local sx,sy=width/(wing and 110 or 100),height/(wing and 90 or 100)
-            for _,layer in ipairs(layers) do
-                -- Mirror around the actual atlas, including its unequal
-                -- transparent margins. Only the player's dragon is flipped.
-                local x=key=="player" and width-(layer.x+layer.width)*sx or layer.x*sx
-                local row=place(layer,spec.dragonX*w+x,layer.y*sy-spec.dragonY*h,sx,sy)
-                row.mirrorX=key=="player"
-                add(row)
+            for _,d in ipairs(dragons) do
+                if d.only==spine then
+                    if not dragonLayers(profile,false,d,"gold",goldOnly)
+                        or not dragonLayers(profile,false,d,"silver",silverOnly) then return end
+                elseif not dragonLayers(profile,key=="player",d,d.dragon,d.only) then return end
             end
             if spec.style=="c60" then profile.contactCount=#profile.layers end
         else
@@ -291,7 +326,7 @@ local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
             profile.variants[i]={row}
         end
     end
-    local g={left=left,right=right,top=top,bottom=bottom,rim=rim,
+    local g={left=left,right=right,top=top,bottom=bottom,rim=rim,dragons=dragons,
         full=spec and spec.dragon and rim.health~=nil and not (key=="target" and spec.style=="forever")}
     unitWeather(profile,source,key,g)
     addMotion(shapes,profile,key,spec,g)
@@ -499,14 +534,17 @@ function bbf.clearCache()
     bbf.clearClassic()
 end
 
-local geometry={"style","width","height","left","top","right","bottom","mirrored","big","ornament","retailArt","noShadow","hd",
-    "dragon","dragonX","dragonY","dragonW","dragonH"}
+local geometry={"style","width","height","left","top","right","bottom","mirrored","big","ornament","noShadow","hd",
+    "dragon","dragonX","dragonY","dragonW","dragonH","dragonBank","parent","anchor","dragonPortrait","overlay"}
 function bbf.fit(key,source,spec)
     if not source or not source.layers or not native[key] then return end
-    local bucket=key=="target" and spec.dragon and "targetDragon" or key
+    local bucket=spec.dragonBank and "targetBank" or key=="target" and spec.dragon and "targetDragon" or key
     local last=cache[bucket]
     local cached=last and last.profile
-    if cached and last.source==source then
+    -- Retail rare and normal crops share the same contacts. Only the
+    -- shorter minus-mob crop changes the fit within a given bar style.
+    local minus=spec.retailArt=="Target-MinusMob-PortraitOn"
+    if cached and last.source==source and last.minus==minus then
         local same=true
         for _,field in ipairs(geometry) do
             if last[field]~=spec[field] then same=false; break end
@@ -515,8 +553,47 @@ function bbf.fit(key,source,spec)
     end
     local profile=fit(key,source,spec)
     if not profile then return end
-    last=setmetatable({source=source,profile=profile},weakValues)
+    last=setmetatable({source=source,profile=profile,minus=minus},weakValues)
     for _,field in ipairs(geometry) do last[field]=spec[field] end
     cache[bucket]=last
     return profile
+end
+
+local function targetFit(source,spec)
+    local profile=bbf.fit("target",source,spec)
+    if profile and spec.check then profile.bbfSpec=spec end
+    return profile
+end
+
+-- Keep the plain and decorated panels ready on the same anchor. A target
+-- can acquire its very first ornament in combat, independently of PlayerElite.
+function bbf.fitTarget(source,spec,prepare)
+    local classic=spec.check==bbf.classicVisible
+    if not prepare or spec.left or classic and not bbf.classicDragonEnabled(spec) then
+        return targetFit(source,spec)
+    end
+    local bare=spec
+    if spec.dragon then
+        bare=copy(spec)
+        bare.dragon,bare.overlay,bare.ornament=nil,nil,nil
+        bare.dragonX,bare.dragonY,bare.dragonW,bare.dragonH=nil,nil,nil,nil
+    end
+    local project=classic and bbf.classicOrnamentSpec or bbf.targetOrnamentSpec
+    -- Cache one set of rows per rim, independent of the current target.
+    -- Each selection keeps its own initial contour for an out-of-combat bind.
+    local decorated=project(bare,"gold")
+    decorated.dragonBank=true
+    local plain,bank=targetFit(source,bare),targetFit(source,decorated)
+    if not bank then return not spec.dragon and plain or nil end
+    local shape=spec.dragon or "gold"
+    bank.selections=bank.selections or {}
+    local selected=bank.selections[shape]
+    if not selected then
+        selected=copy(bank)
+        selected.preparedContours,selected.contour,selected.dragon=bank,shape,shape
+        bank.selections[shape]=selected
+    end
+    selected.bbfSpec=bank.bbfSpec
+    if spec.dragon then return selected,plain end
+    return plain,selected
 end
