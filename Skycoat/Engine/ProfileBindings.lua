@@ -471,6 +471,60 @@ function A.integrationRoutesChanged(key, present, notify, retire)
     end
 end
 
+local function collectEffects(key,classes)
+    if A.profileRenderer:preparedEffects(key,classes) then return end
+    local handled,caps
+    if automatic[key] and not overrides[key] then
+        handled,caps=A.integrationEffects(key,classes)
+        if handled then return end
+    end
+    if profiles[key] then
+        local nativeBar=A.actionBarNames[key] and not automatic[key] and not overrides[key]
+        for _,profile in pairs(profiles[key]) do
+            A.collectProfileEffects(classes,profile,caps)
+            if nativeBar then A.collectButtonFaceEffects(classes,profile) end
+        end
+    end
+end
+
+-- Build only when the Frames page asks. Keep individual IDs even when
+-- multiple surfaces share a master switch, and include late adapter IDs.
+function A.surfaceEffectOptions()
+    local options,listed={},{}
+    local function add(key,label)
+        if not targets[key] then return end
+        listed[key]=true
+        local classes={}
+        if pcall(collectEffects,key,classes) and next(classes) then
+            options[#options+1]={key=key,label=label or A.moduleNames[key],classes=classes}
+        end
+    end
+    add("player")
+    add("target")
+    add("actionbar","Action Bar 1 (Main)")
+    for i=2,8 do add("actionbar"..i,"Action Bar "..i) end
+    add("actioncapleft","Left End Cap")
+    add("actioncapright","Right End Cap")
+    add("actionmenu","Micro Menu")
+    add("actionbags","Bag Bar")
+    for _,key in ipairs(A.gamepadBarKeys) do add(key,"Gamepad · "..A.gamepadBars[key]) end
+    add("xp")
+    add("minimap")
+    add("minimapHeader","Minimap Zone Header")
+    add("minimapTracking","Minimap Tracking")
+    add("minimapCalendar","Minimap Calendar")
+    add("minimapAddons","Minimap AddOns")
+    add("tracker")
+    for i,key in ipairs(A.chatWindowKeys) do add(key,"Chat Window "..i) end
+    local extra={}
+    for key in pairs(targets) do
+        if not listed[key] then extra[#extra+1]=key end
+    end
+    table.sort(extra)
+    for _,key in ipairs(extra) do add(key,key:gsub("|","||"):gsub("%c"," ")) end
+    return options
+end
+
 -- The native optional bars leave holes in the XP rim. Reserve the actual
 -- columns at bind time. Their occupants can change later during lockdown.
 local function xpColumns(bar,key,anchor,width,half)

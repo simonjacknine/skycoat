@@ -8,7 +8,7 @@ Run `/skycoat doctor` while the problem is visible. The snapshot reports the cur
 
 - **ABSENT**, **INACTIVE** and **LOADING** describe the host. An installed sibling can remain idle until its host loads. An active host with **UNREGISTERED** or **FAILED** needs investigation. Record the version and the failure line.
 - **PLAYING**, **PAUSED**, **REST** and **IN FLIGHT** distinguish an active native clock, stopped motion, an intentional quiet interval and a released fragment. **LOADING** on a row means a texture request is pending. This snapshot cannot prove individual pixels reached the screen.
-- **OFF** indicates a control or motion policy. **BLOCKED** identifies a mask or material requirement. At the target foot, auras, a cast bar, target of target or inaccessible artwork can suppress falling sand. The upper gust and deposit remain independent. **IDLE** on a layer is normal outside its weather.
+- **OFF** indicates a global switch, a choice under **Frames → Effects by frame** or a motion policy. **BLOCKED** identifies a mask or material requirement. At the target foot, auras, a cast bar, target of target or inaccessible artwork can suppress falling sand. The upper gust and deposit remain independent. **IDLE** on a layer is normal outside its weather.
 - **IDLE** on a surface means no active binding. Record the owner and layout while the relevant target or window is visible. Use `/skycoat inspect` outside combat if the artwork is unfamiliar.
 
 ## Repeatable checks
@@ -24,6 +24,24 @@ The [visibility matrix](../../tests/helpers/weather_visibility.lua) checks the a
 | [BBF](../../tests/integrations/bbf/visibility_bbf.lua) | Both mirrored unit frames, Classic ring and title at two scales. Check the owning integration, both title alignments, dragon variants and reduced bars. The title omits standalone wind. |
 | [Action bars and XP](../../tests/engine/visibility_bars.lua) | Eight bars, scaled vertical rails, both factions, full and half XP and covered XP. End caps omit wind. Utility surfaces use snow, rain and fog. [Gamepad groups](../../tests/profiles/profile_gamepad.lua) and [gamepad XP](../../tests/profiles/profile_xp_gamepad.lua) also exercise their alternate ownership. |
 | [Generic presets](../../tests/engine/visibility_generic.lua) | All five shapes include airborne and deposited sand. Rectangles and the vertical rail carry icicles. The square and ring use frozen fringe. Check removal of each previous owner. |
+
+[Frame preferences](../../tests/integrations/surface_effects.lua) follow the canonical
+surface ID through reloads and provider changes. Only local exclusions are saved
+in `SkycoatDB.surfaceEffects`. A disabled class loses its subscription on that
+surface and [stops pending textures and flights](../../tests/profiles/surface_effects.lua).
+[Material tests](../../tests/engine/surface_effects.lua) cover exposed sand and snow,
+including particles registered after binding. The renderer shares one extra
+visual sample only where a hidden companion changes the mixture. There is
+still one weather model and one event clock per class.
+
+[Frame profiles](../../tests/engine/surface_profiles.lua) use the same IDs.
+`SkycoatDB.surfaceProfiles` and `SkycoatDB.actionBarProfile` store explicit
+tier IDs 1–3. An absent value inherits the next preset. A bar can have its
+own override even when it currently matches the group. The layout queue
+applies a tier change after combat without restarting the shared simulation.
+`/skycoat doctor actionbar2` reports the effective preset, its source and
+any pending change. The [bar tests](../../tests/profiles/action_surface_profiles.lua)
+check hidden buttons, separate XP ownership and utility artwork.
 
 When adding an integration or effect, extend the relevant matrix and [installation cases](../../dev/release/readiness.py). Include a failure case that would leave another layer visible. The installed checks use the shipped TOCs in a clean temporary directory. Each test starts in its own Lua 5.1 runtime.
 
@@ -50,5 +68,7 @@ The [release process](../Release.md#preparing-a-release) uses the following stag
 2. Select a native target. Use `/skycoat seed 6257`, `/skycoat simulation 100`, `/skycoat speed 100` and `/skycoat test day sandstorm heavy`. Watch the deposit develop. Add and remove auras, cast bar and target of target. Check `/skycoat doctor target` while blocked and after the lower edge clears.
 3. Enable BBF and its integration, configure a mirrored target, an elite player and the Classic minimap. Cold start, then `/reload`. Verify both frames, the ring and title with `/skycoat test night snow heavy` and `/skycoat temperature cold`. Record `/skycoat doctor` and `/skycoat bbf`.
 4. Switch to rain, wind and fog. Change scale, target and bar visibility. Check the XP halves, chat focus, combat transitions, click-through and recovery after combat. Return with `/skycoat live` and restore previous preferences.
+5. In **Frames → Effects by frame**, turn off target snowfall while keeping settled snow. Check the player, switch targets and reload. Toggle the global snowfall switch off and on. Verify the target still omits flakes. Restore just that frame using **Reset this frame**. Repeat with BBF and check separate bars using the gamepad selector.
+6. Set the global profile to **Immersive** and **Frames → Action bar profile** to **Subtle**. Confirm player portrait weather stays immersive and visible buttons lose their interior artwork. Set just Action Bar 2 to **Immersive**, leave a button empty and reload. Check the empty slot and XP edge. Select **Follow Action Bars** on the bar and **Follow global preset** on the group to restore the previous detail.
 
 Download the reviewed artifact to `.release/` at the matching checkout. Complete the `code`, `visual` and `ingame` entries with a reviewer, evidence and a boolean `passed` per stage. Leave unverified entries pending. Run `python dev/release/readiness.py check` before tagging. Keep the record private. Use [the release commands](../Release.md#preparing-a-release) to generate a separate, public tag message. The tag workflow verifies the recorded main run, approvals and original ZIP again. The release manager remains responsible for confirming the client observations.

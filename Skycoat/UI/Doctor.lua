@@ -47,13 +47,13 @@ local function layers(say,key,view,mask,detail)
             if id=="sandstorm" then label=support and "Falling sand" or "Airborne sand"
             elseif id=="sand" then label="Settled sand" end
             local status=A.playbackState(row)
-            if not A.profileClassEnabled(id) then status="OFF"
+            if not A.surfaceEffectEnabled(key,id) then status="OFF"
             elseif id=="sandstorm" and SkycoatDB.effectSpeed==0 then status="OFF (motion 0%)"
             elseif id=="sandstorm" and A.profileRenderer.reduced then status="OFF (reduced motion)"
             elseif mask and (mask[id]=="hide" or support and mask[support]=="still") then
                 status="BLOCKED ("..(reason or "layout mask")..")"
             elseif support and row.motion.blocked and (row.motion.strength or 0)>0 then
-                status=A.profileClassEnabled(support) and "BLOCKED ("..support.." not exposed or too thin)"
+                status=A.surfaceEffectEnabled(key,support) and "BLOCKED ("..support.." not exposed or too thin)"
                     or "OFF ("..support.." disabled)"
             end
             if detail or id=="sand" or id=="sandstorm" then
@@ -71,6 +71,12 @@ local function surface(say,key,detail)
     local driver=A.profileRenderer
     local view,mask=driver:boundPlayback(key)
     local owner=A.explicitWeatherTarget(key) and "explicit" or driver:boundIntegration(key)
+    if detail then
+        local tier,source=A.profileEffectTier(key)
+        local pending=view and view.tier~=tier
+        local current=pending and A.effectProfiles[view.tier].." · pending " or ""
+        say("Profile "..current..A.effectProfiles[tier].." · "..source)
+    end
     if not SkycoatDB.enabled or SkycoatDB[A.moduleSettingKey(key)]==false then
         say(key.." · DISABLED")
     elseif not view then

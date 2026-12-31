@@ -84,6 +84,25 @@ Omit `kind` for an ordinary preset or specify `"generic"` for shared shapes or `
 
 The optional `visible(parent, anchor, preset, profile)` predicate runs at selection and may recheck a prepared panel during combat. Keep it read-only and free of geometry queries. A fitted adapter can also supply a profile, class mask, dormant state, alternate panel and contour through its layout resolver. The public five-value `RegisterTarget` contract remains unchanged.
 
+## Player preferences
+
+Choose a stable surface ID. A provider taking over `target` inherits the player's
+target choices. An independent ID gets its own entry under **Frames → Effects by
+frame**. Skycoat derives the list from prepared or registered palettes, authored
+variants, effect classes and capabilities. Hidden surfaces can use the declared
+preset before their next binding. Fitted layouts use the resolved profile once
+prepared. Opening settings never calls `getFrame` or fits a layout.
+
+The frame profile follows the same ID across providers. Use `minEffect` on
+layers and the profile's `immersive` list for optional artwork. Skycoat resolves
+the frame override, the Action Bars group where applicable and finally the
+global preset during binding. A profile change can reuse your registered
+layout. No adapter-specific settings or weather clocks are needed.
+
+The engine owns storage, global switches, per-surface exclusions and teardown.
+Keep disabled layers in the shared palette so they can be restored without
+touching the host. Register a replacement profile when its contents change.
+
 ## Placement and capabilities
 
 Optional `anchors = {top=0, left=0, right=0, bottom=0}` values are signed offsets in host units. Positive values inset the corresponding edge. Skycoat validates the resulting size and applies the offset once to its own panel.

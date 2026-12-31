@@ -355,6 +355,7 @@ local function syncBindings(now)
         if profiles:bind(key,enabled(key),true) then changed=true end
         key=next(profileDirty)
     end
+    if changed and A.refreshSurfaceOptions then A.refreshSurfaceOptions() end
     return changed
 end
 local function paint(now,force)
@@ -509,9 +510,58 @@ local function setSpeed(kind,percent)
     return true
 end
 
+-- Presets only change the prepared artwork. Queue the affected surfaces
+-- through the existing layout budget, preserving resize and combat deferrals.
+local function queueTier(key)
+    if enabled(key) then profileDirty[key]=profileDirty[key] or true end
+end
+
 local function setEffect(level)
     db.effekt=level
-    invalidateProfiles()
+    for key in pairs(A.weatherTargets) do
+        local _,source=A.profileEffectTier(key)
+        if source=="global" then queueTier(key) end
+    end
+end
+
+local function profilesChanged()
+    if next(profileDirty) then wakeDriver() end
+    A.refreshOptions()
+end
+
+function A.setActionBarProfile(level)
+    assert(level==0 or A.effectProfiles[level],"invalid action bar profile")
+    local previous=A.actionBarProfile()
+    if previous==level then return end
+    db.actionBarProfile=level~=0 and level or nil
+    local oldTier=previous==0 and db.effekt or previous
+    local newTier=level==0 and db.effekt or level
+    if oldTier~=newTier then
+        for key in pairs(A.weatherTargets) do
+            if A.moduleSettingKey(key)=="actionbar" and A.surfaceProfile(key)==0 then queueTier(key) end
+        end
+    end
+    profilesChanged()
+end
+
+function A.setSurfaceProfile(key,level)
+    assert(type(key)=="string" and key~="" and (level==0 or A.effectProfiles[level]),"invalid frame profile")
+    if A.surfaceProfile(key)==level then return end
+    local previous=A.profileEffectTier(key)
+    if type(db.surfaceProfiles)~="table" then db.surfaceProfiles={} end
+    db.surfaceProfiles[key]=level~=0 and level or nil
+    if not next(db.surfaceProfiles) then db.surfaceProfiles=nil end
+    if previous~=A.profileEffectTier(key) then queueTier(key) end
+    profilesChanged()
+end
+
+function A.resetSurfaceProfiles()
+    if not db.surfaceProfiles and not db.actionBarProfile then return end
+    for key in pairs(A.weatherTargets) do
+        if A.profileEffectTier(key)~=db.effekt then queueTier(key) end
+    end
+    db.surfaceProfiles,db.actionBarProfile=nil,nil
+    profilesChanged()
 end
 
 -- One request at a time. Only an interrupted setup has a draft to resume.
@@ -565,6 +615,9 @@ end
 function A.wakeProfileDriver()
     if ready and db.enabled then wakeDriver() end
 end
+function A.surfaceEffectsChanged(key)
+    if profiles:surfaceEffectsChanged(key) and ready then wakeDriver() end
+end
 function A.profileClassChanged(id,on)
     if profiles:classChanged(id,on) and ready then R.nextDraw=0; wakeDriver() end
 end
@@ -585,9 +638,10 @@ local function markProfileDirty(key,retire,resize)
         profileDirty[key]=pending
     end
 end
-function A.weatherProfileChanged(key,_,retire,resize)
+function A.weatherProfileChanged(key,membership,retire,resize)
     if not A.readableProfileValue(key) or type(key)~="string" or not ready then return end
     markProfileDirty(key,retire,resize)
+    if (membership or retire) and A.refreshSurfaceOptions then A.refreshSurfaceOptions() end
     if key=="xp" and A.builtinWeatherTargetActive("actionbar") then
         -- Keep the prepared main panel available for XP changes in combat.
         markProfileDirty("actionbar")

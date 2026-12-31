@@ -41,10 +41,31 @@ local function validSequence(paths)
 end
 A.validWeatherPhases = validSequence
 
-function A.profileEffectTier()
-    local settings=SkycoatDB
-    local tier=settings and settings.effekt
-    return A.finite(tier) and tier>=1 and tier<=3 and tier or 2
+-- Only explicit presets are saved. Zero in Settings means inheritance,
+-- including on a bar whose group currently follows the global preset.
+local function preset(value)
+    if value==1 or value==2 or value==3 then return value end
+end
+
+function A.surfaceProfile(key)
+    local overrides=type(SkycoatDB)=="table" and SkycoatDB.surfaceProfiles
+    return type(overrides)=="table" and preset(overrides[key]) or 0
+end
+
+function A.actionBarProfile()
+    return type(SkycoatDB)=="table" and preset(SkycoatDB.actionBarProfile) or 0
+end
+
+function A.profileEffectTier(key)
+    if key then
+        local level=A.surfaceProfile(key)
+        if level>0 then return level,"frame" end
+        if A.moduleSettingKey(key)=="actionbar" then
+            level=A.actionBarProfile()
+            if level>0 then return level,"action bars" end
+        end
+    end
+    return type(SkycoatDB)=="table" and preset(SkycoatDB.effekt) or 2,"global"
 end
 
 local function targetSalt(key)
@@ -1307,6 +1328,50 @@ local function supportedLayer(layer,caps,counts)
         return math.ceil((n+1)*caps.densityScale)>math.ceil(n*caps.densityScale)
     end
     return true
+end
+
+-- Settings enumerate all authored choices, including alternate covers and
+-- higher detail tiers. Apply the same structural and capability gates as bind.
+-- Native palettes share immutable layer lists across frames. Cache only
+-- their class sets, allowing replaced palettes to be garbage collected.
+local effectSets=setmetatable({},{__mode="k"})
+local function collectLayers(result,layers,caps)
+    if not readable(layers) or type(layers)~="table" then return end
+    local cached=not caps and effectSets[layers]
+    if cached and cached.generation==#A.profileClasses then
+        for id in pairs(cached.classes) do result[id]=true end
+        return
+    end
+    if not array(layers,true) then return end
+    local classes=caps and result or {}
+    local counts=emitterCounts(caps)
+    for _,layer in ipairs(layers) do
+        if readable(layer) and type(layer)=="table" and readable(layer.class) then
+            local def=A.profileClassDefinition(layer.class)
+            local split=def and def.splitControl
+            if def and (not classes[def.id] or split and not classes[split])
+                and validLayer(layer) and (not caps or supportedLayer(layer,caps,counts)) then
+                classes[def.id]=true
+                if split and A.profileFracture(layer) then classes[split]=true end
+            end
+        end
+    end
+    if not caps then
+        effectSets[layers]={generation=#A.profileClasses,classes=classes}
+        for id in pairs(classes) do result[id]=true end
+    end
+end
+
+function A.collectProfileEffects(result,profile,caps)
+    if not readable(profile) or type(profile)~="table" then return end
+    collectLayers(result,profile.layers,caps)
+    collectLayers(result,profile.immersive,caps)
+    if array(profile.variants) then
+        for _,family in ipairs(profile.variants) do collectLayers(result,family,caps) end
+    end
+    if readable(profile.slotGrid) and type(profile.slotGrid)=="table" then
+        collectLayers(result,profile.slotGrid.layers,caps)
+    end
 end
 
 local function releaseRows(self,count)

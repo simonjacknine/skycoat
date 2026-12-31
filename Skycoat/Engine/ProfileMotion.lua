@@ -358,8 +358,8 @@ function M.sample(row,alpha,state)
     if m.support then
         local allowed
         if state then
-            if m.support=="sand" and (state.dust or state.drift) then allowed=A.sandSlideReady(state)
-            elseif m.support=="snow" and state.snow then allowed=A.snowSlideReady(state) end
+            if m.support=="sand" and (state.dust or state.drift) then allowed=A.sandSlideReady(state,view.effectSettings)
+            elseif m.support=="snow" and state.snow then allowed=A.snowSlideReady(state,view.effectSettings) end
         end
         m.requireBank=allowed~=nil
         -- A busy foot can keep the deposit visible but close its outlets.

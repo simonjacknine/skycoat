@@ -214,6 +214,23 @@ function A.registerActionBarPalette(layout, strips, onlyKey, fitGrid, buttons)
     return true
 end
 
+-- The native resolver fits these Immersive rows only after verifying a grid.
+-- validBank already checked every row and excludes fractures.
+local function includeFace(classes,layer)
+    if A.profileClassDefinition(layer.class) then classes[layer.class]=true end
+end
+function A.collectButtonFaceEffects(classes,profile)
+    local bank=faces[profile]
+    if not bank then return end
+    includeFace(classes,bank.flakes)
+    includeFace(classes,bank.drops)
+    for _,shape in ipairs({"horizontal","vertical","tiles"}) do
+        for _,layer in ipairs(bank[shape]) do includeFace(classes,layer) end
+        local wet=bank.water and bank.water[shape]
+        if wet then for _,layer in ipairs(wet) do includeFace(classes,layer) end end
+    end
+end
+
 local function fitDeposits(profile,family)
     -- Sample a continuous window of the master for a shorter ledge. The
     -- missing cell in a stepped outline is also skipped in texture space.
@@ -456,7 +473,7 @@ local function resolve(binding, layouts, prepare)
             local masterWidth=row and not layouts[id] and forms[horizontal].width
             profile.slotGrid=A.compileSlotGrid(profile.layers,row,count,columns,rows,padding,forms[base].main,strips,masterWidth)
         end
-        if A.profileEffectTier()==3 then fitFaces(profile,base,row,count,stride,lanes,padding) end
+        if A.profileEffectTier(key)==3 then fitFaces(profile,base,row,count,stride,lanes,padding) end
         A.nativeBarHosts[bar]=true
         return id,bar,anchor,w,h,nil,profile,dormant
     end
@@ -507,7 +524,7 @@ local function utility(key,id,first,last,firstWidth,lastWidth,span,height)
     end
     A.profileVisibilityChecks[key]=visible
     A.registerBuiltinWeatherTarget(key,function()
-        if A.profileEffectTier()~=3 or not A.builtinWeatherTargetActive(key) then return end
+        if A.profileEffectTier(key)~=3 or not A.builtinWeatherTargetActive(key) then return end
         local host,a,b=_G[A.actionUtilities[key]],_G[first],_G[last]
         if not available(host) or not available(a) or not available(b) then return end
         local art=checked(host.BorderArt)
