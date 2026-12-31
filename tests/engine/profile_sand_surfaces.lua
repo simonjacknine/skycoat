@@ -102,8 +102,8 @@ end
 -- bank and the airborne FlipBook must survive changes to the lower edge.
 C.command("test day sandstorm heavy")
 C.run(40,30)
-local panel
-for _,g in ipairs(groups) do if g.texture.owner.parent==target then panel=g.texture.owner end end
+local panel=A.profileRenderer:boundPlayback("target").frame
+assert(panel.parent==target)
 local bank=assert(visible(panel,"TargetD02"))
 local storm=assert(visible(panel,"TargetD01"))
 local spill=assert(visible(panel,"TargetD01Spill"))

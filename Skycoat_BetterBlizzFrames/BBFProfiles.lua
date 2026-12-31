@@ -60,6 +60,8 @@ local function unit(key,source,w,h,cx,cy,far,top,bottom,diameter)
         return result
     end
     local profile=copy(source)
+    -- A fitted skin owns its own bounds and does not follow native atlas swaps.
+    profile.targetCanvas,profile.layoutID,profile.alternateLayout=nil,nil,nil
     profile.width,profile.height=w/sx,h/sy
     profile.layers,profile.immersive=shifted(source.layers),shifted(source.immersive)
     if source.variants then
@@ -271,6 +273,7 @@ local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
                 row.mirrorX=key=="player"
                 add(row)
             end
+            if spec.style=="c60" then profile.contactCount=#profile.layers end
         else
             local scale=rim.radius/portrait.radius
             for _,layer in ipairs(rim.flat and portrait.flat or portrait.arc) do
@@ -293,6 +296,41 @@ local function rails(key,source,w,h,left,top,right,bottom,rim,spec)
     unitWeather(profile,source,key,g)
     addMotion(shapes,profile,key,spec,g)
     return profile
+end
+
+-- A stock rim has room for one prepared ornament panel. Fold the BBF
+-- self contacts into the NPC panel so a marked self-target cannot evict
+-- either native boss shape. Air and the lower ledge remain shared.
+local selfOnly={self=true}
+function bbf.stockOrnaments(npc,selfFit,current)
+    if not selfFit or not selfFit.contactCount or not npc or not npc.contourLayouts then return npc end
+    local mode=current and "self" or npc.contour
+    local cache=selfFit.ornaments or {}
+    selfFit.ornaments=cache
+    local result=cache[mode]
+    if result and result.npc==npc then return result end
+    result=copy(npc)
+    result.npc,result.dragon,result.contour=npc,selfFit.dragon,mode
+    result.contourLayouts=copy(npc.contourLayouts)
+    result.contourLayouts.self=A.targetFrame.layout
+    result.layoutID=result.contourLayouts[mode]
+    result.layers={}
+    for i,layer in ipairs(npc.layers) do
+        if layer.contours then
+            layer=copy(layer)
+            layer.onlyContours=npc.contourLayouts
+            layer.contours=copy(layer.contours)
+            layer.contours.self=layer.contours[npc.contour]
+        end
+        result.layers[i]=layer
+    end
+    for i=1,selfFit.contactCount do
+        local row=copy(selfFit.layers[i])
+        row.onlyContours=selfOnly
+        result.layers[#result.layers+1]=row
+    end
+    cache[mode]=result
+    return result
 end
 
 -- The Classic PNG contains the entire border. Its two unit variants use

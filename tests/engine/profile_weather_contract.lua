@@ -90,6 +90,14 @@ local tracker=header.." wind"
 local full=tracker.." glaze iceplate icicle snowslide snowlip"
 expect("player","UI-HUD-UnitFrame-Player-PortraitOn",full.." icechips")
 expect("target","UI-HUD-UnitFrame-Target-PortraitOn-C60",full.." icechips")
+for _,suffix in ipairs({"-Boss-Gold","-Boss-Gold-Winged"}) do
+    expect("target","UI-HUD-UnitFrame-Target-PortraitOn-C60"..suffix,
+        tracker.." icicle icechips")
+end
+for _,suffix in ipairs({"-Boss-Rare-Silver-Winged","-Boss-Gold-Winged"}) do
+    expect("target","UI-HUD-UnitFrame-Target-Rare-PortraitOn"..suffix,
+        tracker.." icicle icechips")
+end
 expect("minimap","UI-HUD-Minimap-Frame",full)
 expect("minimapHeader","ui-hud-minimap-header-button",header)
 expect("minimapTracking","ui-hud-minimap-tracking-button",rim)

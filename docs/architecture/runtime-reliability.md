@@ -20,11 +20,19 @@ The [visibility matrix](../../tests/helpers/weather_visibility.lua) checks the a
 | Surface group | Expected coverage and intentional differences |
 | --- | --- |
 | [Native HUD](../../tests/engine/visibility_native.lua) | Player, target, minimap, tracker and main chat cover snow, ice, rain, settled sand, blowing sand, wind and fog. The minimap title omits the standalone wind strip. Native map controls use snow, ice and rain. A live sandstorm switches to rain after a target change and rescale. |
+| [Native elite and rare targets](../../tests/profiles/profile_target_elite.lua) | Plain → gold → silver → winged gold on either base → plain → clear. Include the first target acquired during lockdown, incomplete atlas swaps and invalid sheet pairs. Check all three ornament banks across the full weather matrix and [stock C60 under BBF](../../tests/integrations/bbf/profile_bbf_native_elite.lua) in rain. |
 | [BBF](../../tests/integrations/bbf/visibility_bbf.lua) | Both mirrored unit frames, Classic ring and title at two scales. Check the owning integration, both title alignments, dragon variants and reduced bars. The title omits standalone wind. |
 | [Action bars and XP](../../tests/engine/visibility_bars.lua) | Eight bars, scaled vertical rails, both factions, full and half XP and covered XP. End caps omit wind. Utility surfaces use snow, rain and fog. [Gamepad groups](../../tests/profiles/profile_gamepad.lua) and [gamepad XP](../../tests/profiles/profile_xp_gamepad.lua) also exercise their alternate ownership. |
 | [Generic presets](../../tests/engine/visibility_generic.lua) | All five shapes include airborne and deposited sand. Rectangles and the vertical rail carry icicles. The square and ring use frozen fringe. Check removal of each previous owner. |
 
 When adding an integration or effect, extend the relevant matrix and [installation cases](../../dev/release/readiness.py). Include a failure case that would leave another layer visible. The installed checks use the shipped TOCs in a clean temporary directory. Each test starts in its own Lua 5.1 runtime.
+
+### Elite portrait acceptance for [#56](https://github.com/simonjacknine/skycoat/issues/56)
+
+1. Use the default WoW Forever target frame with Skycoat and its palettes. Set `/skycoat seed 6257`, then `/skycoat test night snow heavy` and `/skycoat temperature cold`. Leave the scene running.
+2. Select a normal creature, a gold elite, a rare, a rare elite, a winged gold boss and the normal creature again. Clear the target. Repeat during combat and with `/skycoat test day rain heavy`. Inspect the active layout with `/skycoat doctor target`. Rare and rare elite share a silver wing. A rare base with boss status must show winged gold.
+3. At UI scales 1.00 and 0.75, check the crest, spines, bar edges and lower clearance during a cast and with auras. Confirm the name, health, portrait, dragon features and level remain legible. Compare the projected silver crest and wing with a native Studio capture before signing off. Check normal portrait clicks and confirm that no duplicate or stale weather remains.
+4. Repeat with BetterBlizzFrames enabled on the stock rim. Record the version and settings for any discrepancy, then restore `/skycoat live` and the previous seed setting.
 
 ## Candidate checklist
 

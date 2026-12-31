@@ -1,4 +1,4 @@
-local C,A,groups=dofile("tests/fixtures/player_winter_fixture.lua")(6257,true,true)
+local C,A=dofile("tests/fixtures/player_winter_fixture.lua")(6257,true,true)
 
 local function draw(v,s,amount,thaw)
     local moving,lo,hi=v:setClass("snow",amount,0,thaw,false,false,.1,false,nil,s)
@@ -86,14 +86,8 @@ C.command("test night snow heavy")
 C.run(.5,60)
 local driver=A.profileRenderer
 assert(driver:isBound("player") and driver:isBound("target"))
-local panels={}
-for _,g in ipairs(groups) do
-    local panel=g.texture.owner
-    if panel.parent==PlayerFrame.PlayerFrameContainer then panels.player=panel end
-    if panel.parent==TargetFrame.TargetFrameContainer then panels.target=panel end
-end
 local function shown(key,name)
-    for _,tex in ipairs(panels[key].textures) do
+    for _,tex in ipairs(driver:boundPlayback(key).frame.textures) do
         if tex.shown and tex.path:find(name,1,true) then return true end
     end
 end

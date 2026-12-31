@@ -1177,20 +1177,24 @@ local function bindFrame(self, parent, anchor, width, height, side, profile, sur
         self:syncBarFrame()
     end
     local inset=surface and surface.anchors
-    if self.frameAnchor ~= anchor or self.side ~= side or previousSurface ~= surface then
+    -- The centered target canvas survives the 194×68 ↔ 192×67 rim
+    -- change without stretching the ornament or reanchoring in combat.
+    local centered=profile.targetCanvas==true
+    if self.frameAnchor ~= anchor or self.side ~= side or previousSurface ~= surface or self.centered~=centered then
         frame:ClearAllPoints()
         if inset then frame:SetPoint("TOPLEFT",anchor,"TOPLEFT",inset.left,-inset.top)
+        elseif centered then frame:SetPoint("CENTER",anchor,"CENTER",0,0)
         elseif side then frame:SetPoint(side, anchor, side, 0, 0)
         else frame:SetAllPoints(anchor) end
     end
     -- The resolver already deducted the four insets in host units.
-    if inset or side and (self.side ~= side or self.width ~= width or self.height ~= height) then
+    if inset or centered or side and (self.side ~= side or self.width ~= width or self.height ~= height) then
         frame:SetSize(width, height)
     end
     if self.parked then self.parked=nil; frame:Show() end
     local visible=frame:IsVisible()
     self.hidden=not readable(visible) or not visible
-    self.side = side
+    self.side,self.centered=side,centered
     self.frameAnchor = anchor
 end
 
@@ -1266,9 +1270,9 @@ function Playback:setContour(name)
             end
         end
     end
-    -- The native FlipBook owns its UVs. Select the already anchored
-    -- animation for this silhouette, even during a combat target change.
-    for row,allowed in pairs(self.contourMotions or {}) do
+    -- A different footprint needs its own pre-anchored row, for both
+    -- FlipBooks and passive contacts such as BBF's self-target dragon.
+    for row,allowed in pairs(self.contourRows or {}) do
         if not allowed[name] and not row.slotHidden then self:hideSlotRow(row) end
         row.slotHidden=not allowed[name]
     end
@@ -1321,7 +1325,7 @@ local function releaseRows(self,count)
         row.slotLayer,row.slotHidden=nil,nil
     end
     self.classes, self.profile, self.blocked = {}, nil, nil
-    self.contourClasses,self.contourMotions=nil,nil
+    self.contourClasses,self.contourRows=nil,nil
     self.underSnow,self.blanket=nil,nil
     if self.surface then releaseSurface(self) end
 end
@@ -1393,10 +1397,10 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                 end
                 local texture = row.texture
                 if grid or profile.xpSlots then row.slotLayer=layer end
-                if profile.contour and layer.loop and readable(layer.onlyContours)
+                if profile.contour and readable(layer.onlyContours)
                     and type(layer.onlyContours)=="table" then
-                    self.contourMotions=self.contourMotions or {}
-                    self.contourMotions[row]=layer.onlyContours
+                    self.contourRows=self.contourRows or {}
+                    self.contourRows[row]=layer.onlyContours
                     row.slotHidden=not layer.onlyContours[profile.contour]
                     self.contourClasses=self.contourClasses or {}
                     self.contourClasses[layer.class]=self.contourClasses[layer.class] or {}

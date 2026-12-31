@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "target": "target",
+  "variant": "V01",
+  "reference": "../reference.json",
+  "base": "../Winter/master.json",
+  "sheet": "../../BetterBlizzFrames/Elite/master.json",
+  "contacts": "../../BetterBlizzFrames/Elite/contacts.json",
+  "anchor": "TargetFrame.TargetFrameContainer.FrameTexture",
+  "profileBoxUI": [194,68],
+  "coordinates": "UI units from the TOPLEFT of a centered 194 x 68 frame, positive Y down. A 192 x 67 rare base starts at (1, 0.5).",
+  "canvasPx": [512,256],
+  "originUI": [-12,-32],
+  "scale": 2,
+  "ornaments": {
+    "gold": {"suffix": "-Boss-Gold", "topRightUI": [0,1]},
+    "winged": {"suffix": "-Boss-Gold-Winged", "topRightUI": [11,-4]},
+    "silver": {
+      "suffix": "-Boss-Rare-Silver-Winged",
+      "topRightUI": [8,-7],
+      "atlasSizeUI": [110,89],
+      "projectFrom": "winged",
+      "status": "Projected from measured gold-winged contacts onto native silver-winged bounds. Direct silver-winged alpha verification pending."
+    }
+  },
+  "rail": {"upperEndUI":118, "loadUI":5.3, "clearanceUI":0.8},
+  "rareRail": {"left":2.5,"upperEndUI":117,"top":9.5,"bottom":57,"right":134},
+  "banks": {
+    "gold": {"rail":"c60","ornament":"gold"},
+    "winged": {"rail":"c60","ornament":"winged"},
+    "rareWinged": {"rail":"rare","ornament":"winged"},
+    "silver": {"rail":"rare","ornament":"silver"}
+  },
+  "protect": "Use the C60 Winter name, bars, portrait and level exclusions. Omit the low tail across the secondary target and aura rows.",
+  "fracture": false,
+  "grid": {
+    "rows": "Use the ornament sheet material order and stage counts. Each stage contains one combined rail and ornament at zero offset.",
+    "columns": "Zero hides the layer. Remaining mass advances or reverses the stage sequence. D02 and D03 blend on identical contacts.",
+    "output": "Skycoat_Palettes/Media/Target/PortraitOnC60/Elite/{shape}{id}V01P{stage}.tga"
+  }
+}
