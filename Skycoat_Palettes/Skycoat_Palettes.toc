@@ -2,7 +2,7 @@
 ## Title: Skycoat Weather Palettes
 ## IconTexture: Interface\AddOns\Skycoat\Media\Skycoat.tga
 ## Notes: Prepared weather artwork for supported Skycoat layouts.
-## Version: 1.0.4
+## Version: 1.0.5
 ## Dependencies: Skycoat
 ## X-Part-Of: Skycoat
 

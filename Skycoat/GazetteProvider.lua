@@ -15,21 +15,37 @@ if language == "deDE" then
         {
             ["changes"] = {
                 {
-                    ["text"] = "Wenn du Skycoat manuell installierst, kopiere alle vier Ordner aus der ZIP-Datei nach Interface/AddOns.",
-                    ["type"] = "important",
+                    ["text"] = "Unter Skycoat → Frames → Effects by frame wählst du die Wettereffekte für jeden Rahmen einzeln. So kannst du den Nebel (Fog) auf nur einer Aktionsleiste ausblenden. Was du unter Weather effects deaktivierst, bleibt überall aus.",
+                    ["type"] = "new",
                 },
                 {
-                    ["text"] = "Zwei neue Sub-Addons laden nur bei Bedarf. Skycoat Preview übernimmt Demos und Wettertests. Skycoat [BetterBlizzFrames] zeigt Wetter auf unterstützten Rahmen und der Classic-Minimap, wenn du BetterBlizzFrames nutzt.",
+                    ["text"] = "Mit Frame profile stellst du die Detailstufe pro Rahmen auf Subtle, Balanced oder Immersive. Im Gamepad-Modus wählst du Rahmen und Profil über Schieberegler.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Mit Action bar profile stellst du alle Aktionsleisten gemeinsam ein, auch die Gamepad-Leisten. Ein eigenes Profil für eine einzelne Leiste hat Vorrang. Die EP-Leiste bleibt unabhängig.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Reset this frame setzt das Profil und die Effekte des ausgewählten Rahmens auf die übergeordneten Einstellungen zurück. Der Hauptschalter bleibt unverändert.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "/skycoat doctor target zeigt jetzt, welches Profil für den Zielrahmen gilt, woher es stammt und ob eine Änderung aussteht.",
                     ["type"] = "improved",
                 },
                 {
-                    ["text"] = "Mit der neuen Schnittstelle (API) können wir weitere UI-Addons schneller und sicherer anbinden. Bei Fehlern kann Skycoat die betroffene Anbindung einzeln abschalten.",
-                    ["type"] = "improved",
+                    ["text"] = "Bei Elitegegnern, seltenen Gegnern und Bossen folgen Schnee, Eis, Regen und Sand jetzt dem goldenen oder silbernen Drachen am Zielporträt. Das funktioniert auch beim Zielwechsel im Kampf und mit unterstützten Layouts von BetterBlizzFrames.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "In den BetterBlizzFrames-Layouts No Portrait und Pixel Border bleiben die Effekte auf den Leisten. Das kleine Symbol für den Rang des Ziels bleibt frei.",
+                    ["type"] = "fixed",
                 },
             },
-            ["date"] = "2026-12-30",
-            ["id"] = 11,
-            ["version"] = "1.0.4",
+            ["date"] = "2026-12-31",
+            ["id"] = 12,
+            ["version"] = "1.0.5",
         },
     }
 else
@@ -46,21 +62,37 @@ else
         {
             ["changes"] = {
                 {
-                    ["text"] = "If you install Skycoat manually, copy all four folders from the ZIP into Interface/AddOns.",
-                    ["type"] = "important",
+                    ["text"] = "Under Skycoat → Frames → Effects by frame, choose which weather effects appear on each frame. For example, turn off Fog on just one action bar. Effects you disable under Weather effects stay off everywhere.",
+                    ["type"] = "new",
                 },
                 {
-                    ["text"] = "Two new sub-addons load only when needed. Skycoat Preview handles demos and weather tests. Skycoat [BetterBlizzFrames] brings weather to supported frames and the Classic minimap when you use BetterBlizzFrames.",
+                    ["text"] = "Use Frame profile to set the detail level of a single frame to Subtle, Balanced or Immersive. In the gamepad UI, use sliders to select the frame and profile.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Set Action bar profile for all action bars, including gamepad bars. A bar’s own profile takes priority. The experience bar stays independent.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Reset this frame restores the inherited profile and effect settings for the selected frame without changing its main switch.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "/skycoat doctor target now shows which profile the target frame uses, where it comes from and whether a change is pending.",
                     ["type"] = "improved",
                 },
                 {
-                    ["text"] = "The new API helps us add weather to other UI add-ons faster and more safely. If one integration fails, Skycoat can turn it off separately.",
-                    ["type"] = "improved",
+                    ["text"] = "Snow, ice, rain and sand now follow the gold or silver dragon around elite, rare and boss target portraits. This also works when switching targets in combat and on supported BetterBlizzFrames layouts.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "In the No Portrait and Pixel Border layouts of BetterBlizzFrames, weather stays on the bars and leaves the small target classification icon clear.",
+                    ["type"] = "fixed",
                 },
             },
-            ["date"] = "2026-12-30",
-            ["id"] = 11,
-            ["version"] = "1.0.4",
+            ["date"] = "2026-12-31",
+            ["id"] = 12,
+            ["version"] = "1.0.5",
         },
     }
 end

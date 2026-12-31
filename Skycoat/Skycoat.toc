@@ -2,7 +2,7 @@
 ## Title: Skycoat
 ## IconTexture: Interface\AddOns\Skycoat\Media\Skycoat.tga
 ## Notes: Prepared weather palettes for supported UI artwork. /skycoat
-## Version: 1.0.4
+## Version: 1.0.5
 ## X-AddonGazette: 1
 ## SavedVariables: SkycoatDB
 

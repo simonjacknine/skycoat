@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+## [1.0.5] - 2026-12-31
+
+### Added
+
+- Under **Skycoat → Frames → Effects by frame**, choose which weather effects appear on each frame. For example, turn off **Fog** on just one action bar. Effects you disable under **Weather effects** stay off everywhere.
+- Use **Frame profile** to set the detail level of a single frame to **Subtle**, **Balanced** or **Immersive**. In the gamepad UI, use sliders to select the frame and profile.
+- Set **Action bar profile** for all action bars, including gamepad bars. A bar’s own profile takes priority. The experience bar stays independent.
+- **Reset this frame** restores the inherited profile and effect settings for the selected frame without changing its main switch.
+
+### Changed
+
+- `/skycoat doctor target` now shows which profile the target frame uses, where it comes from and whether a change is pending.
+
+### Fixed
+
+- Snow, ice, rain and sand now follow the gold or silver dragon around elite, rare and boss target portraits. This also works when switching targets in combat and on supported BetterBlizzFrames layouts.
+- In the **No Portrait** and **Pixel Border** layouts of BetterBlizzFrames, weather stays on the bars and leaves the small target classification icon clear.
+
 ## [1.0.4] - 2026-12-30
 
 ### Important
