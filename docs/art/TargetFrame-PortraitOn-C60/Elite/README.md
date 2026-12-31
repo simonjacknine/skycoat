@@ -26,3 +26,9 @@ node --test tests/assets/target_elite.mjs
 ```
 
 The test reproduces all 144 files, compares the rare boss ledges and wing pixel by pixel with their respective sources and checks protected areas against the [native winter master](../Winter/master.json). Direct native elite and rare Studio captures and in-game review are pending. Check each shape at 0.75 and 1.00 UI scale with a filled portrait, auras, cast bar and target of target. Switch between normal, elite, rare and boss targets in combat and verify that no previous contour remains.
+
+## BetterBlizzFrames replacement rims
+
+The [BBF adapter](../../../../Skycoat_BetterBlizzFrames/BBFUnits.lua) distinguishes the host's self-target marker from Blizzard's NPC atlas. A mirrored Forever, Retail or Prepatch rim retains its own ledges. Only the ornament uses the [separate dragon contacts](../../BetterBlizzFrames/Elite/README.md). The winged silver NPC uses the same 89/90 projection as the native rim. The unwinged silver self-target uses the measured 100 × 100 spine. Rain and sliding snow follow the active placement. Prepatch uses the Retail crop for rare targets in BBF 2.2.6b.
+
+Classic can bake the dragon into its frame texture. The separate Classic HD overlay instead follows the 62-unit portrait, even when BBF creates it for the first time in combat. The adapter prepares both placements before lockdown. Rare uses a 97.5 × 102 silver spine, elite a gold spine of that size, and rare elite and world boss a 107 × 92 wing. See the [acceptance steps](../../../architecture/runtime-reliability.md#elite-portrait-acceptance-for-56).

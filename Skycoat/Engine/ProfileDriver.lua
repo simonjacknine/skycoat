@@ -353,8 +353,10 @@ end
 -- A shared contour map identifies the same set of pre-baked layers.
 -- BBF fits with a different self-target bank have their own map.
 local function samePanel(a,b)
-    return a==b or (a and b and a.targetCanvas and b.targetCanvas
-        and a.contourLayouts and a.contourLayouts==b.contourLayouts)
+    if a==b then return true end
+    if not a or not b then return false end
+    if a.preparedContours then return a.preparedContours==b.preparedContours end
+    return a.targetCanvas and b.targetCanvas and a.contourLayouts and a.contourLayouts==b.contourLayouts
 end
 
 local function bindResolved(self,key,parent,anchor,profile,width,height,layout,side,blocked,dormant,alternate,surface)
@@ -373,13 +375,14 @@ local function bindResolved(self,key,parent,anchor,profile,width,height,layout,s
     -- Switching gamepad focus or target artwork can reuse a prepared pair.
     -- The normal bind checks below still handle scale, tier or anchor changes.
     if alternate and slot and slot.peer and samePanel(slot.peer.profile,profile)
-        and samePanel(slot.profile,alternate) and (A.gamepadBars[key] or key=="target" and profile.alternateLayout) then
+        and samePanel(slot.profile,alternate) and (A.gamepadBars[key] or key=="target"
+            and (profile.alternateLayout or profile.preparedContours or alternate.preparedContours)) then
         swapPanel(slot)
     end
     local contour=readable(profile.contour) and type(profile.contour)=="string" and profile.contour or nil
     local compatible=slot and samePanel(slot.profile,profile)
     local scale=compatible and slot.player.snowScale and A.profileSnowScale(parent) or nil
-    if compatible and slot.surface==surface and (slot.contour==contour or profile.targetCanvas)
+    if compatible and slot.surface==surface and (slot.contour==contour or profile.targetCanvas or profile.preparedContours)
         and slot.player.snowScale==scale and slot.tier==tier and slot.variant==variant and slot.anchor == anchor and slot.parent == parent
         and samePanel(slot.peer and slot.peer.profile,alternate) and (not alternate or slot.peer.variant==otherVariant)
         and slot.width == width and slot.height == height and slot.side == side and sameBlockedLayers(slot.blocked,blocked) then

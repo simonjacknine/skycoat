@@ -212,7 +212,15 @@ for _,key in ipairs({"player","target"}) do
         assert(check("retail").dragon=="gold")
         assert(select(3,A.resolveWeatherProfile(key)).dragon=="gold")
         dragon.bbfSelfElite=nil
-        assert(not check("retail").dragon)
+        check("retail")
+        C.command("test day rain heavy")
+        refresh()
+        local painted=false
+        for _,row in ipairs(assert(driver:boundPlayback(key)).classes.rainfilm) do
+            local path=row.shown and row.texture.shown and row.texture.path
+            if path and path:find("BBFElite/goldR03",1,true) then painted=true end
+        end
+        assert(painted,"Retail NPC lost the visible gold dragon film after a self-target")
         dragon.alpha=0
         assert(not check("retail").ornament)
     end
@@ -238,6 +246,7 @@ t.FrameTexture:SetTexture(4642466)
 refresh()
 assert(active("target") and stats.reads==reads)
 C.combat=false
+t.BossPortraitFrameTexture:SetShown(false)
 t.FrameTexture.bbfRetailArt="Target-MinusMob-PortraitOn"
 t.FrameTexture:SetTexCoord(.0004882812,.1879882812,.3076171875,.4384765625)
 refresh("PLAYER_REGEN_ENABLED")

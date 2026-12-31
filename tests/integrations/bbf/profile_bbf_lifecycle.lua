@@ -33,6 +33,22 @@ collectgarbage("collect")
 collectgarbage("collect")
 assert(not weak[1],"the cached fit retained its old Classic host")
 
+-- A new Classic HD host can reuse the dimensions but not the previous
+-- host's portrait, overlay or contour selection.
+local bbf=C.addons.Skycoat_BetterBlizzFrames.bbf
+local source=assert(select(3,A.resolveWeatherProfile("target")))
+local function replacement(shape)
+    local host={HDElite={}}
+    if shape=="silver" then weak[2]=host end
+    return bbf.fitTarget(source,{check=bbf.classicVisible,style="classicHD",width=232,height=100,
+        parent=host,anchor={},hd=true,dragonRight=189,dragonTop=14,dragonPortrait={},dragon=shape},true)
+end
+replacement("silver")
+local live=assert(replacement("winged"))
+collectgarbage("collect")
+collectgarbage("collect")
+assert(live.bbfSpec.parent and not weak[2],"the live contour bank retained its old Classic HD host")
+
 -- A raw secure hook would bypass both callback isolation and teardown.
 local rim=classic()
 local calls=0

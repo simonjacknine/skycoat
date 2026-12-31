@@ -366,7 +366,25 @@ for _,key in ipairs({"player","target"}) do
     C.combat=false
     overlay.GetRect=getRect
     assert(not inspect().dragon)
-    if not player then targetDragon=overlay end
+    if not player then
+        -- Pixel rounding changes the paint canvas, never the portrait anchor.
+        rim.w,rim.h=232.25,99.75
+        local rounded=assert(inspect())
+        assert(bbf.classicDragonEnabled(rounded))
+        local rare=bbf.classicOrnamentSpec(rounded,"silver")
+        assert(art.near(rare.dragonX*rim.w,113.625) and art.near(rare.dragonY*rim.h,-6.125))
+        assert(art.near(rare.dragonW*rim.w,97.5) and art.near(rare.dragonH*rim.h,102))
+        rim.w,rim.h=232,100
+        portrait.x=portrait.x+1
+        assert(not bbf.classicDragonEnabled(assert(inspect())))
+        portrait.x=portrait.x-1
+        BBF={ClassicHDEliteActive=function() return false end}
+        assert(not bbf.classicDragonEnabled(assert(inspect())))
+        BBF.ClassicHDEliteActive=function() return secret end
+        assert(not bbf.classicDragonEnabled(assert(inspect())))
+        BBF=nil
+        targetDragon=overlay
+    end
     holder[field],rim.file=nil,file
 end
 
@@ -470,6 +488,77 @@ local function dragonRain()
     return false
 end
 assert(active("target") and not dragonRain())
+-- BBF 2.2.6b UpdateClassicHDElite creates its texture on the first
+-- classified target, then reuses that texture for every atlas and size.
+-- A plain Classic base can also opt into the separate HD decoration.
+local function combatDragons(file)
+    local host=TargetFrame.ClassicFrame
+    host.HDElite=nil
+    rim:SetTexture(root..file)
+    update()
+    assert(active("target") and not dragonRain())
+    C.combat=true
+    C.event("PLAYER_REGEN_DISABLED")
+    local count=0
+    local function forbidden()
+        count=count+1
+        error("measured a Classic target during combat")
+    end
+    local rect,rimRect,dragonRect=host.GetRect,rim.GetRect,targetDragon.GetRect
+    host.GetRect,rim.GetRect,targetDragon.GetRect=forbidden,forbidden,forbidden
+    host.HDElite=targetDragon
+    local function swap(suffix,name)
+        local wing=name=="winged"
+        local dx,dy=wing and 32 or 22,wing and 15 or 20
+        local w,h=wing and 107 or 97.5,wing and 92 or 102
+        targetDragon.w,targetDragon.h=w,h
+        targetDragon.x,targetDragon.y=host.x+116-23+dx-w/2,host.y+50-22+dy-h/2
+        targetDragon:SetAtlas("UI-HUD-UnitFrame-Target-PortraitOn-Boss-"..suffix)
+        targetDragon:SetPoint("TOPRIGHT",t.Portrait,"TOPRIGHT",dx,dy)
+        targetDragon:SetShown(true)
+        BBF.UpdateClassicHDElite(TargetFrame)
+        update()
+        local view=assert(driver:boundPlayback("target"),"lost Classic target on "..suffix.." in combat")
+        local seen=0
+        for _,row in ipairs(view.classes.rainfilm) do
+            local tex=row.texture
+            if row.shown and tex.path:find("BBFElite/",1,true) then
+                assert(tex.path:find("BBFElite/"..name,1,true),"wrong Classic dragon on "..suffix)
+                local sx,sy=w/(wing and 110 or 100),h/(wing and 90 or 100)
+                assert(art.near(tex.x,232-23+dx-w-20-8*sx) and art.near(tex.y,12*sy+dy-22+8)
+                    and art.near(tex.w,128*sx) and art.near(tex.h,128*sy),"misaligned "..suffix)
+                seen=seen+1
+            end
+        end
+        assert(seen==1 and active("player"),"missing or duplicate "..suffix)
+    end
+    targetDragon.alpha=1
+    swap("Rare-Silver","silver")
+    swap("Gold","gold")
+    swap("Gold-Winged","winged")
+    targetDragon:SetShown(false)
+    update()
+    assert(active("target") and not dragonRain())
+    swap("Rare-Silver","silver")
+    targetDragon:SetAtlas("Unknown")
+    update()
+    assert(not active("target"),"foreign atlas borrowed Classic HD contacts")
+    swap("Gold-Winged","winged")
+    assert(count==0)
+    host.GetRect,rim.GetRect,targetDragon.GetRect=rect,rimRect,dragonRect
+    C.combat=false
+    C.event("PLAYER_REGEN_ENABLED")
+    update()
+    assert(active("target") and dragonRain())
+    host.HDElite=nil
+    update()
+end
+combatDragons("MoTextures/UI-TargetingFrame-NoLevel.png")
+classicAPI.ClassicHDEliteActive=function() return true end
+combatDragons("UI-TargetingFrame-NoLevel.png")
+classicAPI.ClassicHDEliteActive=nil
+rim:SetTexture(root.."MoTextures/UI-TargetingFrame-NoLevel.png")
+update()
 targetDragon.alpha=1
 TargetFrame.ClassicFrame.HDElite=targetDragon
 BBF.UpdateClassicHDElite(TargetFrame)

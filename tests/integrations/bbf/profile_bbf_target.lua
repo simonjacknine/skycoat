@@ -39,7 +39,16 @@ reject(rim,"w",198.5)
 reject(t,"x",t.x+1)
 reject(t,"points",{})
 reject(TargetFrame,"w",234)
-reject(t.BossPortraitFrameTexture,"visible",true)
+local boss=t.BossPortraitFrameTexture
+boss.visible=true
+local plain=profile
+profile=assert(select(3,resolve()))
+assert(profile~=plain and profile.dragon=="gold","unmarked gold NPC on a mirrored BBF sheet")
+reject(boss,"bbfSelfElite",secret)
+reject(boss,"parent",UIParent)
+reject(boss,"uv",{1,0,1,1,0,0,0,1})
+boss.visible,profile=false,plain
+valid()
 reject(portrait,"visible",false)
 reject(portrait,"mask",nil)
 reject(portrait,"w",58)
