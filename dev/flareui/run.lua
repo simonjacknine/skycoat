@@ -1,5 +1,5 @@
 -- Each scale gets a fresh Lua 5.1 client. FlareUI is external, pinned source.
--- Load Skycoat, the actual palettes and the development sibling from their TOCs.
+-- Load Skycoat, the actual palettes and the bundled integration from their TOCs.
 local input,scale,emit,trace,version=...
 local client=dofile("tests/client.lua")
 local frame=dofile("dev/flareui/regions.lua")()
@@ -20,7 +20,8 @@ function C_AddOns.GetAddOnMetadata(name,field)
 end
 -- Zero is reserved for offline data. Never claim that a real build ran.
 function GetBuildInfo() return "offline","0","",16001 end
-client.installed.Skycoat_FlareUI=true
+sim.skycoatVersion=assert(metadata("Skycoat_FlareUI","Version"),"missing FlareUI integration version")
+assert(sim.skycoatVersion==metadata("Skycoat","Version"),"Skycoat and integration versions differ")
 client.event("ADDON_LOADED","FlareUI")
 sim.core=client.load()
 client.loadAddon("Skycoat_Palettes")

@@ -18,27 +18,30 @@ GAZETTE = os.environ.get("SKYCOAT_GAZETTE_ACTION_DIR")
 
 @unittest.skipUnless(PACKAGER and GAZETTE, "Set SKYCOAT_PACKAGER_DIR and SKYCOAT_GAZETTE_ACTION_DIR")
 class BigWigsWorkflow(unittest.TestCase):
-    def test_verified_four_folder_archive(self):
+    def test_verified_five_folder_archive(self):
         work = tempfile.TemporaryDirectory()
         self.addCleanup(work.cleanup)
         root = Path(work.name)
         toc = "Skycoat/Skycoat.toc"
         adapter = "Skycoat_BetterBlizzFrames"
         preview = "Skycoat_Preview"
+        flare = "Skycoat_FlareUI"
         game = {path: (ROOT / path).read_bytes() for path in
                 (toc, "Skycoat/GazetteProvider.lua", "Skycoat_Palettes/Skycoat_Palettes.toc",
-                 f"{adapter}/{adapter}.toc", f"{preview}/{preview}.toc")}
-        # Include every on-demand script so a missing file cannot pass as a complete preview.
-        for line in game[f"{preview}/{preview}.toc"].decode().splitlines():
-            if line.endswith(".lua") and not line.startswith("#"):
-                script = f"{preview}/{line}".replace("\\", "/")
-                game[script] = (ROOT / script).read_bytes()
+                 f"{adapter}/{adapter}.toc", f"{preview}/{preview}.toc", f"{flare}/{flare}.toc")}
+        # Include all scripts referenced by the preview and FlareUI manifests.
+        for folder in (preview, flare):
+            for line in game[f"{folder}/{folder}.toc"].decode().splitlines():
+                if line.endswith(".lua") and not line.startswith("#"):
+                    script = f"{folder}/{line}".replace("\\", "/")
+                    game[script] = (ROOT / script).read_bytes()
         game["Skycoat/Media/Onboarding/Art.blp"] = b"BLP2\x00\r\n@project-version@\xff"
         game["Skycoat_Palettes/Media/Snow.tga"] = bytes(range(256)) * 100
         game[f"{adapter}/Media/Motion/Rain/Test.blp"] = b"BLP2\x00\r\n@project-version@\xff" * 100
         game[f"{adapter}/Palettes/Rain.lua"] = b"-- @project-version@\r\n"
         game["Skycoat/README.md"] = b"[Guide](https://github.com/simonjacknine/skycoat/blob/main/docs/draft.md)"
         game[f"{adapter}/README.md"] = game["Skycoat/README.md"]
+        game[f"{flare}/README.md"] = game["Skycoat/README.md"]
         extras = {"docs/draft.md": b"", "tests/Test.lua": b"", ".gazette/state.json": b"{}"}
         (root / "LICENSE").write_bytes((ROOT / "LICENSE").read_bytes())
         for path, data in {**game, **extras, ".pkgmeta": (ROOT / ".pkgmeta").read_bytes()}.items():
@@ -66,7 +69,7 @@ class BigWigsWorkflow(unittest.TestCase):
         run(*cli, "validate", *options)
         run(sys.executable, ROOT / "dev/release/package_links.py", "--pin")
         sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=root).strip()
-        for guide in ("Skycoat/README.md", f"{adapter}/README.md"):
+        for guide in ("Skycoat/README.md", f"{adapter}/README.md", f"{flare}/README.md"):
             game[guide] = game[guide].replace(b"/main/", b"/" + sha + b"/")
         game["Skycoat/LICENSE"] = (root / "LICENSE").read_bytes()
         run("bash", Path(PACKAGER).resolve() / "release.sh", "-d", "-e", "-l", "-u", "-n", "Skycoat")
@@ -75,7 +78,7 @@ class BigWigsWorkflow(unittest.TestCase):
         run(sys.executable, ROOT / "dev/pipeline/compress_weather.py")
         self.assertLess((root / archive).stat().st_size, original_size)
         run(*cli, "verify-zip", ".release/*.zip", *options, "--require-folder", "Skycoat_Palettes",
-            "--require-folder", adapter, "--require-folder", preview,
+            "--require-folder", adapter, "--require-folder", preview, "--require-folder", flare,
             "--locale", "enUS", "--locale", "deDE", "--github-output", "digests")
         run(sys.executable, ROOT / "dev/release/curseforge.py", "verify")
 

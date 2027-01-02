@@ -1,6 +1,6 @@
 # Skycoat
 
-Skycoat adds prepared weather effects to the WoW Forever UI. Install `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview` and `Skycoat_BetterBlizzFrames` from the same build side by side under `Interface/AddOns`. The bundled integration loads only with BetterBlizzFrames. Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
+Skycoat adds weather effects to the WoW Forever UI. Install `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview`, `Skycoat_BetterBlizzFrames` and `Skycoat_FlareUI` from the same build side by side under `Interface/AddOns`. Each integration loads only with its host addon. Open **Settings → AddOns → Skycoat** or type `/skycoat options`.
 
 Every login and `/reload` starts with bare frames. Weather builds up from zero when you enter the world. Skycoat keeps your settings, including effect and simulation speeds. Moving between zones or entering an instance preserves the current deposits so they can react to the new climate.
 
@@ -35,7 +35,9 @@ The Sandstorm switch controls both blowing sand and the faint drift over dry gro
 
 [Sand and sandstorms](https://github.com/simonjacknine/skycoat/blob/main/docs/art/Sand/README.md) use the matching `Skycoat_Palettes` package. Sand rests only on upward-facing ledges and shallow curves. Grains slide down steep rims and fall away from the sides. Strong wind produces denser showers once the ledge is more than half full. Rain darkens and washes away deposits. Reduced motion and zero effect speed hide airborne grains. Typing hides them in that chat window. Try `/skycoat sandstorm` or hold `/skycoat test day sandstorm heavy` for a minute, then use `/skycoat weather rain` and `/skycoat live`.
 
-Each surface needs artwork registered for its actual layout. Skycoat supports the native WoW Forever HUD and selected BetterBlizzFrames layouts. [Layout catalog](https://github.com/simonjacknine/skycoat/blob/main/docs/effect-architecture.md) · [Artwork matrix](https://github.com/simonjacknine/skycoat/blob/main/docs/Skycoat-Wetterpaletten-Matrix.md)
+Skycoat supports the native WoW Forever HUD and selected FlareUI and BetterBlizzFrames layouts. [Layout catalog](https://github.com/simonjacknine/skycoat/blob/main/docs/effect-architecture.md) · [Artwork matrix](https://github.com/simonjacknine/skycoat/blob/main/docs/Skycoat-Wetterpaletten-Matrix.md)
+
+**FlareUI 7.4.11 or later** is optional. Weather starts automatically and follows the FlareUI, Forever and Modern layouts. Keep all five Skycoat folders installed even if you only use FlareUI. Some portrait textures come from `Skycoat_BetterBlizzFrames`. Use **Skycoat → Frames** to choose effects for each frame.
 
 **BetterBlizzFrames** is optional. Skycoat detects Classic, Classic HD, Forever, Retail and Pre-patch player and target frames automatically. This includes mirrored targets, Big and XL health bars, hidden mana, No Portrait and Pixel Border. Weather follows supported Elite, Rare and Rare Elite decorations, including the separate dragons in Starter and Bodify. Under **Skycoat → Frames**, use **Player Frame** and **Target Frame** to turn either one off.
 

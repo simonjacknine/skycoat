@@ -2,7 +2,7 @@
 ## Title: Skycoat |cff88c0d0[BetterBlizzFrames]|r
 ## IconTexture: Interface\AddOns\Skycoat\Media\Skycoat.tga
 ## Notes: Weather on BetterBlizzFrames unit frames and the Classic minimap.
-## Version: 1.0.5
+## Version: 1.0.6
 ## Dependencies: Skycoat
 ## LoadOnDemand: 1
 ## LoadWith: BetterBlizzFrames

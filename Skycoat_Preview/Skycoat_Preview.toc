@@ -2,7 +2,7 @@
 ## Title: Skycoat |cff88c0d0Preview|r
 ## IconTexture: Interface\AddOns\Skycoat\Media\Skycoat.tga
 ## Notes: Weather presentations, the seeded journey and manual tests for Skycoat.
-## Version: 1.0.5
+## Version: 1.0.6
 ## Dependencies: Skycoat
 ## LoadOnDemand: 1
 ## X-Part-Of: Skycoat

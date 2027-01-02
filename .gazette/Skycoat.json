@@ -1,6 +1,6 @@
 {
   "addon": "Skycoat",
-  "checksum": "343227439db40a5f22e877ba15be1dfbfcb83750a083ff008a0fec2443ebc5bb",
+  "checksum": "86fa08c884c0df6a36e7820a76e85b97cfb177f4f3c8893f62d9cb92b62fe068",
   "entries": [
     {
       "id": 1,
@@ -775,6 +775,114 @@
         "enUS": "66cfcbda016347c5208a0f759080e8e234fbd3435e0b8776346411692e2854b9"
       },
       "version": "1.0.5"
+    },
+    {
+      "id": 13,
+      "notes": {
+        "deDE": {
+          "changes": [
+            {
+              "text": "Ab FlareUI 7.4.11 starten die Wettereffekte in WoW Forever automatisch. Wenn du Skycoat manuell installierst, kopiere alle fünf Ordner aus der ZIP-Datei nach Interface/AddOns, einschließlich Skycoat_FlareUI.",
+              "type": "important"
+            },
+            {
+              "text": "In den Layouts FlareUI, Forever und Modern läuft Regen an den Porträträndern und Seiten der Spieler-, Ziel- und Fokusrahmen ab. Schnee und Eis folgen den Lebens- und Ressourcenleisten. Unter Skycoat → Frames kannst du einzelne Effekte anpassen.",
+              "type": "new"
+            },
+            {
+              "text": "Im Profil Immersive bildet sich an allen vier Innenkanten der quadratischen Minimap Frost und über der Karte fällt Schnee. Bei rotierender runder Minimap bleiben die Effekte am festen Rand.",
+              "type": "new"
+            },
+            {
+              "text": "Auf den FlareUI-Aktionsleisten 1–8 bedecken die Effekte mit Bar Frame Art die ganze Leiste. Ist nur Always Show Buttons aktiv, erhalten auch leere Tasten Effekte. Sind beide Optionen aus, bilden sich Ablagerungen nur auf belegten Plätzen.",
+              "type": "new"
+            },
+            {
+              "text": "Überlappende Tasten schützen nur den Teil der Erfahrungsleiste, den sie verdecken. Wettereffekte folgen auch den sichtbaren Menü- und Taschentasten, selbst bei ausgeblendetem Rahmen.",
+              "type": "new"
+            },
+            {
+              "text": "Die Effekte passen sich beim Einklappen der Questverfolgung an und folgen dem aktiven Chat-Tab. Während du tippst, pausieren die bewegten Effekte in diesem Chatfenster.",
+              "type": "new"
+            },
+            {
+              "text": "Skycoat Preview und Skycoat [FlareUI] zeigen in der AddOn-Liste jetzt das Skycoat-Symbol.",
+              "type": "improved"
+            },
+            {
+              "text": "Außerhalb des Kampfes zeigt /skycoat doctor den Texturstatus sichtbarer Effekte an. Fehlen Texturzuweisungen, empfiehlt die Diagnose, das vollständige Paket neu zu installieren.",
+              "type": "improved"
+            },
+            {
+              "text": "An der runden Minimap sammeln sich Regentropfen am Rand, lösen sich und fallen ab, ohne lange Fäden zu ziehen.",
+              "type": "fixed"
+            },
+            {
+              "text": "Auf Spieler- und Zielrahmen zieht der Wind jetzt vor Porträts, Namen und Leisten vorbei.",
+              "type": "fixed"
+            },
+            {
+              "text": "Im Profil Immersive folgen die Schneeflocken auf den Blizzard-Aktionsleisten jetzt den sichtbaren Plätzen, wenn sich die Belegung im Kampf ändert.",
+              "type": "fixed"
+            }
+          ],
+          "date": "2027-01-02"
+        },
+        "enUS": {
+          "changes": [
+            {
+              "text": "FlareUI 7.4.11 or later · Weather starts automatically on WoW Forever. If you install Skycoat manually, copy all five folders from the ZIP into Interface/AddOns, including Skycoat_FlareUI.",
+              "type": "important"
+            },
+            {
+              "text": "In the FlareUI, Forever and Modern layouts, rain runs down portrait rims and the sides of player, target and focus frames. Snow and ice follow the health and resource bars. Adjust individual effects under Skycoat → Frames.",
+              "type": "new"
+            },
+            {
+              "text": "In Immersive, the square minimap gains frost along all four inside edges and falling snow over the map. On a rotating round minimap, the weather stays on the fixed rim.",
+              "type": "new"
+            },
+            {
+              "text": "On FlareUI action bars 1–8, Bar Frame Art covers the whole bar. Always Show Buttons alone includes empty buttons. Turn both off to limit deposits to occupied slots.",
+              "type": "new"
+            },
+            {
+              "text": "Overlapping buttons shelter only the part of the experience bar beneath them. Weather also follows the visible menu and bag buttons, including borderless layouts.",
+              "type": "new"
+            },
+            {
+              "text": "Weather follows the quest tracker as you collapse it and switches to the active chat tab. Moving effects pause while you type in that chat window.",
+              "type": "new"
+            },
+            {
+              "text": "Skycoat Preview and Skycoat [FlareUI] now show the Skycoat icon in the AddOn List.",
+              "type": "improved"
+            },
+            {
+              "text": "Outside combat, /skycoat doctor reports the texture status of visible effects and suggests reinstalling the full package if textures are unassigned.",
+              "type": "improved"
+            },
+            {
+              "text": "On the round minimap, raindrops collect at the rim, break free and fall without stretching into long strands.",
+              "type": "fixed"
+            },
+            {
+              "text": "Wind now passes in front of portraits, names and bars on player and target frames.",
+              "type": "fixed"
+            },
+            {
+              "text": "In Immersive, snowflakes on Blizzard action bars now follow visible slots when buttons change in combat.",
+              "type": "fixed"
+            }
+          ],
+          "date": "2027-01-02"
+        }
+      },
+      "sha256": {
+        "deDE": "e0d3831f132aabf799abd2a28dfcde4623dddb2c1be78e8399954a1aba3d9c60",
+        "enUS": "024cc864b279577f0d48ca0afc9687a71cbed761f88303040e736b9606dcd947"
+      },
+      "version": "1.0.6"
     }
   ],
   "fallback": "enUS",

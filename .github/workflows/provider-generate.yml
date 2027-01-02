@@ -154,6 +154,7 @@ jobs:
             Skycoat_Palettes
             Skycoat_Preview
             Skycoat_BetterBlizzFrames
+            Skycoat_FlareUI
           archive: .release/Skycoat.zip
       - name: Check every packaged file and run the installed weather matrix
         id: check

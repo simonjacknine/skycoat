@@ -233,7 +233,7 @@ def run_scale(files, scale, spans, version):
     for case in sorted(expanded):
         a, b = records["expanded", case], records["collapsed", case]
         check_pair(a["probe"], b["probe"], a["parameters"])
-    return records, visibility
+    return records, visibility, sim.skycoatVersion
 
 
 def check_scale(reference, rows, scale):
@@ -253,7 +253,7 @@ def check_scale(reference, rows, scale):
 def measure(files, version):
     spans, records, checks = set(), [], []
     for scale in SCALES:
-        rows, effects = run_scale(files, scale, spans, version)
+        rows, effects, skycoat_version = run_scale(files, scale, spans, version)
         if scale == 1:
             reference = rows
         else:
@@ -267,7 +267,7 @@ def measure(files, version):
     return {
         "evidence": "offline-simulation", "liveVerified": False, "approvedForArt": False,
         "flareUI": version, "source": f"https://github.com/malkkav/FlareUI/tree/{REVISIONS[version]}",
-        "skycoat": "1.0.5 with development probe", "client": "Skycoat tests/client.lua, Lua 5.1",
+        "skycoat": skycoat_version, "client": "Skycoat tests/client.lua, Lua 5.1",
         "screenPx": [1920, 1080], "scales": SCALES, "seed": 6257,
         "matchedScalePairs": len(reference), "sourceSHA256": DIGESTS[version],
         "rect": "[left, top, width, height, effectiveScale] in root UI units, positive down from top left",
@@ -280,7 +280,7 @@ def measure(files, version):
             "Tracker atlas size 300 x 40 from the native Studio reference. Transparent edges unknown.",
             "Rank artwork uses the FlareUI placement paths with simulated classifications and atlas sizes. Combo points and extra mana are excluded. Dragon rectangles include transparent texels.",
             "Round minimap uses a projected Forever container on a fixed preview canvas. Shared Media uses a synthetic border. Chat, XP and action bars use simulated inputs.",
-            "Weather checks inspect playback state on the development integration. They do not prove visible pixels.",
+            "Weather checks inspect playback state. Visible pixels require in-game review.",
         ],
         "sourceSpans": [{"file": p, "first": a, "last": b} for p, a, b in sorted(spans)],
         "checks": checks, "total": len(records), "counts": dict(counts), "trackerPairs": counts["expanded"],

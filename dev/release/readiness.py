@@ -20,6 +20,8 @@ SMOKE = (
     "profiles/profile_target_elite", "integrations/bbf/profile_bbf_native_elite",
     "integrations/bbf/profile_bbf_custom_elite", "integrations/bbf/profile_bbf_classic",
     "integrations/bbf/visibility_bbf", "profiles/profile_gamepad",
+    "integrations/flare_live", "integrations/flare_unit_contacts",
+    "integrations/flare_bars", "integrations/flare_surfaces",
     "profiles/profile_xp_gamepad", "ui/doctor",
 )
 REVIEWS = ("code", "visual", "ingame")

@@ -2,22 +2,29 @@
 
 ## [Unveröffentlicht]
 
+## [1.0.6] - 2027-01-02
+
+### Wichtig
+
+- **Ab FlareUI 7.4.11** starten die Wettereffekte in WoW Forever automatisch. Wenn du Skycoat manuell installierst, kopiere alle fünf Ordner aus der ZIP-Datei nach `Interface/AddOns`, einschließlich `Skycoat_FlareUI`.
+
 ### Neu
 
-- **FlareUI-Integration** · Ab FlareUI 7.4.11 starten die Wettereffekte in WoW Forever automatisch. Behalte alle fünf Skycoat-Ordner aus dem Test-ZIP. Unter **Skycoat → Frames** kannst du einzelne Effekte anpassen.
-- An Spieler-, Ziel- und Fokusrahmen läuft Regen über die Porträtränder und Seitenkanten ab. Schnee und Eis folgen den Lebens- und Ressourcenleisten in den Layouts **FlareUI**, **Forever** und **Modern**.
+- In den Layouts **FlareUI**, **Forever** und **Modern** läuft Regen an den Porträträndern und Seiten der Spieler-, Ziel- und Fokusrahmen ab. Schnee und Eis folgen den Lebens- und Ressourcenleisten. Unter **Skycoat → Frames** kannst du einzelne Effekte anpassen.
 - Im Profil **Immersive** bildet sich an allen vier Innenkanten der quadratischen Minimap Frost und über der Karte fällt Schnee. Bei rotierender runder Minimap bleiben die Effekte am festen Rand.
-- Auf den Aktionsleisten 1–8 reicht **Bar Frame Art** oder **Always Show Buttons**, damit auch leere Plätze Wettereffekte erhalten. Sind beide Optionen aus, bilden sich Ablagerungen nur auf belegten Plätzen.
+- Auf den FlareUI-Aktionsleisten 1–8 bedecken die Effekte mit **Bar Frame Art** die ganze Leiste. Ist nur **Always Show Buttons** aktiv, erhalten auch leere Tasten Effekte. Sind beide Optionen aus, bilden sich Ablagerungen nur auf belegten Plätzen.
 - Überlappende Tasten schützen nur den Teil der Erfahrungsleiste, den sie verdecken. Wettereffekte folgen auch den sichtbaren Menü- und Taschentasten, selbst bei ausgeblendetem Rahmen.
 - Die Effekte passen sich beim Einklappen der Questverfolgung an und folgen dem aktiven Chat-Tab. Während du tippst, pausieren die bewegten Effekte in diesem Chatfenster.
 
 ### Verbessert
 
-- Skycoat Preview und das FlareUI-Testmodul zeigen in der AddOn-Liste jetzt das Skycoat-Symbol.
+- Skycoat Preview und Skycoat [FlareUI] zeigen in der AddOn-Liste jetzt das Skycoat-Symbol.
 - Außerhalb des Kampfes zeigt `/skycoat doctor` den Texturstatus sichtbarer Effekte an. Fehlen Texturzuweisungen, empfiehlt die Diagnose, das vollständige Paket neu zu installieren.
 
 ### Behoben
 
+- An der runden Minimap sammeln sich Regentropfen am Rand, lösen sich und fallen ab, ohne lange Fäden zu ziehen.
+- Auf Spieler- und Zielrahmen zieht der Wind jetzt vor Porträts, Namen und Leisten vorbei.
 - Im Profil **Immersive** folgen die Schneeflocken auf den Blizzard-Aktionsleisten jetzt den sichtbaren Plätzen, wenn sich die Belegung im Kampf ändert.
 
 ## [1.0.5] - 2026-12-31

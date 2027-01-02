@@ -144,7 +144,7 @@ class CurseForgeWorkflow(unittest.TestCase):
             cf.client_version(archive, expected_version=release["version"])
 
     def test_load_on_demand_manifests_required_in_build_and_upload(self):
-        for sibling in ("Skycoat_BetterBlizzFrames", "Skycoat_Preview"):
+        for sibling in ("Skycoat_BetterBlizzFrames", "Skycoat_FlareUI", "Skycoat_Preview"):
             for manifest, error in (
                 (None, f"Missing .*{sibling}"),
                 (b"## Interface: 16002\n## Version: 99.99.99\n", "interfaces differ"),

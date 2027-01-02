@@ -4,7 +4,7 @@
 
 **Historical snapshot · 29 December 2026** · [Phase 2](https://github.com/simonjacknine/skycoat/commit/b25a8bbf9f3b5cb25ac28b2e9d4c91408a0608fc) predates the separate preview module. The measurements and checklist below describe that build.
 
-[PR #75](https://github.com/simonjacknine/skycoat/pull/75) shipped in [Skycoat 1.0.4](https://github.com/simonjacknine/skycoat/releases/tag/v1.0.4) on 30 December 2026. Install all four folders from the ZIP together under `Interface/AddOns`. They are `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview` and `Skycoat_BetterBlizzFrames`.
+[PR #75](https://github.com/simonjacknine/skycoat/pull/75) shipped in [Skycoat 1.0.4](https://github.com/simonjacknine/skycoat/releases/tag/v1.0.4) on 30 December 2026. That ZIP contained `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview` and `Skycoat_BetterBlizzFrames`. See the [current installation instructions](../../README.md#installation) for the additional FlareUI folder in 1.0.6.
 
 The maintainer confirmed weather on the player frame, target frame and Classic minimap after login and reload with the corrected build. No separate Addon Profiler measurements were reported.
 
@@ -54,7 +54,7 @@ The 124-second comparison selected the same 12 excerpts at 30 fps before and aft
 - [Package lifecycle](../../tests/integrations/integration_package.lua) covers early and late hosts, delayed palettes, duplicate notifications, disabled integration, activation during combat, removal and reuse of existing saved variables. The sibling declares no saved variables.
 - [Isolation](../../tests/integrations/integration_isolation.lua) checks nested palette mutations, failed fitting and restricted anchors. [Lifecycle](../../tests/integrations/integration_lifecycle.lua) includes cancellation during a delayed binding.
 - The Phase 2 [asset audit](../../dev/pipeline/audit_weather_assets.py) counted 20 core, 4,623 shared and 666 optional media paths. All 87 Lua files appeared in their respective manifests. See the [1.0.4 inventory](../Effektbestand.md#medien-und-geladene-dateien) for the later figures.
-- The [release workflow](../../.github/workflows/provider-generate.yml) now checks the four folders listed above. [Release checks](../Release.md#local-checks-without-credentials) cover matching interfaces and versions, lossless ZIP compression, the Gazette provider and exact archive contents.
+- The [release workflow](../../.github/workflows/provider-generate.yml) checked the four folders listed above for 1.0.4. [Release checks](../Release.md#local-checks-without-credentials) cover matching interfaces and versions, lossless ZIP compression, the Gazette provider and exact archive contents.
 
 ### Offline results
 

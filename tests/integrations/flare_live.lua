@@ -4,9 +4,12 @@ local function startup(loadWith)
     local C=dofile("tests/client.lua")
     dofile("tests/fixtures/native_flight_fixture.lua")()
     SkycoatDB={effectSetupComplete=true,minimap=true,player=true,actionbar=true,effekt=3}
-    C.installed.Skycoat_FlareUI=true
+    assert(C.installed.Skycoat_FlareUI and C.manifests.Skycoat_FlareUI.folder=="Skycoat_FlareUI",
+        "FlareUI must be installed beside Skycoat")
     C.skipLoadWith=not loadWith
     local metadata=C_AddOns.GetAddOnMetadata
+    assert(metadata("Skycoat_FlareUI","Version")==metadata("Skycoat","Version"),"FlareUI version mismatch")
+    assert(metadata("Skycoat_FlareUI","X-Part-Of")=="Skycoat","FlareUI should be grouped with Skycoat")
     -- The AddOn List reads both tooltips before the integration loads.
     assert(metadata("Skycoat_FlareUI","Title")=="Skycoat |cff88c0d0[FlareUI]|r","unexpected AddOn List title")
     for field,example in pairs({Notes="action bars",["Notes-deDE"]="Aktionsleisten"}) do

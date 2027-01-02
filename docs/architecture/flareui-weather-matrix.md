@@ -2,7 +2,7 @@
 
 [Issue #28](https://github.com/simonjacknine/skycoat/issues/28) · [Layout assessment](flareui-assessment.md) · [Measurement guide](../art/FlareUI/README.md) · [Native palettes](../../Skycoat_Palettes/Blizzard/)
 
-The [development add-on](../../tests/addons/Skycoat_FlareUI/) implements the contacts below for Skycoat 1.0.5 and FlareUI 7.4.11 or later on WoW Forever 16001. [Install the matching test build](../art/FlareUI/README.md#try-the-integration). Weather starts automatically when FlareUI and the palettes are ready outside combat. In-game placement, readability and motion still need visual review.
+Skycoat 1.0.6 includes the [on-demand integration](../../Skycoat_FlareUI/) for FlareUI 7.4.11 or later on WoW Forever 16001. [Install all five folders](../art/FlareUI/README.md#try-the-integration). Weather starts automatically when FlareUI and the palettes are ready outside combat. Use the [in-game checklist](#in-game-checklist) to review placement, readability and motion in the packaged build.
 
 ## Effect coverage
 

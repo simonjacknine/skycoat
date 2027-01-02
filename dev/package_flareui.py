@@ -11,7 +11,7 @@ from lupa.lua51 import LuaRuntime
 
 ROOT = Path(__file__).resolve().parents[1]
 FOLDERS = ("Skycoat", "Skycoat_Palettes", "Skycoat_BetterBlizzFrames", "Skycoat_Preview",
-           "tests/addons/Skycoat_FlareUI")
+           "Skycoat_FlareUI")
 CHECKS = ("engine/visibility_native", "engine/visibility_bars", "integrations/bbf/visibility_bbf",
           "integrations/flare_live", "integrations/flare_probe", "integrations/flare_tracker",
           "integrations/flare_anchors", "integrations/flare_bars", "integrations/flare_units",
@@ -26,9 +26,8 @@ def inventory():
         source = ROOT / name
         if not source.is_file() or source.is_symlink():
             raise ValueError(f"Missing or invalid package file {name}")
-        files[name.removeprefix("tests/addons/")] = source
-    for folder in FOLDERS:
-        addon = Path(folder).name
+        files[name] = source
+    for addon in FOLDERS:
         if f"{addon}/{addon}.toc" not in files:
             raise ValueError(f"Missing tracked manifest for {addon}")
     return files
