@@ -2,9 +2,9 @@
 
 [Issue #28](https://github.com/simonjacknine/skycoat/issues/28) · [Try the integration](../art/FlareUI/README.md#try-the-integration) · [Weather matrix](flareui-weather-matrix.md) · [Integration API v1](integration-api-v1.md) · [Shared presets](generic-flipbooks.md)
 
-The [development add-on](../../tests/addons/Skycoat_FlareUI/) targets Skycoat 1.0.5 and [FlareUI 7.4.11](https://github.com/malkkav/FlareUI/tree/a78b7b462aedfa2a05c96002c484225d6889a5f4) or [7.4.12](https://github.com/malkkav/FlareUI/tree/092214f47d0df50f4b4cfb807df4165cd9ff1c3b) on WoW Forever 16001. It is excluded from releases. Keep all four Skycoat folders installed. The [unit adapter](../../tests/addons/Skycoat_FlareUI/Units.lua) reuses media from `Skycoat_BetterBlizzFrames` without loading the BetterBlizzFrames host.
+The [development add-on](../../tests/addons/Skycoat_FlareUI/) targets Skycoat 1.0.5 and FlareUI 7.4.11 or later on WoW Forever 16001. It is excluded from releases. Keep all five folders from the test ZIP installed. The [unit adapter](../../tests/addons/Skycoat_FlareUI/Units.lua) reuses media from `Skycoat_BetterBlizzFrames` without loading the BetterBlizzFrames host.
 
-Run `/scflare start` once per session to activate the available surfaces. The [adapter](../../tests/addons/Skycoat_FlareUI/Adapter.lua) registers one Skycoat integration with separate resolvers for the tracker, units, map and controls, bars and end caps, the Data Bar micro menu, XP and chat. Each resolver fits native palette layers to visible regions. A missing tracker API can leave the other surfaces active. Use `/scflare stop` or `/reload` to end the session. Capture commands only read geometry.
+Weather starts automatically when FlareUI and the shared palettes are ready outside combat. The [adapter](../../tests/addons/Skycoat_FlareUI/Adapter.lua) registers one Skycoat integration with separate resolvers for the tracker, units, map and controls, bars and end caps, the Data Bar micro menu, XP and chat. Each resolver fits native palette layers to visible regions. A missing tracker API can leave the other surfaces active. Check `/scflare status` for the latest decision. Use `/scflare stop` to suspend the integration until the next login or `/reload`. Capture commands only read geometry.
 
 The [contract fixture](../../tests/contracts/Skycoat_FlareUI_fixture.lua) tests synthetic layouts. The [offline replay](../art/FlareUI/README.md#repeat-the-offline-measurements) runs selected FlareUI layout and callback code with simulated game inputs. Live reference measurements, visual comparisons and click-through checks remain open.
 
@@ -12,9 +12,15 @@ The [contract fixture](../../tests/contracts/Skycoat_FlareUI_fixture.lua) tests 
 
 FlareUI 7.4.12 adds automatic quest tracking and retains [QuestTrackerAPI v1](https://github.com/malkkav/FlareUI/blob/7.4.12/Modules/ObjectiveTracker.lua#L2433-L2452). All 3,706 simulated tracker pairs have matching geometry across the two releases. The [square minimap](https://github.com/malkkav/FlareUI/blob/7.4.12/Modules/Minimap.lua#L718-L811) now supports hiding zone, clock, tracking and calendar independently.
 
-The [adapter](../../tests/addons/Skycoat_FlareUI/Adapter.lua) checks the installed version and interface for both measurement and playback. Startup reports missing methods separately. New releases require checking private region access and replaying the layout tests with their own source digests. The public API version alone cannot establish geometry compatibility.
+The [adapter](../../tests/addons/Skycoat_FlareUI/Adapter.lua) checks the same numeric minimum for playback and capture. Later patch, minor and major releases activate automatically. Each surface still checks the methods and geometry it uses. `/scflare status` identifies missing tracker methods. Compare two captures from the same host version.
+
+The offline simulator pins [7.4.11](https://github.com/malkkav/FlareUI/tree/a78b7b462aedfa2a05c96002c484225d6889a5f4) and [7.4.12](https://github.com/malkkav/FlareUI/tree/092214f47d0df50f4b4cfb807df4165cd9ff1c3b) to make layout measurements reproducible. These pins have no effect on activation in WoW. The [startup tests](../../tests/integrations/flare_live.lua) and [capture tests](../../tests/integrations/flare_probe.lua) exercise later version numbers with simulated host APIs.
 
 ## What the public API establishes
+
+On world entry Skycoat checks that both v1 APIs and the layout modules still belong to the same host. A late module or replacement triggers a new binding outside combat. A retry or failed subscription releases the previous API callbacks. A Data Bar micro menu can be active without replacement action bars.
+
+`FlareUI_UnitFramesAPI:GetFrame` and `GetPortrait` handle player, target and focus. Portrait callbacks report a changed portrait or mask. The overlay, health and power regions also signal visibility and size changes, because the portrait can keep the same dimensions while the resource strip disappears. Skycoat checks the prepared panel again after a burst of combat events and defers geometry changes until combat ends.
 
 [QuestTrackerAPI v1](https://github.com/malkkav/FlareUI/blob/7.4.11/API.md#L9-L54) places buttons beside quests. Positions are relative to UIParent and already account for a quest item. [Rows are reused](https://github.com/malkkav/FlareUI/blob/7.4.11/Modules/ObjectiveTracker.lua#L2276-L2376), can be stale during combat and change on scrolling. Use the public callback only as an invalidation signal. Ignore its row payload and recheck the holder through the shared queue. The [old procedural adapter](https://github.com/simonjacknine/skycoat/commit/26b150b087274a7a1758a02a5bf2a0ed9884649a) is no longer in Skycoat.
 
@@ -67,7 +73,7 @@ The controls below come from FlareUI source. Their ranges guide the tests. Visua
 - [x] Isolate measurement in an optional development sibling and exercise fallback, resizing, weather, budget, teardown and combat through [contracts](integration-compliance.md).
 - [x] Replay the pinned layout code and check the probe, tracker pairs and effective scales offline.
 - [ ] Collect the [first live pair](../art/FlareUI/README.md), compare reports, review painted masks and protect visible controls. Determine per-style eligibility before approving any interval.
-- [x] Connect the opt-in tracker to the public change callback and version-specific layout checks. Exercise activation, invalidation, clearance and teardown in the [tracker tests](../../tests/integrations/flare_live.lua).
+- [x] Connect the tracker to the public change callback and version-specific layout checks. Exercise automatic activation, invalidation, clearance and teardown in the [tracker tests](../../tests/integrations/flare_live.lua).
 - [ ] Check launcher startup, host disabled, late load, target layout changes, controller and keyboard, combat, `/reload`, click-through and both UI scales in WoW Forever.
 - [ ] Verify on-screen motion and compare Addon Profiler under identical conditions. Inspect `/skycoat doctor` for a single owner or deliberate suppression on each surface in the [matrix](flareui-weather-matrix.md).
 - [ ] After approval move the runtime adapter to a sibling beside Skycoat. Keep the probe in development. Update BigWigs, Gazette, archive allowlists, package links, asset audit and installation tests before shipping a fifth folder.

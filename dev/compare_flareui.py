@@ -3,14 +3,24 @@ import argparse
 import json
 import math
 from pathlib import Path
+import re
 
 from validate_references import finite_float, unique_keys
 
-VERSIONS = ("7.4.11", "7.4.12")
+MIN_VERSION = (7, 4, 11)
+VERSION = re.compile(r"[vV]?([0-9]+)\.([0-9]+)\.([0-9]+)(?:([+-])[0-9A-Za-z][0-9A-Za-z._-]*)?")
 REQUIRED = {"root", "header", "list", "title", "minimize"}
 STRIPS = {"stripL", "stripM", "stripR"}
 OPTIONAL = STRIPS | {"foot", "hints", "zone", "sort", "autoAccept", "autoTurnIn"}
 METADATA = {"sample", "build", "version", "gamepad", "padOpen", "uiScale"}
+
+
+def supported_version(value):
+    match = VERSION.fullmatch(value) if isinstance(value, str) else None
+    if not match:
+        return False
+    release = tuple(map(int, match.group(1, 2, 3)))
+    return release > MIN_VERSION or (release == MIN_VERSION and match[4] != "-")
 
 
 def numeric(value):
@@ -28,7 +38,7 @@ def validate(data, sample):
         raise ValueError(f"Expected a {sample} report")
     if not (REQUIRED | METADATA <= data.keys() <= REQUIRED | METADATA | OPTIONAL):
         raise ValueError(f"{sample} report has missing or unexpected fields")
-    if (data["version"] not in VERSIONS or not isinstance(data["build"], str) or not data["build"].isdigit()
+    if (not supported_version(data["version"]) or not isinstance(data["build"], str) or not data["build"].isdigit()
             or not numeric(data["uiScale"]) or data["uiScale"] <= 0
             or any(type(data[k]) is not bool for k in ("gamepad", "padOpen"))):
         raise ValueError(f"Unsupported {sample} metadata")

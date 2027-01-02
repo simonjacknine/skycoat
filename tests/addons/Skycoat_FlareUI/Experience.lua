@@ -23,7 +23,7 @@ end
 
 table.insert(A.modules,function(s)
     local xp=s.host.XPBar
-    if not xp or not xp.GetFrame then return end
+    if type(xp)~="table" or type(xp.GetFrame)~="function" then return end
     local previous,profile
     s.add("xp",function(key,lookup)
         if xp.ShouldLoad and not xp:ShouldLoad() then return end
@@ -75,6 +75,8 @@ table.insert(A.modules,function(s)
             profile,previous=p,id
         end
         return "FlareUI-XP-"..style,frame.Border or frame,frame,b.width,b.height,nil,profile
+    end,function(_,frame)
+        return frame==FlareUI_XPBar and not frame.fuiSample and (not xp.ShouldLoad or xp:ShouldLoad())
     end)
     return function()
         s.watch(xp,{"Init","Refresh"},s.refreshShelves)

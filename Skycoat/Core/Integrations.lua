@@ -84,6 +84,26 @@ local function watch(owner,object,methods,callback,before)
     else A.watchWeatherMethods(owner,object,methods,notify,owner.hero and before) end
 end
 
+-- The first combat notification checks the prepared panel immediately.
+-- A burst can finish with different visibility. Recheck that panel once
+-- on the driver, without binding it or retaining a retired adapter.
+local weakKeys={__mode="k"}
+local pending,checking=setmetatable({},weakKeys),setmetatable({},weakKeys)
+local function checkVisibility()
+    A.pendingIntegrationChecks=nil
+    -- A visibility callback can notify another surface. Keep those
+    -- notifications out of the table currently being traversed.
+    pending,checking=checking,pending
+    for surface,at in pairs(checking) do
+        local key=surface.id
+        if locked() and surface.owner.active and surface.checkedAt==at
+            and currentSurface(key)==surface and not A.explicitWeatherTarget(key) then
+            A.profileRenderer:checkVisibility(key,true)
+        end
+        checking[surface]=nil
+    end
+end
+
 local function context(owner)
     -- Foreign regions never receive addon fields. Values must not hold
     -- their own keys alive in the client's Lua 5.1 collector.
@@ -97,8 +117,19 @@ local function context(owner)
         -- During lockdown the ordinary queue also checks visibility. Coalesce
         -- the public notification burst without delaying native show/hide.
         if locked() then
+            if checking[surface] then return end
             local now=GetTime()
-            if surface.checkedAt==now then return end
+            if surface.checkedAt==now then
+                -- Generic resize invalidations already suspend the panel.
+                if current==surface and not surface.rig then
+                    pending[surface]=now
+                    if not A.pendingIntegrationChecks then
+                        A.pendingIntegrationChecks=checkVisibility
+                        A.wakeProfileDriver()
+                    end
+                end
+                return
+            end
             surface.checkedAt=now
         end
         if A.invalidateAdapter then A.invalidateAdapter(key) end
@@ -202,6 +233,7 @@ local function initialize(owner)
     owner.stage="palettes"
     if spec.requiresPalettes and not owner.generic then
         ctx.tools=paletteProvider(snapshot)
+        ctx.tools.supportsSourceUV=A.supportsSourceUV
         ctx.tools.actionContact=A.actionContact
         ctx.tools.actionShadow=A.actionShadow
         ctx.tools.actionExposure=A.actionExposure

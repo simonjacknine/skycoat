@@ -15,8 +15,8 @@ FOLDERS = ("Skycoat", "Skycoat_Palettes", "Skycoat_BetterBlizzFrames", "Skycoat_
 CHECKS = ("engine/visibility_native", "engine/visibility_bars", "integrations/bbf/visibility_bbf",
           "integrations/flare_live", "integrations/flare_probe", "integrations/flare_tracker",
           "integrations/flare_anchors", "integrations/flare_bars", "integrations/flare_units",
-          "integrations/flare_surfaces", "integrations/flare_rebind",
-          "ui/doctor")
+          "integrations/flare_unit_contacts", "integrations/flare_surfaces", "integrations/flare_rebind",
+          "ui/doctor", "ui/minimap_button")
 
 
 def inventory():

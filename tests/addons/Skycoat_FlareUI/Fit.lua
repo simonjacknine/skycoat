@@ -20,14 +20,17 @@ end
 
 -- The two painted contact lines are at (12,7) and (12,34.25) on the
 -- 300 x 40 native quest header. Keep the two lines independent of its text.
-function A.rails(bank,w,h,left,top,right,bottom,depth)
+function A.rails(bank,w,h,left,top,right,bottom,depth,footLeft,footRight)
     local profile={width=w,height=h,layers={},immersive={}}
-    local sx,sy=(right-left)/269,(bottom-top)/27.25
+    local topScale,sy=(right-left)/269,(bottom-top)/27.25
+    local footScale=footLeft and (footRight-footLeft)/269 or topScale
     local function fit(layer,interior)
         local lower=layer.y < -20
         local y=lower and bottom or top
+        local origin=lower and footLeft or left
+        local sx=lower and footScale or topScale
         local factor=interior and sy or depth
-        local row=A.place(layer,left+(layer.x-12)*sx,
+        local row=A.place(layer,origin+(layer.x-12)*sx,
             (layer.y+(lower and 34.25 or 7))*factor-y,sx,factor)
         local out=interior and profile.immersive or profile.layers
         out[#out+1]=row

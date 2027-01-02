@@ -86,7 +86,7 @@ local function list(sim,env,block)
     end
 end
 
--- Exercise the same session command, API notification and layout resolver
+-- Exercise the same automatic startup, API notification and layout resolver
 -- used on a live install. Only the game regions and quest inputs are mocked.
 local function weather(sim,env)
     local effects="snow ice icefringe snowfall rain sand sandstorm wind fog"
@@ -102,7 +102,7 @@ return function(sim)
     local pt=env.ns.PadTracker
     local driver=sim.core.profileRenderer
     env.ns.db={profile={}}
-    SlashCmdList.SKYCOATFLARE("start")
+    sim.client.event("PLAYER_ENTERING_WORLD",false,false)
     assert(next(env.OT.API.callbacks),"Tracker did not subscribe")
     local function verifyFoot(db,open)
         local rows=driver:boundPlayback("tracker").classes

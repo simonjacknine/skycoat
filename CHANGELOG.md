@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+### Added
+
+- **FlareUI integration** · Weather effects start automatically with FlareUI 7.4.11 or later on WoW Forever. Keep all five Skycoat folders from the test ZIP. Use **Skycoat → Frames** to adjust individual effects.
+- Rain runs down portrait rims and frame edges on player, target and focus frames. Snow and ice follow the health and resource bars in the **FlareUI**, **Forever** and **Modern** layouts.
+- In **Immersive**, the square minimap gains frost along all four inside edges and falling snow over the map. On a rotating round minimap, the weather stays on the fixed rim.
+- On action bars 1–8, **Bar Frame Art** or **Always Show Buttons** extends weather to empty slots. Turn both off to limit deposits to occupied slots.
+- Overlapping buttons shelter only the part of the experience bar beneath them. Weather also follows the visible menu and bag buttons, including borderless layouts.
+- Weather follows the quest tracker as you collapse it and switches to the active chat tab. Moving effects pause while you type in that chat window.
+
+### Changed
+
+- Skycoat Preview and the FlareUI test module now show the Skycoat icon in the AddOn List.
+- Outside combat, `/skycoat doctor` reports the texture status of visible effects and suggests reinstalling the full package if textures are unassigned.
+
+### Fixed
+
+- In **Immersive**, snowflakes on Blizzard action bars now follow visible slots when buttons change in combat.
+
 ## [1.0.5] - 2026-12-31
 
 ### Added

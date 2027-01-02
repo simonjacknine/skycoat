@@ -306,16 +306,18 @@ local function faceLayers(bank,row,count,stride,lanes,padding,inset,cells,icons)
         if wet then for _,layer in ipairs(wet) do place(layer,0,0) end end
     else
         local pitch=45+padding
+        local flake
         for n=0,count-1 do
             socket=n+1
+            if n%4==0 then flake=A.flakeSocket(icons,socket) end
             local lane,slot=math.floor(n/stride),n%stride
             local x=(row and slot or lane)*pitch
             local y=(row and lanes-1-lane or slot)*pitch
             if cells then x,y=cells[n+1].x*pitch,cells[n+1].y*pitch end
             if not icons or math.floor(icons/2^n)%2==1 then
                 place(bank.tiles[1+(n+lane)%3],x,y)
-                if n%4==0 then place(bank.flakes,x,y)
-                elseif n%4==2 then place(bank.drops,x,y) end
+                if socket==flake then place(bank.flakes,x,y) end
+                if n%4==2 then place(bank.drops,x,y) end
                 -- Spread moving effects across separate occupied sockets.
                 if bank.water and bank.water.tiles then
                     if row then place(bank.water.tiles[1],x,y) end

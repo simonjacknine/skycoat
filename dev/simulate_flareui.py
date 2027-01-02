@@ -280,7 +280,7 @@ def measure(files, version):
             "Tracker atlas size 300 x 40 from the native Studio reference. Transparent edges unknown.",
             "Rank artwork uses the FlareUI placement paths with simulated classifications and atlas sizes. Combo points and extra mana are excluded. Dragon rectangles include transparent texels.",
             "Round minimap uses a projected Forever container on a fixed preview canvas. Shared Media uses a synthetic border. Chat, XP and action bars use simulated inputs.",
-            "Weather checks inspect playback state on the opt-in integration. They do not prove visible pixels.",
+            "Weather checks inspect playback state on the development integration. They do not prove visible pixels.",
         ],
         "sourceSpans": [{"file": p, "first": a, "last": b} for p, a, b in sorted(spans)],
         "checks": checks, "total": len(records), "counts": dict(counts), "trackerPairs": counts["expanded"],

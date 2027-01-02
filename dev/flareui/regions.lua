@@ -4,7 +4,8 @@ return function()
     local widget=setmetatable({},getmetatable(UIParent))
     widget.__index=widget
     local function frame(parent,width,height,left,top,scale)
-        local f=setmetatable({parent=parent,w=width,h=height,points={},scale=scale or 1},widget)
+        -- World entry may reparent the Skycoat button to a measured minimap.
+        local f=setmetatable({parent=parent,w=width,h=height,points={},children={},scale=scale or 1},widget)
         if left or top then f:SetPoint("TOPLEFT",(left or 0)/f.scale,-(top or 0)/f.scale) end
         return f
     end

@@ -23,7 +23,10 @@ return function(sim)
     C.command("module minimap on")
     local function start()
         assert(not FlareUI_QuestTrackerAPI and not FlareUI.ObjectiveTracker)
-        SlashCmdList.SKYCOATFLARE("start")
+        -- Each new map shape uses a fresh host module. Simulate the
+        -- registration at reload after the preceding teardown check.
+        if sim.adapter.unregister then C.event("PLAYER_ENTERING_WORLD",false,false)
+        else sim.adapter.install() end
         assert(sim.adapter.running,sim.adapter.failure or C.messages[#C.messages])
     end
     local function stop()
@@ -120,7 +123,34 @@ return function(sim)
             edit:Show()
             refresh("chat")
             expect(id,"chat",true,true)
+            -- Hidden focus answers go through the same active-box fallback
+            -- as the pinned host, even for an always-visible idle editor.
+            local hidden,active={},nil
+            sim.block("Modules/Chat.lua","function Chat.BoxFocused(box)","-- Is any chat window being typed in?",
+                {Chat=FlareUI.Chat,canaccessvalue=function(value) return value~=hidden end,
+                ChatFrameUtil={GetActiveWindow=function() return active end}})
+            edit.focused=hidden
+            refresh("chat")
+            expect(id.."/idle","chat",true)
+            active=edit
+            refresh("chat")
+            expect(id.."/active","chat",true,true)
             edit:Hide()
+            local other=sim.frame(sim.root,400,160,100,100)
+            GeneralDockManager={primary=ChatFrame1}
+            FCFDock_GetSelectedWindow=function(dock) assert(dock==GeneralDockManager); return other end
+            refresh("chat")
+            expect(id.."/inactive-tab","chat",false)
+            -- The native dock also exposes its selection directly when
+            -- the FrameXML helper isn't available.
+            FCFDock_GetSelectedWindow=false
+            GeneralDockManager.selected=other
+            refresh("chat")
+            expect(id.."/inactive-dock","chat",false)
+            GeneralDockManager.selected=ChatFrame1
+            refresh("chat")
+            expect(id.."/active-dock","chat",true)
+            GeneralDockManager,FCFDock_GetSelectedWindow=nil,nil
             skin:SetAlpha(0)
             refresh("chat")
             expect(id,"chat",false)
@@ -153,17 +183,44 @@ return function(sim)
             left,right,top=(profile.width-side)/2,(profile.width+side)/2,(profile.height-side)/2
         end
         edges(id,profile,top,left,right)
-        -- A deposit or stream hanging from the square bezel must remain
-        -- shallow even at maximum map size. Protect the terrain and footer.
-        local inside={ice=16,snow=16,snowfall=25,meltwater=25}
+        -- Measure the terrain independently of its ornamental frame. The
+        -- framed title pushes it down, and border styles differ in width.
+        local frame=FlareUI.Minimap.Frame
+        local x,y=Minimap:GetLeft()-frame:GetLeft(),frame:GetTop()-Minimap:GetTop()
+        local size=Minimap:GetWidth()
+        local function near(a,b) return math.abs(a-b)<.01 end
+        local inside={meltwater=true,snowfall=true}
+        local contacts={ice={top=true,bottom=true,left=true,right=true},
+            snow={top=true,bottom=true,left=true,right=true}}
         for _,layer in ipairs(profile.immersive) do
-            local maxHeight=assert(inside[layer.class],id.." unexpected map interior")
-            assert(layer.height<=maxHeight and math.abs(layer.y+top)<.01,
-                id.." stretched "..layer.class.." across the map at height "..layer.height)
-            assert(layer.minEffect==3 and layer.width>=profile.width-8,id.." misplaced immersive contact")
-            inside[layer.class]=nil
+            assert(layer.minEffect==3,id.." interior below Immersive")
+            local w,h=layer.width,layer.height
+            local l,t=layer.x,-layer.y
+            if layer.class=="snowfall" then
+                assert(near(l,x) and near(t,y) and near(w,size) and near(h,size),
+                    id.." flakes do not cover the terrain")
+                inside.snowfall=nil
+            else
+                assert(l>=x-.01 and t>=y-.01 and l+w<=x+size+.01 and t+h<=y+size+.01,
+                    id.." interior extends beyond terrain")
+                assert(math.min(w,h)<=size/4,id.." material or stream covers map centre")
+                local missing=contacts[layer.class]
+                if missing then
+                    if layer.class=="ice" then assert(layer.glass,id.." lost glass frost") end
+                    if near(h,size) and near(l,x) then missing.left=nil end
+                    if near(h,size) and near(l+w,x+size) then missing.right=nil end
+                    if near(w,size) and near(t,y) and not layer.mirrorY then missing.top=nil end
+                    if near(w,size) and near(t+h,y+size) and layer.mirrorY then missing.bottom=nil end
+                else
+                    assert(layer.class=="meltwater" and h<=25 and near(t,y),id.." misplaced map stream")
+                    inside[layer.class]=nil
+                end
+            end
         end
-        assert(not next(inside),id.." missing immersive contact")
+        for class,missing in pairs(contacts) do
+            assert(not next(missing),id.." missing "..class.." on "..tostring(next(missing)))
+        end
+        assert(not next(inside),id.." missing immersive contact "..tostring(next(inside)))
     end
     local function capture(key,id,p)
         if key=="chat" then return chat(id,p) end
@@ -185,6 +242,8 @@ return function(sim)
                     local old=obj[k]
                     obj[k]=function(...) old(...); fn(...) end
                 end
+                -- Texture regions use the method fallback for visibility.
+                function MinimapCompassTextureUnderlay:HasScript() return false end
             end
             start()
             shapes[style]=true
@@ -200,7 +259,15 @@ return function(sim)
             -- Switch compass modes without a manual refresh. The pointer
             -- rotates independently of the stationary weather contact.
             MinimapCompassTexture:SetAtlas("UI-HUD-Minimap-Frame-Pointer")
+            C.run(.45,20)
+            expect(id.."/pointer-only","minimap",false)
             MinimapCompassTextureUnderlay:SetShown(true)
+            C.run(.45,20)
+            checkMap(id,false,{rotation=true})
+            MinimapCompassTextureUnderlay:SetAlpha(0)
+            C.run(.45,20)
+            expect(id.."/hidden-ring","minimap",false)
+            MinimapCompassTextureUnderlay:SetAlpha(1)
             C.run(.45,20)
             checkMap(id,false,{rotation=true})
             MinimapCompassTexture:SetAtlas("UI-HUD-Minimap-Frame")

@@ -157,6 +157,9 @@ Use the following helpers on `ctx.tools` during layout resolution. Cache the fit
 | Helper | Input and result |
 | --- | --- |
 | `unitPlate(right)` | An isolated native I05 ice plate and break animation for the right (player) or left (target) edge |
+| `unitSnowfall()` | A copy of the native airborne snow layer for the exposed unit frame and portrait span. Retain its intensity and motion settings. |
+| `unitSnow(player)` | Fresh native inner snow and metal seam layers for the player (true) or a normal C60 target (false). Both include growth and thaw stages. |
+| `targetRain()` | An isolated copy of the native target rain definitions. Pair with `playerRain` for the opposite edge. Fit the flow to the frame and keep falling drops at their original size. |
 | `verticalStrips()` | A copy of the native column materials, drainage and motion definitions. Keep airborne layers above a thin trim and limit releases to their authored paths. |
 | `actionContact(lower, upper, clearance)` | Each box has `x`, `top`, `width`, `height` and effective `scale`. Returns the horizontal intersection in lower-box units when the gap is within clearance. |
 | `actionShadow(spans, lower, upper, clearance, upperSpec)` | Append supported intervals to a local list. Omit the spec for a continuous ledge. |
@@ -171,6 +174,8 @@ See [the BBF registration](../../Skycoat_BetterBlizzFrames/BBFIntegration.lua), 
 ## Reflecting passive artwork
 
 Set `mirrorX=true` or `mirrorY=true` on an authored passive layer to reverse its horizontal or vertical texture coordinates. Both flags together rotate the art 180 degrees. The same transform applies to growth, thaw, dry and wet buffers. The anchor stays fixed. Choose artwork whose contact and gravity still make sense after the transform.
+
+When `ctx.tools.supportsSourceUV` is true, use `sourceUV={left,right,top,bottom}` to fit individual ledges from one passive sheet. Coordinates must increase on each axis within 0–1. A valid rectangle takes precedence over reflection. Invalid rectangles fall back to the usual mirror flags or the whole texture.
 
 Native FlipBooks, timed sequences, falling pieces and fracture layers keep their own coordinates. Detached action bar strips retain their prepared crops. Rebinding clears unused reflections.
 

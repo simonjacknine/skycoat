@@ -1,5 +1,4 @@
--- Session-only tracker for the geometry measured on the supported FlareUI releases.
--- Public callbacks signal changes. The private frame layout is version gated.
+-- Public callbacks signal changes. Verify private frame geometry before fitting.
 local _,adapter=...
 local function near(a,b) return math.abs(a-b)<.01 end
 local function contact(stripTop)
@@ -67,17 +66,21 @@ local function trackerSource(host,api)
             watch(region,{"SetPoint","ClearAllPoints","SetScale"},changed)
         end
     end
-    function source.subscribe(notify,subscribe)
+    function source.subscribe(notify,subscribe,cleanup)
         changed,watch=notify,subscribe
         if pad then watch(pad,{"Opened","Closed","MarkItem","ShowHints"},notify) end
+        -- The v1 callback follows item-button placement. Creating the
+        -- holder or repainting its border can precede that notification.
+        watch(tracker,{"Init","ApplyLook"},notify)
         local painted -- The first notification may restore an initially faded host.
         watch(tracker,{"SetFadeAlpha"},function(_,alpha)
             local visible=adapter.finite(alpha) and alpha>.002
             if visible~=painted then painted=visible; notify() end
         end)
-        -- Ignore the pooled rows, including their text, IDs and secure buttons.
+        -- Install teardown first in case the host saves a listener before
+        -- raising an error. Ignore the callback's pooled quest rows.
+        cleanup(function() api:UnregisterCallback(source) end)
         api:RegisterCallback(source,notify)
-        return function() api:UnregisterCallback(source) end
     end
     function source.read()
         if FlareUI~=host or FlareUI_QuestTrackerAPI~=api or host.ObjectiveTracker~=tracker then return end
@@ -145,8 +148,8 @@ end
 
 local function missingTracker(host,api)
     local tracker=host and host.ObjectiveTracker
-    if not tracker then return "FlareUI ObjectiveTracker missing. Restart WoW after updating FlareUI." end
-    if not api then return "QuestTrackerAPI missing. Restart WoW after updating FlareUI." end
+    if type(tracker)~="table" then return "FlareUI ObjectiveTracker missing. Restart WoW after updating FlareUI." end
+    if type(api)~="table" then return "QuestTrackerAPI missing. Restart WoW after updating FlareUI." end
     if api.version~=1 then return "QuestTrackerAPI v"..tostring(api.version).." detected. Expected v1." end
     for _,key in ipairs({"IsActive","RegisterCallback","UnregisterCallback"}) do
         if type(api[key])~="function" then return "QuestTrackerAPI."..key.." missing." end
@@ -154,61 +157,91 @@ local function missingTracker(host,api)
     for _,key in ipairs({"GetFrame","WantedInMode"}) do
         if type(tracker[key])~="function" then return "ObjectiveTracker."..key.." missing." end
     end
-    if not tracker.Pad or type(tracker.Pad.Parts)~="function" then return "ObjectiveTracker.Pad.Parts missing." end
+    if type(tracker.Pad)~="table" or type(tracker.Pad.Parts)~="function" then return "ObjectiveTracker.Pad.Parts missing." end
+end
+
+-- A resolver and its observers capture the same module at registration.
+-- Replacing one without changing the public APIs must also retire its hooks.
+local modules={"ObjectiveTracker","PadTracker","UnitFrames","Minimap","OwnBars","ActionBars","DataBar","XPBar","Chat"}
+local function unitAPI()
+    local api=FlareUI_UnitFramesAPI
+    if type(api)=="table" and api.version==1 and type(api.GetFrame)=="function"
+        and type(api.GetPortrait)=="function" then return api end
+end
+local function current(source)
+    if source.host~=FlareUI or source.unitAPI~=unitAPI()
+        or source.trackerAPI~=FlareUI_QuestTrackerAPI then return false end
+    for _,key in ipairs(modules) do
+        if source.modules[key]~=FlareUI[key] then return false end
+    end
+    return (source.read~=nil)==(missingTracker(FlareUI,FlareUI_QuestTrackerAPI)==nil)
+end
+
+function adapter.liveSource()
+    local host,api=FlareUI,FlareUI_QuestTrackerAPI
+    if type(host)~="table" then return nil,"Waiting for FlareUI." end
+    local version,reason=adapter.release()
+    if not version then return nil,reason end
+    local missing,units=missingTracker(host,api),unitAPI()
+    if missing and not (FlareUI_ObjectiveTracker or units or host.Minimap or host.OwnBars
+        or host.DataBar or host.XPBar or host.Chat) then
+        return nil,"FlareUI "..version.." · "..missing
+    end
+    local source=missing and {status=missing} or trackerSource(host,api)
+    source.version,source.host=version,host
+    source.trackerAPI,source.unitAPI=api,units
+    source.modules={}
+    for _,key in ipairs(modules) do source.modules[key]=host[key] end
+    return source
 end
 
 local function state(source)
     local query=SkycoatWeatherProfiles.GetIntegrationState
     if query then return query("FlareUI") end
     -- Earlier builds expose retirement only through observer teardown.
+    if not source then return "WAITING" end
     return source.retired and "FAILED" or "ACTIVE"
 end
 
 -- Report the last safe layout decision without inspecting frames on demand.
 function adapter.status()
     local source=adapter.running
-    if not source then return "FlareUI integration stopped. Use /scflare start." end
+    if adapter.reason then return adapter.reason end
+    if adapter.failure then return "FlareUI integration failed. "..adapter.failure end
     local status,detail=state(source)
+    if status=="STOPPED" or not adapter.unregister then return "FlareUI integration stopped until reload." end
     if status=="WAITING" then return detail or "FlareUI integration is waiting for activation." end
     if status~="ACTIVE" then
-        return "FlareUI integration failed. "..(detail or "See /skycoat doctor.").." Retry with /scflare start."
+        return "FlareUI integration failed. "..(detail or "See /skycoat doctor.")
     end
     if source.problem then return "FlareUI "..source.version.." · Geometry unavailable for "..source.problem end
     return "FlareUI "..source.version.." · Integration active. "..(source.status or "Use /skycoat doctor to check individual surfaces.")
 end
 
-function adapter.toggle(start)
-    if not start then
-        if adapter.running then adapter.running=nil; adapter.install(nil) end
-        return "FlareUI integration stopped."
-    end
-    local current=adapter.running
-    if current then
-        local status=state(current)
-        if status=="WAITING" then return adapter.status() end
-        if status=="ACTIVE" and current.host==FlareUI then
-            if current.refresh then current.refresh() end
-            return adapter.status()
-        end
-    end
-    local version,reason=adapter.release()
-    if not version then return reason end
-    local host,api=FlareUI,FlareUI_QuestTrackerAPI
-    local prefix="FlareUI "..version.." · "
-    local missing=missingTracker(host,api)
-    local other=host and (FlareUI_UnitFramesAPI or host.Minimap or host.OwnBars or host.XPBar or host.Chat)
-    if missing and not other then return prefix..missing end
-    local source=missing and {status=missing} or trackerSource(host,api)
-    source.version,source.host=version,host
-    adapter.running=nil
-    local registered,err=adapter.install(source)
-    if not registered then return prefix.."FlareUI integration could not register. "..(err or "") end
-    adapter.running=source
-    if state(source)~="ACTIVE" then return adapter.status() end
-    if missing then return prefix.."Integration active. "..missing end
-    local profile=host.db and host.db.profile
-    if profile and profile.objectivetracker and profile.objectivetracker.enabled==false then
-        return prefix.."Integration active. Quest Tracker is disabled."
-    end
-    return prefix.."FlareUI integration enabled until reload. Check /scflare status or use /scflare stop."
+-- A host may publish an API after login. Keep healthy subscriptions intact
+-- and retry incomplete detection or retired bindings on a safe world entry.
+local retry=CreateFrame("Frame")
+retry:RegisterEvent("PLAYER_ENTERING_WORLD")
+retry:SetScript("OnEvent",function(self)
+    if InCombatLockdown() then self:RegisterEvent("PLAYER_REGEN_ENABLED"); return end
+    self:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    local source=adapter.running
+    local status=state(source)
+    if status=="ACTIVE" then
+        if not source or not source.version then return end
+        local ok,unchanged=pcall(current,source)
+        if ok and unchanged then return end
+    elseif status~="FAILED" and not adapter.reason then return end
+    adapter.install()
+end)
+
+function adapter.stop()
+    retry:UnregisterEvent("PLAYER_ENTERING_WORLD")
+    retry:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    if adapter.unregister then adapter.unregister() end
+    adapter.unregister,adapter.running,adapter.reason,adapter.failure=nil,nil,nil,nil
+    return adapter.status()
 end
+
+-- Register after every surface module, even when both dependencies are ready.
+adapter.install()

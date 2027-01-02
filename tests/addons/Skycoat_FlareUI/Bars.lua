@@ -15,32 +15,44 @@ local function hasFace(button)
     return not (issecretvalue and issecretvalue(texture)) and texture~=nil and texture~=0
 end
 
-local function sockets(ob,i,settings)
+local function sockets(ob,i,settings,sparse)
     local w,h,stride,pad,n=ob.GridSize(settings)
     local corner=ob.FillCorner(settings)
-    local buttons=ob.Buttons and ob.Buttons("bar"..i)
-    local icons=0
+    -- Visible placeholders and frame art both support the whole grid,
+    -- including Immersive interiors. Only a bare grid needs icon reads.
+    local buttons=sparse and ob.Buttons and ob.Buttons("bar"..i)
+    local mask=sparse and 0 or 2^n-1
     if buttons and next(buttons) then
         for j=1,n do
             local ok,filled=pcall(hasFace,buttons[j])
-            if ok and filled then icons=icons+2^(j-1) end
+            if ok and filled then mask=mask+2^(j-1) end
         end
     end
     return {horizontal=settings.horizontal~=false,count=n,stride=stride,padding=pad,
         right=corner:find("RIGHT")~=nil,bottom=corner:find("BOTTOM")~=nil,
-        icons=icons,support=settings.alwaysShow==false and icons or 2^n-1},w,h
+        icons=mask,support=mask},w,h
 end
 
 local function active(ob,i)
     local holder=ob and ob.swapped and not ob.editing and ob.Holder("bar"..i)
     if holder and holder.flareShown~=false and holder.layoutSettings then
-        return A.bounds(holder.grid),holder.layoutSettings
+        return A.bounds(holder.grid),holder
     end
+end
+
+-- FlareUI stores Bar Frame Art inverted. Prefer the setting while the
+-- metal texture is being rebuilt. Older layouts can omit the flag.
+local function sparse(holder)
+    local settings=holder.layoutSettings
+    if settings.alwaysShow~=false then return false end
+    if settings.hideArt~=nil then return settings.hideArt==true end
+    return not A.bounds(holder.borderArt)
 end
 
 local function xpBox(s)
     local xp=s.host.XPBar
-    if xp and xp.GetFrame and (not xp.ShouldLoad or xp:ShouldLoad()) then
+    if type(xp)=="table" and type(xp.GetFrame)=="function"
+        and (not xp.ShouldLoad or type(xp.ShouldLoad)=="function" and xp:ShouldLoad()) then
         local f=xp:GetFrame()
         s.observeShelf(f)
         if f and f==FlareUI_XPBar and not f.fuiSample and A.bounds(f.Left) then return A.bounds(f) end
@@ -58,9 +70,9 @@ local function shadows(s,box,index)
     end
     for i=1,8 do
         if i~=index then
-            local b,settings=active(ob,i)
+            local b,holder=active(ob,i)
             if b and s.tools.actionContact(box,b,16.5) then
-                local spec=settings.alwaysShow==false and sockets(ob,i,settings)
+                local spec=sparse(holder) and sockets(ob,i,holder.layoutSettings,true)
                 s.tools.actionShadow(spans,box,b,16.5,spec)
             end
         end
@@ -78,9 +90,10 @@ local function bar(s,ob,i)
         s.observeShelf(holder)
         s.observeShelf(grid)
         s.observeShelf(grid and grid.box)
-        local box,settings=active(ob,i)
+        local box=active(ob,i)
         if not box or not grid.box then return false end
-        local spec,w,h=sockets(ob,i,settings)
+        local settings=holder.layoutSettings
+        local spec,w,h=sockets(ob,i,settings,sparse(holder))
         if math.abs(w-box.width)>.05 or math.abs(h-box.height)>.05 or spec.support==0 then return false end
         spec.exposed=s.tools.actionExposure(spec,shadows(s,box,i))
         local art=A.localBox(holder.borderArt,box)
@@ -95,6 +108,8 @@ local function bar(s,ob,i)
         end
         if not profile then return false end
         return layout,grid.box,grid,w,h,nil,profile
+    end,function()
+        return ob.swapped and not ob.editing
     end)
 end
 
@@ -124,8 +139,8 @@ local function cap(s,ob,side)
 end
 
 local utilityEnds={
-    actionmenu={"MicroMenu","CharacterMicroButton","MainMenuMicroButton","Camelot-Menu"},
-    actionbags={"BagsBar","KeyRingButton","MainMenuBarBackpackButton","Camelot-Bags"},
+    actionmenu={"MicroMenu","CharacterMicroButton","MainMenuMicroButton","Camelot-Menu","borderlessMenu"},
+    actionbags={"BagsBar","KeyRingButton","MainMenuBarBackpackButton","Camelot-Bags","collapsibleBags"},
 }
 
 -- Use the same physical bookends as Blizzard. A folded strip can retain
@@ -142,7 +157,12 @@ local function utilityBox(s,id)
     if host.isHorizontal==false or first:GetParent()~=host or last:GetParent()~=host
         or host.Selection and host.Selection:IsShown() then return end
     local a,b=A.bounds(first),A.bounds(last)
-    if not a or not b or host.BorderArt and not A.bounds(host.BorderArt) then return end
+    if not a or not b then return end
+    -- SetArt hides the border even on an expanded, fully visible strip.
+    local db=s.host.db
+    local settings=db and db.profile and db.profile.actionbars
+    if host.BorderArt and not (settings and settings.enabled and settings[refs[5]])
+        and not A.bounds(host.BorderArt) then return end
     local k=b.scale/a.scale
     local span=(b.x+b.width)*k-a.x
     if math.abs(b.top*k-a.top)>6 or span<100 or span>600 then return end
@@ -151,10 +171,11 @@ local function utilityBox(s,id)
 end
 
 local function dataBox(s,data)
-    if not data or not data.GetFrame then return end
+    if type(data)~="table" or type(data.GetFrame)~="function" then return end
     local bar=data:GetFrame()
     if not bar or not data.cells then return end
     s.observe("actionmenu",bar,{"SetScale"},true)
+    s.fade("actionmenu",bar)
     local first,box,right,count
     for _,cell in ipairs(data.cells) do
         if cell.item=="micro" then
@@ -172,8 +193,18 @@ local function dataBox(s,data)
     end
 end
 
-local function utility(s,id)
+local function utility(s,id,edgeVisible)
     local previous,profile
+    local refs=utilityEnds[id]
+    -- In lockdown the driver checks the parent and first button. The
+    -- other bookend can disappear without either of those changing.
+    local function visible(host,first,layout)
+        if layout=="FlareUI-MicroMenu" then return not s.host.DataBar.reordering end
+        local ob=s.host.OwnBars
+        local last=_G[refs[3]]
+        return ob and ob.swapped and not ob.editing and host==_G[refs[1]] and first==_G[refs[2]]
+            and edgeVisible(last) and first:GetParent()==host and last:GetParent()==host
+    end
     s.add(id,function(_,lookup)
         local box,host,anchor,layout
         if id=="actionmenu" then box,host,anchor,layout=dataBox(s,s.host.DataBar) end
@@ -184,7 +215,7 @@ local function utility(s,id)
             box,host,anchor,layout=utilityBox(s,id)
         end
         if not box then return end
-        local source=lookup(utilityEnds[id][4])
+        local source=lookup(refs[4])
         if not source then return false end
         local w,h=anchor:GetSize()
         local span=box.width
@@ -205,7 +236,7 @@ local function utility(s,id)
             previous,profile=signature,p
         end
         return layout,host,anchor,w,h,nil,profile
-    end)
+    end,visible)
 end
 
 local events
@@ -238,9 +269,17 @@ table.insert(A.modules,function(s)
     function s.freeFoot(box)
         if box.top-box.height<32 then return false end
         for i=1,8 do
-            local b,settings=active(ob,i)
-            if b and s.tools.actionContact(b,box,32*box.scale/b.scale)
-                and (settings.alwaysShow~=false or sockets(ob,i,settings).support~=0) then return false end
+            local b,holder=active(ob,i)
+            if b then
+                local left,right=s.tools.actionContact(b,box,32*box.scale/b.scale)
+                if left then
+                    if not sparse(holder) then return false end
+                    local spec=sockets(ob,i,holder.layoutSettings,true)
+                    -- Exposure samples centres. Include a button touching
+                    -- either end of the XP span, even at a different scale.
+                    if s.tools.actionExposure(spec,{{left-22.5,right+22.5}})~=spec.support then return false end
+                end
+            end
         end
         for id in pairs(utilityEnds) do
             local b=utilityBox(s,id)
@@ -253,7 +292,8 @@ table.insert(A.modules,function(s)
         cap(s,ob,"Left")
         cap(s,ob,"Right")
     end
-    for id in pairs(utilityEnds) do utility(s,id) end
+    local edgeVisible=SkycoatWeatherProfiles.GetLayoutTools(1).edgeVisible
+    for id in pairs(utilityEnds) do utility(s,id,edgeVisible) end
     return function()
         local function caps()
             s.invalidate("actioncapleft")

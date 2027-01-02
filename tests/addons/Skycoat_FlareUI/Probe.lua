@@ -115,7 +115,9 @@ local function snapshot(sample,version)
         add("map",Minimap)
         if square then
             decoration("header",map.Header)
-            if version=="7.4.12" then
+            -- Only maps with independent top controls position these
+            -- regions separately. Never call the host's settings migration.
+            if type(map.TopHidden)=="function" then
                 decoration("zone",MinimapCluster.ZoneTextButton)
                 decoration("clock",TimeManagerClockButton)
             end
@@ -184,8 +186,8 @@ SlashCmdList.SKYCOATFLARE=function(message)
         DEFAULT_CHAT_FRAME:AddMessage("Skycoat · "..adapter.status())
         return
     end
-    if action=="start" or action=="stop" then
-        DEFAULT_CHAT_FRAME:AddMessage("Skycoat · "..adapter.toggle(action=="start"))
+    if action=="stop" then
+        DEFAULT_CHAT_FRAME:AddMessage("Skycoat · "..adapter.stop())
         return
     end
     local version,reason=adapter.release()
@@ -197,7 +199,7 @@ SlashCmdList.SKYCOATFLARE=function(message)
     if not ok then
         DEFAULT_CHAT_FRAME:AddMessage("Skycoat · A live, visible FlareUI "..version.." layout is required. Close Edit Mode and settings.")
     elseif not report then
-        DEFAULT_CHAT_FRAME:AddMessage("Skycoat · /scflare expanded | collapsed | player | target | focus | minimap | bar1–bar8 | xp | chat | start | status | stop")
+        DEFAULT_CHAT_FRAME:AddMessage("Skycoat · /scflare expanded | collapsed | player | target | focus | minimap | bar1–bar8 | xp | chat | status | stop")
     else
         box=box or copyBox()
         box:RegisterEvent("PLAYER_REGEN_DISABLED")

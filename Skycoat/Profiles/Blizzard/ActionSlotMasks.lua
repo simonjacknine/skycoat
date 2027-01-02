@@ -309,6 +309,17 @@ function A.prepareXPWeather(player,columns,sx,sy)
     return layout
 end
 
+-- One native FlipBook per four tiled buttons. Measured grids select its
+-- anchor once when fitted. Native grids can change occupancy in combat.
+function A.flakeSocket(bits,first)
+    if not bits then return first end
+    bits=math.floor(bits/2^(first-1))
+    for i=first,first+3 do
+        if bits%2==1 then return i end
+        bits=math.floor(bits/2)
+    end
+end
+
 function A.prepareSlotMasks(player,grid,sx,sy)
     local layout={player=player,grid=grid,sx=sx,sy=sy,used=0,groups={},faces={},bands={},
         edges={top={},left={},right={},rows={}}}
@@ -333,12 +344,22 @@ function A.prepareSlotMasks(player,grid,sx,sy)
                 end
             end
             include(group,row)
+        elseif index and index>0 and layer.class=="snowfall" then
+            local group=newGroup(layout)
+            layout.flakes=layout.flakes or {}
+            layout.flakes[index]=group
+            group.socket=index
+            include(group,row)
         elseif index then
             local group=layout.faces[index]
             if not group then
                 group=newGroup(layout)
                 layout.faces[index]=group
-                if index==0 then prepareMask(player,layout,group,grid.count,not grid.row,grid.framed and 6 or 0) end
+                if index==0 then
+                    prepareMask(player,layout,group,grid.count,not grid.row,grid.framed and 6 or 0)
+                else
+                    group.x,group.y=layer.x*sx,layer.y*sy
+                end
             end
             include(group,row)
         end
@@ -641,6 +662,17 @@ function A.updateSlotMasks(layout,bits)
     for index,group in pairs(layout.faces) do
         if index==0 then show(layout,group,bits,bits==grid.all)
         else show(layout,group,math.floor(bits/2^(index-1))%2,true) end
+    end
+    if layout.flakes then
+        for first,group in pairs(layout.flakes) do
+            local socket=A.flakeSocket(bits,first)
+            local face=layout.faces[socket]
+            if face and group.socket~=socket then
+                group.rows[1].texture:SetPoint("TOPLEFT",layout.player.frame,"TOPLEFT",face.x,face.y)
+                group.socket=socket
+            end
+            gate(layout,group,not face)
+        end
     end
     A.projectSlotGrid(grid,bits,layout.edges)
     for band,copies in pairs(layout.bands) do

@@ -1,5 +1,98 @@
--- Session-only integration. The host can become ready after registration.
+-- The host can finish before Skycoat or publish its tracker API later.
 local spec=dofile("tests/contracts/Skycoat_FlareUI_fixture.lua")
+local function startup(loadWith)
+    local C=dofile("tests/client.lua")
+    dofile("tests/fixtures/native_flight_fixture.lua")()
+    SkycoatDB={effectSetupComplete=true,minimap=true,player=true,actionbar=true,effekt=3}
+    C.installed.Skycoat_FlareUI=true
+    C.skipLoadWith=not loadWith
+    local metadata=C_AddOns.GetAddOnMetadata
+    -- The AddOn List reads both tooltips before the integration loads.
+    assert(metadata("Skycoat_FlareUI","Title")=="Skycoat |cff88c0d0[FlareUI]|r","unexpected AddOn List title")
+    for field,example in pairs({Notes="action bars",["Notes-deDE"]="Aktionsleisten"}) do
+        local notes=metadata("Skycoat_FlareUI",field)
+        assert(notes and notes:find("7.4.11",1,true) and notes:find("automat",1,true)
+            and notes:find(example,1,true) and not notes:find("/scflare",1,true),"unexpected "..field)
+    end
+    function C_AddOns.GetAddOnMetadata(id,key)
+        if id=="FlareUI" and key=="Version" then return loadWith and "7.4.11" or "7.5.0" end
+        return metadata(id,key)
+    end
+    function GetBuildInfo() return "1.60.1","71346","",16001 end
+    FlareUI={db={profile={}},Minimap={initialized=true,Frame=C.native(MinimapCluster,"Frame",250,250,248,247),
+        IsSquare=function() return true end,SquareBorder=function() return {line=1.5} end}}
+    if not loadWith then C.event("ADDON_LOADED","FlareUI") end
+    local A=C.load(function()
+        if loadWith then
+            C.loadAddon("Skycoat_Palettes")
+            C.event("ADDON_LOADED","FlareUI")
+            assert(C.addons.Skycoat_FlareUI,"LoadWith did not load the sibling")
+        end
+    end,loadWith)
+    if loadWith then assert(not C.loadRequests.Skycoat_FlareUI)
+    else
+        assert(C.loadRequests.Skycoat_FlareUI==1)
+        assert(SkycoatWeatherProfiles.GetIntegrationState("FlareUI")=="WAITING")
+        C.loadAddon("Skycoat_Palettes")
+    end
+    C.run(.6,30)
+    assert(A.profileRenderer:boundIntegration("minimap")=="FlareUI","missing automatic minimap on login or reload")
+    SlashCmdList.SKYCOATFLARE("status")
+    assert(C.messages[#C.messages]:find("ObjectiveTracker missing",1,true))
+    -- Other surfaces may already have registered when a public API appears.
+    local player=C.native(UIParent,"Button",300,500,200,60)
+    player.Overlay=C.native(player,"Frame",300,500,200,60)
+    FlareUI_UnitFramesAPI={version=1,GetFrame=function(_,key) if key=="player" then return player end end}
+    C.event("PLAYER_ENTERING_WORLD",false,false)
+    C.run(.6,30)
+    assert(not A.profileRenderer:boundIntegration("player"),"incomplete unit API took ownership")
+    FlareUI_UnitFramesAPI.GetPortrait=function() end
+    C.event("PLAYER_ENTERING_WORLD",false,false)
+    C.run(.6,30)
+    assert(A.profileRenderer:boundIntegration("player")=="FlareUI","late unit API was ignored")
+    assert(A.profileRenderer:boundIntegration("minimap")=="FlareUI","lost map while adopting units")
+    -- A newer host can change one module without changing the others.
+    -- Ignore unusable optional callbacks and retain the working surfaces.
+    FlareUI_UnitFramesAPI.RegisterCallback=true
+    FlareUI_UnitFramesAPI.UnregisterCallback=true
+    FlareUI.ObjectiveTracker={}
+    FlareUI_QuestTrackerAPI=true
+    C.event("PLAYER_ENTERING_WORLD",false,false)
+    C.run(.6,30)
+    assert(A.profileRenderer:boundIntegration("minimap")=="FlareUI","changed tracker API disabled the map")
+    assert(A.profileRenderer:boundIntegration("player")=="FlareUI","optional listener disabled the unit")
+    FlareUI.ObjectiveTracker,FlareUI_QuestTrackerAPI=nil,nil
+    -- The public APIs are unchanged when FlareUI replaces a private module.
+    -- Never call the new module before the safe layout pass.
+    local map=C.native(MinimapCluster,"Frame",250,250,222,222)
+    FlareUI.Minimap={initialized=true,Frame=map,IsSquare=function() assert(not C.combat); return true end,
+        SquareBorder=function() return {line=1.5} end}
+    C.combat=true
+    C.event("PLAYER_REGEN_DISABLED")
+    C.event("PLAYER_ENTERING_WORLD",false,false)
+    C.combat=false
+    C.event("PLAYER_REGEN_ENABLED")
+    C.run(.6,30)
+    assert(A.profileRenderer:matchesAnchor("minimap","FlareUI-Square",map,map),"stale map module")
+    assert(A.profileRenderer:boundIntegration("player")=="FlareUI","unit lost on map replacement")
+    -- The Data Bar can host the micro menu independently of OwnBars.
+    local bar=C.native(UIParent,"Frame",500,100,300,30)
+    local cells={}
+    for i=1,10 do
+        cells[i]=C.native(bar,"Frame",335+30*i,100,30,30)
+        cells[i].item="micro"
+    end
+    FlareUI_UnitFramesAPI=nil
+    FlareUI={db={profile={}},DataBar={cells=cells,GetFrame=function() return bar end},
+        Minimap=true,XPBar={GetFrame=true}}
+    C.event("PLAYER_ENTERING_WORLD",false,false)
+    C.run(.6,30)
+    assert(A.profileRenderer:boundLayout("actionmenu")=="FlareUI-MicroMenu","standalone Data Bar ignored")
+    FlareUI=nil
+end
+startup(false)
+startup(true)
+
 local C,A,_,ctx=spec.open("early",{measureOnly=true,saved={tracker=true,effectSetupComplete=true,
     effekt=3,seed=6257,seedRandom=false,player=false,target=false,minimap=false,xp=false,chat=false,actionbar=false}})
 local driver=A.profileRenderer
@@ -19,6 +112,8 @@ end}}
 function ot:GetFrame() if ready then return holder end end
 function ot.WantedInMode() return not db.padBlizzard end
 function ot:SetFadeAlpha(alpha) holder.alpha=alpha end
+function ot:Init() ready,FlareUI_ObjectiveTracker=true,holder end
+function ot:ApplyLook() end
 local pt={Opened=function() end,Closed=function() end}
 FlareUI={db={profile={objectivetracker=db}},ObjectiveTracker=ot,PadTracker=pt}
 FlareUI_QuestTrackerAPI={version=1,
@@ -32,7 +127,7 @@ FlareUI_QuestTrackerAPI={version=1,
     end,
     GetRows=function() error("row inspection") end,
     IsActive=function() return ready and holder:IsVisible() end}
-local version="8.0.0"
+local version="7.4.10"
 local metadata=C_AddOns.GetAddOnMetadata
 function C_AddOns.GetAddOnMetadata(id,key)
     if id=="FlareUI" and key=="Version" then return version end
@@ -66,17 +161,52 @@ local function change(mode)
     notify(setmetatable({},{__index=function() error("unexpected quest row read") end}))
     check(mode)
 end
-command("start")
-assert(not notify)
-version="7.4.12"
+local function rejected(reason)
+    C.event("PLAYER_ENTERING_WORLD",false,false)
+    assert(not notify)
+    status(reason)
+end
+rejected("7.4.11 or later")
+version=nil
+rejected("version unavailable")
+version="8.0.0"
+interface=16002
+rejected("16002")
+interface=16001
+local api=FlareUI_QuestTrackerAPI
+FlareUI_QuestTrackerAPI=nil
+rejected("QuestTrackerAPI missing")
+FlareUI_QuestTrackerAPI=api
+api.version=2
+rejected("QuestTrackerAPI v2")
+api.version=1
+for _,key in ipairs({"IsActive","RegisterCallback","UnregisterCallback"}) do
+    local saved=api[key]
+    api[key]=nil
+    rejected(key)
+    api[key]=saved
+end
+FlareUI.ObjectiveTracker=nil
+rejected("ObjectiveTracker")
+FlareUI.ObjectiveTracker=ot
+local partsGetter=ot.Pad.Parts
+ot.Pad.Parts=nil
+rejected("Pad.Parts")
+local pad=ot.Pad
+ot.Pad=true
+rejected("Pad.Parts")
+ot.Pad=pad
+ot.Pad.Parts=partsGetter
 C.combat=true
-command("start")
+C.event("PLAYER_REGEN_DISABLED")
+C.event("PLAYER_ENTERING_WORLD",false,false)
 assert(not notify)
 C.combat=false
-command("start")
-assert(notify,C.messages[#C.messages])
-assert(C.messages[#C.messages]:find("7.4.12",1,true))
-command("start")
+C.event("PLAYER_REGEN_ENABLED")
+assert(notify,"tracker must subscribe automatically after combat")
+status("8.0.0")
+C.event("ADDON_LOADED","FlareUI")
+C.event("PLAYER_ENTERING_WORLD",false,false)
 assert(registrations==1)
 check("blocked")
 status("holder")
@@ -86,8 +216,8 @@ status("Blizzard")
 db.enabled,db.padBlizzard=true,true
 change("native")
 db.padBlizzard=nil
-ready,FlareUI_ObjectiveTracker=true,holder
-change("active")
+ot:Init()
+check("active")
 status("header accepted")
 local view=driver:boundPlayback("tracker")
 local function nativeRails()
@@ -120,7 +250,8 @@ local original=view.profile
 change("active")
 assert(original==driver:boundPlayback("tracker").profile)
 db.borderTexture="None"
-change("active")
+ot:ApplyLook()
+check("active")
 checkFoot()
 db.borderTexture="FlareUI Thick"
 change("active")
@@ -208,54 +339,38 @@ assert(reads==before and driver:visibleRegionCount("tracker")==0)
 C.combat=false
 C.event("PLAYER_REGEN_ENABLED")
 check("active")
-command("stop")
-assert(not notify)
-status("stopped")
-check("native")
+-- A replaced API must release the old callback even if the host is faded
+-- during the handover. The next visible alpha must wake the new binding.
 ot:SetFadeAlpha(0)
-version="7.4.11"
-command("start")
+FlareUI_QuestTrackerAPI=setmetatable({},{__index=api})
+C.event("PLAYER_ENTERING_WORLD",false,false)
+assert(registrations==2 and owner)
 check("blocked")
 ot:SetFadeAlpha(.4)
 check("active")
-command("stop")
-assert(not owner and registrations==2)
-
-local function rejected(reason)
-    command("start")
-    assert(not notify and C.messages[#C.messages]:find(reason,1,true),C.messages[#C.messages])
-end
-version="8.0.0"
-rejected("8.0.0")
-version=nil
-rejected("version unavailable")
-version="7.4.12"
-interface=16002
-rejected("16002")
-interface=16001
-local api=FlareUI_QuestTrackerAPI
+-- A known replacement with no readable API is unsafe. Do not light up
+-- Blizzard's parked tracker while waiting for the host to recover.
 FlareUI_QuestTrackerAPI=nil
-rejected("QuestTrackerAPI missing")
+C.event("PLAYER_ENTERING_WORLD",false,false)
+assert(not owner)
+check("blocked")
+status("QuestTrackerAPI missing")
+-- A host can fail after saving the callback. A retry must find no stale owner.
+FlareUI_QuestTrackerAPI=setmetatable({RegisterCallback=function(self,key,fn)
+    api.RegisterCallback(self,key,fn)
+    error("simulated subscription failure")
+end},{__index=api})
+C.event("PLAYER_ENTERING_WORLD",false,false)
+assert(not owner,"failed registration kept the tracker callback")
+status("simulated subscription failure")
 FlareUI_QuestTrackerAPI=api
-api.version=2
-rejected("QuestTrackerAPI v2")
-api.version=1
-for _,key in ipairs({"IsActive","RegisterCallback","UnregisterCallback"}) do
-    local saved=api[key]
-    api[key]=nil
-    rejected(key)
-    api[key]=saved
-end
-FlareUI.ObjectiveTracker=nil
-rejected("ObjectiveTracker")
-FlareUI.ObjectiveTracker=ot
-local partsGetter=ot.Pad.Parts
-ot.Pad.Parts=nil
-rejected("Pad.Parts")
-ot.Pad.Parts=partsGetter
-db.enabled=false
-ready=false
-command("start")
-assert(C.messages[#C.messages]:find("disabled",1,true),C.messages[#C.messages])
-check("native")
+C.event("PLAYER_ENTERING_WORLD",false,false)
+check("active")
 command("stop")
+command("start") -- removed command cannot reactivate a stopped integration
+C.event("PLAYER_ENTERING_WORLD",false,false)
+C.event("PLAYER_REGEN_ENABLED")
+assert(not notify)
+status("stopped")
+check("native")
+assert(not owner and registrations==4)

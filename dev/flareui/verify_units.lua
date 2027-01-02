@@ -2,8 +2,8 @@
 -- these samples locally so the measurement run still emits each record once.
 local function no() return false end
 local function noop() end
--- Inspect real playback once per unit, covering all three layout families
--- and both rank decorations without rendering every slider position.
+-- Inspect real playback on each host preset and additional portrait and
+-- rank variants without rendering every slider position.
 local weather={player="addon-square",target="flareui-rare-scale-150-right",focus="forever-elite-reverse-fill-left"}
 local matrix=dofile("tests/helpers/weather_visibility.lua")
 -- Independent expectations from the native unit rows of the weather matrix.
@@ -38,7 +38,15 @@ local function checkContacts(label,profile,p)
     end
     assert(plate and plate.height==plate.fracture.flipbook.height,label.." missing free-edge I05")
     local edge=plate.x+(right and 6.5 or 34.7)
-    assert(math.abs(edge-(right and profile.width or 0))<=2,label.." detached I05")
+    if p.style=="forever" then
+        -- The straight metal edge lies between the name slot and the
+        -- outside of the plate, one art pixel beyond the name slot.
+        local trim=right and p.nameLeft+p.nameWidth or p.nameLeft
+        local overhang=right and edge-trim or trim-edge
+        assert(math.abs(overhang-p.ringDiameter/61.8)<.1,label.." detached plate I05")
+    else
+        assert(math.abs(edge-(right and profile.width or 0))<=2,label.." detached I05")
+    end
     assert(arc,label.." wrong portrait particle book")
     local radius=p.ringDiameter/2
     assert(arc.width>radius*1.25 and arc.height>radius*1.95,label.." undersized portrait slide")
@@ -129,7 +137,7 @@ return function(sim)
         classes[key]=p.classification
         units.foreverStyle,units.plateStyle=p.style~="addon",p.style=="forever"
         if not sim.adapter.running then
-            SlashCmdList.SKYCOATFLARE("start")
+            sim.client.event("PLAYER_ENTERING_WORLD",false,false)
             assert(sim.adapter.running,sim.client.messages[#sim.client.messages])
         end
         refresh(key)
@@ -152,7 +160,7 @@ return function(sim)
         local frame=view.frame
         assert(math.abs(frame:GetWidth()-host:GetWidth())<.01 and
             math.abs(frame:GetHeight()-host:GetHeight())<.01,label.." mismatched frame extent")
-        if id==weather[key] then
+        if id==weather[key] or id:match("%-preset$") then
             matrix.check(sim.client,sim.core,{[key]="full"})
             host:SetAlpha(.4)
             assert(math.abs(frame:GetEffectiveAlpha()-.4)<.001,label.." stale weather opacity")

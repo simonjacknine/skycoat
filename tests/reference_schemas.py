@@ -51,6 +51,29 @@ class ReferenceSchemas(unittest.TestCase):
                     self.assertNotEqual(result.returncode, 0)
                     self.assertNotIn("Traceback", result.stderr)
 
+    def test_flare_capture_versions(self):
+        import compare_flareui as tracker
+
+        report = {"build": "71346", "gamepad": False, "padOpen": False, "uiScale": 1,
+                  "root": [0, 0, 260, 350, 1], "list": [0, 40, 260, 296, 1],
+                  "header": [8, 3, 244, 27, 1], "title": [14, 8.5, 72, 16, 1],
+                  "minimize": [238, 9.5, 14, 14, 1]}
+
+        def capture(sample, version):
+            return tracker.validate({**report, "sample": sample, "version": version}, sample)
+
+        for version in ("7.4.11", "v7.4.11+build.2", "7.4.12-rc_1", "7.4.100", "7.10.0",
+                        "V8.0.0-beta.3", "10.0.0+build-1"):
+            with self.subTest(version=version):
+                tracker.compare(capture("expanded", version), capture("collapsed", version), verbose=False)
+        for version in ("6.99.99", "7.4.9", "7.4.10+build", "7.4.11-alpha", "v7.4.11-1",
+                        "7.4", "8.0.0.1", "8.0.0+", "8.0.0--", "8.0.0+_build", "8.0.0-a+b",
+                        "release 8.0.0", "8.0.0 test", "8.0.0\n", "８.0.0", "8.0.0+é", None, 8):
+            with self.subTest(version=version), self.assertRaisesRegex(ValueError, "metadata"):
+                capture("expanded", version)
+        with self.assertRaisesRegex(ValueError, "differ at version"):
+            tracker.compare(capture("expanded", "8.0.0+one"), capture("collapsed", "8.0.0+two"))
+
     def test_flare_offline_provenance(self):
         import simulate_flareui as sim
 

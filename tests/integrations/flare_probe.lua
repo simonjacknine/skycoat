@@ -44,9 +44,18 @@ C.combat=true
 capture("expanded")
 assert(not edit and reads==0)
 C.combat=false
-version="8.0.0"
-capture("expanded")
-assert(not edit and reads==0)
+for _,invalid in ipairs({"6.99.99","7.3.100","7.4.9","7.4.10","7.4.11-rc.1","7.4","7.4.12foo",
+    "7.4.13+","7.4.13\"","@project-version@","",false}) do
+    version=invalid
+    capture("expanded")
+    assert(not edit and reads==0,"unexpected probe for "..tostring(invalid))
+end
+for _,supported in ipairs({"7.4.11+build.2","7.4.13","7.4.100","7.10.0","8.0.0","v8.1.0-beta.2","10.0.0"}) do
+    version=supported
+    capture("expanded")
+    assert(edit and edit.text:find('"version":"'..version..'"',1,true),"probe rejected "..version)
+    edit.scripts.OnEscapePressed(edit)
+end
 version="7.4.12"
 capture("expanded")
 assert(edit and edit.text:find('"version":"7.4.12"',1,true),C.messages[#C.messages])
@@ -157,10 +166,14 @@ capture("minimap")
 assert(edit.text:find('"drawer"') and edit.text:find('"tracking"') and edit.text:find('"header"'))
 assert(edit.text:find('"border"') and not edit.text:find('"calendar"') and not edit.text:find('"compass"'))
 version="7.4.12"
+FlareUI.Minimap.TopHidden=function() error("probe must not migrate settings") end
 MinimapCluster.ZoneTextButton=C.native(unit,"Button",300,500,78,19)
 TimeManagerClockButton=C.native(unit,"Button",378,500,40,19)
 capture("minimap")
 assert(edit.text:find('"zone"') and edit.text:find('"clock"'))
+version="7.4.13"
+capture("minimap")
+assert(edit.text:find('"zone"') and edit.text:find('"clock"'),"newer square map lost controls")
 MinimapCluster.ZoneTextButton.alpha=0
 capture("minimap")
 assert(not edit.text:find('"zone"') and edit.text:find('"clock"'))

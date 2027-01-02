@@ -39,6 +39,38 @@ for _,key in ipairs({"player","target","minimap"}) do
     for _,r in ipairs(v.pool) do assert(not r.shown and not (r.repeatGroup and r.repeatGroup.playing)) end
 end
 
+-- Wind must clear ContentMain even before Immersive adds the glass.
+-- Reuse the same regions across tiers, including the swap buffers.
+C,A=dofile("tests/fixtures/player_winter_fixture.lua")(6257,true,true,{materials={cold={}}})
+local timer=C_Timer
+C_Timer={After=function() error("warm wind scheduled a timer") end}
+for _,key in ipairs({"player","target","minimap"}) do
+    local host,anchor,p,w,h=A.resolveWeatherProfile(key)
+    local view=A.newProfilePlayback(key)
+    for _,tier in ipairs({1,3,2,1}) do
+        assert(view:bind(host,anchor,p,w,h,nil,tier))
+        local unit=key~="minimap"
+        if unit then
+            assert(view.frame:GetFrameLevel()>host:GetFrameLevel()+1,key.." wind behind unit resources")
+            assert(view.frame:GetFrameStrata()==host:GetFrameStrata())
+        end
+        for id,level in pairs({wind=7,icewind=6,snowdrift=5}) do
+            for _,row in ipairs(view.classes[id] or {}) do
+                local texture=row.texture
+                assert(texture.drawLayer==(unit and "OVERLAY" or "ARTWORK"),key.." "..id)
+                assert(texture.sublevel==(unit and level or id=="wind" and 1 or 2))
+                if row.mix then
+                    assert(row.mix.texture.drawLayer==texture.drawLayer and row.mix.texture.sublevel==texture.sublevel)
+                end
+            end
+        end
+        assert(view.classes.wind and view.classes.wind[1].mix)
+        assert(view.classes.snow[1].texture.drawLayer=="ARTWORK")
+    end
+    view:bind(nil)
+end
+C_Timer=timer
+
 C,A=dofile("tests/fixtures/primary_chat_fixture.lua")(6257)
 C.command("effect immersive")
 C.command("test night snow heavy")

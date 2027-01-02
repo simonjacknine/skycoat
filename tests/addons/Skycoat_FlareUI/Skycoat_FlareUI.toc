@@ -1,6 +1,8 @@
 ## Interface: 16001
-## Title: Skycoat [FlareUI test build]
-## Notes: Development only. Use /scflare for measurements or /scflare start for weather.
+## Title: Skycoat |cff88c0d0[FlareUI]|r
+## IconTexture: Interface\AddOns\Skycoat\Media\Skycoat.tga
+## Notes: Skycoat automatically adds weather effects to unit frames, action bars, the minimap and chat windows in FlareUI 7.4.11 and later.
+## Notes-deDE: Ab FlareUI 7.4.11 zeigt Skycoat automatisch Wettereffekte auf Einheitenfenstern, Aktionsleisten, der Minikarte und Chatfenstern.
 ## Dependencies: Skycoat
 ## LoadOnDemand: 1
 ## LoadWith: FlareUI
@@ -9,10 +11,10 @@
 Geometry.lua
 Fit.lua
 Adapter.lua
-Tracker.lua
 Units.lua
 Minimap.lua
 Bars.lua
 Experience.lua
 Chat.lua
+Tracker.lua
 Probe.lua

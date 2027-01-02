@@ -60,7 +60,7 @@ local function retarget()
 end
 -- A first-ever target may only appear after combat starts.
 target.visible=false
-SlashCmdList.SKYCOATFLARE("start")
+C.event("PLAYER_ENTERING_WORLD",false,false)
 C.command("test night snow heavy")
 C.command("temperature cold")
 C.run(10,20)
@@ -139,8 +139,28 @@ assert(not driver:boundIntegration("target"),"retained an absent target")
 units.target=target
 stateDriver(true)
 weather.check(C,A,{target="full",player="full"})
+-- UnitFramesAPI v1 stores the owner before refreshing ring levels. Even
+-- a failure in that refresh must relinquish the owner and permit a retry.
+local owners,fail={},true
+FlareUI_UnitFramesAPI={
+    version=1,GetFrame=FlareUI_UnitFramesAPI.GetFrame,GetPortrait=FlareUI_UnitFramesAPI.GetPortrait,
+    RegisterCallback=function(_,owner,callback)
+        owners[owner]=callback
+        if fail then error("ring level refresh failed") end
+    end,
+    UnregisterCallback=function(_,owner) owners[owner]=nil end,
+}
+C.event("PLAYER_ENTERING_WORLD",false,false)
+settle()
+assert(SkycoatWeatherProfiles.GetIntegrationState("FlareUI")=="FAILED")
+assert(not next(owners),"failed subscription retained a portrait callback")
+fail=false
+C.event("PLAYER_ENTERING_WORLD",false,false)
+settle()
+assert(next(owners) and driver:boundIntegration("target")=="FlareUI")
 SlashCmdList.SKYCOATFLARE("stop")
 settle()
+assert(not next(owners),"stop retained a portrait callback")
 stateDriver(false)
 stateDriver(true)
 assert(not driver:boundIntegration("target"))

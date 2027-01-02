@@ -124,7 +124,7 @@ return function(sim)
             sim.block("Modules/XPBar.lua","function XPB:ShouldLoad()","-- Bar Texture and Border",
                 {ns=FlareUI,XPB=FlareUI.XPBar})
             assert(not FlareUI_QuestTrackerAPI and not FlareUI.ObjectiveTracker)
-            SlashCmdList.SKYCOATFLARE("start")
+            C.event("PLAYER_ENTERING_WORLD",false,false)
             assert(sim.adapter.running,sim.adapter.failure or C.messages[#C.messages])
             snow()
         end
@@ -182,7 +182,7 @@ return function(sim)
         end
     end
     -- A bare strip of mostly empty slots just above the framed main bar.
-    -- A covered contact retains only occupied Immersive interiors.
+    -- Sheltering the top must not remove visible button interiors.
     do
         mount("h-1x12")
         local lower,upper=ob.Holder("bar1"),ob.Holder("bar2")
@@ -200,25 +200,29 @@ return function(sim)
         end
         buttons[12].icon.iconFile=123
         C.run(.35,20)
-        assert(not driver:isBound("actionbar"),"sheltered empty main bar still playing")
-        local function checkFaces(slot)
-            local view=sim.playback("actionbar2")
+        local function checkFaces(key,width)
+            local view=sim.playback(key)
             local faceCount=0
             for _,layer in ipairs(view.profile.immersive) do
-                assert(layer.width==45 and layer.x==(slot-1)*47,"painted an empty slot")
+                assert(layer.width==562 and layer.x==0,key.." lost the full interior")
                 if layer.class=="snow" then faceCount=faceCount+1 end
             end
-            assert(faceCount==1,"lost the occupied button face")
+            assert(faceCount==1,key.." missing interior snow")
+            if not width then
+                assert(#view.profile.layers==0,"sheltered row still has an exposed edge")
+                return
+            end
             for _,cover in ipairs(view.snowCovers) do
-                assert(#cover.single==1 and cover.single[1].texture.w==562,"split the visible ledge")
+                assert(#cover.single==1 and cover.single[1].texture.w==width,"split the visible ledge")
             end
         end
-        checkFaces(12)
+        checkFaces("actionbar")
+        checkFaces("actionbar2",562)
         buttons[12].icon.iconFile=nil
         buttons[2].icon.iconFile=456
         C.event("ACTIONBAR_SLOT_CHANGED",12)
         C.run(.35,20)
-        checkFaces(2)
+        checkFaces("actionbar2",562)
         -- A hidden icon can keep its old file, and a restricted one may
         -- refuse reads. Neither should paint a stale face or drop the bar.
         buttons[12].icon.iconFile=123
@@ -226,26 +230,47 @@ return function(sim)
         buttons[3].icon.GetTexture=function() error("restricted") end
         C.event("ACTIONBAR_PAGE_CHANGED")
         C.run(.35,20)
-        checkFaces(2)
+        checkFaces("actionbar2",562)
         -- Native projection of the two empty runs beside one socket.
         upper.layoutSettings.alwaysShow=false
         C.event("ACTIONBAR_HIDEGRID")
         C.run(.35,20)
         local only=sim.playback("actionbar2")
         assert(only.slotLayout.bits==2)
+        assert(#only.profile.immersive>0,"lost the occupied button face")
+        for _,layer in ipairs(only.profile.immersive) do
+            assert(layer.width==45 and layer.x==47,"painted a hidden slot")
+        end
         for _,cover in ipairs(only.snowCovers) do
             assert(ledges(cover)==1 and cover.single[1].texture.w==45 and cover.single[1].cropped)
         end
         local lowerView=sim.playback("actionbar")
         assert(lowerView.slotLayout.bits==4093)
         for _,cover in ipairs(lowerView.snowCovers) do assert(ledges(cover)==2) end
+        -- Replay FlareUI's own frame switch without changing the icon mask.
+        upper.layoutSettings.hideArt=false
+        ob.MainArt(upper,upper.layoutSettings,1)
+        C.run(.35,20)
+        checkFaces("actionbar2",572)
+        checkFaces("actionbar")
+        upper.layoutSettings.alwaysShow=true
+        ob.MainArt(upper,upper.layoutSettings,1)
+        C.run(.35,20)
+        checkFaces("actionbar2",572)
+        upper.layoutSettings.alwaysShow=false
+        upper.layoutSettings.hideArt=true
+        ob.MainArt(upper,upper.layoutSettings,1)
+        C.run(.35,20)
+        assert(sim.playback("actionbar2").slotLayout.bits==2,"bare button mask not restored")
+        assert(sim.playback("actionbar").slotLayout.bits==4093,"covered ledge did not reopen")
         upper.layoutSettings.alwaysShow=true
         ob.buttons.bar2={}
         lower.layoutSettings.hideArt=true
         lower.borderArt:Hide()
         C.event("ACTIONBAR_SHOWGRID")
         C.run(.35,20)
-        assert(not driver:isBound("actionbar"),"sheltered bare row still exposed")
+        checkFaces("actionbar")
+        checkFaces("actionbar2",562)
         upper:ClearAllPoints()
         upper:SetPoint("BOTTOMLEFT",lower,"TOPLEFT",0,30)
         C.run(.35,20)
@@ -274,6 +299,15 @@ return function(sim)
         local row=driver:boundPlayback("actionmenu").classes.snow[1]
         assert(math.abs(row.texture.w-240)<.01,"misplaced micro menu contact")
     end
+    -- A layout pass can run while Visibility has faded the Data Bar to
+    -- zero. Waking it need not change a text width or call Place again.
+    bar:SetAlpha(0)
+    data.Place()
+    C.run(.35,20)
+    assert(not driver:isBound("actionmenu"),"transparent Data Bar kept its menu")
+    bar:SetAlpha(1)
+    C.run(.35,20)
+    bound("actionmenu","fade recovery",menu[1])
     expected.actionmenu="utility"
     for _,art in ipairs({"alliance","horde","none"}) do
         mount(art=="alliance" and "new-player" or "vertical")

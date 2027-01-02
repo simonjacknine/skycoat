@@ -1,8 +1,7 @@
--- A native detached bar can already be visible when /scflare start runs.
--- Exercise the actual command, owner and playback pool across both directions.
+-- A native detached bar can already be visible when FlareUI loads in combat.
+-- Exercise discovery and the playback pool without client LoadWith assistance.
 local C,A=dofile("tests/fixtures/action_winter_fixture.lua")(1729,true,false,function(c)
     c.installed.Skycoat_FlareUI,c.installed.FlareUI,c.skipLoadWith=true,true,true
-    c.event("ADDON_LOADED","FlareUI")
     -- The stock Forever ring must also be eligible after /scflare stop.
     for _,region in ipairs({MinimapCluster.MinimapContainer,MinimapBackdrop,
         MinimapCompassTexture,MinimapCompassTextureUnderlay}) do
@@ -23,7 +22,7 @@ function C_AddOns.GetAddOnMetadata(id,key)
 end
 function GetBuildInfo() return "1.60.1","71346","",16001 end
 local driver=A.profileRenderer
-local command=assert(SlashCmdList.SKYCOATFLARE)
+assert(not SlashCmdList.SKYCOATFLARE and not C.loadRequests.Skycoat_FlareUI)
 local function settle() C.run(.75,30) end
 settle()
 local key="actionbar2"
@@ -44,8 +43,7 @@ FlareUI={db={profile={minimap={enabled=true}}},
         Cap=function() end,GridSize=function() return 562,45,12,2,12 end,
         FillCorner=function() return "BOTTOMLEFT" end,
         SlotOffset=function(_,i) return "BOTTOMLEFT",(i-1)*47,0 end}}
-local function start()
-    command("start")
+local function active()
     settle()
     A.integrationDiagnostics(function() end,function(reason) error(reason) end)
     assert(driver:boundIntegration(key)=="FlareUI")
@@ -54,13 +52,23 @@ local function start()
     assert(panel:GetAlpha()==1 and panel.scale==1 and panel.ignoreInLayout)
     assert(driver:boundLayout("minimap")==(square and "FlareUI-Square" or "UI-HUD-Minimap-Frame"))
 end
-start()
+C.combat=true
+C.event("PLAYER_REGEN_DISABLED")
+C.event("ADDON_LOADED","FlareUI")
+settle()
+assert(not C.loadRequests.Skycoat_FlareUI and panel:GetParent()==UIParent)
+C.combat=false
+C.event("PLAYER_REGEN_ENABLED")
+assert(C.loadRequests.Skycoat_FlareUI==1)
+local command=assert(SlashCmdList.SKYCOATFLARE)
+active()
 square=false
 C.command("simulation 200")
 C.command("test 19:30 rain moderate")
 C.command("test 19:30 snow moderate")
 C.command("test 19:30 snow heavy")
-start()
+C.event("PLAYER_ENTERING_WORLD",false,false)
+active()
 local weather=dofile("tests/helpers/weather_visibility.lua")
 local function checkSnow()
     C.run(10,30)
@@ -68,19 +76,12 @@ local function checkSnow()
     assert(weather.visible(A,key,"snow"),"bar 2 snow missing")
 end
 checkSnow()
-command("stop")
-settle()
-assert(driver:boundPlayback(key).detached and panel:GetParent()==UIParent)
-checkSnow()
-start()
-
--- A failed asynchronous bind retires the owner. Its command must not keep
--- reporting success or make the user reload to register it again.
+-- Report a deferred failure and retry on the next safe world entry.
 local api=SkycoatWeatherProfiles
 local badBox=C.native(holder.grid,"Frame",500,170,562,45)
 function badBox:GetFrameLevel() error("simulated host failure") end
 holder.grid.box=badBox
-command("start")
+api.Invalidate(key)
 settle()
 local status,reason=api.GetIntegrationState("FlareUI")
 assert(status=="FAILED" and reason:find("simulated host failure",1,true),reason or status)
@@ -89,7 +90,8 @@ local message=C.messages[#C.messages]
 assert(message:find("failed",1,true) and message:find("bind actionbar2",1,true),message)
 assert(not driver:boundIntegration("minimap"))
 holder.grid.box=box
-start()
+C.event("PLAYER_ENTERING_WORLD",false,false)
+active()
 assert(api.GetIntegrationState("FlareUI")=="ACTIVE")
 assert(api.GetIntegrationState("NoSuchIntegration")=="STOPPED")
 assert(not api.GetIntegrationState(nil))
@@ -106,5 +108,8 @@ for _,orientation in ipairs({"Horizontal","Vertical"}) do
     assert(external.snowCoverSalt==A.moduleSalts[key] and native.snowCoverSalt==salt)
 end
 command("stop")
+C.event("PLAYER_ENTERING_WORLD",false,false)
 settle()
-assert(api.GetIntegrationState("FlareUI")=="WAITING")
+assert(api.GetIntegrationState("FlareUI")=="STOPPED")
+assert(driver:boundPlayback(key).detached and panel:GetParent()==UIParent)
+checkSnow()

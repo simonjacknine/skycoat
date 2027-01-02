@@ -6,13 +6,13 @@ The optional development add-on fits Skycoat weather to FlareUI's quest tracker,
 
 ## Try the integration
 
-1. Close WoW. Use the complete five-folder test ZIP for FlareUI 7.4.11 or 7.4.12 on WoW Forever 16001. Move previous Skycoat folders outside `Interface/AddOns` and extract the ZIP there. Keep your saved settings. The five sibling folders are `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview`, `Skycoat_BetterBlizzFrames` and [Skycoat_FlareUI](../../../tests/addons/Skycoat_FlareUI/). BetterBlizzFrames itself is optional. Its Skycoat package supplies portrait and rank textures.
+1. Close WoW. Use the complete five-folder test ZIP for FlareUI 7.4.11 or later on WoW Forever 16001. Move previous Skycoat folders outside `Interface/AddOns` and extract the ZIP there. Keep your saved settings. The five sibling folders are `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview`, `Skycoat_BetterBlizzFrames` and [Skycoat_FlareUI](../../../tests/addons/Skycoat_FlareUI/). BetterBlizzFrames itself is optional. Its Skycoat package supplies portrait and rank textures.
 2. Start WoW and enable the desired surfaces in both add-ons. FlareUI's Quest Tracker defaults to off. To check the native HUD first, disable FlareUI and run `/skycoat test night snow heavy`. Re-enable FlareUI for the following checks.
-3. Close Settings and Edit Mode and leave combat. Run `/scflare start` once per session, including after `/reload`. Measurements alone never activate the integration. A missing tracker API can leave the other modules available. FlareUI 7.4.12 selects the square or round map at startup. After changing shape use `/reload`, then `/scflare start`.
+3. Weather starts automatically when FlareUI and the Skycoat palettes are ready, including after `/reload`. If they load in combat, activation waits until combat ends. Close Settings and Edit Mode for the checks. FlareUI 7.4.12 selects the square or round map at startup. Use `/reload` after changing its shape.
 4. Run `/skycoat test night snow heavy`. Use `/scflare status` for the latest integration or tracker decision and `/skycoat doctor tracker` for ownership. Substitute another surface ID such as `target`, `minimapHeader` or `chat` to inspect its classes.
-5. With action bar 2 visible, repeat `/scflare start`. This refreshes active layouts and retries a failed registration. Check `/skycoat doctor actionbar2` and `/skycoat doctor minimap`. Test with and without bar art, with empty slots and with the rotating compass. Check that the square map centre and the add-on drawer on both map shapes stay clear. Repeat the [action bar placement checks](../../architecture/flareui-weather-matrix.md#action-bar-placement-checks).
+5. With action bar 2 visible, check `/skycoat doctor actionbar2` and `/skycoat doctor minimap`. Test with and without bar art, with empty slots and with the rotating compass. Check that the square map centre and the add-on drawer on both map shapes stay clear. Repeat the [action bar placement checks](../../architecture/flareui-weather-matrix.md#action-bar-placement-checks).
 6. Track a quest in FlareUI, Blizzard and Modern styles in turn. Collapse individual quests, minimize to the title, minimize to the standalone plus and reopen. Both header rails should retain weather on the minimized title. In button mode only the plus should carry weather. Check readability, clicks, Next! buttons and controller focus. An overlapping companion column or active controller hints can suppress the effect.
-7. Follow the [weather matrix](../../architecture/flareui-weather-matrix.md) for the other surfaces and weather changes. Restore `/skycoat temperature auto` and `/skycoat live`. Use `/scflare stop` before taking clean references.
+7. Follow the [weather matrix](../../architecture/flareui-weather-matrix.md) for the other surfaces and weather changes. Restore `/skycoat temperature auto` and `/skycoat live`. Use `/scflare stop` before taking clean references. This pauses the FlareUI integration until the next login or `/reload`.
 
 ## Build a standalone test package
 
@@ -51,7 +51,7 @@ Playback checks are separate from the sample counts. The [tracker replay](../../
 
 ## Take the first pair
 
-1. Follow the [installation steps](#try-the-integration), enable FlareUI's Quest Tracker and keep the integration stopped. Use the same quests for both captures.
+1. Follow the [installation steps](#try-the-integration), enable FlareUI's Quest Tracker and run `/scflare stop` outside combat. Use the same quests for both captures.
 2. Start with FlareUI style, width 260, maximum list height 340, gap 9 and UI scale 1.00. Record the chosen style, side, anchor direction, height limit, control switches, Next! state and input mode in a private note. Close Settings and Edit Mode and leave combat.
 3. Expand the quests. Take a clean screenshot. Type `/scflare expanded`, copy the selected JSON with Ctrl+C and dismiss with Esc. Save it as `expanded.json` in a private folder. The command labels the state you chose. It reads no quest data.
 4. Collapse those quests, keeping their titles visible. Leave all settings and the tracker's anchor unchanged. Take another clean screenshot and run `/scflare collapsed`. Save `collapsed.json`. Both reports apply to a live open list. The operation has no saved history or automatic upload.
@@ -89,7 +89,7 @@ Use `/scflare` for help. One command samples one visible surface. Each rectangle
 | `player`, `target`, `focus` | Visible bars, portrait and shape, ring, name box, level disc, classification, rank art and icons when available |
 | `bar1` … `bar8` | FlareUI holder and separately scaled grid |
 | `xp` | XP frame and visible bar sections |
-| `minimap` | Outer frame, map, visible header, tracking, calendar, bronze border, compass, drawer and sundial where available. Square layouts on 7.4.12 also capture visible zone and clock bounds |
+| `minimap` | Outer frame, map, visible header, tracking, calendar, bronze border, compass, drawer and sundial where available. Square layouts with independent top controls also capture visible zone and clock bounds |
 | `chat` | The first chat window's visible FlareUI skin |
 
-If capture fails, check the exact version, visibility and active host. The private lookups are pinned to 7.4.11 and 7.4.12. For another version use `/skycoat inspect` over a visible child for preliminary dimensions and review the new source before changing the version check.
+If capture fails, confirm that FlareUI is at least 7.4.11 and the frame is visible. Check `/scflare status` for missing methods. If a host update changed a frame, use `/skycoat inspect` over a visible child for preliminary dimensions and review the new source.

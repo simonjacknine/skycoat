@@ -32,8 +32,9 @@ end
 FlareUI_UnitFramesAPI={version=1,GetFrame=function(_,key) return units[key] end,GetPortrait=function() end}
 MinimapCluster=frame(UIParent,1360,790,248,247)
 MinimapCluster.DielFrame=frame(MinimapCluster,1460,708,42,42)
-local map={initialized=true,IsSquare=function() return true end,Frame=frame(MinimapCluster,1360,790,248,247),
-    SquareBorder=function() return {line=1.5} end}
+local map={Init=function(self) self.initialized=true end,IsSquare=function() return true end,
+    Frame=frame(MinimapCluster,1360,790,248,247),
+    SquareBorder=function() return {line=1.5,crop=2} end}
 local holder=frame(UIParent,780,180,562,45)
 holder.grid=frame(holder,780,180,562,45)
 holder.grid.box=frame(holder.grid,780,180,562,45)
@@ -49,16 +50,40 @@ ChatFrame3=frame(UIParent,230,240,400,160)
 local skin=frame(ChatFrame3,230,240,400,160)
 skin.Separator=frame(skin,230,292,380,2)
 ChatFrame3.FlareUI_Skin=skin
+local edit=frame(ChatFrame3,230,174,380,20)
+ChatFrame3.editBox=edit
+function edit:HasFocus() return self.focused end
+local callbacks={}
+EventRegistry={}
+function EventRegistry:RegisterCallback(name,callback,owner)
+    callbacks[name]=function(...) callback(owner,...) end
+end
+function EventRegistry:UnregisterCallback(name) callbacks[name]=nil end
+local function focus(active)
+    edit.focused=active
+    local event="ChatFrame.OnEditBoxFocus"..(active and "Gained" or "Lost")
+    if callbacks[event] then callbacks[event](edit) end
+    C.run(.6,30)
+    local name=active and "Blizzard-Chat-Undocked-Typing-FlareUI" or "Blizzard-Chat-Undocked-FlareUI"
+    assert(driver:boundLayout("chat3")==name,"stale editor state after "..event)
+end
 FlareUI={db={profile={chat={enabled=true},minimap={enabled=true}}},Minimap=map,UnitFrames={},Chat={},
     MinimapBag={initialized=true,IsOn=function() return true end,Style=function() return "sundial" end},
     XPBar={GetFrame=function() return FlareUI_XPBar end},OwnBars=ob}
 local command=SlashCmdList.SKYCOATFLARE
-command("start")
+C.event("PLAYER_ENTERING_WORLD",false,false)
 local function settle() C.run(.6,30) end
+settle()
+assert(not driver:boundIntegration("minimap"),"map claimed before FlareUI initialization")
+map:Init()
 settle()
 local expected={player="full",target="full",focus="full",minimap="full",chat3="full",xp="full",actionbar="full"}
 for key in pairs(expected) do assert(driver:boundIntegration(key)=="FlareUI",key) end
 assert(not driver:isBound("minimapAddons"),"sundial drawer must stay clear")
+-- An idle IM box stays visible and can receive focus from the client
+-- without a Lua call to SetFocus or ClearFocus.
+focus(true)
+focus(false)
 -- Air belongs to the ledge. Narrow sides keep contact weather, including
 -- water draining from the ledge and powder released from its corners.
 local air={snowfall=true,snowdrift=true,rain=true,storm=true,wind=true,lightning=true}
@@ -109,6 +134,42 @@ for key,layout in pairs(references) do
     end
 end
 local weather=dofile("tests/helpers/weather_visibility.lua")
+-- A visible upper rail alone used to pass the weather check while the
+-- square map stayed bare. Inspect the playing textures over the terrain.
+C.command("test night snow heavy")
+C.command("temperature cold")
+C.run(10,20)
+local function glass(frost,flakes)
+    settle()
+    local v=driver:boundPlayback("minimap")
+    local sides,fall=0,false
+    for _,row in ipairs(v.classes.ice or {}) do
+        local t=row.texture
+        if row.shown and t.shown and t.alpha>0 and t.h==243 and t.x>0 and t.x+t.w<248 then
+            sides=sides+1
+        end
+    end
+    for _,row in ipairs(v.classes.snowfall or {}) do
+        local t=row.texture
+        if row.shown and t.shown and t.alpha>0 and t.h==243 and t.w==243 then
+            assert(t.path=="Immersive/HUD/MinimapFlakes" and row.repeatGroup.playing,
+                "missing native moving flakes with clear centre")
+            fall=true
+        end
+    end
+    assert(sides==(frost and 2 or 0) and fall==flakes,"wrong square map glass at tier "..v.tier)
+end
+for _,tier in ipairs({3,2,1,3}) do
+    A.setSurfaceProfile("minimap",tier)
+    glass(tier==3,tier==3)
+end
+A.setSurfaceEffectEnabled("minimap","snowfall",false)
+glass(true,false)
+A.setSurfaceEffectEnabled("minimap","snowfall",true)
+A.setSurfaceEffectEnabled("minimap","ice",false)
+glass(false,true)
+A.setSurfaceEffectEnabled("minimap","ice",true)
+A.setSurfaceProfile("minimap",0)
 weather.check(C,A,expected)
 local function segments(n)
     settle()
@@ -150,4 +211,6 @@ settle()
 assert(not select(2,driver:boundPlayback("target")),"stale cast mask")
 command("stop")
 settle()
+assert(not callbacks["ChatFrame.OnEditBoxFocusGained"] and not callbacks["ChatFrame.OnEditBoxFocusLost"],
+    "stopped chat retained focus callbacks")
 for key in pairs(expected) do assert(not driver:boundIntegration(key),key.." escaped teardown") end

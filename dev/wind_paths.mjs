@@ -11,6 +11,9 @@ export const zones={
     WyvernRight:action.surfaces.WyvernRight.protectedUI,
 }
 const caps=action.surfaces
+// Unit gusts travel in front of the portrait and text. Keep the original
+// protection zones for settled sand and fog, which use the same paths.
+export const windZones={...zones,Player:undefined,Target:undefined}
 
 export function lane({arc,path,contact}) {
     if(arc) {
@@ -36,7 +39,7 @@ export function lane({arc,path,contact}) {
     }
 }
 export function allowed(name,x,y) {
-    for(const [a,b,c,d] of Object.values(zones[name]||{})) {
+    for(const [a,b,c,d] of Object.values(windZones[name]||{})) {
         if(d===undefined?hypot(x-a,y-b)<c+2:x>=a-1&&x<=c+1&&y>=b-1&&y<=d+1) return false
     }
     return true

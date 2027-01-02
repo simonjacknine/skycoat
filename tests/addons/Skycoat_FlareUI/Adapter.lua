@@ -1,18 +1,29 @@
 local packageName, adapter = ...
 local function near(a,b) return math.abs(a-b)<.01 end
 
--- The probe and the integration both use private regions. Accept only releases
--- whose layout code has been replayed against the real measurement commands.
-local releases={["7.4.11"]=true,["7.4.12"]=true}
+-- Gate both playback and capture on a minimum version. Each surface still
+-- checks the APIs and geometry it uses. Keep capture labels safe for JSON.
+local minimum={7,4,11}
+local function supported(version)
+    local parts={version:match("^[vV]?([0-9]+)%.([0-9]+)%.([0-9]+)(.*)$")}
+    local suffix=parts[4]
+    if not suffix or (suffix~="" and not suffix:match("^[+-][0-9A-Za-z][0-9A-Za-z._-]*$")) then return false end
+    for i=1,3 do
+        local n=tonumber(parts[i])
+        if n~=minimum[i] then return n>minimum[i] end
+    end
+    -- A prerelease of the minimum predates the supported release.
+    return suffix:sub(1,1)~="-"
+end
 function adapter.release()
     local interface=select(4,GetBuildInfo())
     if interface~=16001 then
         return nil,"WoW interface "..tostring(interface).." detected. This build requires Forever 16001."
     end
     local version=C_AddOns.GetAddOnMetadata("FlareUI","Version")
-    if not version or version=="" then return nil,"FlareUI version unavailable. Check installation and restart WoW." end
-    if not releases[version] then
-        return nil,"Unsupported FlareUI "..version..". This build supports 7.4.11 and 7.4.12."
+    if type(version)~="string" or version=="" then return nil,"FlareUI version unavailable. Check installation and restart WoW." end
+    if not supported(version) then
+        return nil,"Skycoat requires FlareUI "..table.concat(minimum,".").." or later."
     end
     return version
 end
@@ -87,11 +98,13 @@ end
 -- replacement must never reveal the parked Blizzard artwork underneath.
 adapter.modules={}
 local function surfaces(source,ctx)
-    if source.version and not (ctx.tools.actionGrid and ctx.tools.verticalStrips and ctx.tools.unitPlate and ctx.tools.chatVeil) then
-        error("Install the matching Skycoat and Skycoat_Palettes test update.",0)
+    if source.version and not (ctx.tools.actionGrid and ctx.tools.verticalStrips and ctx.tools.unitPlate
+        and ctx.tools.chatVeil and ctx.tools.targetRain and ctx.tools.unitSnowfall and ctx.tools.buttonWeather
+        and ctx.tools.unitSnow and ctx.tools.supportsSourceUV) then
+        error("Install matching versions of Skycoat, Skycoat_Palettes and Skycoat_FlareUI.",0)
     end
     local rows,dirty,stops={}, {}, {}
-    local session={host=FlareUI,tools=ctx.tools,recheck=ctx.invalidate}
+    local session={host=source.host,unitAPI=source.unitAPI,tools=ctx.tools,recheck=ctx.invalidate}
     function session.invalidate(key)
         if InCombatLockdown() then dirty[key]=true end
         ctx.invalidate(key)
@@ -146,20 +159,21 @@ local function surfaces(source,ctx)
             end}
     end
     function session.cleanup(fn) if fn then stops[#stops+1]=fn end end
-    if source.read then session.add("tracker",trackerSurface(source,ctx.tools)) end
-    -- A repeated start asks the normal layout queue to remeasure the
-    -- current hosts, without installing another set of observers.
-    source.refresh=function()
-        for _,row in ipairs(rows) do session.recheck(row.id) end
+    if source.read then
+        session.add("tracker",trackerSurface(source,ctx.tools))
+    elseif source.version then
+        -- A created tracker parks Blizzard's frame. Losing its public API
+        -- does not return ownership to Blizzard.
+        session.add("tracker",function() if FlareUI_ObjectiveTracker then return false end end)
     end
     local function stop()
-        source.retired,source.refresh=true,nil
+        source.retired=true
         for i=#stops,1,-1 do pcall(stops[i]); stops[i]=nil end
     end
     local function subscribe(watch)
         session.watch=watch
         if source.subscribe then
-            session.cleanup(source.subscribe(function() session.invalidate("tracker") end,watch))
+            session.cleanup(source.subscribe(function() session.invalidate("tracker") end,watch,session.cleanup))
         end
         for _,init in ipairs(session.subscriptions) do init() end
     end
@@ -180,14 +194,18 @@ end
 
 function adapter.install(source)
     if adapter.unregister then adapter.unregister() end
+    adapter.running,adapter.reason=nil,nil
     adapter.unregister,adapter.failure=SkycoatWeatherProfiles.RegisterIntegration("FlareUI",{
         apiVersion=1,kind="hero",priority=1,requiresPalettes=true,package=packageName,addon="FlareUI",
-        detect=function() return source~=nil end,
+        -- Skycoat calls detect only after the host and shared palettes are
+        -- loaded and combat has ended. Login can retry an early rejection.
+        detect=function()
+            if not source then source,adapter.reason=adapter.liveSource() end
+            adapter.running=source
+            return source~=nil
+        end,
         resolveSurfaces=function(ctx) return surfaces(source,ctx) end,
         bindInvalidation=function(_,watch) return source.bind(watch) end,
     })
     return adapter.unregister,adapter.failure
 end
-
--- The optional sibling stays dormant until explicitly enabled.
-adapter.install(nil)
