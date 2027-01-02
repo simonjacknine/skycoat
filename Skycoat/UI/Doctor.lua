@@ -31,7 +31,7 @@ local function packages(say,failed)
     if not next(A.integrationHosts) then say("No integration packages detected") end
     if not ready then failed("Palettes UNAVAILABLE") end
     local version=query("GetAddOnMetadata",addon,"Version")
-    say("Core "..(type(version)=="string" and version or "LOADED")..(ready and " · Palettes READY" or ""))
+    say("Core "..(type(version)=="string" and version or "LOADED")..(ready and " · Palettes REGISTERED" or ""))
 end
 
 local function layers(say,key,view,mask,detail)
@@ -67,7 +67,26 @@ local function layers(say,key,view,mask,detail)
     for i=1,#lines,4 do say(table.concat(lines," · ",i,math.min(i+3,#lines))) end
 end
 
-local function surface(say,key,detail)
+-- Inspect only Skycoat's existing regions on request. For loose add-on
+-- files, even a returned texture path cannot prove the file exists on disk.
+local function textureState(texture)
+    if not A.availableWeatherRegion(texture) then return end
+    if texture.IsObjectLoaded then
+        local loaded=texture:IsObjectLoaded()
+        if not A.readableProfileValue(loaded) then return end
+        if loaded==false then return "pending" end
+    end
+    if not texture.GetTexture then return end
+    local path=texture:GetTexture()
+    if not A.readableProfileValue(path) then return end
+    if not path and texture.GetTextureFilePath then path=texture:GetTextureFilePath() end
+    if not A.readableProfileValue(path) then return end
+    if not path or path=="" then return "empty" end
+    if not A.weatherRegionPainted(texture) then return "transparent" end
+    return "assigned"
+end
+
+local function surface(say,key,detail,inspect)
     local driver=A.profileRenderer
     local view,mask=driver:boundPlayback(key)
     local owner=A.explicitWeatherTarget(key) and "explicit" or driver:boundIntegration(key)
@@ -85,7 +104,7 @@ local function surface(say,key,detail)
     elseif not A.edgeVisible(view.frame) then
         say(key.." · HIDDEN")
     else
-        local count=driver:visibleRegionCount(key)
+        local count=driver:visibleRegionCount(key,inspect)
         say(key.." · "..(owner or "native").." · "..count.." regions"..(detail and " · "..driver:boundLayout(key) or ""))
         local state=driver.state
         if detail or view.classes.sandstorm and state and ((state.blow or 0)>0 or (state.dust or 0)>0) then
@@ -113,7 +132,19 @@ function A.doctor(say,filter,kind,power)
     end
     table.sort(keys)
     if filter and #keys==0 then say("Unknown surface. Try /skycoat doctor for active keys.") end
-    for _,key in ipairs(keys) do surface(say,key,filter~=nil) end
+    local textures={assigned=0,transparent=0,pending=0,empty=0,unknown=0}
+    local function inspect(texture)
+        local ok,state=pcall(textureState,texture)
+        if not ok or not state then state="unknown" end
+        textures[state]=textures[state]+1
+    end
+    local check=not runtime.combat and inspect or nil
+    for _,key in ipairs(keys) do surface(say,key,filter~=nil,check) end
+    if check and textures.assigned+textures.transparent+textures.pending+textures.empty>0 then
+        say(("Textures · %d assigned · %d transparent · %d not loaded · %d unassigned · %d unknown"):format(
+            textures.assigned,textures.transparent,textures.pending,textures.empty,textures.unknown))
+        if textures.empty>0 then failed("Install the full Skycoat package and restart WoW.") end
+    end
     A.classFailureStatus(failed)
     if A.profileTextures.lastFailure then failed("Last unavailable texture · "..A.profileTextures.lastFailure) end
     say("Errors "..errors.." · Simulation "..SkycoatDB.simulationSpeed.."% · Motion "..SkycoatDB.effectSpeed.."%")

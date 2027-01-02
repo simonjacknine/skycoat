@@ -8,6 +8,8 @@ Die Übersicht unterscheidet **gemessene Ansichten**, **technische Entwürfe** a
 
 [BetterBlizzFrames · Spieler und Ziel](BetterBlizzFrames/README.md) umfasst acht Studio-Varianten mit den Originalaufnahmen und den zugeordneten Messprofilen. Die nativen Blizzard-Referenzen werden getrennt geführt.
 
+[FlareUI · installation and layout measurements](FlareUI/README.md#try-the-integration) covers the optional integration for the tracker, units, minimap, bars, end caps, XP and chat. See the [weather matrix](../architecture/flareui-weather-matrix.md) for placement and in-game checks. Live references are pending.
+
 ## Native Oberfläche
 
 | UI | Im Repo vorhanden | Noch aufnehmen oder ergänzen |

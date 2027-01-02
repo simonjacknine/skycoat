@@ -120,6 +120,7 @@ Set `capabilities` on the integration or an individual surface. A surface value 
 
 ## Invalidation and failure handling
 
+- `SkycoatWeatherProfiles.GetIntegrationState(id)` reads the registration by integration ID without resolving frames. It returns `ACTIVE`, `WAITING`, `FAILED` or `STOPPED` for a valid ID. A second result can describe the wait or the failed stage. Invalid IDs return no result. Check this on demand because a successful registration can fail during a later bind, even before deferred teardown. An active owner may still have individual hidden or unsupported surfaces.
 - `bindInvalidation(invalidate, watch)` may return one teardown function for resources the adapter owns. `watch(object, methods, callback)` subscribes to supported unprotected methods. Skycoat detaches the listener on retirement. The underlying secure hook can remain installed until reload. Use ordinary layout events for protected hosts.
 - Invalidate only the affected key. A lower-ranked candidate cannot disturb a higher-ranked bound owner. A higher-ranked candidate can announce a newly available frame. The existing dirty queue coalesces bursts and retains its three-bind limit per timestamp and frame deadline.
 - During lockdown, visibility checks can hide or restore prepared panels. Frame discovery, resizing, reparenting, activation and adapter teardown wait for `PLAYER_REGEN_ENABLED` or a safe world entry. Size and layout invalidations suspend generic panels through the next safe rebind. Retirement makes stale invalidators inert immediately.
@@ -141,9 +142,29 @@ On an exception or an invalid result, Skycoat disables the class for the session
 A custom adapter with measured artwork declares `kind = "hero"` and its own `package` folder. Each surface may use `resolve(key, lookup, prepare, ordered)` in place of the ordinary preset and getter. The first result is the layout ID, `nil` to delegate or `false` to suppress. The remaining results are the parent, anchor, width, height, blocked classes, fitted profile, dormant flag and optional alternate. Layout IDs, including any `alternate.layoutID`, must be readable, nonempty strings. A supplied class mask must be a table and a supplied dormant flag must be boolean. Invalid results retire the adapter. The normal restrictions on parent and anchor apply. The adapter can request the measured layout helpers with `GetLayoutTools(1)`. The five-value override API stays unchanged.
 
 - `lookup(layout)` is scoped to the current surface. It returns an isolated copy on first use and reuses it on subsequent fits. Register a replacement table to publish an updated source profile. Weak keys allow replaced sources to expire.
+- For `actionbar2` through `actionbar8`, a fitted adapter can also request `UI-HUD-ActionBar-Frame-Horizontal` or `UI-HUD-ActionBar-Frame-Vertical` when the host reuses main-bar artwork. A surface-specific profile takes priority. The fallback copies the main contour with the requesting bar's snow seed. Blizzard's native bar eligibility remains unchanged.
 - Set `requiresPalettes = true` to wait for the shared palette package. Its last TOC entry registers a versioned factory through `RegisterPaletteProvider(1, factory)`. Only that package publishes the provider. The integration receives its own tools in `ctx.tools` during activation. The host gate, palette gate and combat restrictions all apply.
 - Store fitted profiles and adapter-only presets in the sibling namespace. Return the preset map from `palettes(ctx)`. Skycoat resolves the fitted profile first, followed by a private preset and finally a registered layout for this surface.
+- Request `ctx.tools.buttonWeather()` for native Immersive action-bar strips and individual button layers. Use `ctx.tools.chatVeil()` for the shallow, single-edge interior of a larger surface. Each call returns an isolated copy with native motion settings. Cache the result per adapter or layout.
 - On a target with a busy lower edge, use `targetFoot.sand = "still"` to stop releases that require a sand deposit (`loop.support = "sand"`). Deposits stay visible and airborne gusts keep playing. Leave this entry unset for short side releases that clear the auras. Setting `sandstorm = "hide"` hides the entire class, including the gusts.
+
+### Inheriting native weather
+
+Start with the native equivalent of each contact. Keep its effects, tiers, motion and exclusions unless the integration has an explicit visual extension. Compare actual visibility against the same seed, weather and speed. The [FlareUI matrix](flareui-weather-matrix.md) records the additional framed contacts and the drawer exclusion.
+
+Use the following helpers on `ctx.tools` during layout resolution. Cache the fitted profile until its geometry, artwork, icons or exposed slots change. Never sample host geometry on a weather tick.
+
+| Helper | Input and result |
+| --- | --- |
+| `unitPlate(right)` | An isolated native I05 ice plate and break animation for the right (player) or left (target) edge |
+| `verticalStrips()` | A copy of the native column materials, drainage and motion definitions. Keep airborne layers above a thin trim and limit releases to their authored paths. |
+| `actionContact(lower, upper, clearance)` | Each box has `x`, `top`, `width`, `height` and effective `scale`. Returns the horizontal intersection in lower-box units when the gap is within clearance. |
+| `actionShadow(spans, lower, upper, clearance, upperSpec)` | Append supported intervals to a local list. Omit the spec for a continuous ledge. |
+| `actionExposure(spec, spans)` | Return the exposed socket bits after projection. Use them as `spec.exposed`. |
+| `actionGrid(key, spec)` | Fit the native button bank and masks. Return this same profile from the resolver. A covered grid retains only Immersive interiors. |
+| `xpExposure(width, spans)` and `maskedXP(left, right, leftBits, rightBits)` | Project onto the two native 12-column windows. Pair equal-width XP profiles fitted in local units. Suppress both-zero results and use the ordinary XP profile when completely clear. |
+
+The grid spec uses a 45-unit button, `count` from 1 to 12, `stride` along the fill direction, `padding`, and booleans `horizontal`, `right` and `bottom`. In each bit set, the least significant bit corresponds to the first host button. `support` includes visible placeholders. `icons` contains only actual visible faces. Supply `art={x=...,y=...,w=...,h=...}` in grid units for a visible frame, measured from its top left with Y increasing downward. Unknown or restricted slots must never disclose actions. See the [adapter](../../tests/addons/Skycoat_FlareUI/Bars.lua) and [coverage tests](../../tests/integrations/flare_bars.lua).
 
 See [the BBF registration](../../Skycoat_BetterBlizzFrames/BBFIntegration.lua), [the shared provider](../../Skycoat_Palettes/PaletteTools.lua) and [the Phase 2 extraction report](bbf-extraction.md).
 

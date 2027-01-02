@@ -46,6 +46,7 @@ register("tracker",header.."-C60",tracker)
 local top={width=439,height=32,layers={},chatExterior=true,chatHeader=true,detached=true}
 local typing={width=439,height=32,layers={},chatExterior=true,chatHeader=true,detached=true}
 top.immersive=palette.interior("chat")
+palette.chatVeil=top.immersive
 typing.immersive={}
 for _,row in ipairs(top.immersive) do
     if not row.loop then typing.immersive[#typing.immersive+1]=row end

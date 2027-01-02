@@ -1179,13 +1179,16 @@ local function bindFrame(self, parent, anchor, width, height, side, profile, sur
         end)
         self.frame = frame
     elseif self.owner ~= owner then
-        frame:SetParent(owner)
         if self.detached and not detached then
+            -- Undo the native bar's explicit depth before reparenting so
+            -- the panel inherits the new host's strata and frame level.
+            frame:SetFixedFrameStrata(false)
+            frame:SetFixedFrameLevel(false)
             frame:SetScale(1)
             frame:SetAlpha(1)
-            frame:SetFrameStrata("PARENT")
             frame.ignoreInLayout=true
         end
+        frame:SetParent(owner)
     end
     self.owner,self.detached=owner,detached
     local previousSurface=self.surface

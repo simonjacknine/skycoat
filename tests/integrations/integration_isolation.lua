@@ -11,7 +11,15 @@ local function poison(profile)
 end
 local remove,failure=api.RegisterIntegration("FailedActivation",{
     apiVersion=1,requiresPalettes=true,
-    palettes=function(ctx) poison(ctx.tools.rails) end,
+    palettes=function(ctx)
+        local buttons=ctx.tools.buttonWeather()
+        local veil=ctx.tools.chatVeil()
+        buttons.horizontal[1].phases[1]="broken"
+        veil[1].phases[1]="broken"
+        assert(ctx.tools.buttonWeather().horizontal[1].phases[1]~="broken")
+        assert(ctx.tools.chatVeil()[1].phases[1]~="broken")
+        poison(ctx.tools.rails)
+    end,
     resolveSurfaces=function() error("unreachable") end,
 })
 assert(not remove and failure:find("simulated failure"))

@@ -20,6 +20,8 @@ Start with the requested behavior and its owning module. Use the relevant row be
 
 ## Adding a host
 
+Compare every external contact with its Blizzard equivalent under identical weather, tier, seed and speed. Inherit native class gates, masks, motion, coverage and occupied-button behavior through the [shared layout tools](docs/architecture/integration-api-v1.md#inheriting-native-weather). Record explicit exceptions in the host matrix. Test appearance, removal and reacquisition, including combat and scaled layouts.
+
 Run `/skycoat inspect` outside combat and use the [request form](.github/ISSUE_TEMPLATE/ui-integration.yml). Prefer [shared presets](docs/architecture/generic-flipbooks.md). Keep custom adapters and exclusive art in [on-demand siblings](docs/architecture/integration-api-v1.md#on-demand-packages) like [BetterBlizzFrames](Skycoat_BetterBlizzFrames/Skycoat_BetterBlizzFrames.toc). Set both `LoadWith` and `X-Skycoat-Host` to the host folder. Test startup when automatic loading is skipped and ensure no sibling code or art loads without the host.
 
 ## Verification

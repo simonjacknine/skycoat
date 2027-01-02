@@ -15,6 +15,20 @@ local scenes={
     {"day fog","fog"},
 }
 
+-- The simulated client's SetTexture accepts any path. Only count files that
+-- actually exist in this installation, including when testing a clean ZIP.
+local verified={}
+local function checkMedia(source)
+    if verified[source] then return end
+    local path=source:gsub("\\","/"):match("^Interface/AddOns/(Skycoat[^/]*/Media/.+)$")
+    if not path then return end
+    local file=assert(io.open(path,"rb"),"missing weather texture: "..path)
+    local size=file:seek("end")
+    file:close()
+    assert(size and size>0,"empty weather texture: "..path)
+    verified[source]=true
+end
+
 local function visible(row,id)
     local t=row.texture
     -- A falling grain alone cannot stand in for the airborne storm.
@@ -25,8 +39,10 @@ local function visible(row,id)
     if row.shown and row.motion and row.motion.rest and group and group.playing then
         group.scripts.OnLoop(group)
     end
-    return row.shown and t.shown and t.sourcePath and t.alpha>0 and t.owner:IsVisible()
+    local active=row.shown and t.shown and t.sourcePath and t.alpha>0 and t.owner:IsVisible()
         and t.owner:GetEffectiveAlpha()>0 and (not row.loop or row.repeatGroup.playing)
+    if active then checkMedia(t.sourcePath) end
+    return active
 end
 function matrix.visible(a,key,id)
     local view=a.profileRenderer:boundPlayback(key)

@@ -661,6 +661,7 @@ end
 SkycoatWeatherProfiles = {
     RegisterPreview=A.registerPreview,
     WhenAddonLoaded=A.whenAddonLoaded, RegisterIntegration=A.registerIntegration,
+    GetIntegrationState=A.integrationState,
     GetLayoutTools=A.getLayoutTools, RegisterPaletteProvider=A.registerPaletteProvider,
     RegisterTarget=A.registerWeatherTarget, RegisterProfile=A.registerWeatherProfile,
     RegisterParticleClass=A.registerParticleClass,

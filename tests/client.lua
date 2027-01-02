@@ -117,6 +117,8 @@ function Frame:SetParent(p)
         if p then table.insert(p.children,self) end
     end
     self.parent=p
+    if p and self.fixedStrata==false then self.strata=p:GetFrameStrata() end
+    if p and self.fixedLevel==false then self.level=p:GetFrameLevel()+1 end
 end
 function Frame:RegisterEvent(k) self.events[k]=true; return true end
 function Frame:UnregisterEvent(k) self.events[k]=nil end
@@ -138,9 +140,16 @@ function Frame:EnableKeyboard(v) assert(self.setup); self.keyboard=v end
 function Frame:SetPropagateKeyboardInput(v) assert(self.setup and not C.combat); self.propagate=v end
 function Frame:EnableMouseWheel(v) assert(not v); self.wheel=v end
 function Frame:SetScale(v) self.scale=v end
-function Frame:SetFrameStrata(v) self.strata=v end
+local strata={BACKGROUND=true,LOW=true,MEDIUM=true,HIGH=true,DIALOG=true,
+    FULLSCREEN=true,FULLSCREEN_DIALOG=true,TOOLTIP=true,BLIZZARD=true}
+function Frame:SetFrameStrata(v)
+    assert(strata[v],"invalid frame strata: "..tostring(v))
+    self.strata,self.fixedStrata=v,true
+end
+function Frame:SetFixedFrameStrata(v) self.fixedStrata=v end
+function Frame:SetFixedFrameLevel(v) self.fixedLevel=v end
 function Frame:SetAlpha(v) self.alpha=v end
-function Frame:SetFrameLevel(v) self.level=v end
+function Frame:SetFrameLevel(v) self.level,self.fixedLevel=v,true end
 function Frame:SetSize(w,h) self.w,self.h=w,h end
 function Frame:SetClipsChildren(value) self.clipsChildren=value end
 function Frame:GetClipsChildren() return self.clipsChildren or false end

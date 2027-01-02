@@ -149,13 +149,17 @@ end
 local function layoutLookup(key,rig)
     local cache=setmetatable({},{__mode="k"})
     return function(layout,width,height)
-        local source
+        local source,salt
         if rig then source=A.selectGenericProfile(rig,width,height)
-        else source=A.profileForLayout(key,layout) end
+        else
+            source=A.profileForLayout(key,layout)
+            if not source then source,salt=A.integrationBarTemplate(key,layout) end
+        end
         if not source then return end
         local profile=cache[source]
         if not profile then
             profile=snapshot(source)
+            if salt then profile.snowCoverSalt=salt end
             cache[source]=profile
         end
         return profile
@@ -196,7 +200,15 @@ local function initialize(owner)
         if not readable(detected) or not detected then owner.waiting=true; return end
     end
     owner.stage="palettes"
-    if spec.requiresPalettes and not owner.generic then ctx.tools=paletteProvider(snapshot) end
+    if spec.requiresPalettes and not owner.generic then
+        ctx.tools=paletteProvider(snapshot)
+        ctx.tools.actionContact=A.actionContact
+        ctx.tools.actionShadow=A.actionShadow
+        ctx.tools.actionExposure=A.actionExposure
+        ctx.tools.xpExposure=A.xpExposure
+        ctx.tools.maskedXP=A.maskedXP
+        ctx.tools.actionGrid=function(key,spec) return A.measuredActionGrid(snapshot,key,spec) end
+    end
     if spec.palettes then
         local palettes=spec.palettes(ctx)
         if owner.retired then return end
@@ -427,6 +439,18 @@ end
 local function waitingReason(owner)
     if owner.waitingForPalette then return owner.id.." is waiting for shared palettes." end
     if deferred[owner] then return owner.id.." is waiting for combat to end." end
+end
+-- A registration can fail after RegisterIntegration has returned, including
+-- while cleanup is deferred in combat. Expose status without resolving frames.
+function A.integrationState(id)
+    if not name(id) then return end
+    local owner=registry[id]
+    if owner then
+        if owner.active then return "ACTIVE" end
+        return "WAITING",waitingReason(owner)
+    end
+    if failures[id] then return "FAILED",failures[id] end
+    return "STOPPED"
 end
 function A.integrationDiagnostics(report,failed)
     for folder,host in pairs(A.integrationHosts) do

@@ -19,8 +19,8 @@ function A.projectSlotGrid(grid,bits,edges)
         if edges.rows then edges.rows[y][x+1]=visible end
         if visible then
             if not top[x+1] or y<top[x+1] then top[x+1]=y end
-            if not left[y+1] then left[y+1]=x end
-            right[y+1]=x
+            if not left[y+1] or x<left[y+1] then left[y+1]=x end
+            if not right[y+1] or x>right[y+1] then right[y+1]=x end
         end
         bits=math.floor(bits/2)
     end
@@ -145,7 +145,7 @@ function A.compileSlotGrid(layers,row,count,columns,rows,padding,framed,companio
     local paired,dune={}
     for _,source in ipairs(companion or {}) do
         if source.point=="BOTTOMLEFT" then
-            if columns>1 and (source.class=="rain" or source.class=="storm") then
+            if (columns>1 or row) and (source.class=="rain" or source.class=="storm") then
                 paired[source.class]=row and "wide" or "head"
                 if row then addStrip(grid,source,"head")
                 else addStrip(grid,rainWindow(source,width,source.width),"wide") end
@@ -567,7 +567,10 @@ function A.updateXPWeather(layout,read)
     for i,group in ipairs(layout.halves) do
         local source=layout.xp[i]
         local bits,all=source and 1 or 0,1
-        if type(source)=="table" then
+        if type(source)=="table" and source.measured then
+            bits,all=source.measured,source.all
+            gate(layout,group.wind,true)
+        elseif type(source)=="table" then
             local buttons,upper=read(source)
             all=source.all
             bits=buttons and all or 0

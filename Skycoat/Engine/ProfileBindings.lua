@@ -553,20 +553,7 @@ end
 
 -- Keep the two authored half-width movies intact. Pair matching snow
 -- variants so both sides use the same material clock and motif.
-local xpPair
-local function xpSlotProfile(layouts,span,anchor,width)
-    local left,right=layouts[xpLayout.."-Left"],layouts[xpLayout.."-Right"]
-    if not left or not right or not left.layers or not right.layers or left.width~=510 or right.width~=510 then return end
-    local a=span=="LEFT" or xpColumns(MultiBarBottomLeft,"actionbar2",anchor,width,1)
-    local b=span=="RIGHT" or xpColumns(MultiBarBottomRight,"actionbar3",anchor,width,2)
-    if type(a)~="table" and type(b)~="table" and not (a and b) then return end
-    local function same(old,new)
-        return old==new or type(old)=="table" and type(new)=="table" and old.host==new.host
-            and old.count==new.count and old.pitch==new.pitch and old.start==new.start and old.columns==new.columns
-            and old.margin==new.margin and old.flags[2]==new.flags[2]
-    end
-    if xpPair and xpPair.left==left and xpPair.right==right and same(xpPair.xpSlots[1],a)
-        and same(xpPair.xpSlots[2],b) then return xpPair end
+local function pairXP(left,right,a,b)
     local function combine(l,r,outer)
         if not l or not r or #l~=#r then return end
         local layers={}
@@ -577,7 +564,7 @@ local function xpSlotProfile(layouts,span,anchor,width)
                 for k,v in pairs(index==1 and source or r[i]) do layer[k]=v end
                 layer.xpHalf=index
                 if index==2 then
-                    layer.x=layer.x+510
+                    layer.x=layer.x+left.width
                     if layer.snowCover then layer.extendCover=true end
                 end
                 layers[#layers+1]=layer
@@ -600,8 +587,36 @@ local function xpSlotProfile(layouts,span,anchor,width)
     end
     local layers=combine(left.layers,right.layers,true)
     if not layers then return end
-    xpPair={width=1020,height=13,layers=layers,immersive=combine(left.immersive,right.immersive),
+    return {width=left.width+right.width,height=left.height,layers=layers,immersive=combine(left.immersive,right.immersive),
         left=left,right=right,xpSlots={a,b},snowCoverSalt=left.snowCoverSalt}
+end
+
+-- Both inputs are isolated, fitted copies. The native XP resolver keeps
+-- its own cache and continues reading Blizzard slots during combat.
+function A.maskedXP(left,right,lbits,rbits)
+    local function half(bits,start)
+        if bits==4095 then return true end
+        if bits==0 then return false end
+        return {start=start,columns=12,pitch=left.width/12,all=4095,measured=bits}
+    end
+    return pairXP(left,right,half(lbits,0),half(rbits,left.width))
+end
+
+local xpPair
+local function xpSlotProfile(layouts,span,anchor,width)
+    local left,right=layouts[xpLayout.."-Left"],layouts[xpLayout.."-Right"]
+    if not left or not right or not left.layers or not right.layers or left.width~=510 or right.width~=510 then return end
+    local a=span=="LEFT" or xpColumns(MultiBarBottomLeft,"actionbar2",anchor,width,1)
+    local b=span=="RIGHT" or xpColumns(MultiBarBottomRight,"actionbar3",anchor,width,2)
+    if type(a)~="table" and type(b)~="table" and not (a and b) then return end
+    local function same(old,new)
+        return old==new or type(old)=="table" and type(new)=="table" and old.host==new.host
+            and old.count==new.count and old.pitch==new.pitch and old.start==new.start and old.columns==new.columns
+            and old.margin==new.margin and old.flags[2]==new.flags[2]
+    end
+    if xpPair and xpPair.left==left and xpPair.right==right and same(xpPair.xpSlots[1],a)
+        and same(xpPair.xpSlots[2],b) then return xpPair end
+    xpPair=pairXP(left,right,a,b)
     return xpPair
 end
 

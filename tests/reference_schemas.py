@@ -1,5 +1,6 @@
 """Mutation tests for the Studio and Skycoat reference validation gate."""
 
+from contextlib import chdir
 import hashlib
 import json
 from pathlib import Path
@@ -18,6 +19,84 @@ def read(name, filename="reference.json"):
 
 
 class ReferenceSchemas(unittest.TestCase):
+    def test_flare_tracker_probe_pair(self):
+        from lupa.lua51 import LuaRuntime
+
+        # Use the actual command output to catch drift in either direction.
+        with chdir(ROOT):
+            reports = LuaRuntime().execute('return dofile("tests/integrations/flare_probe.lua")')
+        with tempfile.TemporaryDirectory() as folder:
+            paths = [Path(folder) / name for name in ("expanded.json", "collapsed.json")]
+            for path, report in zip(paths, reports):
+                path.write_text(report, encoding="utf-8")
+            command = [sys.executable, ROOT / "dev/compare_flareui.py", *paths]
+            result = subprocess.run(command, capture_output=True, text=True)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("350 -> 215", result.stdout)
+            self.assertIn("244 x 27", result.stdout)
+            for path, report in zip(paths, reports):
+                path.write_text(report.replace("7.4.11", "7.4.12"), encoding="utf-8")
+            self.assertEqual(subprocess.run(command, capture_output=True).returncode, 0)
+            paths[0].write_text(reports[0], encoding="utf-8")
+            for key, value in (("version", "7.4.12"), ("sample", "expanded"), ("header", [8, 3, 244, 22, 1]),
+                               ("zone", [40, 4, 14, 14, 1]), ("build", "42"),
+                               ("uiScale", .75), ("root", [0, 0, 270, 215, 1]),
+                               ("list", [0, 40, 260, 0, 1]), ("title", None),
+                               ("list", [0, 40, 260, 296, 1]), ("root", [0, 0, 260, 260, 1])):
+                with self.subTest(key=key):
+                    data = json.loads(reports[1])
+                    data[key] = value
+                    paths[1].write_text(json.dumps(data), encoding="utf-8")
+                    result = subprocess.run(command, capture_output=True, text=True)
+                    self.assertNotEqual(result.returncode, 0)
+                    self.assertNotIn("Traceback", result.stderr)
+
+    def test_flare_offline_provenance(self):
+        import simulate_flareui as sim
+
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "FlareUI.toc").write_text("## Version: 7.4.11\n")
+            with self.assertRaisesRegex(ValueError, "FlareUI.toc"):
+                sim.sources(Path(folder))
+        report = {"sample": "chat", "version": "7.4.11", "build": "0", "uiScale": .75,
+                  "gamepad": False, "root": [0, 0, 420, 204, .6]}
+        sim.validate(report, "chat", .75, "7.4.11")
+        updated = {**report, "version": "7.4.12"}
+        sim.validate(updated, "chat", .75, "7.4.12")
+        with self.assertRaises(ValueError):
+            sim.validate(updated, "chat", .75, "7.4.11")
+        with self.assertRaises(ValueError):
+            sim.validate({**report, "version": "8.0.0"}, "chat", .75, "8.0.0")
+        for key, value in (("build", "71346"), ("uiScale", 1), ("sample", "xp"),
+                           ("root", [0, 0, 1, 0, .6]), ("root", [0, 0, 1, 10, float("nan")])):
+            with self.subTest(key=key):
+                with self.assertRaises(ValueError):
+                    sim.validate({**report, key: value}, "chat", .75, "7.4.11")
+
+        reference = {"main": {"probe": {**report, "root": [0, 0, 420, 204, .8], "uiScale": 1}}}
+        sim.check_scale(reference, {"main": {"probe": report}}, .75)
+        with self.assertRaisesRegex(ValueError, "scaling"):
+            sim.check_scale(reference, {"main": {"probe": {**report, "root": [0, 0, 420, 204, .8]}}}, .75)
+
+    def test_flare_variant_validation(self):
+        import simulate_flareui as sim
+
+        ring = {"root": [0, 0, 200, 60, 1], "sample": "target", "shape": "round",
+                "classification": "rareelite", "rankKind": "Rare", "boss": [151, -16, 110, 89, 1],
+                "portrait": [175, -6, 72, 72, 1], "ring": [171, -10, 80, 80, 1]}
+        params = {"style": "flareui", "classification": "rareelite", "rankKind": "Rare"}
+        sim.check_unit(ring, params)
+        for key, value in (("sample", "player"), ("classification", "elite"),
+                           ("ring", [171, -10, 70, 70, 1]), ("dragonTop", [0, 0, 5, 5, 1])):
+            with self.subTest(key=key):
+                with self.assertRaises(ValueError):
+                    sim.check_unit({**ring, key: value}, params)
+        with self.assertRaises(ValueError):
+            sim.check_unit({k: v for k, v in ring.items() if k != "boss"}, params)
+        with self.assertRaises(ValueError):
+            sim.check_unit(ring, {**params, "style": "addon"})
+        self.assertRaises(ValueError, sim.check_variants, {})
+
     def test_existing_reference_families_require_measurements(self):
         validator = checks.validator("reference")
         for family, field, invalid in (

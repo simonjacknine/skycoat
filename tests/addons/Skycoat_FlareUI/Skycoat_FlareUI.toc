@@ -1,0 +1,18 @@
+## Interface: 16001
+## Title: Skycoat [FlareUI test build]
+## Notes: Development only. Use /scflare for measurements or /scflare start for weather.
+## Dependencies: Skycoat
+## LoadOnDemand: 1
+## LoadWith: FlareUI
+## X-Skycoat-Host: FlareUI
+
+Geometry.lua
+Fit.lua
+Adapter.lua
+Tracker.lua
+Units.lua
+Minimap.lua
+Bars.lua
+Experience.lua
+Chat.lua
+Probe.lua
