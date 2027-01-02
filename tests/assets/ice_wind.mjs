@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync,readdirSync} from 'node:fs'
 import {readTexture} from '../helpers/winter.mjs'
+import {allowed,zones as masks} from '../../dev/wind_paths.mjs'
 
 const read=path=>JSON.parse(readFileSync('docs/art/'+path+'/master.json'))
 const media='Skycoat_Palettes/Media/'
@@ -29,11 +30,17 @@ test('minimap control art keeps the symbols and count clear through growth and t
         }
     }
 })
+test('cold wind can cross the unit artwork without opening the fog and sand masks',()=>{
+    for(const [id,path] of [['Player','PlayerFrame-Winter'],['Target','TargetFrame-PortraitOn-C60/Winter']]){
+        assert.deepEqual(masks[id],read(path).protected)
+        const {portrait:[x,y],name:[l,t,r,b]}=masks[id]
+        assert.ok(allowed(id,x,y) && allowed(id,(l+r)/2,(t+b)/2),id+' clips cold wind')
+    }
+})
+
 test('one-shot books fade in and out, keep cell gutters and miss protected artwork',()=>{
     const zones={
         Ring:read('Minimap-Standardring/Winter').protected,
-        Player:read('PlayerFrame-Winter').protected,
-        Target:read('TargetFrame-PortraitOn-C60/Winter').protected,
     }
     const folder=media+'IceWind/'
     const [cols,rows,n]=wind.book

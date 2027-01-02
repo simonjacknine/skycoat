@@ -4,7 +4,7 @@ import {featherMotion} from './motion_edges.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {pixels,raster,pasteCell,over,randomStream} from './pipeline/atlas.mjs'
-import {lane,allowed,zones} from './wind_paths.mjs'
+import {lane,allowed,windZones} from './wind_paths.mjs'
 import {winterCompiler} from './winter_layers.mjs'
 const dir='docs/art/StormGusts/',out='Skycoat_Palettes/Media/Gusts'
 const read=file=>JSON.parse(readFileSync(dir+file))
@@ -29,7 +29,7 @@ function draw(id,spec,{fronts,direction},seed) {
     }))
     // A tile has a transparent gutter AND a soft falloff towards every
     // boundary. A protected disk or label stays clear even on a tight bend.
-    const mask=new Float32Array(cw*ch),guards=Object.values(zones[id]||{})
+    const mask=new Float32Array(cw*ch),guards=Object.values(windZones[id]||{})
     for(let j=1;j<ch-1;j++) for(let i=1;i<cw-1;i++) {
         const x=left+(i+.5)/sx,y=top+(j+.5)/sy
         let weight=smooth(min(i,cw-i-1)/min(12,cw*.28))*smooth(min(j,ch-j-1)/min(12,ch*.28))

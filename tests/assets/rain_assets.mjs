@@ -44,6 +44,8 @@ test('concept surfaces include showers, wind, runoff and a single protected ligh
         for(const row of [flash,get('W01')]){
             if(['Main','Grid','GridB','XP','XPLeft','XPRight'].includes(name)){
                 assert.ok(row.box[1]+row.box[3]<=0,name+' reaches the button faces')
+            }else if((name==='Player'||name==='Target') && row===get('W01')){
+                assert.equal(row.protect,undefined,name+' masks wind with the unit artwork')
             }else if(name==='Sill'){
                 assert.ok(row.box[1]+row.box[3]<=32,name+' enters chat')
             }else assert.ok(row.protect.length>0,name+' missing text or portrait guard')
@@ -159,6 +161,83 @@ test('rain plates ship straight-alpha cells with safe boundaries, real motion an
     }
     assert.deepEqual([...seen].sort(),[...readdirSync(media),...readdirSync(bbfMedia)].sort())
     assert.ok(bytes<64*1024*1024,'review texture budget before adding new atlases')
+})
+
+test('all unit wind variants pass in front of portraits and text',()=>{
+    for(const name of ['Player','Target']){
+        const {box:[left,top,w,h],cell:[cw,ch]}=master[name].find(r=>r.effects.includes('W01'))
+        const [cx,cy]=name==='Player'?[36,35]:[157.5,32.5]
+        for(let take=1;take<=3;take++){
+            const key=name+'W01'
+            const sheet=take===1?readTGA(media+key+'.tga'):
+                readMotionBLP('Skycoat_Palettes/Media/Motion/Rain/'+key+'V'+take+'.blp')
+            const data=take===1?sheet:sheet.d
+            const width=take===1?data.readUInt16LE(12):sheet.width
+            let face=false,bar=false
+            for(let k=0;k<(data.length-18)/4;k++){
+                if(data[21+4*k]<12) continue
+                const x=left+(k%cw+.5)*w/cw,y=top+(Math.floor(k/width)%ch+.5)*h/ch
+                if(Math.hypot(x-cx,y-cy)<26) face=true
+                if(y>16 && y<48 && (name==='Player'?x>82 && x<185:x>10 && x<120)) bar=true
+            }
+            assert.ok(face && bar,key+' take '+take+' has a cutout')
+        }
+    }
+})
+
+test('round minimap drops pool at the rim, break cleanly and accelerate in every take',()=>{
+    const row=master.Ring.find(r=>r.effects.includes('R04'))
+    assert.equal(row.drops.length,9)
+    for(const [lane,[x,y,fall]] of row.drops.entries()){
+        const key='RingR04'+(lane?'Lane'+(lane+1):'')
+        const entry=meta.split('\n').find(line=>line.includes('id="'+key+'"'))
+        const [left,up,w,h]=entry.match(/,x=([^,]+),y=([^,]+),width=([^,]+),height=([^,]+)/).slice(1).map(Number)
+        const [cols,rows,frames,seconds]=entry.match(/columns=(\d+),rows=(\d+),frames=(\d+),seconds=([\d.]+)/).slice(1).map(Number)
+        const releases=new Set(),sizes=new Set()
+        for(let take=1;take<=6;take++){
+            const label=key+' take '+take
+            const book=take===1?readTGA(media+key+'.tga'):
+                readMotionBLP('Skycoat_Palettes/Media/Motion/Rain/'+key+'V'+take+'.blp').d
+            const cw=w*row.cell[0]/row.box[2],ch=h*row.cell[1]/row.box[3]
+            const poses=[]
+            for(let f=0;f<frames;f++){
+                let top=Infinity,bottom=-Infinity,mass=0,dx=0,dy=0
+                for(let j=0;j<ch;j++) for(let i=0;i<cw;i++){
+                    const k=(Math.floor(f/cols)*ch+j)*cw*cols+f%cols*cw+i
+                    const alpha=book[21+4*k]
+                    if(alpha<32) continue
+                    const u=left+(i+.5)*w/cw-x,v=(j+.5)*h/ch-up-y
+                    top=Math.min(top,v)
+                    bottom=Math.max(bottom,v)
+                    mass+=alpha
+                    dx+=alpha*u
+                    dy+=alpha*v
+                }
+                if(mass){
+                    assert.ok(bottom-top<8,label+' trails a long strand')
+                    assert.ok(Math.abs(dx/mass)<1,label+' drifts from its outlet')
+                    poses.push({f,top,mass,y:dy/mass})
+                }
+            }
+            // Continuous tracks can start mid-fall. A short transparent gap
+            // can fall between samples, so find the return to the outlet.
+            const gap=poses.findIndex((p,i)=>i && poses[i-1].y-p.y>fall*.5)
+            if(gap>0) poses.push(...poses.splice(0,gap))
+            const release=poses.findIndex(p=>p.top>1)
+            assert.ok(release>=4,label+' detached before pooling')
+            const pool=poses.slice(0,release),air=poses.slice(release)
+            const full=Math.max(...pool.map(p=>p.mass))
+            assert.ok(full>pool[0].mass*1.5,label+' never grew')
+            assert.ok(air.length>=4 && air.every(p=>p.top>1),label+' reattached or vanished')
+            const mid=air[Math.floor((air.length-1)/2)]
+            assert.ok(air.at(-1).y>fall*.75 && air.at(-1).y-mid.y>mid.y-air[0].y,label+' no accelerating fall')
+            releases.add(air[0].f)
+            sizes.add(Math.round(full/500))
+        }
+        assert.ok(releases.size>=2 && sizes.size>=2,key+' repeats one take')
+        assert.equal(frames,32)
+        assert.equal(seconds,1.48)
+    }
 })
 
 test('gamepad film keeps a thin reflection at the outlets without permanent lenses',()=>{

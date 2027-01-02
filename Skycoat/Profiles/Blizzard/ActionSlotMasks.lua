@@ -19,8 +19,8 @@ function A.projectSlotGrid(grid,bits,edges)
         if edges.rows then edges.rows[y][x+1]=visible end
         if visible then
             if not top[x+1] or y<top[x+1] then top[x+1]=y end
-            if not left[y+1] then left[y+1]=x end
-            right[y+1]=x
+            if not left[y+1] or x<left[y+1] then left[y+1]=x end
+            if not right[y+1] or x>right[y+1] then right[y+1]=x end
         end
         bits=math.floor(bits/2)
     end
@@ -145,7 +145,7 @@ function A.compileSlotGrid(layers,row,count,columns,rows,padding,framed,companio
     local paired,dune={}
     for _,source in ipairs(companion or {}) do
         if source.point=="BOTTOMLEFT" then
-            if columns>1 and (source.class=="rain" or source.class=="storm") then
+            if (columns>1 or row) and (source.class=="rain" or source.class=="storm") then
                 paired[source.class]=row and "wide" or "head"
                 if row then addStrip(grid,source,"head")
                 else addStrip(grid,rainWindow(source,width,source.width),"wide") end
@@ -309,6 +309,17 @@ function A.prepareXPWeather(player,columns,sx,sy)
     return layout
 end
 
+-- One native FlipBook per four tiled buttons. Measured grids select its
+-- anchor once when fitted. Native grids can change occupancy in combat.
+function A.flakeSocket(bits,first)
+    if not bits then return first end
+    bits=math.floor(bits/2^(first-1))
+    for i=first,first+3 do
+        if bits%2==1 then return i end
+        bits=math.floor(bits/2)
+    end
+end
+
 function A.prepareSlotMasks(player,grid,sx,sy)
     local layout={player=player,grid=grid,sx=sx,sy=sy,used=0,groups={},faces={},bands={},
         edges={top={},left={},right={},rows={}}}
@@ -333,12 +344,22 @@ function A.prepareSlotMasks(player,grid,sx,sy)
                 end
             end
             include(group,row)
+        elseif index and index>0 and layer.class=="snowfall" then
+            local group=newGroup(layout)
+            layout.flakes=layout.flakes or {}
+            layout.flakes[index]=group
+            group.socket=index
+            include(group,row)
         elseif index then
             local group=layout.faces[index]
             if not group then
                 group=newGroup(layout)
                 layout.faces[index]=group
-                if index==0 then prepareMask(player,layout,group,grid.count,not grid.row,grid.framed and 6 or 0) end
+                if index==0 then
+                    prepareMask(player,layout,group,grid.count,not grid.row,grid.framed and 6 or 0)
+                else
+                    group.x,group.y=layer.x*sx,layer.y*sy
+                end
             end
             include(group,row)
         end
@@ -567,7 +588,10 @@ function A.updateXPWeather(layout,read)
     for i,group in ipairs(layout.halves) do
         local source=layout.xp[i]
         local bits,all=source and 1 or 0,1
-        if type(source)=="table" then
+        if type(source)=="table" and source.measured then
+            bits,all=source.measured,source.all
+            gate(layout,group.wind,true)
+        elseif type(source)=="table" then
             local buttons,upper=read(source)
             all=source.all
             bits=buttons and all or 0
@@ -638,6 +662,17 @@ function A.updateSlotMasks(layout,bits)
     for index,group in pairs(layout.faces) do
         if index==0 then show(layout,group,bits,bits==grid.all)
         else show(layout,group,math.floor(bits/2^(index-1))%2,true) end
+    end
+    if layout.flakes then
+        for first,group in pairs(layout.flakes) do
+            local socket=A.flakeSocket(bits,first)
+            local face=layout.faces[socket]
+            if face and group.socket~=socket then
+                group.rows[1].texture:SetPoint("TOPLEFT",layout.player.frame,"TOPLEFT",face.x,face.y)
+                group.socket=socket
+            end
+            gate(layout,group,not face)
+        end
     end
     A.projectSlotGrid(grid,bits,layout.edges)
     for band,copies in pairs(layout.bands) do

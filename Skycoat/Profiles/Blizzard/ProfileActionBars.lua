@@ -9,6 +9,14 @@ local forms = {
     [framedVertical]={width=55, height=573, sides=true, main=true, flanks={left=4,right=4,top=-8}},
 }
 
+-- Replacement UIs can use Blizzard's main frame on auxiliary bars.
+-- Keep the native registration restricted to the actual main bar.
+function A.integrationBarTemplate(key,layout)
+    if A.actionBarNames[key] and key~="actionbar" and (layout==framedHorizontal or layout==framedVertical) then
+        return A.profileForLayout("actionbar",layout),A.moduleSalts[key]
+    end
+end
+
 local function gridSize(count, padding)
     return count*45 + (count-1)*padding
 end
@@ -280,42 +288,51 @@ end
 -- Compile only for a verified native grid. Never crop an animation book or
 -- stretch one button across a gap. Both views share the same interior rows.
 local views=setmetatable({}, {__mode="k"})
-local function fitFaces(profile,base,row,count,stride,lanes,padding)
-    if views[profile] then return end
-    local bank=faces[profile]
-    if not bank then return end
+local function faceLayers(bank,row,count,stride,lanes,padding,inset,cells,icons)
     local layers={}
-    local inset=forms[base].main and 6 or 0
     local socket=0 -- zero denotes one continuous strip across all twelve faces
     local function place(source,x,y)
         local layer={}
         for k,v in pairs(source) do layer[k]=v end
         layer.x,layer.y=inset+x,-inset-y
-        layer.socket=socket
+        -- A replacement supplies a measured icon mask separately from
+        -- the sockets that support a (possibly sheltered) weather strip.
+        if not cells then layer.socket=socket end
         layers[#layers+1]=layer
     end
-    if count==12 and lanes==1 and padding==2 then
+    if count==12 and lanes==1 and padding==2 and (not icons or icons==4095) then
         for _,layer in ipairs(row and bank.horizontal or bank.vertical) do place(layer,0,0) end
         local wet=bank.water and bank.water[row and "horizontal" or "vertical"]
         if wet then for _,layer in ipairs(wet) do place(layer,0,0) end end
     else
         local pitch=45+padding
+        local flake
         for n=0,count-1 do
             socket=n+1
+            if n%4==0 then flake=A.flakeSocket(icons,socket) end
             local lane,slot=math.floor(n/stride),n%stride
             local x=(row and slot or lane)*pitch
             local y=(row and lanes-1-lane or slot)*pitch
-            place(bank.tiles[1+(n+lane)%3],x,y)
-            if n%4==0 then place(bank.flakes,x,y)
-            elseif n%4==2 then place(bank.drops,x,y) end
-            -- Only occupied tiles get wet. Spread the three moving effects
-            -- across separate sockets rather than animating each three times.
-            if bank.water and bank.water.tiles then
-                if row then place(bank.water.tiles[1],x,y) end
-                place(bank.water.tiles[2+n%3],x,y)
+            if cells then x,y=cells[n+1].x*pitch,cells[n+1].y*pitch end
+            if not icons or math.floor(icons/2^n)%2==1 then
+                place(bank.tiles[1+(n+lane)%3],x,y)
+                if socket==flake then place(bank.flakes,x,y) end
+                if n%4==2 then place(bank.drops,x,y) end
+                -- Spread moving effects across separate occupied sockets.
+                if bank.water and bank.water.tiles then
+                    if row then place(bank.water.tiles[1],x,y) end
+                    place(bank.water.tiles[2+n%3],x,y)
+                end
             end
         end
     end
+    return layers
+end
+
+local function fitFaces(profile,base,row,count,stride,lanes,padding)
+    if views[profile] or not faces[profile] then return end
+    local inset=forms[base].main and 6 or 0
+    local layers=faceLayers(faces[profile],row,count,stride,lanes,padding,inset)
     if #layers==0 then return end
     -- XP owns the outside edge. The framed bar still has six units of metal
     -- above the buttons. Reuse only mist entirely inside that narrow rim.
@@ -339,6 +356,103 @@ end
 function A.buttonWeatherProfile(profile,covered)
     local pair=views[profile]
     if pair then return covered and pair.covered or pair.full end
+end
+
+-- Only profiles produced here may opt into the driver's native socket
+-- masks. Keep occupancy out of addon-owned tables and off secure hosts.
+local measured=setmetatable({},{__mode="k"})
+function A.measuredActionSlots(profile)
+    return measured[profile]
+end
+
+-- Input dimensions are in unscaled button units. The host supplies the
+-- fill direction, exposed sockets, visible icons and optional frame art.
+-- The same native strips, face tiles, crown windows and motion banks serve
+-- both paths. No adapter receives a reference to a registered palette.
+function A.measuredActionGrid(copy,key,spec)
+    local utility=A.actionUtilities[key]
+    if not utility and not A.actionBarNames[key] then return end
+    local row,count,stride,pad=spec.horizontal,spec.count,spec.stride,spec.padding
+    if type(row)~="boolean" or not inRange(count,1,12) or not inRange(stride,1,count)
+        or not A.finite(pad) or pad< -10 or pad>64 then return end
+    local all=2^count-1
+    local bits,icons=spec.exposed,spec.icons
+    if not inRange(bits,0,all) or not inRange(icons,0,all) then return end
+    local lanes=math.ceil(count/stride)
+    local cols,rows=row and stride or lanes,row and lanes or stride
+    local w,h=gridSize(cols,pad),gridSize(rows,pad)
+    local base=row and horizontal or vertical
+    local sourceKey=utility and (key=="actionmenu" and "actionbar2" or "actionbar3") or key
+    local source=A.profileForLayout(sourceKey,base)
+    if not templates[source] or not faces[source] then return end
+    local cells={}
+    for i=0,count-1 do
+        local lane,slot=math.floor(i/stride),i%stride
+        local x,y=row and slot or lane,row and lane or slot
+        cells[i+1]={x=spec.right and cols-1-x or x,y=spec.bottom and rows-1-y or y}
+    end
+    local p={width=w,height=h,layers={},buttonFaces=true,unitFace=true,
+        snowCoverSalt=A.moduleSalts[key] or source.snowCoverSalt}
+    if not utility then p.immersive=faceLayers(faces[source],row,count,stride,lanes,pad,0,cells,icons) end
+    if bits==0 then return copy(p) end
+    local art=bits==all and spec.art
+    local compact=art and row and w<source.width
+    if art then
+        if not (A.finite(art.x) and A.finite(art.y) and A.finite(art.w) and A.finite(art.h)
+            and art.w>0 and art.h>0) then return end
+    end
+    if art and not compact then
+        local frame=A.profileForLayout("actionbar",row and framedHorizontal or framedVertical)
+        -- The stock metal lip sits under XP. A free-standing frame has
+        -- room for the full-depth grid surface, retaining the metal sides.
+        local top=row and source or frame
+        for _,layer in ipairs(top.layers) do
+            if layer.point=="BOTTOMLEFT" then
+                local l=copy(layer)
+                l.x,l.y=l.x+art.x,l.y-art.y-(row and 2 or 0)
+                l.width=l.width+art.w-top.width
+                p.layers[#p.layers+1]=l
+            end
+        end
+        for _,layer in ipairs(frame.layers) do
+            if layer.point~="BOTTOMLEFT" then
+                local l=copy(layer)
+                local left=l.point=="TOPRIGHT" or l.relativePoint=="TOPLEFT" and l.x<=0
+                local x=l.x+(l.relativePoint=="TOPRIGHT" and frame.width or 0)
+                l.x,l.y=art.x+x+(left and 0 or art.w-frame.width),l.y-art.y
+                l.relativePoint="TOPLEFT"
+                l.height=l.height+art.h-frame.height
+                p.layers[#p.layers+1]=l
+            end
+        end
+        return copy(p)
+    end
+    local family=forms[base]
+    local form={width=w,height=h,sides=family.sides,maxInset=family.maxInset,flanks=family.flanks}
+    local deck=makeProfile(form,templates[source])
+    if not deck then return end
+    fitDeposits(deck,family)
+    for _,l in ipairs(deck.layers) do
+        if compact and l.point=="BOTTOMLEFT" then l.y=l.y-art.y-2 end
+        if not utility or l.point=="BOTTOMLEFT" then p.layers[#p.layers+1]=l end
+    end
+    p=copy(p)
+    if bits~=all or count~=cols*rows or row and w<family.width then
+        local mate=A.profileForLayout(sourceKey,row and vertical or horizontal)
+        local companion=mate and copy(mate.layers)
+        if compact then
+            for _,l in ipairs(companion or {}) do
+                if l.point=="BOTTOMLEFT" then l.y=l.y-art.y-2 end
+            end
+        end
+        -- A continuous frame bridges an incomplete last row. The
+        -- interior still uses only the actual occupied buttons.
+        local extent=compact and cols*rows or count
+        local grid=A.compileSlotGrid(p.layers,row,extent,cols,rows,pad,false,companion,row and family.width)
+        if not compact then grid.cells=cells end
+        measured[p]={grid=grid,bits=compact and grid.all or bits}
+    end
+    return p
 end
 
 local function checked(value)

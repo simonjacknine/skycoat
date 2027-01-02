@@ -105,6 +105,15 @@ driver:unbind(key)
 for _,layer in ipairs(profile.layers) do layer.mirrorX=nil end
 assert(driver:bind(key,true))
 verifyUV(0,1)
+-- A fitted panel may expose just one strip of a static native sheet.
+-- Crossfading, dampening or reusing its buffers must not reveal other rows.
+for _,uv in ipairs({{.1,.9,.25,.5},{.6,.5,0,1},{0,1,-.1,.8},{0,1,0,0/0},{0,1}}) do
+    driver:unbind(key)
+    for _,layer in ipairs(profile.layers) do layer.sourceUV=uv end
+    assert(driver:bind(key,true))
+    if uv[1]==.1 then verifyUV(.1,.9,.25,.5) else verifyUV(0,1) end
+end
+for _,layer in ipairs(profile.layers) do layer.sourceUV=nil end
 for _,flags in ipairs({{false,true},{true,true},{false,false}}) do
     driver:unbind(key)
     for _,layer in ipairs(profile.layers) do

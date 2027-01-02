@@ -84,6 +84,26 @@ local function watch(owner,object,methods,callback,before)
     else A.watchWeatherMethods(owner,object,methods,notify,owner.hero and before) end
 end
 
+-- The first combat notification checks the prepared panel immediately.
+-- A burst can finish with different visibility. Recheck that panel once
+-- on the driver, without binding it or retaining a retired adapter.
+local weakKeys={__mode="k"}
+local pending,checking=setmetatable({},weakKeys),setmetatable({},weakKeys)
+local function checkVisibility()
+    A.pendingIntegrationChecks=nil
+    -- A visibility callback can notify another surface. Keep those
+    -- notifications out of the table currently being traversed.
+    pending,checking=checking,pending
+    for surface,at in pairs(checking) do
+        local key=surface.id
+        if locked() and surface.owner.active and surface.checkedAt==at
+            and currentSurface(key)==surface and not A.explicitWeatherTarget(key) then
+            A.profileRenderer:checkVisibility(key,true)
+        end
+        checking[surface]=nil
+    end
+end
+
 local function context(owner)
     -- Foreign regions never receive addon fields. Values must not hold
     -- their own keys alive in the client's Lua 5.1 collector.
@@ -97,8 +117,19 @@ local function context(owner)
         -- During lockdown the ordinary queue also checks visibility. Coalesce
         -- the public notification burst without delaying native show/hide.
         if locked() then
+            if checking[surface] then return end
             local now=GetTime()
-            if surface.checkedAt==now then return end
+            if surface.checkedAt==now then
+                -- Generic resize invalidations already suspend the panel.
+                if current==surface and not surface.rig then
+                    pending[surface]=now
+                    if not A.pendingIntegrationChecks then
+                        A.pendingIntegrationChecks=checkVisibility
+                        A.wakeProfileDriver()
+                    end
+                end
+                return
+            end
             surface.checkedAt=now
         end
         if A.invalidateAdapter then A.invalidateAdapter(key) end
@@ -149,13 +180,17 @@ end
 local function layoutLookup(key,rig)
     local cache=setmetatable({},{__mode="k"})
     return function(layout,width,height)
-        local source
+        local source,salt
         if rig then source=A.selectGenericProfile(rig,width,height)
-        else source=A.profileForLayout(key,layout) end
+        else
+            source=A.profileForLayout(key,layout)
+            if not source then source,salt=A.integrationBarTemplate(key,layout) end
+        end
         if not source then return end
         local profile=cache[source]
         if not profile then
             profile=snapshot(source)
+            if salt then profile.snowCoverSalt=salt end
             cache[source]=profile
         end
         return profile
@@ -196,7 +231,16 @@ local function initialize(owner)
         if not readable(detected) or not detected then owner.waiting=true; return end
     end
     owner.stage="palettes"
-    if spec.requiresPalettes and not owner.generic then ctx.tools=paletteProvider(snapshot) end
+    if spec.requiresPalettes and not owner.generic then
+        ctx.tools=paletteProvider(snapshot)
+        ctx.tools.supportsSourceUV=A.supportsSourceUV
+        ctx.tools.actionContact=A.actionContact
+        ctx.tools.actionShadow=A.actionShadow
+        ctx.tools.actionExposure=A.actionExposure
+        ctx.tools.xpExposure=A.xpExposure
+        ctx.tools.maskedXP=A.maskedXP
+        ctx.tools.actionGrid=function(key,spec) return A.measuredActionGrid(snapshot,key,spec) end
+    end
     if spec.palettes then
         local palettes=spec.palettes(ctx)
         if owner.retired then return end
@@ -427,6 +471,18 @@ end
 local function waitingReason(owner)
     if owner.waitingForPalette then return owner.id.." is waiting for shared palettes." end
     if deferred[owner] then return owner.id.." is waiting for combat to end." end
+end
+-- A registration can fail after RegisterIntegration has returned, including
+-- while cleanup is deferred in combat. Expose status without resolving frames.
+function A.integrationState(id)
+    if not name(id) then return end
+    local owner=registry[id]
+    if owner then
+        if owner.active then return "ACTIVE" end
+        return "WAITING",waitingReason(owner)
+    end
+    if failures[id] then return "FAILED",failures[id] end
+    return "STOPPED"
 end
 function A.integrationDiagnostics(report,failed)
     for folder,host in pairs(A.integrationHosts) do

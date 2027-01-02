@@ -1,7 +1,7 @@
 import {featherMotion} from './motion_edges.mjs'
 // W01 is an occasional cold-air gust, independent of W02 blowing snow.
 // Fit an arc-length path offline, then write one non-looping book per contour.
-import {lane,allowed,zones} from './wind_paths.mjs'
+import {lane,allowed,windZones} from './wind_paths.mjs'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 import {pixels,raster,pasteCell,over,randomStream} from './pipeline/atlas.mjs'
@@ -60,7 +60,7 @@ function draw(id,spec,seed) {
                 }
             }
         })
-        if(zones[id]) pixels(tile,(u,v,k)=>{
+        if(windZones[id]) pixels(tile,(u,v,k)=>{
             if(tile.bytes[k+3]&&!allowed(id,left+(u+.5)*w/cw,top+(v+.5)*h/ch)) tile.bytes.fill(0,k,k+4)
         })
         pasteCell(book,tile,columns,frame)

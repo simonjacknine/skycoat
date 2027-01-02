@@ -28,6 +28,8 @@ test('snow gusts have clear seams, narrow footprints, soft guards and distinct m
         const {cell:[cw,ch],box:[left,top,w,h]}={...base[id],...overrides}
         const guards=Object.values(zones[id]||{})
         const signatures=new Set()
+        // The fronts differ in height. Only some dip into the portrait.
+        let crossesUnit=false
         for(const [suffix,{direction}] of Object.entries(variants)) {
             const name=id+'W02'+suffix
             const {bytes,width,height}=readTexture(name,folder)
@@ -45,6 +47,10 @@ test('snow gusts have clear seams, narrow footprints, soft guards and distinct m
                 for(const [l,t,r,b] of guards) {
                     const d=b===undefined?Math.hypot(x-l,y-t)-r-2:
                         Math.hypot(Math.max(0,l-x-1,x-r-1),Math.max(0,t-y-1,y-b-1))
+                    if(id==='Player'||id==='Target'){
+                        if(d<=0) crossesUnit=true
+                        continue
+                    }
                     assert(d>0,name+' protected art')
                     if(d<1) assert(a<18,name+' sharp cutoff at a protected edge')
                 }
@@ -58,6 +64,7 @@ test('snow gusts have clear seams, narrow footprints, soft guards and distinct m
             const center=f=>position[f]/mass[f]
             assert(direction*(center(23)-center(8))>.08,name+' wrong travel')
         }
+        if(id==='Player'||id==='Target') assert.ok(crossesUnit,id+' gusts cut out over frame')
         assert.equal(signatures.size,3,id)
     }
 })

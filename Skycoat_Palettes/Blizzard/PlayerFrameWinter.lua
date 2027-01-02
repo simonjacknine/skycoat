@@ -15,6 +15,7 @@ flakes.motionKey="v1.PlayerFrame.Winter.S01D1"
 flakes.loop.byAmount=true
 flakes.phases={media.."S01D1.tga",media.."S01D2.tga",media.."S01D3.tga",media.."S01D4.tga",media.."S01.tga"}
 layers[#layers+1]=flakes
+palette.unitSnowfall=flakes
 
 local gustIndex=#layers+1
 layers[#layers+1]=palette.winterLayer(media,"R04",winter.R04,nil,"PlayerFrame.Winter")

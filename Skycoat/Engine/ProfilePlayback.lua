@@ -159,13 +159,13 @@ function A.profileFracture(layer)
     if layer.phases[last]==split.intact then return split end
 end
 
-local function validColor(value)
+local function normalized(value)
     return A.finite(value) and value>=0 and value<=1
 end
 
 local function validTint(tint)
     return readable(tint) and (tint==nil or type(tint)=="table"
-        and validColor(tint[1]) and validColor(tint[2]) and validColor(tint[3]))
+        and normalized(tint[1]) and normalized(tint[2]) and normalized(tint[3]))
 end
 
 local function applyTint(row,tint)
@@ -820,10 +820,14 @@ end
 -- released fragment keeps its parent sublevel for an exact first cell.
 local depth={rainfilm=-5,sand=-4,ice=-3,glaze=-2,icefringe=-1,icicle=-1,snow=0,freshSand=1,wind=1,
     snowdrift=2,snowfall=2,snowslide=2,icechips=2,icewind=2,sandstorm=2,rain=2,storm=2,runoff=2,meltwater=2,lightning=3}
-local function setDepth(row, class)
-    local level=depth[class] or 0
+-- Keep gusts in front of the complete unit, including its snowfall and
+-- metal. Reserve the top three sublevels for both sides of any swap.
+local unitGust={wind=7,icewind=6,snowdrift=5}
+local function setDepth(row, class, unit)
+    local overlay=unit and unitGust[class]
+    local level=overlay or depth[class] or 0
     if row.level~=level and row.texture.SetDrawLayer then
-        row.texture:SetDrawLayer("ARTWORK",level)
+        row.texture:SetDrawLayer(overlay and "OVERLAY" or "ARTWORK",level)
         row.level=level
     end
 end
@@ -954,7 +958,7 @@ local function prepareMaterial(self,row,layer,crop)
     mix.seconds=seconds or 0
     mix.opacitySeconds=layer.class=="fog" and .18 or nil
     mix.alpha=0
-    setDepth(mix,layer.class)
+    setDepth(mix,layer.class,self.unitWinds)
     applyTint(mix,layer.tint)
     if crop then mix.texture:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
     elseif mix.cropped then mix.texture:SetTexCoord(0,1,0,1) end
@@ -1021,7 +1025,8 @@ local function prepareFlight(frame, row, layer, sx, sy, fall)
 end
 
 function A.newProfilePlayback(key)
-    return setmetatable({pool={}, classes={},motionSalt=targetSalt(key or "")}, Playback)
+    return setmetatable({pool={}, classes={},motionSalt=targetSalt(key or ""),
+        unitWinds=key=="player" or key=="target"}, Playback)
 end
 
 -- Read the native clock state without advancing the seeded motion stream.
@@ -1179,13 +1184,16 @@ local function bindFrame(self, parent, anchor, width, height, side, profile, sur
         end)
         self.frame = frame
     elseif self.owner ~= owner then
-        frame:SetParent(owner)
         if self.detached and not detached then
+            -- Undo the native bar's explicit depth before reparenting so
+            -- the panel inherits the new host's strata and frame level.
+            frame:SetFixedFrameStrata(false)
+            frame:SetFixedFrameLevel(false)
             frame:SetScale(1)
             frame:SetAlpha(1)
-            frame:SetFrameStrata("PARENT")
             frame.ignoreInLayout=true
         end
+        frame:SetParent(owner)
     end
     self.owner,self.detached=owner,detached
     local previousSurface=self.surface
@@ -1248,7 +1256,15 @@ end
 -- Atlas playback and fractured pieces own their UVs. These shared corners
 -- only apply to passive artwork, including the wet and back buffers.
 local mirrorX,mirrorY,mirrorXY={1,0,0,1},{0,1,1,0},{1,0,1,0}
-local function reflection(layer)
+A.supportsSourceUV=true
+local function passiveUV(layer)
+    -- Fitted ledges can share a single native sheet. Only accept a
+    -- nonempty rectangle within it, including on the wet and mix buffers.
+    local uv=layer.sourceUV
+    if readable(uv) and type(uv)=="table" and normalized(uv[1]) and normalized(uv[2])
+        and normalized(uv[3]) and normalized(uv[4]) and uv[1]<uv[2] and uv[3]<uv[4] then
+        return uv
+    end
     local x=readable(layer.mirrorX) and layer.mirrorX==true
     if readable(layer.mirrorY) and layer.mirrorY==true then return x and mirrorXY or mirrorY end
     if x then return mirrorX end
@@ -1470,12 +1486,12 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
                     self.contourClasses=self.contourClasses or {}
                     self.contourClasses[layer.class]=self.contourClasses[layer.class] or {}
                 end
-                setDepth(row,layer.class)
+                setDepth(row,layer.class,self.unitWinds)
                 applyTint(row,layer.tint)
                 local crop=self.detached and layer.crop
                 local passive=not self.detached and not layer.loop and not layer.frameSeconds and not layer.fall
                     and readable(layer.fracture) and not layer.fracture
-                if passive then crop=reflection(layer) end
+                if passive then crop=passiveUV(layer) end
                 if crop then
                     texture:SetTexCoord(crop[1],crop[2],crop[3],crop[4])
                 elseif row.cropped then
@@ -1610,10 +1626,12 @@ function Playback:bind(parent, anchor, profile, width, height, side, tier, varia
     if tier==3 and array(profile.immersive) then prepare(profile.immersive) end
     if used == 0 then return false end
     -- Unit resources are on ContentMain, one level above the container.
-    -- Restore the original depth when this pooled panel leaves Immersive.
+    -- Unit wind shares the panel with deposits. Clear the resource bars
+    -- at every tier with gusts, keeping the host's own frame strata.
     if not self.detached and (profile.atContainerLevel or profile.unitFace or self.atContainerLevel or self.unitFace) then
         local level=parent:GetFrameLevel()
-        self.unitFace=tier==3 and profile.unitFace
+        local gust=self.unitWinds and (self.classes.wind or self.classes.icewind or self.classes.snowdrift)
+        self.unitFace=(tier==3 or gust) and profile.unitFace
         if A.finite(level) then self.frame:SetFrameLevel(level+(self.unitFace and 2 or profile.atContainerLevel and 0 or 1)) end
         self.atContainerLevel=profile.atContainerLevel
     end

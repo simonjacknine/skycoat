@@ -14,13 +14,52 @@ C.run(3)
 local reads,weather=stats.reads,C.reads
 local text=report(C)
 expect(text,"Skycoat diagnostics")
-expect(text,"Palettes READY")
+expect(text,"Palettes REGISTERED")
 expect(text,"Live · Rain · 38%")
 expect(text,"player · native")
 expect(text,"target · native")
 expect(text,"minimapHeader · native")
 expect(text,"Errors 0")
 assert(not next(C.loadRequests) and not A.preview and stats.reads==reads and C.reads==weather)
+
+-- A loaded provider and a shown region do not prove that the client
+-- accepted a texture. Inspect existing artwork only, never load a probe.
+local view=A.profileRenderer:boundPlayback("player")
+local probe
+for _,row in ipairs(view.classes.rain) do
+    if row.shown then probe=row.texture; break end
+end
+assert(probe)
+local readsDuringCombat=0
+function probe:GetTexture()
+    return self.assignment
+end
+function probe:IsObjectLoaded() return self.loaded end
+function probe:GetAlpha() return 1 end
+probe.loaded=false
+local snapshot=C.observeProfiles(A)
+expect(report(C,"player"),"1 not loaded")
+probe.loaded=true
+text=report(C,"player")
+expect(text,"1 unassigned")
+expect(text,"Install the full Skycoat package")
+expect(text,"Errors 1")
+probe.assignment=probe.sourcePath
+text=report(C,"player")
+expect(text,"Textures · 1 assigned")
+expect(text,"Errors 0")
+assert(snapshot.resolutions==0 and snapshot.assignments==0 and snapshot.updates==0)
+function probe:GetTexture() error("restricted") end
+expect(report(C,"player"),"Errors 0")
+function probe:GetTexture() readsDuringCombat=readsDuringCombat+1 end
+C.combat=true
+C.event("PLAYER_REGEN_DISABLED")
+report(C,"player")
+C.combat=false
+C.event("PLAYER_REGEN_ENABLED")
+assert(readsDuringCombat==0)
+snapshot.stop()
+probe.GetTexture,probe.GetAlpha,probe.IsObjectLoaded=nil,nil,nil
 
 C.command("test day sandstorm heavy")
 C.run(.75,20)

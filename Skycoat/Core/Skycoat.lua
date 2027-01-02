@@ -420,7 +420,7 @@ local function schedule(now)
         if loadingScreen or firstFrameEvent then stopDriver() else wakeDriver() end
         return
     end
-    if slotsDirty or R.presentationPending or R.climatePending or A.liveWorkPending()
+    if slotsDirty or A.pendingIntegrationChecks or R.presentationPending or R.climatePending or A.liveWorkPending()
         or (R.inputOptionsPending or next(profileDirty)) and not layoutLocked() then
         wakeDriver()
         return
@@ -456,6 +456,7 @@ onUpdate=function()
     if not R.paused and now>=R.nextRead then readLive(now,timeLeft) end
     if now+.000001>=A.nextGamepadPoll then A.pollGamepad(now) end
     if db.enabled and now+.000001>=profiles.nextAlpha then profiles:pollAlpha(now) end
+    if A.pendingIntegrationChecks then A.pendingIntegrationChecks() end
     if slotsDirty then
         slotsDirty=nil
         profiles:refreshActionSlots()
@@ -661,6 +662,7 @@ end
 SkycoatWeatherProfiles = {
     RegisterPreview=A.registerPreview,
     WhenAddonLoaded=A.whenAddonLoaded, RegisterIntegration=A.registerIntegration,
+    GetIntegrationState=A.integrationState,
     GetLayoutTools=A.getLayoutTools, RegisterPaletteProvider=A.registerPaletteProvider,
     RegisterTarget=A.registerWeatherTarget, RegisterProfile=A.registerWeatherProfile,
     RegisterParticleClass=A.registerParticleClass,

@@ -2,6 +2,7 @@
 -- the XP track, player face and independent per-surface switches alone.
 local function prepare(C)
     SkycoatDB.effekt,SkycoatDB.player=3,true
+    SkycoatDB.surfaceProfiles={actionbar=1}
     dofile("tests/fixtures/immersive_utility_fixture.lua")(C)
     dofile("tests/fixtures/unit_fixture.lua")(C)
     local atlas=C_Texture.GetAtlasInfo
@@ -33,6 +34,7 @@ local function hiddenButton()
     local row=assert(visible(main,"Buttons/RowFull"))
     -- Sample button centres from the physical atlas mask after each rebind.
     local mask=assert(row.masks[1])
+    assert(visible(main,"Buttons/RowS01").masks[1]==mask,"flakes must follow the frost mask")
     assert(mask.path=="ActionSlots")
     for i=1,12 do
         local x=6+(i-1)*47+22.5
@@ -44,7 +46,10 @@ local function hiddenButton()
     assert(not visible(main,"MainS02"),"covered bar painted the XP lip")
 end
 
-assert(A.actionBarProfile()==0 and A.surfaceProfile("actionbar")==0)
+assert(A.actionBarProfile()==0 and A.surfaceProfile("actionbar")==1)
+assert(not driver:isBound("actionbar") and visible(panel("actionbar2",3),"Buttons/RowFull"))
+A.setSurfaceProfile("actionbar",0)
+settle()
 local player=panel("player",3)
 local flakes=assert(visible(player,"Immersive/HUD/PlayerFlakes"))
 local weather=A.runtime.sim
@@ -124,4 +129,32 @@ assert(A.actionBarProfile()==0 and A.surfaceProfile("actionbar4")==0)
 assert(not driver:isBound("actionbar") and not driver:isBound("actionmenu"))
 panel("actionbar4",1)
 assert(not A.surfaceEffectEnabled("actionbar2","snowfall"))
+-- Under XP a custom row has no outer flurry to hide a missing button
+-- animation. Moving the only visible action must move its flakes too.
+A.setSurfaceProfile("actionbar",3)
+fixture.layout({count=11,padding=7,iconScale=1.5})
+C.layout("UI_SCALE_CHANGED")
+settle()
+local main=panel("actionbar",3)
+local frames,textures=#C.frames,#main.frame.textures
+C.combat=true
+C.event("PLAYER_REGEN_DISABLED")
+for _,i in ipairs({7,8,5,11,0}) do
+    for j,b in ipairs(fixture.buttons) do b.visible=j==i end
+    C.event("ACTIONBAR_SLOT_CHANGED",0)
+    C.advance(1/60)
+    local count=0
+    for _,row in ipairs(main.classes.snowfall) do
+        if row.shown then
+            count=count+1
+            local t=row.texture
+            assert(t.x==(6+(i-1)*52)*1.5 and t.y==-9 and row.repeatGroup.playing,
+                "button flakes missed the occupied slot")
+        end
+    end
+    assert(count==(i==0 and 0 or 1),"wrong number of visible button flurries at slot "..i)
+    assert(#C.frames==frames and #main.frame.textures==textures,"new regions in combat")
+end
+C.combat=false
+C.event("PLAYER_REGEN_ENABLED")
 print("Action bar preset inheritance preserves player detail, hidden slots, XP ownership and effect choices.")

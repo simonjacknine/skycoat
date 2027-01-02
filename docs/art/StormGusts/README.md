@@ -20,8 +20,8 @@ one fixed canvas for a single contact and variant.
 
 | Artwork in review order | Profile or native reference | Exclusions and fit |
 | --- | --- | --- |
-| Player | [Player portrait](../PlayerFrame-Winter/master.json) | Left arc into upper rail. Protect face, badge, name and bars. |
-| Target | [Right portrait C60](../TargetFrame-PortraitOn-C60/Winter/master.json) | Upper rail into right arc, with its own face and label guards. |
+| Player | [Player portrait](../PlayerFrame-Winter/master.json) | Follow the left arc into the upper rail. Gusts pass over the portrait and bars. |
+| Target | [Right portrait C60](../TargetFrame-PortraitOn-C60/Winter/master.json) | Follow the upper rail into the right arc. Keep the foreground plume continuous across the frame. |
 | Ring | [Fixed compass](../Minimap-Standardring/Winter/master.json) | Upper arc, lifted over the north marker. Feather the map and marker boundaries. |
 | Header, Button | [Zone and stock controls](../Minimap-Standardring/studio-export.json) | Stay on the zone strip and on the upper rims of tracking, calendar and addon indicator. |
 | Main, Grid | [Horizontal bars](../ActionBar-Winter/master.json) | Inset main rim and outer grid edge, including partial rows. |

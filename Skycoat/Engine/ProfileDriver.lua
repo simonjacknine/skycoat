@@ -224,7 +224,8 @@ local function readSlots(slot,bits)
     layout.slot,layout.repaint=slot,repaintSlots
     if layout.xp then return A.updateXPWeather(layout,xpButtons) end
     -- Never infer visible buttons when a known list becomes unavailable.
-    return A.updateSlotMasks(layout,bits or A.readActionSlots(slot.parent,layout.grid.count) or 0)
+    local measured=slot.surface and A.measuredActionSlots(slot.profile)
+    return A.updateSlotMasks(layout,bits or measured and measured.bits or A.readActionSlots(slot.parent,layout.grid.count) or 0)
 end
 
 function renderer:hasSlotXP()
@@ -405,7 +406,9 @@ local function bindResolved(self,key,parent,anchor,profile,width,height,layout,s
     local replaced = self:unbind(key)
     if not slot then slot = {key=key,player=A.newProfilePlayback(key)}; slots[key] = slot end
     local grid=not surface and A.actionBarNames[key] and A.builtinWeatherTargetActive(key) and profile.slotGrid
+    local measured=surface and A.measuredActionSlots(profile)
     local bits=grid and A.readActionSlots(parent,grid.count)
+    if measured then grid,bits=measured.grid,measured.bits end
     if not slot.player:bind(parent, anchor, profile, width, height, side, tier, variant, blocked,scale,bits and grid,surface) then return replaced end
     if alternate then
         slot.peer=slot.peer or A.newProfilePlayback(key)
@@ -551,25 +554,29 @@ end
 
 -- Status can inspect a single surface without resolving its layout.
 -- A scheduled lane in a transparent rest still owns an active region.
-local function visibleRegions(slot)
+local function visibleRegions(slot,inspect)
     if not slot or not slot.profile or slot.suspended then return 0 end
     local player=slot.player
     if not A.edgeVisible(player.frame) then return 0 end
     local count = 0
+    local function include(region)
+        count=count+1
+        if inspect then inspect(region.texture) end
+    end
     for i = 1, player.used do
         local row=player.pool[i]
-        if row.shown then count=count+1 end
-        if row.wash and row.wash.shown then count=count+1 end
-        if row.mix and row.mix.overlap then count=count+1 end
-        if row.flight and row.flight.shown and not row.flight.pending then count=count+1 end
+        if row.shown then include(row) end
+        if row.wash and row.wash.shown then include(row.wash) end
+        if row.mix and row.mix.overlap then include(row.mix) end
+        if row.flight and row.flight.shown and not row.flight.pending then include(row.flight) end
     end
     return count
 end
 
-function renderer:visibleRegionCount(key)
-    if key then return visibleRegions(slots[key]) end
+function renderer:visibleRegionCount(key,inspect)
+    if key then return visibleRegions(slots[key],inspect) end
     local count=0
-    for _,slot in pairs(slots) do count=count+visibleRegions(slot) end
+    for _,slot in pairs(slots) do count=count+visibleRegions(slot,inspect) end
     return count
 end
 
