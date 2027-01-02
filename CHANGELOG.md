@@ -2,22 +2,29 @@
 
 ## [Unreleased]
 
+## [1.0.6] - 2027-01-02
+
+### Important
+
+- **FlareUI 7.4.11 or later** · Weather starts automatically on WoW Forever. If you install Skycoat manually, copy all five folders from the ZIP into `Interface/AddOns`, including `Skycoat_FlareUI`.
+
 ### Added
 
-- **FlareUI integration** · Weather effects start automatically with FlareUI 7.4.11 or later on WoW Forever. Keep all five Skycoat folders from the test ZIP. Use **Skycoat → Frames** to adjust individual effects.
-- Rain runs down portrait rims and frame edges on player, target and focus frames. Snow and ice follow the health and resource bars in the **FlareUI**, **Forever** and **Modern** layouts.
+- In the **FlareUI**, **Forever** and **Modern** layouts, rain runs down portrait rims and the sides of player, target and focus frames. Snow and ice follow the health and resource bars. Adjust individual effects under **Skycoat → Frames**.
 - In **Immersive**, the square minimap gains frost along all four inside edges and falling snow over the map. On a rotating round minimap, the weather stays on the fixed rim.
-- On action bars 1–8, **Bar Frame Art** or **Always Show Buttons** extends weather to empty slots. Turn both off to limit deposits to occupied slots.
+- On FlareUI action bars 1–8, **Bar Frame Art** covers the whole bar. **Always Show Buttons** alone includes empty buttons. Turn both off to limit deposits to occupied slots.
 - Overlapping buttons shelter only the part of the experience bar beneath them. Weather also follows the visible menu and bag buttons, including borderless layouts.
 - Weather follows the quest tracker as you collapse it and switches to the active chat tab. Moving effects pause while you type in that chat window.
 
 ### Changed
 
-- Skycoat Preview and the FlareUI test module now show the Skycoat icon in the AddOn List.
+- Skycoat Preview and Skycoat [FlareUI] now show the Skycoat icon in the AddOn List.
 - Outside combat, `/skycoat doctor` reports the texture status of visible effects and suggests reinstalling the full package if textures are unassigned.
 
 ### Fixed
 
+- On the round minimap, raindrops collect at the rim, break free and fall without stretching into long strands.
+- Wind now passes in front of portraits, names and bars on player and target frames.
 - In **Immersive**, snowflakes on Blizzard action bars now follow visible slots when buttons change in combat.
 
 ## [1.0.5] - 2026-12-31

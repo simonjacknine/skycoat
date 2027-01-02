@@ -254,7 +254,7 @@ DEFAULT_CHAT_FRAME={AddMessage=function(_,msg) table.insert(C.messages,msg) end}
 -- runs. Keep file execution and the private namespace separate per addon.
 C.addons,C.loaded,C.disabled,C.manifests,C.addonQueries={},{},{},{},{}
 C.loadRequests={}
-C.installed={Skycoat=true,Skycoat_Palettes=true,Skycoat_Preview=true,Skycoat_BetterBlizzFrames=true}
+C.installed={Skycoat=true,Skycoat_Palettes=true,Skycoat_Preview=true,Skycoat_BetterBlizzFrames=true,Skycoat_FlareUI=true}
 local function manifest(name)
     if C.manifests[name] then return C.manifests[name] end
     local folder=name

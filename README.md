@@ -23,8 +23,8 @@
 ## Installation
 
 1. Download **`Skycoat-<version>.zip`** from the [latest stable release](https://github.com/simonjacknine/skycoat/releases/latest) for **WoW Forever**. Choose the attached add-on ZIP under **Assets**.
-2. Close WoW. Extract all four folders side by side into `Interface/AddOns`. Update `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview` and `Skycoat_BetterBlizzFrames` together.
-3. Start WoW and enable **Skycoat** and **Skycoat Weather Palettes**. Enable **Skycoat Preview** for demos and manual weather tests. If you use BetterBlizzFrames, also enable **Skycoat [BetterBlizzFrames]**.
+2. Close WoW. Extract all five folders side by side into `Interface/AddOns`. Update `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview`, `Skycoat_BetterBlizzFrames` and `Skycoat_FlareUI` together.
+3. Start WoW and enable **Skycoat** and **Skycoat Weather Palettes**. Enable **Skycoat Preview** for demos and manual weather tests. If you use BetterBlizzFrames or FlareUI, enable the matching **Skycoat [BetterBlizzFrames]** or **Skycoat [FlareUI]** integration. Both host add-ons are optional.
 
 **Testing an upcoming build?** Sign in to GitHub and open a [successful main build](https://github.com/simonjacknine/skycoat/actions/workflows/provider-generate.yml?query=branch%3Amain+is%3Asuccess). Download the `Skycoat-<version>` artifact and install the inner `Skycoat.zip` as above.
 
@@ -62,6 +62,13 @@ WoW Forever’s native gamepad bars and the shorter experience bar. Under
 **Skycoat → Frames**, you can switch **Action Bars** and **Experience Bar**
 on or off separately. The gamepad UI uses sliders for profile choices,
 the frame selector and the four choices under **Demos**, even when you use a mouse.
+
+**Using FlareUI 7.4.11 or later?** Weather starts automatically once FlareUI
+and the palettes are ready outside combat. Skycoat follows the **FlareUI**,
+**Forever** and **Modern** layouts, both minimap shapes and action bars 1–8.
+Keep all five Skycoat folders installed even if you only use FlareUI. Its
+portraits use textures from `Skycoat_BetterBlizzFrames`. Use `/scflare status`
+to [check the integration](docs/art/FlareUI/README.md#try-the-integration).
 
 **Using BetterBlizzFrames?** Skycoat follows the player and target frames in
 Classic, Classic HD, Forever, Retail and Pre-patch layouts. This includes
@@ -237,7 +244,7 @@ See the [archive](docs/Archive.md) for early measurements and the [gallery](docs
 ### Release builds with Addon Gazette, BigWigs and CurseForge
 
 The [build workflow](.github/workflows/provider-generate.yml) uses
-[BigWigs](.pkgmeta) to package all four folders in `Skycoat.zip`. It pins the
+[BigWigs](.pkgmeta) to package all five folders in `Skycoat.zip`. It pins the
 packaged guides to the source commit and verifies the archive against the checkout.
 Pushes to `main` and manual runs produce GitHub Actions artifacts. An approved release tag reuses the exact reviewed main ZIP. Only the GitHub release job can publish the draft and attached ZIP.
 
@@ -254,7 +261,7 @@ python -m pip install -r "$SKYCOAT_GAZETTE_DIR/tests/requirements.txt"
 **For each release**
 
 1. Review the player-facing changes with the [Patch Notes Editor](https://github.com/simonjacknine/addongazette/blob/main/docs/PATCH_NOTES_EDITOR.md). Move the relevant entries from the unreleased sections into matching `## [X.Y.Z] - YYYY-MM-DD` sections in [English](CHANGELOG.md) and [German](CHANGELOG.de.md), newest first. Use `Added`, `Changed`, `Fixed` or `Important` and their German equivalents.
-2. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`, `Skycoat_Palettes/Skycoat_Palettes.toc`, `Skycoat_Preview/Skycoat_Preview.toc` and `Skycoat_BetterBlizzFrames/Skycoat_BetterBlizzFrames.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
+2. Set `## Version: X.Y.Z` in `Skycoat/Skycoat.toc`, `Skycoat_Palettes/Skycoat_Palettes.toc`, `Skycoat_Preview/Skycoat_Preview.toc`, `Skycoat_BetterBlizzFrames/Skycoat_BetterBlizzFrames.toc` and `Skycoat_FlareUI/Skycoat_FlareUI.toc`. With `SKYCOAT_GAZETTE_DIR` set, regenerate the provider and run the checks.
 
 ```sh
 python dev/release/gazette.py update
@@ -262,7 +269,7 @@ python tests/gazette_workflow.py
 python tests/run.py
 ```
 
-3. Review both language previews and commit both changelogs, all four TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together.
+3. Review both language previews and commit both changelogs, all five TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua` together.
 
 Keep the [sequence ledger](.gazette/Skycoat.json) in Git. Its imported profiles,
 translations, headlines and IDs 1–6 through 0.19.0 take precedence over their

@@ -1,11 +1,12 @@
 package-as: Skycoat
 
-# Ship the core, native palettes, previews and optional integration side by side.
+# Ship the core, native palettes, previews and optional integrations side by side.
 move-folders:
   Skycoat/Skycoat: Skycoat
   Skycoat/Skycoat_Palettes: Skycoat_Palettes
   Skycoat/Skycoat_Preview: Skycoat_Preview
   Skycoat/Skycoat_BetterBlizzFrames: Skycoat_BetterBlizzFrames
+  Skycoat/Skycoat_FlareUI: Skycoat_FlareUI
 
 # No token expansion or line-ending changes in the verified game files.
 plain-copy:
@@ -14,6 +15,7 @@ plain-copy:
   - Skycoat_Palettes
   - Skycoat_Preview
   - Skycoat_BetterBlizzFrames
+  - Skycoat_FlareUI
 
 optional-dependencies:
   - addon-gazette

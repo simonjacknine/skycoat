@@ -15,37 +15,53 @@ if language == "deDE" then
         {
             ["changes"] = {
                 {
-                    ["text"] = "Unter Skycoat → Frames → Effects by frame wählst du die Wettereffekte für jeden Rahmen einzeln. So kannst du den Nebel (Fog) auf nur einer Aktionsleiste ausblenden. Was du unter Weather effects deaktivierst, bleibt überall aus.",
+                    ["text"] = "Ab FlareUI 7.4.11 starten die Wettereffekte in WoW Forever automatisch. Wenn du Skycoat manuell installierst, kopiere alle fünf Ordner aus der ZIP-Datei nach Interface/AddOns, einschließlich Skycoat_FlareUI.",
+                    ["type"] = "important",
+                },
+                {
+                    ["text"] = "In den Layouts FlareUI, Forever und Modern läuft Regen an den Porträträndern und Seiten der Spieler-, Ziel- und Fokusrahmen ab. Schnee und Eis folgen den Lebens- und Ressourcenleisten. Unter Skycoat → Frames kannst du einzelne Effekte anpassen.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Mit Frame profile stellst du die Detailstufe pro Rahmen auf Subtle, Balanced oder Immersive. Im Gamepad-Modus wählst du Rahmen und Profil über Schieberegler.",
+                    ["text"] = "Im Profil Immersive bildet sich an allen vier Innenkanten der quadratischen Minimap Frost und über der Karte fällt Schnee. Bei rotierender runder Minimap bleiben die Effekte am festen Rand.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Mit Action bar profile stellst du alle Aktionsleisten gemeinsam ein, auch die Gamepad-Leisten. Ein eigenes Profil für eine einzelne Leiste hat Vorrang. Die EP-Leiste bleibt unabhängig.",
+                    ["text"] = "Auf den FlareUI-Aktionsleisten 1–8 bedecken die Effekte mit Bar Frame Art die ganze Leiste. Ist nur Always Show Buttons aktiv, erhalten auch leere Tasten Effekte. Sind beide Optionen aus, bilden sich Ablagerungen nur auf belegten Plätzen.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Reset this frame setzt das Profil und die Effekte des ausgewählten Rahmens auf die übergeordneten Einstellungen zurück. Der Hauptschalter bleibt unverändert.",
+                    ["text"] = "Überlappende Tasten schützen nur den Teil der Erfahrungsleiste, den sie verdecken. Wettereffekte folgen auch den sichtbaren Menü- und Taschentasten, selbst bei ausgeblendetem Rahmen.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "/skycoat doctor target zeigt jetzt, welches Profil für den Zielrahmen gilt, woher es stammt und ob eine Änderung aussteht.",
+                    ["text"] = "Die Effekte passen sich beim Einklappen der Questverfolgung an und folgen dem aktiven Chat-Tab. Während du tippst, pausieren die bewegten Effekte in diesem Chatfenster.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Skycoat Preview und Skycoat [FlareUI] zeigen in der AddOn-Liste jetzt das Skycoat-Symbol.",
                     ["type"] = "improved",
                 },
                 {
-                    ["text"] = "Bei Elitegegnern, seltenen Gegnern und Bossen folgen Schnee, Eis, Regen und Sand jetzt dem goldenen oder silbernen Drachen am Zielporträt. Das funktioniert auch beim Zielwechsel im Kampf und mit unterstützten Layouts von BetterBlizzFrames.",
+                    ["text"] = "Außerhalb des Kampfes zeigt /skycoat doctor den Texturstatus sichtbarer Effekte an. Fehlen Texturzuweisungen, empfiehlt die Diagnose, das vollständige Paket neu zu installieren.",
+                    ["type"] = "improved",
+                },
+                {
+                    ["text"] = "An der runden Minimap sammeln sich Regentropfen am Rand, lösen sich und fallen ab, ohne lange Fäden zu ziehen.",
                     ["type"] = "fixed",
                 },
                 {
-                    ["text"] = "In den BetterBlizzFrames-Layouts No Portrait und Pixel Border bleiben die Effekte auf den Leisten. Das kleine Symbol für den Rang des Ziels bleibt frei.",
+                    ["text"] = "Auf Spieler- und Zielrahmen zieht der Wind jetzt vor Porträts, Namen und Leisten vorbei.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "Im Profil Immersive folgen die Schneeflocken auf den Blizzard-Aktionsleisten jetzt den sichtbaren Plätzen, wenn sich die Belegung im Kampf ändert.",
                     ["type"] = "fixed",
                 },
             },
-            ["date"] = "2026-12-31",
-            ["id"] = 12,
-            ["version"] = "1.0.5",
+            ["date"] = "2027-01-02",
+            ["id"] = 13,
+            ["version"] = "1.0.6",
         },
     }
 else
@@ -62,37 +78,53 @@ else
         {
             ["changes"] = {
                 {
-                    ["text"] = "Under Skycoat → Frames → Effects by frame, choose which weather effects appear on each frame. For example, turn off Fog on just one action bar. Effects you disable under Weather effects stay off everywhere.",
+                    ["text"] = "FlareUI 7.4.11 or later · Weather starts automatically on WoW Forever. If you install Skycoat manually, copy all five folders from the ZIP into Interface/AddOns, including Skycoat_FlareUI.",
+                    ["type"] = "important",
+                },
+                {
+                    ["text"] = "In the FlareUI, Forever and Modern layouts, rain runs down portrait rims and the sides of player, target and focus frames. Snow and ice follow the health and resource bars. Adjust individual effects under Skycoat → Frames.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Use Frame profile to set the detail level of a single frame to Subtle, Balanced or Immersive. In the gamepad UI, use sliders to select the frame and profile.",
+                    ["text"] = "In Immersive, the square minimap gains frost along all four inside edges and falling snow over the map. On a rotating round minimap, the weather stays on the fixed rim.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Set Action bar profile for all action bars, including gamepad bars. A bar’s own profile takes priority. The experience bar stays independent.",
+                    ["text"] = "On FlareUI action bars 1–8, Bar Frame Art covers the whole bar. Always Show Buttons alone includes empty buttons. Turn both off to limit deposits to occupied slots.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "Reset this frame restores the inherited profile and effect settings for the selected frame without changing its main switch.",
+                    ["text"] = "Overlapping buttons shelter only the part of the experience bar beneath them. Weather also follows the visible menu and bag buttons, including borderless layouts.",
                     ["type"] = "new",
                 },
                 {
-                    ["text"] = "/skycoat doctor target now shows which profile the target frame uses, where it comes from and whether a change is pending.",
+                    ["text"] = "Weather follows the quest tracker as you collapse it and switches to the active chat tab. Moving effects pause while you type in that chat window.",
+                    ["type"] = "new",
+                },
+                {
+                    ["text"] = "Skycoat Preview and Skycoat [FlareUI] now show the Skycoat icon in the AddOn List.",
                     ["type"] = "improved",
                 },
                 {
-                    ["text"] = "Snow, ice, rain and sand now follow the gold or silver dragon around elite, rare and boss target portraits. This also works when switching targets in combat and on supported BetterBlizzFrames layouts.",
+                    ["text"] = "Outside combat, /skycoat doctor reports the texture status of visible effects and suggests reinstalling the full package if textures are unassigned.",
+                    ["type"] = "improved",
+                },
+                {
+                    ["text"] = "On the round minimap, raindrops collect at the rim, break free and fall without stretching into long strands.",
                     ["type"] = "fixed",
                 },
                 {
-                    ["text"] = "In the No Portrait and Pixel Border layouts of BetterBlizzFrames, weather stays on the bars and leaves the small target classification icon clear.",
+                    ["text"] = "Wind now passes in front of portraits, names and bars on player and target frames.",
+                    ["type"] = "fixed",
+                },
+                {
+                    ["text"] = "In Immersive, snowflakes on Blizzard action bars now follow visible slots when buttons change in combat.",
                     ["type"] = "fixed",
                 },
             },
-            ["date"] = "2026-12-31",
-            ["id"] = 12,
-            ["version"] = "1.0.5",
+            ["date"] = "2027-01-02",
+            ["id"] = 13,
+            ["version"] = "1.0.6",
         },
     }
 end

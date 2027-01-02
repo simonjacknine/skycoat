@@ -2,7 +2,7 @@
 
 The [release workflow](../.github/workflows/provider-generate.yml) uses [BigWigs Packager 2.7.0](https://github.com/BigWigsMods/packager/tree/01e8631a69c69d7654c788d152630d5fed9e3812) to build a WoW Forever ZIP. It lists Addon Gazette as an optional dependency on CurseForge and excludes development files.
 
-Install all four folders side by side under `Interface/AddOns`. Every build includes the optional integration. Players can use Skycoat without installing BetterBlizzFrames.
+Install all five folders side by side under `Interface/AddOns`. Both integrations load on demand. BetterBlizzFrames and FlareUI are optional. Keep `Skycoat_BetterBlizzFrames` installed because the FlareUI integration reuses its portrait and rank textures.
 
 | Folder | Manifest |
 | --- | --- |
@@ -10,6 +10,7 @@ Install all four folders side by side under `Interface/AddOns`. Every build incl
 | `Skycoat_Palettes/` | [Skycoat_Palettes.toc](../Skycoat_Palettes/Skycoat_Palettes.toc) |
 | `Skycoat_Preview/` | [Skycoat_Preview.toc](../Skycoat_Preview/Skycoat_Preview.toc) |
 | `Skycoat_BetterBlizzFrames/` | [Skycoat_BetterBlizzFrames.toc](../Skycoat_BetterBlizzFrames/Skycoat_BetterBlizzFrames.toc) |
+| `Skycoat_FlareUI/` | [Skycoat_FlareUI.toc](../Skycoat_FlareUI/Skycoat_FlareUI.toc) |
 
 | Trigger | Result |
 | --- | --- |
@@ -37,13 +38,13 @@ Protect `v*` tags to limit creation to release managers and prevent updates and 
 
 1. **Choose a new version.** Preserve the six imported Gazette entries through `0.19.0`. The first public release, `1.0.0`, has ID 7. The provider serves only the installed version in English and German. Release entries are written by hand.
 2. **Update both changelogs.** Add matching `## [X.Y.Z] - YYYY-MM-DD` headings to [CHANGELOG.md](../CHANGELOG.md) and [CHANGELOG.de.md](../CHANGELOG.de.md). Move released items out of the unpublished sections.
-3. **Update all four manifests.** Set the same WoW Forever interface and `## Version: X.Y.Z` without the leading `v` in each TOC listed above.
+3. **Update all five manifests.** Set the same WoW Forever interface and `## Version: X.Y.Z` without the leading `v` in each TOC listed above.
 4. **Update Gazette.** Run `python dev/release/gazette.py update` with the [pinned generator](../README.md#release-builds-with-addon-gazette-bigwigs-and-curseforge). It assigns sequential IDs and maintains schema 1. The [Gazette integration for BigWigs](https://github.com/simonjacknine/addongazette/blob/b569b31f01bc26790e0e7d14327e9489aa2a23f9/docs/BIGWIGS.md) validates this schema and the archive contents.
-5. **Commit the release files together.** Include both changelogs, all four TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua`.
+5. **Commit the release files together.** Include both changelogs, all five TOCs, `.gazette/Skycoat.json` and `Skycoat/GazetteProvider.lua`.
 6. **Check the build.** Use the successful push build from `main`. Download `Skycoat.zip` and `verification.json` from the same `Skycoat-<Version>` artifact. Check out the recorded commit. With Gazette installed, run `/gazette check Skycoat`.
-7. **Test in game.** Install all four folders from the ZIP. Check native weather with BetterBlizzFrames disabled, then enable BetterBlizzFrames and check its layouts. Confirm that `Skycoat_Preview` stays unloaded during live play and setup. Start `/skycoat demo`, switch to a manual test, then return with `/skycoat live`.
+7. **Test in game.** Install all five folders from the ZIP. Check native weather with both host add-ons disabled. Enable each host separately and check its layouts. With FlareUI 7.4.11 or later, confirm automatic startup and follow the [FlareUI checks](architecture/flareui-weather-matrix.md#in-game-checklist). Confirm that `Skycoat_Preview` stays unloaded during live play and setup. Start `/skycoat demo`, switch to a manual test, then return with `/skycoat live`.
 8. **Verify the candidate.** Follow the [candidate checklist](architecture/runtime-reliability.md#candidate-checklist). Keep the Actions artifact files `Skycoat.zip` and `verification.json` together under `.release/`. Complete the review record and require `python dev/release/readiness.py check` to return **Release Ready** before creating the tag.
-9. **Create the approved tag.** Check [Git identity](Contributing.md#git-identity) first. Match the version in all four TOCs and the latest Gazette entry. Replace `vX.Y.Z` below with the actual version. Run the commands in order and stop on any error.
+9. **Create the approved tag.** Check [Git identity](Contributing.md#git-identity) first. Match the version in all five TOCs and the latest Gazette entry. Replace `vX.Y.Z` below with the actual version. Run the commands in order and stop on any error.
 
 ```sh
 python dev/release/readiness.py check
@@ -58,7 +59,7 @@ Only `tag-message.json` is intended for publication. It contains the run ID, bui
 
 BigWigs always runs with `-d`. Skycoat then [compresses textures losslessly](Palettenkomprimierung.md#verlustfreie-komprimierung-beim-paketbau) before Gazette checks the packaged manifests and provider and computes the archive digest. Bilingual tag notes stay outside the game ZIP. The provider supplies the in-game text.
 
-The tag workflow checks the annotated tag and fetches the original artifact from the recorded successful push run on `main` at that exact commit. It verifies the original blank record, approved ZIP digest and installed test list, then reruns the installation tests. Expired artifacts require a new main candidate and fresh approval. Skycoat compares every packaged file in all four folders byte for byte with the build checkout. Both the build and the upload reject missing manifests and mismatched versions or interfaces. The upload uses the exact WoW Forever version from the four TOCs.
+The tag workflow checks the annotated tag and fetches the original artifact from the recorded successful push run on `main` at that exact commit. It verifies the original blank record, approved ZIP digest and installed test list, then reruns the installation tests. Expired artifacts require a new main candidate and fresh approval. Skycoat compares every packaged file in all five folders byte for byte with the build checkout. Both the build and the upload reject missing manifests and mismatched versions or interfaces. The upload uses the exact WoW Forever version from the five TOCs.
 
 GitHub publication verifies the tag object and both file digests, creates a draft and attaches `Skycoat-X.Y.Z.zip`. Publication requires the hosted asset name and SHA-256 to match. The [Discord workflow](../.github/workflows/discord-patchnotes.yml) runs directly after success because GitHub suppresses release events created with its built-in workflow token. A manual Discord dispatch sends a test message.
 

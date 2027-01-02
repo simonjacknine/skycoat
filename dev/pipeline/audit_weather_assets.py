@@ -11,7 +11,7 @@ from pathlib import Path
 
 from lupa.lua51 import LuaRuntime
 
-ADDONS = ("Skycoat", "Skycoat_Palettes", "Skycoat_Preview", "Skycoat_BetterBlizzFrames")
+ADDONS = ("Skycoat", "Skycoat_Palettes", "Skycoat_Preview", "Skycoat_BetterBlizzFrames", "Skycoat_FlareUI")
 
 # Load the actual TOCs. Final registrations matter because layering a newer
 # palette can replace paths that were constructed earlier in the load order.
@@ -71,6 +71,7 @@ for _,name in ipairs({"rect_3slice_pixelborder","rect_3slice_rounded","grid_slot
     collect(assert(provider.genericPreset(name)))
 end
 assert(not C.addons.Skycoat_BetterBlizzFrames,"unexpected eager adapter")
+assert(not C.addons.Skycoat_FlareUI,"unexpected eager FlareUI adapter")
 C.event("ADDON_LOADED","BetterBlizzFrames")
 assert(not C.addons.Skycoat_Preview, "onboarding and layout registration must not load preview scenarios")
 local adapter=assert(C.addons.Skycoat_BetterBlizzFrames)

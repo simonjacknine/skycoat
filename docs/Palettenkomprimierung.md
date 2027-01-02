@@ -9,7 +9,7 @@ node dev/measure_palette_compression.mjs --inventory
 python dev/pipeline/audit_weather_assets.py
 ```
 
-Zur manuellen Installation alle vier Ordner aus derselben ZIP zusammen unter `Interface/AddOns` einsetzen. Vorhandene Ordner `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview` und `Skycoat_BetterBlizzFrames` jeweils vollständig ersetzen, damit entfallene Dateien nicht liegen bleiben.
+Ab Version 1.0.6 bei der manuellen Installation alle fünf Ordner aus derselben ZIP unter `Interface/AddOns` ablegen. Die Ordner `Skycoat`, `Skycoat_Palettes`, `Skycoat_Preview`, `Skycoat_BetterBlizzFrames` und `Skycoat_FlareUI` jeweils vollständig ersetzen, damit keine alten Dateien zurückbleiben.
 
 ### Historischer Größenvergleich vom 24. Dezember 2026
 

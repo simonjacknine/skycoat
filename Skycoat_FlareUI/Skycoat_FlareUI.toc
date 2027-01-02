@@ -3,10 +3,12 @@
 ## IconTexture: Interface\AddOns\Skycoat\Media\Skycoat.tga
 ## Notes: Skycoat automatically adds weather effects to unit frames, action bars, the minimap and chat windows in FlareUI 7.4.11 and later.
 ## Notes-deDE: Ab FlareUI 7.4.11 zeigt Skycoat automatisch Wettereffekte auf Einheitenfenstern, Aktionsleisten, der Minikarte und Chatfenstern.
+## Version: 1.0.6
 ## Dependencies: Skycoat
 ## LoadOnDemand: 1
 ## LoadWith: FlareUI
 ## X-Skycoat-Host: FlareUI
+## X-Part-Of: Skycoat
 
 Geometry.lua
 Fit.lua
